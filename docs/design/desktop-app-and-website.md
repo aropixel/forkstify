@@ -1,0 +1,334 @@
+# A desktop app and a website: opening forkstify up
+
+Working note, from conversations between Joel and the agent on 2026-11-27
+and 2026-11-28. **Decided** = Joel's call in those conversations, not yet
+recorded in `docs/decisions/`; **direction** = proposed, uncontradicted;
+**to settle** = open question; **dropped** = considered and set aside.
+
+## Why
+
+Forkstify is niche: Linux, a terminal, keyboard chords. Developers who saw
+it liked the idea, but the geek side put them off — and what put them off
+was **the terminal**, not Linux nor the keys. A professional of the
+independent music scene confirmed that a player whose every algorithmic
+setting is in your hands would interest independent professionals a lot,
+even wired to Spotify only, provided it is accessible.
+
+## Who it is for
+
+- **Decided**: the listener **and** the independent professional (label,
+  programmer, artist) — and one is the other: a pro is a listener who
+  publishes. **One kind of account**; publishing is a matter of
+  visibility. A label is an account whose catalog and patches are public
+  and put forward.
+- **Decided**: the product is not bent for labels. Labels adapt to the
+  model if they want to use it; a label's own catalog is a large patch.
+
+## The shape: a desktop app plays, a website shows
+
+- **Decided**: **no hosted player.** A hosted service would need its own
+  Spotify client id, and a client id in development mode serves 5 users
+  declared by hand; extended mode is for organizations with 250,000
+  monthly active users ([spotify.md](spotify.md)).
+- **Dropped**: Spotify's **iFrame API** (the embeds) as the player. Read on
+  2026-11-27: no client id appears to be needed, but the documentation does
+  not say whether embeds play full tracks or 30-second previews; forum
+  reports say full playback needs a logged-in desktop browser, and that
+  `play()` called from code starts a preview where the embed's own button
+  plays the full track; there is no "track ended" event to chain on;
+  autoplay "might not be supported", Safari blocks it. And the Developer
+  Policy, III.11: "*Do not build products or services that mimic, or
+  replicate or attempt to replace a core user experience of Spotify*".
+- **Decided**: **a local desktop app** plays the music — librespot, as the
+  terminal version does — runs the engine and does the computing (card
+  generation, vectors, MusicBrainz and Deezer calls, from each user's own
+  machine and IP). It signs in to a forkstify account.
+- **Decided**: **a hosted service** holds the accounts, the catalogs, the
+  profile pages and the patches. **It never calls Spotify's API.** The only
+  sound on the website is Spotify's own embedded players, to listen to an
+  artist from a page.
+- **Direction**: one principle sums it up — **the server stores and shows,
+  the client computes.** It keeps the server cheap and stays clear of
+  MusicBrainz's limit of about one request per second per IP.
+
+## The desktop app
+
+- **Direction**: **Tauri**, for Linux, Windows and macOS (iOS and Android
+  since Tauri 2 — to reconfirm). What carries over as is: librespot with
+  `rodio`, `libmdns` discovery (to test behind the Windows firewall),
+  `fastembed` / ONNX Runtime, the engine, TOML.
+- What assumes Linux today:
+  - **`git` and `gh` on the command line** (`fork.rs`, `sync.rs`,
+    `import.rs`, `edit.rs`, `releases.rs`): with the layered storage below,
+    the service's accounts no longer need git on the user's machine; the
+    autonomous mode would move to an embedded library (`gix` or `git2`).
+  - Minor: `xdg-open`, `xdg-terminal-exec`, `nvim` for editing a card,
+    `claude` in `suggest.rs` (to rethink for a non-developer audience), the
+    `~/.config` paths.
+  - MPRIS and the Omarchy widget: Linux only, behind a build option.
+- Distribution: macOS builds need a Mac (a CI with macOS and Windows
+  runners, not the Docker image); the binaries must be **signed** or
+  Gatekeeper blocks them and SmartScreen flags them — an Apple developer
+  account is around $99 a year, a Windows certificate tens to hundreds of
+  euros a year (from memory, to check); three webviews to test (WebView2,
+  WebKit, WebKitGTK).
+
+## The terminal version stays
+
+- **Decided**: the terminal version is kept, and both are maintained
+  together.
+- **Decided**: the terminal version may sign in to a service account too.
+- **Direction**: **one core, two faces.**
+
+  ```
+  forkstify-core   engine, catalog, learned, sync, sound, Spotify, patches
+     ├── forkstify       the terminal interface (ratatui)
+     └── forkstify-app   the Tauri interface
+  ```
+
+  The rule: **a function that exists in only one interface was coded in
+  the wrong place.** The frontier already exists — "everything is a `:`
+  command" ([0013](../decisions/0013-keyboard-tuning-measure-or-edit.md)):
+  the core exposes commands and a state; the terminal maps keys to
+  commands, the desktop app maps clicks to the same ones. The terminal
+  stays where things get invented.
+- The work: untangling `listen.rs` (5,000+ lines), one command at a time,
+  the terminal version working at every step; its tests become the core's.
+
+## Storage: layers, not forks
+
+- **Decided**: Joel accepts being a **service operator** — hosting,
+  accounts, personal data (the learned layer is listening history).
+- **Decided**: cards, links and published patches **public by default**;
+  **what you listen to private by default** (the learned layer, the tops of
+  the moment), with a switch to share the tops.
+- **Dropped**: git as the service's storage, with a git host (Forgejo) and
+  one full fork per account. Measured on a real fork: 429 cards, 15 MB in
+  `.git`, most of it `discography/`; a broad reference would weigh 50–150
+  MB per fork, duplicated in every account.
+- **Direction**: **no git for the service's accounts.** What is universal
+  or recomputable exists once; what is personal is a layer:
+
+  | Data | Nature | Where |
+  |---|---|---|
+  | `discography/` | universal (MusicBrainz) | once, shared by every account |
+  | `vectors/` | recomputed from the cards | nowhere: the app recomputes them |
+  | `cards/` | an opinion, mostly the reference's | the reference + each account's differences |
+  | patches | someone else's opinion | once, at their author's |
+  | `learned/` | personal, private | per account |
+
+  ```
+  reference catalog (git, public)  +  discography (shared)
+          ↓
+  patches applied, in order
+          ↓
+  my edits (a layer per card)
+          ↓
+  my learned layer (counters, private)
+  ```
+
+  What git did becomes: history and undo → an edit log; "my edits" → the
+  layer itself; pulling the reference → automatic, nothing to merge — when
+  the reference changes a field I edited, mine wins and the interface says
+  so; the pull request → the service opens it on the reference repository;
+  syncing several machines → counters sent to the server, which adds them
+  up; leaving with your data → an export in TOML, or a git repository on
+  request.
+- **Direction**: **git stays where it makes sense** — the reference catalog
+  (public, reviewed by pull request) and the autonomous terminal mode.
+  **TOML stays the common language** between the modes. The core gets two
+  catalog stores, an abstraction justified by its second use.
+- **Direction**: **nothing you have is locked in.** Your catalog can always
+  be downloaded; if the service closes, nobody loses theirs.
+- Decisions this would supersede, to write when it is settled:
+  [0008](../decisions/0008-the-fork-is-the-overlay.md) (no separate
+  overlay — the patches already contradict it),
+  [0016](../decisions/0016-broad-base-and-on-the-fly-generation.md) ("*one
+  fork per user, not a repository of differences*" — its reasons, pulling
+  from upstream and proposing back, are met by the layers),
+  [0017](../decisions/0017-syncing-the-learned.md) (the learned layer
+  synced through git), and
+  [0025](../decisions/0025-the-review-is-the-pull-request.md) for accounts
+  (the review stays the pull request, on the reference's side).
+
+## Patches
+
+A friend's or a label's set of connections, applied and removed at will.
+
+- **Decided**: **a layer composed at load time**; removing a patch removes
+  the layer. It supersedes 0008 (see above).
+- **Direction**:
+  - A patch carries added links, removed links, changed proximities — and
+    **cards**, since a label mostly brings artists the reference lacks.
+  - Precedence: the reference, then the patches in the order applied, then
+    **my own edits, which always win**.
+  - Following a patch's updates by default; a version can be pinned, so
+    nobody reshapes your branches behind your back.
+  - A branch that comes through a patch says so: "*via Label X's patch*".
+  - Removing a patch keeps the learned layer, which is about artists and
+    tracks, not links.
+
+## A guardrail
+
+**Direction**: **nothing enters a listener's branches without a gesture of
+theirs.** A patch is applied because it was chosen, never because it was
+paid for: no sponsored patch, no paid placement, no "recommended for you".
+Every list on the website says how it is sorted. That is the road by which
+platforms become ad networks, and forkstify does not take it.
+
+## Spotify identifiers in the service
+
+Today ([0027](../decisions/0027-the-discography-is-catalog-material.md),
+[0028](../decisions/0028-the-discography-file-and-its-match.md)): one
+Spotify artist id per card; album ids in the discography only when
+MusicBrainz has the link; the track-level match made on each machine and
+kept 30 days. The learned layer keys tracks by title, not by Spotify URI.
+
+**Direction**: **the server keeps nothing that comes from Spotify's API,
+except the card's artist id.**
+
+| Data | Source | Where | How long |
+|---|---|---|---|
+| Spotify artist id | the card | reference layer, shared | as long as the card |
+| Album id | MusicBrainz | shared discography | no limit: MusicBrainz data |
+| Track list and URIs | Spotify API | **on the machine only**, never uploaded | 30 days, then checked again |
+| Spotify library (liked, playlists, followed) | Spotify API | **on the machine only** | to set — 30 days, like the match |
+| Learned layer | listening | server, private | the account's lifetime |
+
+- The learned layer sent to the server is keyed by artist MBID and track
+  title — ideally by MusicBrainz recording MBID — never by Spotify URI.
+- The website's embeds use only what the server may hold: the artist
+  embed (the card's id), the album embed (when MusicBrainz has the link).
+  The tops of the moment show as titles.
+- To reduce calls without sharing anything from Spotify: more MusicBrainz
+  links; the **ISRC** MusicBrainz carries, to resolve a track in one exact
+  call (coverage to measure); MusicBrainz-side decisions shared (which
+  edition is the original, title normalization exceptions).
+- **Dropped** (2026-11-28): a shared cache of Spotify ids on the service,
+  resolved on demand, kept 30 days, sent to the apps in batches. Against
+  it, the Developer Terms (v10, 15 May 2025), IV.3: "*you may not store,
+  aggregate or create compilations or databases of Spotify Content*", and
+  the caching exception says "*locally*"; IV.2: "*do not transfer Spotify
+  Content to third parties*". Playback would also depend on the service.
+  The gain — a few calls per played artist per month — does not weigh
+  enough.
+
+## Hosting and money
+
+- **Decided**: **free, funded by donations.**
+- **Direction**: Joel's usual stack, **Symfony and MySQL**, on **Clever
+  Cloud**. Prices read on 2026-11-28 in Clever Cloud's public API
+  (`api.clever-cloud.com/v4/billing/price-system`, zone Paris, EUR per hour
+  × 730 hours; very likely excluding VAT, to confirm):
+
+  | Brick | Plan | Resources | €/month |
+  |---|---|---|---|
+  | Symfony (PHP) | nano / XS / S | 1 vCPU 582 MB / 1 vCPU 1.1 GB / 2 vCPU 2 GB | 6.08 / 16.22 / 32.44 |
+  | MySQL | xxs_sml / xxs_big / xs_tny | 512 MB RAM, 512 MB db / 512 MB, 2 GB / 1 GB, 2 GB | 5.07 / 6.89 / 15.21 |
+  | FS Bucket | | first 100 MB free | 1.65 per GB |
+  | Cellar (S3) | | storage | ≈ 0.02 per GB |
+  | MailPace | | 1,000 / 10,000 emails a month | 4 / 10 |
+
+  Billing by the second, free credits on sign-up, MySQL backed up nightly
+  and kept 7 days. With the layered storage the server holds metadata and
+  small layers: **about €15–20 a month at launch, €35–45 around 1,000
+  users**, plus a domain. Signing the desktop app adds about €10–20 a month
+  in equivalent.
+- The real cost is time: a privacy policy, account deletion on request,
+  moderation of public catalogs and patches, abuse (a "label" patch that is
+  only spam).
+
+## The interfaces: mockups
+
+Made by Joel in Claude's artifact design from the terminal's design
+system (tokyo-night); they set the **graphic direction**, the details are
+adjusted at integration.
+
+**The desktop app — decided: direction B** (home, artist card, listening).
+A top bar on every screen (listening, home, my catalog, patches, the
+comfort dial with its word, from "only what I know" to "wide open").
+Listening shows the track playing with its cover, its reason and the link
+behind it, and its gestures as buttons; the **route** — seed, played, now,
+next, fork point — each stop with its reason and its source (a written
+link, a patch, or "guessed, not written yet: make it a link"); the three
+branches as chains of artists with their reason and tracks. The artist
+card marks every piece with its origin: `[reference]`, `[me]`, `[patch]`,
+`[learned]`. Shortcuts behind space, as in the terminal.
+
+- **Decided**: at a fork point the interface says "*forkstify chooses one
+  if you don't*" and names none — `⏎` keeps drawing at random among the
+  branches shown, the engine is unchanged.
+- At integration, against [keybindings.md](../keybindings.md): `?` is `ta`;
+  `tt` is gone while listening
+  ([0018](../decisions/0018-one-gesture-for-taste.md)); `ae` is wired; `e`
+  takes a count.
+
+**The website — direction**: landing, profile (person and label, desktop
+and phone), artist page, patch page, explore, download, dashboard, my
+catalog. Notable:
+
+- **Connections are walked, not drawn**: on a profile, you start from an
+  artist and follow the links one step at a time, each with its type,
+  proximity, note and origin — like taking branches. Readable, and it fits
+  a phone. A graph remains only on the patch page, to show what a patch
+  would change.
+- The patch page compares the patch with **my** catalog before applying:
+  cards and links added, links removed, proximities changed — and a link I
+  wrote myself that the patch removes stays.
+- The dashboard shows the sync of each computer, what changed in my
+  catalog in plain words — including "*the shared catalog moved this from 3
+  to 4; yours stays at 3*" — and the patches' updates, followed or pinned.
+- My catalog lists my added and edited cards, edits a card in the browser,
+  and follows my proposals to the shared catalog (pending, in discussion,
+  accepted).
+- The guardrail and the Spotify constraints are on screen: "*nothing is for
+  sale*", "*this site never plays a journey*", Spotify Premium said
+  upfront, cover art and "content from Spotify" on every embed.
+
+At integration:
+
+- "*Your own copy of the shared catalog*" predates the layers: rather
+  "*your own catalog, built on the shared one*".
+- "*Clone it somewhere else*" is git vocabulary, which the website never
+  uses: "*download your catalog, or keep a copy elsewhere*".
+- The profile embeds are artist (or album) embeds, not track embeds.
+- "*Most played artists*" as the entry to a profile's connections needs a
+  fallback when the owner does not share what they play.
+- Still to mock up: my patches, privacy, account, join, about.
+
+## To settle
+
+- Library or daemon: each interface embeds the core (direction, sober), or
+  a playing daemon with the terminal, the desktop app and the bar widget as
+  clients.
+- Does the terminal version leave Linux? ratatui runs everywhere; nothing
+  requires it.
+- The sync protocol between the app and the service: edits, counters,
+  working offline.
+- The patch format, and the decisions superseding 0008, 0016, 0017, 0025.
+- The Developer Terms' exact definition of "Spotify Content" (the reasoning
+  above assumes an id obtained through MusicBrainz is not), and where a
+  generated card's artist id comes from (MusicBrainz or a Spotify search).
+- **The learned layer of today's product**: `learned/` also holds the
+  harvest of the Spotify library (`library.toml`, playlists and liked
+  counts; the `artistes-*.json` files, still named in French against
+  [0024](../decisions/0024-everything-in-english.md)) and is pushed with
+  the fork — so a public fork publishes it. Against "what you listen to is
+  private" and likely against the Terms' IV.2 and IV.3: to fix in the
+  current product, independently of the service.
+- The words on screen for a non-geek audience: are *fork*, *branch*, *card*
+  kept as they are?
+- The hosting costs, checked against the prices of the moment, and the
+  signing costs.
+
+## Sources (read 2026-11-27 and 2026-11-28)
+
+- Spotify: [iFrame API reference](https://developer.spotify.com/documentation/embeds/references/iframe-api),
+  [Embeds](https://developer.spotify.com/documentation/embeds),
+  [Developer Terms](https://developer.spotify.com/terms),
+  [Developer Policy](https://developer.spotify.com/policy); forum threads
+  on [`play()` starting a preview](https://community.spotify.com/t5/Spotify-for-Developers/Spotify-iframe-API-play-resume-starts-preview-playback-while/td-p/7430703)
+  and [autoplay](https://community.spotify.com/t5/Spotify-for-Developers/Embedded-player-won-t-autoplay-track/td-p/5616768).
+- Clever Cloud: [pricing](https://www.clever.cloud/pricing/) and the
+  public price API (`api.clever-cloud.com/v4/billing/price-system?zone_id=par`,
+  `api.clever-cloud.com/v2/products/addonproviders`).

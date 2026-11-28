@@ -1,7 +1,24 @@
 # Progress
 
-Updated on **2026-11-17**. This file is the entry point for picking the work
+Updated on **2026-11-28**. This file is the entry point for picking the work
 back up: what is done, what is waiting on Joel, what comes next.
+
+## Opening forkstify up: a desktop app and a website (2026-11-28)
+
+Design only, nothing coded. To reach people the terminal puts off — and
+independent music professionals — Joel set the shape: **a local desktop
+app plays** (librespot, as today; Tauri as the direction), **a hosted
+service shows** (accounts, catalogs, profiles, patches) and never calls
+Spotify's API; **the terminal version stays**, one core for both. Patches
+are a layer composed at load time; what you listen to is private by
+default; free, funded by donations. The direction for storage drops git
+for the service's accounts in favour of layers (reference + patches + my
+edits + learned), which would supersede 0008, 0016, 0017 and 0025 when
+recorded. Mockups of both interfaces exist (direction B for the app).
+Everything, decided and open, is in
+[design/desktop-app-and-website.md](design/desktop-app-and-website.md) —
+including a problem of today's product: `learned/` carries the Spotify
+library harvest and is pushed with the fork.
 
 ## The track's album: `tA`, and `ad` aimed (2026-11-17)
 
