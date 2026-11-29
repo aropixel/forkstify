@@ -30,6 +30,7 @@ use forkstify_core::reason;
 use forkstify_core::releases;
 mod setup;
 use forkstify_core::sound;
+use forkstify_core::search;
 use forkstify_core::session;
 use forkstify_core::sync;
 use forkstify_core::timeline;

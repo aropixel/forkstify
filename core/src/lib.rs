@@ -20,6 +20,7 @@ pub mod library;
 pub mod notice;
 pub mod reason;
 pub mod releases;
+pub mod search;
 pub mod session;
 pub mod sound;
 pub mod sync;

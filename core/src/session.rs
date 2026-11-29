@@ -1975,4 +1975,15 @@ impl Session {
             rounds: self.rounds.clone(),
         });
     }
+
+    /// Ask Spotify behind; the answer comes back as a job, for this query.
+    pub fn search_spotify(&self, query: String) {
+        self.spotify_used.set(std::time::Instant::now());
+        let web = self.web.clone();
+        let tx = self.jobs_tx.clone();
+        tokio::task::spawn_local(async move {
+            let result = web.lock().await.search_tracks(&query, 6).await;
+            let _ = tx.send(Job::Searched { query, result });
+        });
+    }
 }

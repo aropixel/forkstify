@@ -147,6 +147,15 @@ terminal):
   authorizations, the library and playlist harvests, the coverage —
   `setup.rs` mixes them with its screens). **Then `on_job`**, the jobs'
   answers (360 lines, still in the terminal), before the profiles.
+- **Slice 5, step 4 — the search** (2026-11-29, on the branch):
+  `core/src/search.rs` — `Hit`, `Note` (a card's links and tops, a known
+  title's like and plays, a Spotify track's album, year, length and
+  whether its artist has a card), `Found`; `search::catalog` (artists
+  first, then the titles the cards know, folded), `search::spotify` (the
+  answer matched against the cards), `search::stop_of`;
+  `Session::search_spotify` and `Command::Search`. The modal keeps the
+  typing, the cursor, `ac`'s drawn connections and its own glyphs;
+  `wording::found` says a note as before.
 
 ## The Spotify library stays on the machine (2026-11-29)
 

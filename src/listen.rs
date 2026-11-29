@@ -567,15 +567,7 @@ pub fn comfort_word(value: u8) -> &'static str {
     }
 }
 
-/// A `/` search result: a catalog artist to branch from, or a Spotify track
-/// to play (with its artist's slug when that artist has a card).
-#[derive(Clone)]
-enum Hit {
-    Artist(String),
-    /// `spotify`: the artist's id when the hit came from Spotify — what a
-    /// card generated from it is identified by (23/09/2026).
-    Track { title: String, artist: String, uri: String, slug: Option<String>, spotify: Option<String> },
-}
+use crate::search::Hit;
 
 /// One line of the search modal: what was found, how it shows.
 #[derive(Clone)]
@@ -611,37 +603,13 @@ struct Finder {
     drawn: Vec<(String, String, u8)>,
 }
 
-/// A found row turned into a stop of the axis, holding the very recording
-/// the row showed when the search gave its uri. `None` for an artist row:
-/// there is no one track behind it.
-fn stop_of(
-    hit: &Hit,
-    catalog: &Catalog,
-    learned: &crate::learned::Learned,
-) -> Option<crate::engine::Stop> {
-    match hit {
-        Hit::Track { title, artist, uri, slug, .. } => {
-            // the like first (0018), then the card: a liked track queued
-            // from the search wore the top's ♪, or the search's +
-            let liked = slug.as_ref().is_some_and(|s| learned.track_liked(s, title));
-            let source = match slug.as_ref().map(|s| &catalog.cards[s]) {
-                Some(_) if liked => crate::engine::Source::Liked,
-                Some(card) if card.tops.contains(title) => crate::engine::Source::Top,
-                Some(_) => crate::engine::Source::Outside,
-                None => crate::engine::Source::Offmap,
-            };
-            Some(crate::engine::Stop {
-                slug: slug.clone().unwrap_or_default(),
-                artist: artist.clone(),
-                title: title.clone(),
-                source,
-                head: None,
-                encore: false,
-                uri: (!uri.is_empty()).then(|| uri.clone()),
-            })
-        }
-        Hit::Artist(_) => None,
-    }
+use crate::search::stop_of;
+
+/// A result of the core's search, as the modal shows it: its glyph and
+/// its note.
+fn shown(found: crate::search::Found) -> Found {
+    let (mark, note) = crate::wording::found(&found.note);
+    Found { hit: found.hit, mark, note }
 }
 
 fn found_line(f: &Found, catalogue: bool) -> crate::tui::FinderLine {
@@ -939,34 +907,9 @@ impl Live<'_> {
                 if finder.asked != query {
                     return;
                 }
-                finder.spotify = Some(result.map(|tracks| {
-                    tracks
-                        .into_iter()
-                        .map(|hit| {
-                            let slug = self.session.catalog.search_names(&hit.artist, 1).into_iter().next();
-                            // album, year and length first: that is what
-                            // tells the Olympia take from the studio one
-                            let mut note: Vec<String> = Vec::new();
-                            if !hit.album.is_empty() {
-                                note.push(hit.album.clone());
-                            }
-                            if !hit.year.is_empty() {
-                                note.push(hit.year.clone());
-                            }
-                            if hit.duration_ms > 0 {
-                                let secs = hit.duration_ms / 1000;
-                                note.push(format!("{}:{:02}", secs / 60, secs % 60));
-                            }
-                            note.push(if slug.is_some() { "branches next" } else { "⏎ generates the card" }.to_string());
-                            let spotify = (!hit.artist_id.is_empty()).then(|| hit.artist_id.clone());
-                            Found {
-                                hit: Hit::Track { title: hit.title, artist: hit.artist, uri: hit.uri, slug, spotify },
-                                mark: '~',
-                                note: note.join(" · "),
-                            }
-                        })
-                        .collect()
-                }));
+                let catalog = &self.session.catalog;
+                finder.spotify =
+                    Some(result.map(|hits| crate::search::spotify(catalog, hits).into_iter().map(shown).collect()));
             }
             Job::Harvested { slug, result, quiet } => {
                 self.session.harvesting.remove(&slug);
@@ -2336,60 +2279,14 @@ impl Live<'_> {
             finder.asked.clear();
             return;
         }
-        let needle = crate::generate::fold_text(&query);
-        // artists first — a card is where a branch can start
-        if finder.insert.is_none() {
-            for slug in self.session.catalog.search_names(&query, 4) {
-                let card = &self.session.catalog.cards[&slug];
-                let note = format!(
-                    "{} links · {} tops",
-                    card.links.len(),
-                    card.tops.len()
-                );
-                finder.catalogue.push(Found { hit: Hit::Artist(slug), mark: '♪', note });
-            }
-        }
-        // then the titles the cards know — tops, and what the ear liked
-        let mut titles: Vec<Found> = Vec::new();
-        for (slug, card) in &self.session.catalog.cards {
-            let liked = self.session.learned.liked_tracks(slug);
-            let known = card.tops.iter().chain(liked.iter().copied());
-            for title in known {
-                if !crate::generate::fold_text(title).contains(&needle) || titles.iter().any(|f| matches!(&f.hit, Hit::Track { title: t, slug: Some(s), .. } if t == title && s == slug)) {
-                    continue;
-                }
-                let is_liked = liked.contains(&title);
-                let note = match self.session.learned.track_stats(slug, title) {
-                    Some((plays, _, _)) if plays >= 0.5 => format!("{} play{}", plays.round() as u64, if plays >= 1.5 { "s" } else { "" }),
-                    _ => "never played".to_string(),
-                };
-                titles.push(Found {
-                    hit: Hit::Track {
-                        title: title.clone(),
-                        artist: card.name.clone(),
-                        uri: String::new(),
-                        slug: Some(slug.clone()),
-                        spotify: None,
-                    },
-                    mark: if is_liked { '♥' } else { '♪' },
-                    note: if is_liked { format!("♥ liked · {note}") } else { note },
-                });
-            }
-        }
-        titles.sort_by(|a, b| a.note.cmp(&b.note));
-        titles.truncate(8);
-        finder.catalogue.extend(titles);
+        let artists = finder.insert.is_none();
+        let found = crate::search::catalog(&self.session.catalog, &self.session.learned, &query, artists);
+        finder.catalogue.extend(found.into_iter().map(shown));
         // Spotify, behind: two letters at least, or it is noise
         if query.chars().count() >= 2 {
             finder.spotify = None;
             finder.asked = query.clone();
-            self.session.spotify_used.set(std::time::Instant::now());
-            let web = self.session.web.clone();
-            let tx = self.session.jobs_tx.clone();
-            tokio::task::spawn_local(async move {
-                let result = web.lock().await.search_tracks(&query, 6).await;
-                let _ = tx.send(Job::Searched { query, result });
-            });
+            self.session.search_spotify(query);
         } else {
             finder.spotify = Some(Ok(Vec::new()));
             finder.asked.clear();

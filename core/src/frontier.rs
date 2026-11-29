@@ -79,6 +79,10 @@ pub enum Command {
     StartAlbum { slug: String, name: String, tracks: Vec<(String, Option<String>)> },
     /// The saved journey, back.
     Resume,
+    /// Ask Spotify for tracks; the answer comes back for this query. What
+    /// the catalog knows is asked directly (`search::catalog`), at every
+    /// keystroke.
+    Search { query: String },
 }
 
 /// Which track a gesture is about.
@@ -241,6 +245,7 @@ impl Session {
             Command::Queue { stops, place } => self.queue(stops, place),
             Command::Start { seed } => self.start(seed).await,
             Command::StartAlbum { slug, name, tracks } => self.start_album(&slug, &name, tracks).await,
+            Command::Search { query } => self.search_spotify(query),
             Command::Resume => match crate::journey::recall() {
                 Some(saved) => self.resume(saved).await,
                 None => return Applied::Refused,

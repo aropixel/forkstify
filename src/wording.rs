@@ -24,6 +24,40 @@ pub fn label(kind: &str) -> &str {
     LABELS.iter().find(|(k, _)| *k == kind).map(|(_, l)| *l).unwrap_or(kind)
 }
 
+/// A search result's glyph and note.
+pub fn found(note: &forkstify_core::search::Note) -> (char, String) {
+    use forkstify_core::search::Note;
+    match note {
+        Note::Card { links, tops } => ('♪', format!("{links} links · {tops} tops")),
+        Note::Known { liked, plays } => {
+            let played = match plays {
+                Some(n) => format!("{n} play{}", if *n > 1 { "s" } else { "" }),
+                None => "never played".to_string(),
+            };
+            if *liked {
+                ('♥', format!("♥ liked · {played}"))
+            } else {
+                ('♪', played)
+            }
+        }
+        Note::Spotify { album, year, duration_ms, carded } => {
+            let mut note: Vec<String> = Vec::new();
+            if !album.is_empty() {
+                note.push(album.clone());
+            }
+            if !year.is_empty() {
+                note.push(year.clone());
+            }
+            if *duration_ms > 0 {
+                let secs = duration_ms / 1000;
+                note.push(format!("{}:{:02}", secs / 60, secs % 60));
+            }
+            note.push(if *carded { "branches next" } else { "⏎ generates the card" }.to_string());
+            ('~', note.join(" · "))
+        }
+    }
+}
+
 /// A block of the home, as its rule says it.
 pub fn block(block: Block) -> &'static str {
     match block {
