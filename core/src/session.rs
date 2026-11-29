@@ -123,6 +123,25 @@ pub enum Job {
     PullRequest(Result<String, String>),
 }
 
+/// The needle: a position sampled at an instant, a duration, and whether
+/// time is running. librespot only speaks at starts, pauses and seeks; the
+/// seconds in between are ours to count.
+pub struct Progress {
+    pub position_ms: u32,
+    pub duration_ms: u32,
+    pub sampled: std::time::Instant,
+    pub running: bool,
+}
+
+impl Progress {
+    pub fn now(&self) -> (u32, u32) {
+        let elapsed = if self.running { self.sampled.elapsed().as_millis() as u32 } else { 0 };
+        let position = self.position_ms.saturating_add(elapsed);
+        let position = if self.duration_ms > 0 { position.min(self.duration_ms) } else { position };
+        (position, self.duration_ms)
+    }
+}
+
 pub struct Session {
     /// **The session owns its catalog** since 09/09/2026: a generated card
     /// must exist for the engine at once, not at the next launch
@@ -178,6 +197,27 @@ pub struct Session {
     /// Where background tasks hand their answers back; the loop that owns
     /// the session reads the other end.
     pub jobs_tx: tokio::sync::mpsc::UnboundedSender<Job>,
+    /// How many branches a fork proposes.
+    pub size: usize,
+    /// Where the needle is in the current track, as librespot last said it
+    /// — extrapolated by the clock while it plays (mockup 2b).
+    pub progress: Option<Progress>,
+    /// Branches auto-chosen in a row without a single track reaching the
+    /// speakers. A track that is region-locked ends the instant it starts,
+    /// so a run of unplayable tracks would cycle branches forever without a
+    /// sound (Joel, 11/09/2026). Reset the moment anything actually plays.
+    pub dry_advances: u32,
+    /// Tracks ended in a row with nothing played. Independent of
+    /// `sound.alive()`, which librespot leaves false-negative when the
+    /// connections to the access point drop quietly: the count is what the
+    /// ear would notice, so it does not need the session to own up.
+    pub dry_tracks: u32,
+    /// The background warm-up (Joel, 2026-10-21): which artist it is
+    /// matching, when it may take the next one, and the last time the
+    /// player itself asked Spotify — the warm-up stays out of its way.
+    pub warming: Option<String>,
+    pub warm_next: std::time::Instant,
+    pub spotify_used: std::cell::Cell<std::time::Instant>,
 }
 
 impl Session {

@@ -32,7 +32,7 @@ use crate::home::{Choice, Home, LastSession, Outcome};
 use crate::learned::Learned;
 use crate::mediakeys::{self, Control, Shown};
 use std::rc::Rc;
-use crate::session::{After, Job, Session};
+use crate::session::{After, Job, Progress, Session};
 use crate::timeline::{Refused, Timeline};
 use crate::sound::{request_started, track_finished, track_over, track_unavailable, Sound};
 use crate::spotify::{Resolved, WebApi};
@@ -154,6 +154,13 @@ async fn async_run(
             harvesting: HashMap::new(),
             releasing: HashSet::new(),
             jobs_tx,
+            size: 3,
+            progress: None,
+            dry_advances: 0,
+            dry_tracks: 0,
+            warming: None,
+            warm_next: std::time::Instant::now() + std::time::Duration::from_secs(60),
+            spotify_used: std::cell::Cell::new(std::time::Instant::now()),
         },
         notices: std::cell::RefCell::new(Vec::new()),
         tui,
@@ -172,8 +179,6 @@ async fn async_run(
         album_requested: None,
         search_requested: None,
         finder: None,
-        size: 3,
-        progress: None,
         help_open: false,
         help_auto: false,
         explore: None,
@@ -181,11 +186,6 @@ async fn async_run(
         album_wanted: false,
         sync_tx,
         suggest_tx,
-        dry_advances: 0,
-        dry_tracks: 0,
-        warming: None,
-        warm_next: std::time::Instant::now() + std::time::Duration::from_secs(60),
-        spotify_used: std::cell::Cell::new(std::time::Instant::now()),
         screen: Screen::Home,
         home: Home::default(),
         status,
@@ -258,7 +258,7 @@ async fn async_run(
                 // a lost session is opened again by itself, off the loop
                 live.watch_sound();
                 live.warm();
-                if live.progress.as_ref().is_some_and(|p| p.running) || live.toast_active() {
+                if live.session.progress.as_ref().is_some_and(|p| p.running) || live.toast_active() {
                     live.paint();
                 }
             }
@@ -464,10 +464,6 @@ struct Live<'a> {
     search_requested: Option<String>,
     /// The search modal, when open.
     finder: Option<Finder>,
-    size: usize,
-    /// Where the needle is in the current track, as librespot last said it
-    /// — extrapolated by the clock while it plays (maquette 2b).
-    progress: Option<Progress>,
     /// The key helper is open: it follows the pending sequence level by
     /// level, and the key that completes a command closes it.
     help_open: bool,
@@ -492,22 +488,6 @@ struct Live<'a> {
     /// What the agent answers (`:suggest`) — the terminal's own task, apart
     /// from the session's jobs.
     suggest_tx: tokio::sync::mpsc::UnboundedSender<SuggestAnswer>,
-    /// Branches auto-chosen in a row without a single track reaching the
-    /// speakers. A track that is region-locked ends the instant it starts,
-    /// so a run of unplayable tracks would cycle branches forever without a
-    /// sound (Joel, 11/09/2026). Reset the moment anything actually plays.
-    dry_advances: u32,
-    /// Tracks ended in a row with nothing played. Independent of
-    /// `sound.alive()`, which librespot leaves false-negative when the
-    /// connections to the access point drop quietly: the count is what the
-    /// ear would notice, so it does not need the session to own up.
-    dry_tracks: u32,
-    /// The background warm-up (Joel, 2026-10-21): which artist it is
-    /// matching, when it may take the next one, and the last time the
-    /// player itself asked Spotify — the warm-up stays out of its way.
-    warming: Option<String>,
-    warm_next: std::time::Instant,
-    spotify_used: std::cell::Cell<std::time::Instant>,
     /// Which screen is up: the home or the session. The session lives on
     /// under the home — the sound, the queue, the branches (Joel,
     /// 08/09/2026).
@@ -549,24 +529,6 @@ enum Screen {
 
 
 
-/// The needle: a position sampled at an instant, a duration, and whether
-/// time is running. librespot only speaks at starts, pauses and seeks; the
-/// seconds in between are ours to count.
-struct Progress {
-    position_ms: u32,
-    duration_ms: u32,
-    sampled: std::time::Instant,
-    running: bool,
-}
-
-impl Progress {
-    fn now(&self) -> (u32, u32) {
-        let elapsed = if self.running { self.sampled.elapsed().as_millis() as u32 } else { 0 };
-        let position = self.position_ms.saturating_add(elapsed);
-        let position = if self.duration_ms > 0 { position.min(self.duration_ms) } else { position };
-        (position, self.duration_ms)
-    }
-}
 
 /// What a comfort value means, so the number is never alone on screen.
 /// Names credited in a track title — "(feat. X)", "ft. X", "with X" —
@@ -904,7 +866,7 @@ impl Live<'_> {
         }
         self.session.timeline.current = None;
         self.session.loading = false;
-        self.progress = None;
+        self.session.progress = None;
         self.session.timeline.past.clear();
         self.session.timeline.queue.clear();
         self.session.branches.clear();
@@ -924,7 +886,7 @@ impl Live<'_> {
             &self.session.tail,
             self.session.comfort,
             &Default::default(),
-            self.size,
+            self.session.size,
             &mut self.session.rng,
         );
         if let Some((title, uri)) = opening_track {
@@ -961,7 +923,7 @@ impl Live<'_> {
         }
         self.session.timeline.current = None;
         self.session.loading = false;
-        self.progress = None;
+        self.session.progress = None;
         self.session.timeline.past.clear();
         self.session.timeline.queue.clear();
         self.session.branches.clear();
@@ -1225,7 +1187,7 @@ impl Live<'_> {
     /// Ask Spotify for a track's address, off the loop. The cache inside
     /// `WebApi` remembers the answer; the loop hears of it as a job.
     fn spawn_resolve(&self, title: &str, artist: &str, artist_id: Option<String>) {
-        self.spotify_used.set(std::time::Instant::now());
+        self.session.spotify_used.set(std::time::Instant::now());
         let web = self.session.web.clone();
         let tx = self.session.jobs_tx.clone();
         let (title, artist) = (title.to_string(), artist.to_string());
@@ -1333,12 +1295,12 @@ impl Live<'_> {
             }
             Job::Harvested { slug, result, quiet } => {
                 self.session.harvesting.remove(&slug);
-                if self.warming.as_deref() == Some(slug.as_str()) {
-                    self.warming = None;
+                if self.session.warming.as_deref() == Some(slug.as_str()) {
+                    self.session.warming = None;
                     // a match that failed or came back short is most often
                     // the rate limit: the warm-up steps back ten minutes
                     if !matches!(&result, Ok((_, true))) {
-                        self.warm_next = std::time::Instant::now() + std::time::Duration::from_secs(600);
+                        self.session.warm_next = std::time::Instant::now() + std::time::Duration::from_secs(600);
                     }
                 }
                 let name = self.session.catalog.cards.get(&slug).map(|c| c.name.clone()).unwrap_or(slug.clone());
@@ -1828,7 +1790,7 @@ impl Live<'_> {
         let (context, _, _, visited, played) = self.session.state();
         crate::engine::branch_from(
             &self.session.catalog, &context, slug, reason, proximity as f32, &self.session.learned, &self.session.tail,
-            self.session.comfort, &visited, &played, self.size, &mut self.session.rng,
+            self.session.comfort, &visited, &played, self.session.size, &mut self.session.rng,
         )
     }
 
@@ -1880,7 +1842,7 @@ impl Live<'_> {
         // like any player: "previous" first restarts the current track,
         // and only goes back to the previous one a second time — or when
         // still at its start (Joel, 08/09/2026)
-        let position = self.progress.as_ref().map_or(0, |p| p.now().0);
+        let position = self.session.progress.as_ref().map_or(0, |p| p.now().0);
         if self.session.timeline.current.is_some() && !self.session.loading && position > RESTART_AFTER_MS {
             self.session.sound.restart();
             return;
@@ -1930,8 +1892,8 @@ impl Live<'_> {
     async fn on_track_over(&mut self, finished: bool, refused: bool) {
         // read before clearing: what the track had played says whether it
         // ended on its own or was cut short
-        let played_ms = self.progress.as_ref().map_or(0, |p| p.now().0);
-        self.progress = None;
+        let played_ms = self.session.progress.as_ref().map_or(0, |p| p.now().0);
+        self.session.progress = None;
         // A track that ends without having played is not a skip we asked
         // for, and it used to pass in silence — a whole morning of tracks
         // marching by with nothing said (Joel, 2026-09-25). A stop we
@@ -1951,9 +1913,9 @@ impl Live<'_> {
         // A track we cut short ourselves has a position behind it, so only
         // a silent one counts.
         if !finished && played_ms == 0 {
-            self.dry_tracks += 1;
-            if self.dry_tracks >= MAX_DRY_TRACKS {
-                self.dry_tracks = 0;
+            self.session.dry_tracks += 1;
+            if self.session.dry_tracks >= MAX_DRY_TRACKS {
+                self.session.dry_tracks = 0;
                 if let Some(stop) = self.session.timeline.current.take() {
                     self.session.timeline.queue.push_front(stop);
                 }
@@ -2081,7 +2043,7 @@ impl Live<'_> {
             Some(target) => {
                 self.session.branches = crate::engine::wander(
                     &self.session.catalog, &context, &universe, target.as_deref(), &self.session.learned,
-                    &self.session.tail, self.session.comfort, &visited, &played, self.size, WANDER_BRANCHES,
+                    &self.session.tail, self.session.comfort, &visited, &played, self.session.size, WANDER_BRANCHES,
                     &mut self.session.rng,
                 );
                 // a wander leaves the universe on purpose: the gaps around
@@ -2091,7 +2053,7 @@ impl Live<'_> {
             None => {
                 self.session.branches = crate::engine::propose(
                     &self.session.catalog, &context, &universe, &self.session.learned, &self.session.tail, self.session.comfort,
-                    &visited, &played, self.size, &mut self.session.rng,
+                    &visited, &played, self.session.size, &mut self.session.rng,
                 );
                 // the links that lead nowhere: no longer thrown away, they
                 // are proposed (0016 — on-the-fly generation)
@@ -2138,13 +2100,13 @@ impl Live<'_> {
         // a wall of unplayable tracks (region-locked, pulled from Spotify)
         // must not spin the branches forever with nothing on air: after a
         // few dry rounds, stop and hand it back (Joel, 11/09/2026)
-        if self.dry_advances >= MAX_DRY_ADVANCES {
-            self.dry_advances = 0;
+        if self.session.dry_advances >= MAX_DRY_ADVANCES {
+            self.session.dry_advances = 0;
             say!(self, "\n(nothing would play — {MAX_DRY_ADVANCES} branches in a row went silent.");
             say!(self, "   Tracks may be unavailable in your region. f<n> to pick, or q.)");
             return;
         }
-        self.dry_advances += 1;
+        self.session.dry_advances += 1;
         if self.session.branches.is_empty() {
             // a gap is not a branch: it needs the network before it can
             // play, and a random draw does not keep anyone waiting (0016)
@@ -2772,7 +2734,7 @@ impl Live<'_> {
     /// every call, it is one stored value.
     fn mirror(&mut self) {
         let Some(player) = self.mpris.as_ref() else { return };
-        let (position_ms, length_ms) = self.progress.as_ref().map_or((0, 0), Progress::now);
+        let (position_ms, length_ms) = self.session.progress.as_ref().map_or((0, 0), Progress::now);
         let mut shown = Shown {
             title: self.session.timeline.current.as_ref().map(|s| s.title.clone()).unwrap_or_default(),
             artist: self.session.timeline.current.as_ref().map(|s| s.artist.clone()).unwrap_or_default(),
@@ -2792,7 +2754,7 @@ impl Live<'_> {
             shown.serial += 1;
         }
         mediakeys::position(player, position_ms);
-        let sampled = self.progress.as_ref().map(|p| p.sampled);
+        let sampled = self.session.progress.as_ref().map(|p| p.sampled);
         if shown != self.mpris_shown {
             let track_changed = !same_track
                 || shown.next != self.mpris_shown.next
@@ -2831,7 +2793,7 @@ impl Live<'_> {
                 current: self.session.timeline.current.as_ref(),
                 paused: self.session.paused,
                 loading: self.session.loading,
-                progress: self.progress.as_ref().map(Progress::now),
+                progress: self.session.progress.as_ref().map(Progress::now),
                 position: (self.session.timeline.past.len() + 1, tracks),
                 next: self.session.timeline.queue.front(),
             });
@@ -2953,7 +2915,7 @@ impl Live<'_> {
             comfort_mode: self.comfort_before.is_some(),
             comfort: self.session.comfort.value(),
             comfort_word: comfort_word(self.session.comfort.value()),
-            progress: self.progress.as_ref().map(Progress::now),
+            progress: self.session.progress.as_ref().map(Progress::now),
             toast: self.toast(),
             finder: self.finder.as_ref().map(|f| self.finder_view(f)),
             explore: self.explore.as_ref(),
@@ -3012,18 +2974,18 @@ impl Live<'_> {
         use PlayerEvent::*;
         let mine = |id: &u64| Some(*id) == self.session.current_request_id;
         let sampled = std::time::Instant::now();
-        let duration_ms = self.progress.as_ref().map_or(0, |p| p.duration_ms);
+        let duration_ms = self.session.progress.as_ref().map_or(0, |p| p.duration_ms);
         match event {
             Playing { play_request_id, position_ms, .. } if mine(play_request_id) => {
                 // a track is truly on air: neither guard is counting
-                self.dry_advances = 0;
-                self.dry_tracks = 0;
-                self.progress =
+                self.session.dry_advances = 0;
+                self.session.dry_tracks = 0;
+                self.session.progress =
                     Some(Progress { position_ms: *position_ms, duration_ms, sampled, running: true });
                 true
             }
             Paused { play_request_id, position_ms, .. } if mine(play_request_id) => {
-                self.progress =
+                self.session.progress =
                     Some(Progress { position_ms: *position_ms, duration_ms, sampled, running: false });
                 true
             }
@@ -3032,16 +2994,16 @@ impl Live<'_> {
             | PositionChanged { play_request_id, position_ms, .. }
                 if mine(play_request_id) =>
             {
-                if let Some(p) = self.progress.as_mut() {
+                if let Some(p) = self.session.progress.as_mut() {
                     p.position_ms = *position_ms;
                     p.sampled = sampled;
                 }
                 true
             }
             TrackChanged { audio_item } => {
-                let running = self.progress.as_ref().is_some_and(|p| p.running);
-                let position_ms = self.progress.as_ref().map_or(0, |p| p.now().0);
-                self.progress = Some(Progress {
+                let running = self.session.progress.as_ref().is_some_and(|p| p.running);
+                let position_ms = self.session.progress.as_ref().map_or(0, |p| p.now().0);
+                self.session.progress = Some(Progress {
                     position_ms,
                     duration_ms: audio_item.duration_ms,
                     sampled,
@@ -3334,7 +3296,7 @@ impl Live<'_> {
         if query.chars().count() >= 2 {
             finder.spotify = None;
             finder.asked = query.clone();
-            self.spotify_used.set(std::time::Instant::now());
+            self.session.spotify_used.set(std::time::Instant::now());
             let web = self.session.web.clone();
             let tx = self.session.jobs_tx.clone();
             tokio::task::spawn_local(async move {
@@ -4169,7 +4131,7 @@ impl Live<'_> {
         // an old tail plays on while the new match runs: nobody waits on it
         let quiet = quiet || usable;
         if !quiet {
-            self.spotify_used.set(std::time::Instant::now());
+            self.session.spotify_used.set(std::time::Instant::now());
         }
         self.session.harvesting.insert(slug.to_string(), quiet);
         let web = self.session.web.clone();
@@ -4191,20 +4153,20 @@ impl Live<'_> {
     /// counts what is ready.
     fn warm(&mut self) {
         let now = std::time::Instant::now();
-        if now < self.warm_next || self.warming.is_some() || !self.session.harvesting.is_empty() {
+        if now < self.session.warm_next || self.session.warming.is_some() || !self.session.harvesting.is_empty() {
             return;
         }
-        if now.duration_since(self.spotify_used.get()) < std::time::Duration::from_secs(60) {
+        if now.duration_since(self.session.spotify_used.get()) < std::time::Duration::from_secs(60) {
             return;
         }
         let Some(slug) = self.session.warm_order().into_iter().find(|slug| !self.session.tail.fresh(slug)) else {
             // everything is ready: look again in a while
-            self.warm_next = now + std::time::Duration::from_secs(600);
+            self.session.warm_next = now + std::time::Duration::from_secs(600);
             return;
         };
-        self.warm_next = now + std::time::Duration::from_secs_f32(crate::config::tuning().warm_pause_seconds);
+        self.session.warm_next = now + std::time::Duration::from_secs_f32(crate::config::tuning().warm_pause_seconds);
         if matches!(self.harvest(&slug, true), Ok(_)) && self.session.harvesting.contains_key(&slug) {
-            self.warming = Some(slug);
+            self.session.warming = Some(slug);
         }
     }
 
@@ -4306,7 +4268,7 @@ impl Live<'_> {
             return;
         };
         say!(self, "… the album of {}", stop.title);
-        self.spotify_used.set(std::time::Instant::now());
+        self.session.spotify_used.set(std::time::Instant::now());
         let web = self.session.web.clone();
         let tx = self.session.jobs_tx.clone();
         tokio::task::spawn_local(async move {
@@ -4868,12 +4830,12 @@ impl Live<'_> {
         match (words.next(), words.next()) {
             (Some("size"), Some(n)) => match n.parse::<usize>() {
                 Ok(n) if (1..=9).contains(&n) => {
-                    self.size = n;
+                    self.session.size = n;
                     say!(self, "Branch size: {n}");
                 }
                 _ => say!(self, "Size expected between 1 and 9."),
             },
-            (Some("size"), None) => say!(self, "Branch size: {}", self.size),
+            (Some("size"), None) => say!(self, "Branch size: {}", self.session.size),
             (Some("comfort"), Some(n)) => match n.parse::<u8>() {
                 Ok(n) if n <= 5 => {
                     self.session.comfort = Comfort::new(n);
@@ -4989,7 +4951,7 @@ impl Live<'_> {
         }
         self.session.timeline.current = None;
         self.session.loading = false;
-        self.progress = None;
+        self.session.progress = None;
         self.selection = None;
         self.overlay = None;
         self.help_open = false;
@@ -5137,7 +5099,7 @@ impl Live<'_> {
         // one that failed to load is already there (`Advance::Blocked`).
         if let Some(stop) = self.session.timeline.current.take() {
             self.session.loading = false;
-            self.progress = None;
+            self.session.progress = None;
             self.session.timeline.queue.push_front(stop);
         }
         // a session that went while paused stays paused: that is still
@@ -5494,7 +5456,7 @@ impl Live<'_> {
             &self.session.tail,
             self.session.comfort,
             &played,
-            self.size,
+            self.session.size,
             &mut self.session.rng,
         );
         self.start_segment(vec![current], stops, false).await;
