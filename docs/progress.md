@@ -46,6 +46,27 @@ MPRIS a client; migration by slices
 ([0033](decisions/0033-the-shape-of-the-core-frontier.md)). Next: the
 workspace split, then the first slice, playback and the queue.
 
+**On the branch `core-extraction`** (Joel's call: `main` stays the daily
+binary; each slice merges once the tests pass and Joel has tried the
+terminal):
+
+- **The workspace split**: `core/` (`forkstify-core`, the 17 domain
+  modules) and the terminal binary in `src/`, which imports them under
+  their old names. A move; the same 150 tests pass. `Learned::blank` is
+  reachable from the terminal's tests through the core's `test-support`
+  feature.
+- **Slice 1, step 1 — the timeline** (`core/src/timeline.rs`): past,
+  current, queue, and the rules `listen.rs` computed by hand (rows along
+  the axis, 0020's target, moving and removing queued rows, jumping to a
+  row). One fix on the way: jumping ahead now keeps the past in order. 158
+  tests.
+- **Next, step 2 — the session**: the resolution of a stop, the
+  background jobs, the sound, the pause and the reconnection are bound
+  together in `load_stop`, `on_job` (360 lines) and the event loop; they
+  move into a core `Session` that owns catalog, learned layer, tail, web
+  API, sound and timeline, the terminal keeping only its screen fields.
+  Notices (`say!`) become the session's structured events on the way.
+
 ## The Spotify library stays on the machine (2026-11-29)
 
 Step 0 of the sequence in
