@@ -66,12 +66,41 @@ even wired to Spotify only, provided it is accessible.
     `claude` in `suggest.rs` (to rethink for a non-developer audience), the
     `~/.config` paths.
   - MPRIS and the Omarchy widget: Linux only, behind a build option.
-- Distribution: macOS builds need a Mac (a CI with macOS and Windows
-  runners, not the Docker image); the binaries must be **signed** or
-  Gatekeeper blocks them and SmartScreen flags them — an Apple developer
-  account is around $99 a year, a Windows certificate tens to hundreds of
-  euros a year (from memory, to check); three webviews to test (WebView2,
-  WebKit, WebKitGTK).
+- Distribution, built by a CI: GitHub Actions' macOS and Windows runners
+  are free for a public repository, no Mac to buy; three webviews to test
+  (WebView2, WebKit, WebKitGTK). No store: everything is downloaded from
+  the website.
+- **Signing** (read 2026-11-29). Unsigned, Windows' SmartScreen shows a
+  warning ("More info", "Run anyway") and macOS' Gatekeeper blocks the
+  first launch — since Sequoia the right-click "Open" no longer works; what
+  remains is "Open Anyway" in Privacy & Security (reported missing for some
+  unsigned apps) or `xattr -dr com.apple.quarantine` in a terminal. Homebrew
+  casks that fail Gatekeeper are disabled since 2026-09-01. An app built on
+  the Mac itself is not quarantined.
+  - **Decided**: **Windows is signed through
+    [SignPath Foundation](https://signpath.org/)**, free for open source:
+    an OSI licence (MIT fits), binaries built automatically from the public
+    repository, two-factor authentication for every member, a mention of
+    SignPath in the releases; the publisher shown is SignPath Foundation.
+    Until it is granted, unsigned with instructions on the download page.
+  - **Decided**: **macOS gets an Apple Developer ID ($99 a year) only once
+    people use it.** Until then, unsigned, with instructions. An individual
+    enrolment needs an Apple account with two-factor authentication, an
+    identity check and the payment (a D-U-N-S number is for organizations
+    only).
+  - **Direction** — how to know people use it: the service already records
+    each synced computer and its system (the dashboard shows them), so
+    *macOS computers synced in the last 30 days* is the signal, counted in
+    aggregate and stated in the privacy policy; set beside the macOS
+    downloads of each release (GitHub counts them), it also shows how many
+    give up at Gatekeeper. The threshold is Joel's to set.
+- **Direction**: the app's interface is web technology, so the core can
+  also serve it to a browser — **`forkstify serve`**, a second mode for a
+  home server, a phone as remote control, or the geeks. It avoids no
+  signing (a binary still has to run) and adds work of its own: a process
+  without a window, a local API to protect (an access token, the origin of
+  requests checked). Cheap if the core exposes its commands and state as an
+  API from the start.
 
 ## The terminal version stays
 
@@ -289,8 +318,9 @@ except the card's artist id.**
   Billing by the second, free credits on sign-up, MySQL backed up nightly
   and kept 7 days. With the layered storage the server holds metadata and
   small layers: **about €15–20 a month at launch, €35–45 around 1,000
-  users**, plus a domain. Signing the desktop app adds about €10–20 a month
-  in equivalent.
+  users**, plus a domain. Signing costs nothing at first: Windows through
+  SignPath Foundation, macOS unsigned until people use it, then $99 a
+  year.
 - The real cost is time: a privacy policy, account deletion on request,
   moderation of public catalogs and patches, abuse (a "label" patch that is
   only spam).
@@ -357,7 +387,8 @@ At integration:
 
 - Library or daemon: each interface embeds the core (direction, sober), or
   a playing daemon with the terminal, the desktop app and the bar widget as
-  clients.
+  clients — `forkstify serve` leans towards the second, or at least towards
+  a frontier that allows both.
 - Does the terminal version leave Linux? ratatui runs everywhere; nothing
   requires it.
 - The sync protocol between the app and the service: edits, counters,
@@ -377,10 +408,10 @@ At integration:
 - The words on screen for a non-geek audience: are *fork*, *branch*, *card*
   kept as they are — and their translation in each language's glossary.
 - Multilingual catalog content (link notes, descriptions): not now.
-- The hosting costs, checked against the prices of the moment, and the
-  signing costs.
+- The hosting costs, checked against the prices of the moment.
+- The number of macOS users that triggers the Developer ID.
 
-## Sources (read 2026-11-27 and 2026-11-28)
+## Sources (read 2026-11-27 to 2026-11-29)
 
 - Spotify: [iFrame API reference](https://developer.spotify.com/documentation/embeds/references/iframe-api),
   [Embeds](https://developer.spotify.com/documentation/embeds),
@@ -391,3 +422,7 @@ At integration:
 - Clever Cloud: [pricing](https://www.clever.cloud/pricing/) and the
   public price API (`api.clever-cloud.com/v4/billing/price-system?zone_id=par`,
   `api.clever-cloud.com/v2/products/addonproviders`).
+- Signing: [SignPath Foundation](https://signpath.org/),
+  [Certum Open Source Code Signing](https://shop.certum.eu/open-source-code-signing-code.html),
+  [Homebrew 6.0.0](https://brew.sh/2026/06/11/homebrew-6.0.0/),
+  [Sequoia removes the Gatekeeper contextual-menu override](https://mjtsai.com/blog/2024/07/05/sequoia-removes-gatekeeper-contextual-menu-override).
