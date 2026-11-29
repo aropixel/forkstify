@@ -290,6 +290,9 @@ pub enum Outcome {
     /// session does it, with the same code as when listening. `slug` is
     /// missing when the artist has no card.
     Artist { key: char, slug: Option<String>, name: String },
+    /// A measure on the highlighted line of the collection — `al`, `as`,
+    /// `ab`, `x` — for the session to take (0032).
+    Measure { slug: String, name: String, gesture: forkstify_core::frontier::ArtistGesture },
     Quit,
 }
 
@@ -330,6 +333,14 @@ impl Default for Home {
 }
 
 impl Home {
+    /// A measure taken: what the session said goes on the home's line, and
+    /// the cursor stays on a line of what the collection now shows.
+    pub fn measured(&mut self, said: String, catalog: &Catalog, learned: &Learned) {
+        self.said = said;
+        let left = collection(catalog, learned, self.sort, self.scope, &self.filter).len();
+        self.cursor = self.cursor.and_then(|index| (left > 0).then(|| index.min(left - 1)));
+    }
+
     /// What this launch drew for "your regulars" — the same answer every
     /// time it is asked, so what is on screen is what a digit picks.
     fn regulars(&self, catalog: &Catalog, learned: &Learned) -> &Regulars {
@@ -441,7 +452,7 @@ impl Home {
         &mut self,
         cmd: Cmd,
         catalog: &Catalog,
-        learned: &mut Learned,
+        learned: &Learned,
         comfort: &mut Comfort,
         live: bool,
     ) -> Outcome {
@@ -538,10 +549,7 @@ impl Home {
                 };
                 let Some((slug, row)) = listing.get(index) else { return Outcome::Stay };
                 let slug = slug.clone().unwrap_or_else(|| crate::generate::slugify(&row.name));
-                let name = row.name.clone();
-                learned.unlike_artist(&slug);
-                self.said = format!("✕ {name} — out of the liked · al to come back");
-                Outcome::Stay
+                Outcome::Measure { slug, name: row.name.clone(), gesture: forkstify_core::frontier::ArtistGesture::Unlike }
             }
             Cmd::Artist(key @ ('l' | 's' | 'b')) => {
                 let Some(index) = self.cursor else {
@@ -550,22 +558,12 @@ impl Home {
                 };
                 let Some((slug, row)) = listing.get(index) else { return Outcome::Stay };
                 let slug = slug.clone().unwrap_or_else(|| crate::generate::slugify(&row.name));
-                let name = row.name.clone();
-                self.said = match key {
-                    'l' => format!("↑ {name} — more often (weight {:.2})", learned.like_artist(&slug)),
-                    's' => format!(
-                        "↓ {name} — less often, out of the liked (weight {:.2}) · al to come back",
-                        learned.skip_artist(&slug)
-                    ),
-                    _ => {
-                        learned.ban_artist(&slug);
-                        format!("⊘ {name} — never again")
-                    }
+                let gesture = match key {
+                    'l' => forkstify_core::frontier::ArtistGesture::Like,
+                    's' => forkstify_core::frontier::ArtistGesture::Skip,
+                    _ => forkstify_core::frontier::ArtistGesture::Ban,
                 };
-                // the line may have left the view: the cursor stays on a line
-                let left = collection(catalog, learned, self.sort, self.scope, &self.filter).len();
-                self.cursor = (left > 0).then(|| index.min(left - 1));
-                Outcome::Stay
+                Outcome::Measure { slug, name: row.name.clone(), gesture }
             }
             // enter, nothing highlighted: "choose for me" — a draw over
             // every door on the page, weighted by the dial: the familiar

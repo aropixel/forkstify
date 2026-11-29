@@ -279,6 +279,7 @@ pub fn notice(notice: &Notice) -> Vec<String> {
         Notice::NoReleases { name } => vec![format!("(discography of {name} — MusicBrainz keeps no release: tops only)")],
         Notice::ReleasesFailed { name, why } => vec![format!("⏹ discography of {name} (MusicBrainz) — {why}")],
         Notice::Failed { why } => vec![format!("⏹ {why}")],
+        Notice::ArtistUnliked { artist } => vec![format!("✕ {artist} — out of the liked · al to come back")],
         Notice::OffCatalog => {
             vec!["(off-catalog — the branches will start again from the last known artist)".to_string()]
         }

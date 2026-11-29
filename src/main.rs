@@ -36,7 +36,6 @@ use forkstify_core::sound;
 use forkstify_core::search;
 use forkstify_core::session;
 use forkstify_core::sync;
-use forkstify_core::timeline;
 mod tui;
 mod wording;
 use forkstify_core::validate;

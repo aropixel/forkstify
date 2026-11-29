@@ -173,6 +173,8 @@ pub enum Notice {
     ReleasesFailed { name: String, why: String },
     /// Something failed, in its own words.
     Failed { why: String },
+    /// The artist, out of the liked.
+    ArtistUnliked { artist: String },
 }
 
 /// What a skipped track became.

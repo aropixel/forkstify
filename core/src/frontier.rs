@@ -79,6 +79,10 @@ pub enum Command {
     StartAlbum { slug: String, name: String, tracks: Vec<(String, Option<String>)> },
     /// The saved journey, back.
     Resume,
+    /// The comfort dial, 0 to 5 (0001): remembered, the branches follow.
+    Comfort { value: u8 },
+    /// How many branches a fork proposes, 1 to 9.
+    Size { n: usize },
     /// Ask Spotify for tracks; the answer comes back for this query. What
     /// the catalog knows is asked directly (`search::catalog`), at every
     /// keystroke.
@@ -101,6 +105,8 @@ pub enum Place {
     End,
     /// Right after what plays.
     Next,
+    /// At this position of the queue — `ti`'s anchor — or its end.
+    At(usize),
 }
 
 /// The catalog's own gestures (`C`).
@@ -146,6 +152,9 @@ pub enum ArtistGesture {
     Like,
     Skip,
     Ban,
+    /// Out of the liked, without the weight a skip also moves (`x` on the
+    /// home's collection).
+    Unlike,
 }
 
 /// What a command did, when the interface needs to follow it — a moved
@@ -246,6 +255,14 @@ impl Session {
             Command::Start { seed } => self.start(seed).await,
             Command::StartAlbum { slug, name, tracks } => self.start_album(&slug, &name, tracks).await,
             Command::Search { query } => self.search_spotify(query),
+            Command::Comfort { value } => {
+                self.set_comfort(crate::engine::Comfort::new(value.min(5)));
+                crate::config::remember_comfort(value.min(5));
+                if !self.rounds.is_empty() {
+                    self.recompute();
+                }
+            }
+            Command::Size { n } => self.set_size(n),
             Command::Resume => match crate::journey::recall() {
                 Some(saved) => self.resume(saved).await,
                 None => return Applied::Refused,

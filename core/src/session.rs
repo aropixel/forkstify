@@ -246,86 +246,191 @@ pub struct Session {
     /// **The session owns its catalog** since 09/09/2026: a generated card
     /// must exist for the engine at once, not at the next launch
     /// (`docs/design/on-the-fly-generation.md`).
-    pub catalog: Catalog,
+    pub(crate) catalog: Catalog,
     /// Where the cards live: an edit modifies and commits them (0013).
-    pub catalog_dir: PathBuf,
-    pub learned: Learned,
+    pub(crate) catalog_dir: PathBuf,
+    pub(crate) learned: Learned,
     /// The long tail, harvested on demand (0012 §1, fourth source).
-    pub tail: Tail,
-    pub sound: Sound,
+    pub(crate) tail: Tail,
+    pub(crate) sound: Sound,
     /// The web API, shared with the background tasks: a lock serializes
     /// the calls, which is also what Spotify's quota asks for.
-    pub web: Arc<Mutex<WebApi>>,
-    pub rng: ThreadRng,
-    pub rounds: Vec<Round>,
-    pub timeline: Timeline,
+    pub(crate) web: Arc<Mutex<WebApi>>,
+    pub(crate) rng: ThreadRng,
+    pub(crate) rounds: Vec<Round>,
+    pub(crate) timeline: Timeline,
     /// The librespot play request currently on air, to filter stale events.
-    pub current_request_id: Option<u64>,
-    pub paused: bool,
+    pub(crate) current_request_id: Option<u64>,
+    pub(crate) paused: bool,
     /// The comfort dial (0001).
-    pub comfort: Comfort,
+    pub(crate) comfort: Comfort,
     /// What the Web API last answered. A file on disk cannot say it.
-    pub web_ok: bool,
+    pub(crate) web_ok: bool,
     /// The current track ended **while paused**, and the end was not acted
     /// on — a paused player has no business moving on (Joel, 2026-09-23).
     /// What it was: `(finished, refused)`.
-    pub over_while_paused: Option<(bool, bool)>,
+    pub(crate) over_while_paused: Option<(bool, bool)>,
     /// A reconnection to librespot being backed off: when the last attempt
     /// was, and how long to wait before the next. `None` while the session
     /// holds (Joel, 2026-09-29).
-    pub sound_retry: Option<(std::time::Instant, std::time::Duration)>,
+    pub(crate) sound_retry: Option<(std::time::Instant, std::time::Duration)>,
     /// The wait to apply if the attempt now out comes back a failure.
-    pub sound_next_wait: std::time::Duration,
+    pub(crate) sound_next_wait: std::time::Duration,
     /// A `fw` stands: `Some(None)` a bare wander, `Some(Some(slug))` one
     /// aimed at an artist (Joel, 28/09/2026).
-    pub wandering: Option<Option<String>>,
+    pub(crate) wandering: Option<Option<String>>,
     /// The branches on offer at the next fork.
-    pub branches: Vec<Branch>,
+    pub(crate) branches: Vec<Branch>,
     /// Links towards artists with no card yet — the gaps (0016).
-    pub missing: Vec<Missing>,
+    pub(crate) missing: Vec<Missing>,
     /// Cards being generated, by slug.
-    pub generating: HashSet<String>,
+    pub(crate) generating: HashSet<String>,
     /// The current track is being resolved: it is the current one, nothing
     /// sounds yet.
-    pub loading: bool,
+    pub(crate) loading: bool,
     /// Spotify discographies being harvested right now, so a second `ad`
     /// or `e<n>` does not launch the same job twice.
-    pub harvesting: HashMap<String, bool>,
+    pub(crate) harvesting: HashMap<String, bool>,
     /// The cards whose `discography/` file is being harvested from
     /// MusicBrainz, so a second `ad` does not ask again.
-    pub releasing: HashSet<String>,
+    pub(crate) releasing: HashSet<String>,
     /// Where background tasks hand their answers back; the loop that owns
     /// the session reads the other end.
-    pub jobs_tx: tokio::sync::mpsc::UnboundedSender<Job>,
+    pub(crate) jobs_tx: tokio::sync::mpsc::UnboundedSender<Job>,
     /// What the session has said since the interface last listened
     /// (0033 §4): structured, worded by the interface.
-    pub notices: std::cell::RefCell<Vec<Notice>>,
+    pub(crate) notices: std::cell::RefCell<Vec<Notice>>,
     /// A catalog gesture (`C`) is under way: one at a time.
-    pub catalog_busy: bool,
+    pub(crate) catalog_busy: bool,
     /// How many branches a fork proposes.
-    pub size: usize,
+    pub(crate) size: usize,
     /// Where the needle is in the current track, as librespot last said it
     /// — extrapolated by the clock while it plays (mockup 2b).
-    pub progress: Option<Progress>,
+    pub(crate) progress: Option<Progress>,
     /// Branches auto-chosen in a row without a single track reaching the
     /// speakers. A track that is region-locked ends the instant it starts,
     /// so a run of unplayable tracks would cycle branches forever without a
     /// sound (Joel, 11/09/2026). Reset the moment anything actually plays.
-    pub dry_advances: u32,
+    pub(crate) dry_advances: u32,
     /// Tracks ended in a row with nothing played. Independent of
     /// `sound.alive()`, which librespot leaves false-negative when the
     /// connections to the access point drop quietly: the count is what the
     /// ear would notice, so it does not need the session to own up.
-    pub dry_tracks: u32,
+    pub(crate) dry_tracks: u32,
     /// The background warm-up (Joel, 2026-10-21): which artist it is
     /// matching, when it may take the next one, and the last time the
     /// player itself asked Spotify — the warm-up stays out of its way.
-    pub warming: Option<String>,
-    pub warm_next: std::time::Instant,
-    pub spotify_used: std::cell::Cell<std::time::Instant>,
+    pub(crate) warming: Option<String>,
+    pub(crate) warm_next: std::time::Instant,
+    pub(crate) spotify_used: std::cell::Cell<std::time::Instant>,
 }
 
 impl Session {
+    // --- reading the session (0032, level 1): what the interfaces show;
+    // changing it goes through commands ---
+
+    pub fn catalog(&self) -> &Catalog {
+        &self.catalog
+    }
+    pub fn catalog_dir(&self) -> &std::path::Path {
+        &self.catalog_dir
+    }
+    pub fn learned(&self) -> &Learned {
+        &self.learned
+    }
+    pub fn tail(&self) -> &Tail {
+        &self.tail
+    }
+    pub fn timeline(&self) -> &Timeline {
+        &self.timeline
+    }
+    pub fn rounds(&self) -> &[Round] {
+        &self.rounds
+    }
+    pub fn branches(&self) -> &[Branch] {
+        &self.branches
+    }
+    pub fn missing(&self) -> &[Missing] {
+        &self.missing
+    }
+    pub fn comfort(&self) -> Comfort {
+        self.comfort
+    }
+    pub fn size(&self) -> usize {
+        self.size
+    }
+    pub fn paused(&self) -> bool {
+        self.paused
+    }
+    pub fn loading(&self) -> bool {
+        self.loading
+    }
+    pub fn progress(&self) -> Option<&Progress> {
+        self.progress.as_ref()
+    }
+    pub fn web_ok(&self) -> bool {
+        self.web_ok
+    }
+    /// Is librespot's session still usable?
+    pub fn sound_alive(&self) -> bool {
+        self.sound.alive()
+    }
+    /// What the session said since it was last asked — taken.
+    pub fn take_notices(&self) -> Vec<Notice> {
+        self.notices.borrow_mut().drain(..).collect()
+    }
+
+    /// A session on a catalog, its learned layer and its tail, with the
+    /// sound and the web API opened, at this comfort. Background jobs answer
+    /// on `jobs_tx`, whose other end the owner reads.
+    #[allow(clippy::too_many_arguments)]
+    pub fn new(
+        catalog: Catalog,
+        catalog_dir: PathBuf,
+        learned: Learned,
+        tail: Tail,
+        sound: Sound,
+        web: WebApi,
+        comfort: Comfort,
+        jobs_tx: tokio::sync::mpsc::UnboundedSender<Job>,
+    ) -> Session {
+        Session {
+            catalog,
+            catalog_dir,
+            learned,
+            tail,
+            sound,
+            web: Arc::new(Mutex::new(web)),
+            rng: rand::thread_rng(),
+            rounds: Vec::new(),
+            timeline: Timeline::default(),
+            current_request_id: None,
+            paused: false,
+            comfort,
+            web_ok: true,
+            over_while_paused: None,
+            sound_retry: None,
+            sound_next_wait: RECONNECT_FIRST_WAIT,
+            wandering: None,
+            branches: Vec::new(),
+            missing: Vec::new(),
+            generating: HashSet::new(),
+            loading: false,
+            harvesting: HashMap::new(),
+            releasing: HashSet::new(),
+            jobs_tx,
+            notices: std::cell::RefCell::new(Vec::new()),
+            catalog_busy: false,
+            size: 3,
+            progress: None,
+            dry_advances: 0,
+            dry_tracks: 0,
+            warming: None,
+            warm_next: std::time::Instant::now() + std::time::Duration::from_secs(60),
+            spotify_used: std::cell::Cell::new(std::time::Instant::now()),
+        }
+    }
+
 
     /// The Spotify id of the artist behind a stop, when its card carries
     /// one: what the resolution holds the search's hits to (23/09/2026).
@@ -1765,6 +1870,10 @@ impl Session {
                 let weight = self.learned.skip_artist(&slug);
                 self.tell(Notice::ArtistLess { artist, weight });
             }
+            ArtistGesture::Unlike => {
+                self.learned.unlike_artist(&slug);
+                self.tell(Notice::ArtistUnliked { artist });
+            }
             ArtistGesture::Ban => {
                 self.learned.ban_artist(&slug);
                 let before = self.timeline.queue.len();
@@ -1898,6 +2007,12 @@ impl Session {
             crate::frontier::Place::Next => {
                 for stop in stops.into_iter().rev() {
                     self.timeline.queue.push_front(stop);
+                }
+            }
+            crate::frontier::Place::At(at) => {
+                let at = at.min(self.timeline.queue.len());
+                for (offset, stop) in stops.into_iter().enumerate() {
+                    self.timeline.queue.insert(at + offset, stop);
                 }
             }
         }
@@ -2298,5 +2413,147 @@ impl Session {
             after => return Some(Answer::CardReady { slug: slug.to_string(), name: name.to_string(), after }),
         }
         None
+    }
+
+    // --- intentions the interfaces name (0032, level 1): what they may
+    // change, and how ---
+
+    /// librespot's events, for the loop that owns the session.
+    pub fn sound_events(&self) -> librespot_playback::player::PlayerEventChannel {
+        self.sound.events()
+    }
+
+    /// One of librespot's events. True when the screen should be drawn
+    /// again.
+    pub async fn on_sound_event(&mut self, event: &PlayerEvent) -> bool {
+        use crate::sound::{request_started, track_finished, track_over, track_unavailable};
+        // remember which track is really current…
+        if let Some(id) = request_started(event) {
+            self.current_request_id = Some(id);
+            // a fresh track: the end kept from a paused one is not about it
+            self.over_while_paused = None;
+            return false;
+        }
+        // …and only react to the end of THAT track, not stray events from
+        // one already skipped past — and never while paused: losing the
+        // output, a bluetooth speaker walking away, makes librespot stop
+        // the stream, which read as "the track ended" and started the next
+        // one on its own (Joel, 2026-09-23)
+        if self.current_request_id.is_some() && track_over(event) == self.current_request_id {
+            if self.paused {
+                // the end must not be lost either: `p` acts on it (2026-09-30)
+                self.over_while_paused = Some((track_finished(event), track_unavailable(event)));
+            } else {
+                self.on_track_over(track_finished(event), track_unavailable(event)).await;
+                self.prefetch_next().await;
+            }
+            return true;
+        }
+        self.follow_needle(event)
+    }
+
+    /// The session ends: the sound stops.
+    pub fn close(&mut self) {
+        self.sound.stop();
+    }
+
+    /// The comfort dial (0001). The caller says when the branches follow
+    /// (`recompute`) and when it is remembered.
+    pub fn set_comfort(&mut self, comfort: Comfort) {
+        self.comfort = comfort;
+    }
+
+    /// How many branches a fork proposes, 1 to 9.
+    pub fn set_size(&mut self, size: usize) {
+        self.size = size.clamp(1, 9);
+    }
+
+    /// Spotify discographies being harvested, and whether one is quiet.
+    pub fn harvesting(&self) -> &HashMap<String, bool> {
+        &self.harvesting
+    }
+
+    /// The cards whose MusicBrainz discography is being harvested.
+    pub fn releasing(&self) -> &HashSet<String> {
+        &self.releasing
+    }
+
+    /// One unplayed track of an artist — `ti` and the search's enter on an
+    /// artist.
+    pub fn pick_one(&mut self, slug: &str) -> Option<crate::engine::Stop> {
+        let (_, _, _, _, played) = self.engine_state();
+        let mut stops = crate::engine::encore(&self.catalog, slug, &self.learned, &self.tail, self.comfort, &played, 1, &mut self.rng);
+        stops.pop()
+    }
+
+    /// `y` on a pushed proposal: open its pull request, behind.
+    pub fn open_pull_request(&self, proposal: crate::fork::Proposal) {
+        let tx = self.jobs_tx.clone();
+        tokio::task::spawn_local(async move {
+            let result = tokio::task::spawn_blocking(move || crate::fork::create_pull_request(&proposal))
+                .await
+                .unwrap_or_else(|e| Err(format!("interrupted ({e})")));
+            let _ = tx.send(Job::PullRequest(result));
+        });
+    }
+
+    /// A link written in a card and committed: the card in memory takes it
+    /// — a promoted `audience` line replaced, as on disk (0026) — and the
+    /// branches follow.
+    pub fn link_written(&mut self, from: &str, to: &str, kind: &str, note: Option<String>, proximity: Option<u8>) {
+        if let Some(card) = self.catalog.cards.get_mut(from) {
+            card.links.retain(|l| !(l.to == to && l.kind == crate::catalog::AUDIENCE));
+            card.links.push(crate::catalog::Link { to: to.to_string(), kind: kind.to_string(), note, proximity });
+        }
+        self.recompute();
+    }
+
+    /// A suggestion declined: remembered, so it never comes back.
+    pub fn decline(&mut self, from: &str, to: &str) {
+        self.learned.decline(from, to);
+    }
+
+    /// The Spotify address of a stop, if known without asking.
+    pub fn cached_uri(&self, stop: &crate::engine::Stop) -> Option<String> {
+        if let Some(uri) = &stop.uri {
+            return Some(uri.clone());
+        }
+        let artist_id = self.artist_id_of(&stop.slug);
+        match self.web.try_lock().ok()?.cached(&stop.title, &stop.artist, artist_id.as_deref())? {
+            Resolved::Track(uri) => Some(uri),
+            _ => None,
+        }
+    }
+
+    /// `tA` outside the discography: the Spotify album of a recording,
+    /// behind.
+    pub fn fetch_album(&self, stop: crate::engine::Stop, uri: String, id: String) {
+        self.spotify_used.set(std::time::Instant::now());
+        let web = self.web.clone();
+        let tx = self.jobs_tx.clone();
+        tokio::task::spawn_local(async move {
+            let result = async {
+                let track = web.lock().await.get_json(&format!("https://api.spotify.com/v1/tracks/{id}?market=from_token")).await?;
+                let album = track["album"]["id"].as_str().ok_or("the track carries no album")?.to_string();
+                web.lock().await.get_json(&format!("https://api.spotify.com/v1/albums/{album}?market=from_token")).await
+            }
+            .await;
+            let _ = tx.send(Job::Album { stop, uri, result });
+        });
+    }
+
+    /// Read the catalog again from disk — a merge resumed — the learned
+    /// woven in, the branches following.
+    pub fn reload_catalog(&mut self) -> Result<(), String> {
+        let mut catalog = crate::catalog::Catalog::load(&self.catalog_dir).map_err(|e| e.to_string())?;
+        self.learned.weave_into(&mut catalog);
+        self.catalog = catalog;
+        self.recompute();
+        Ok(())
+    }
+
+    /// Forget an artist's harvested tail, so the next harvest starts over.
+    pub fn forget_tail(&mut self, slug: &str) {
+        self.tail.forget(slug);
     }
 }

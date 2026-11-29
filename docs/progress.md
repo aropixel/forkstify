@@ -208,6 +208,24 @@ terminal):
   read once per process, so a switch keeps the first profile's. Tried by
   Joel and merged into `main`. **Next: closing the core** — its internals
   private, the frontier its only public surface (0032).
+- **Closing the core, level 1 — no write outside the commands**
+  (2026-11-30, on the branch). The inventory: 24 commands through
+  `handle`, five kinds of writes outside them, a few hundred reads, some
+  thirty direct method calls, core modules used for the screens. Joel
+  chose level 1 of three. Every field of `Session` is `pub(crate)`; it is
+  built by `Session::new`; the interfaces read it through accessors
+  returning shared references (`catalog()`, `learned()`, `timeline()`,
+  `tail()`, `comfort()`…) and change it only through commands or named
+  intentions: `Comfort` and `Size` commands, `on_sound_event` (librespot's
+  events, moved from the terminal's loop), `close`, `pick_one`,
+  `open_pull_request`, `link_written`, `decline`, `cached_uri`,
+  `fetch_album`, `reload_catalog`, `forget_tail`, `Place::At`, and
+  `ArtistGesture::Unlike`. The home's collection no longer writes the
+  learned layer: its measures come back as `Outcome::Measure`. The
+  compiler now refuses an interface that would change the core behind the
+  frontier. Levels 2 (serializable views instead of references, for a
+  daemon) and 3 (the discography modal's model out of the core) wait for
+  a need — noted in the design note.
 
 ## The Spotify library stays on the machine (2026-11-29)
 

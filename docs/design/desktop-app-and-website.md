@@ -471,6 +471,11 @@ settle**; the sequence at the end is a **direction**.
   [0032](../decisions/0032-the-core-is-a-library-behind-commands.md): a
   library driven only by serializable commands and events; the daemon later,
   as a transport in front of that frontier.
+- **Closing the core, further** (level 1 done on 2026-11-30: no write
+  outside the commands, the compiler checking it). Level 2: the
+  accessors returning references become serializable views — what a
+  daemon needs, to be done with it. Level 3: the discography modal's
+  model (`explore.rs`) leaves the core for the interfaces.
 - ~~The shape of the core's frontier~~ — settled by
   [0033](../decisions/0033-the-shape-of-the-core-frontier.md).
 - Does the terminal version leave Linux? ratatui runs everywhere; nothing
