@@ -103,14 +103,33 @@ fn resume(audio: State<Audio>) -> Result<(), String> {
     send(&audio, Command::Resume)
 }
 
+/// The address this machine reaches the network with: the one the phone
+/// can reach back. Connecting a UDP socket sends nothing; it only makes
+/// the system pick the outgoing interface. Without it, libmdns announces
+/// every interface's address on every interface — a Docker bridge's
+/// 172.18.0.1 included, which the phone tries and fails to reach, and the
+/// device never shows (2026-11-29).
+fn lan_ip() -> Option<std::net::IpAddr> {
+    let socket = std::net::UdpSocket::bind("0.0.0.0:0").ok()?;
+    socket.connect("8.8.8.8:80").ok()?;
+    Some(socket.local_addr().ok()?.ip())
+}
+
 /// Advertise on the local network until the phone hands over credentials;
 /// opening a session with them writes them to the cache.
-async fn discover(cache: &Path) -> Result<String, Box<dyn std::error::Error>> {
+async fn discover(app: &AppHandle, cache: &Path) -> Result<String, Box<dyn std::error::Error>> {
     let config = SessionConfig::default();
-    let mut discovery = Discovery::builder(config.device_id.clone(), config.client_id.clone())
+    let mut builder = Discovery::builder(config.device_id.clone(), config.client_id.clone())
         .name(DEVICE_NAME)
-        .device_type(DeviceType::Computer)
-        .launch()?;
+        .device_type(DeviceType::Computer);
+    match lan_ip() {
+        Some(ip) => {
+            log(app, format!("announcing on {ip}"));
+            builder = builder.zeroconf_ip(vec![ip]);
+        }
+        None => log(app, "no network address found: announcing on every interface"),
+    }
+    let mut discovery = builder.launch()?;
     let credentials = discovery.next().await.ok_or("discovery stopped without credentials")?;
     discovery.shutdown().await;
     let session = Session::new(config, Some(Cache::new(Some(cache), None, None, None)?));
@@ -160,7 +179,7 @@ fn audio_thread(app: AppHandle, mut commands: mpsc::UnboundedReceiver<Command>, 
             match command {
                 Command::ConnectPhone => {
                     log(&app, format!("advertising as \"{DEVICE_NAME}\": open Spotify on the phone, same network, and pick it in the device list…"));
-                    match discover(&cache).await {
+                    match discover(&app, &cache).await {
                         Ok(user) => log(&app, format!("✓ credentials received for {user}")),
                         Err(e) => log(&app, format!("✗ discovery: {e}")),
                     }
