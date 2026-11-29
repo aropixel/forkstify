@@ -205,7 +205,9 @@ terminal):
   other profile; one without a catalog walks its setup, as a first
   launch does. `setup::Replay::Profile` carries it. Not done yet: the bar
   widget and MPRIS saying the active profile; the engine's `[tuning]` is
-  read once per process, so a switch keeps the first profile's.
+  read once per process, so a switch keeps the first profile's. Tried by
+  Joel and merged into `main`. **Next: closing the core** — its internals
+  private, the frontier its only public surface (0032).
 
 ## The Spotify library stays on the machine (2026-11-29)
 
