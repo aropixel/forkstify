@@ -80,8 +80,11 @@ terminal):
   move or remove a queued row), `Applied`, and `State` (the axis, pause,
   loading, needle). The terminal's keys, **MPRIS** (now a client, 0033 §6)
   and the drawing of the axis and the bar go through it. `listen.rs`:
-  6,100 → 4,800 lines. 162 tests. **Slice 1 awaits Joel's try of the
-  terminal before merging into `main`.**
+  6,100 → 4,800 lines. 161 tests.
+- **Slice 1 tried by Joel and merged into `main`** (2026-11-29). One
+  change asked on the way: Enter on a played track goes back in time —
+  it plays in its place, what came after returns to the head of the
+  queue. **Next: slice 2, branches and encore.**
 
 ## The Spotify library stays on the machine (2026-11-29)
 
