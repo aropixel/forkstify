@@ -91,9 +91,9 @@ pub(crate) fn age(days: Option<i64>) -> String {
     }
 }
 
-/// The whole collection: the catalog **and** the ranking, together. An
-/// artist without a card is listed, but cannot serve as a seed — branches
-/// come from the card, and saying so beats hiding it.
+/// The whole collection, as the core draws it (`doors::collection`), in
+/// the terminal's row: the age said in two characters, the neglected
+/// marked.
 fn collection(
     catalog: &Catalog,
     learned: &Learned,
@@ -101,77 +101,24 @@ fn collection(
     scope: Scope,
     filter: &str,
 ) -> Vec<(Option<String>, CollectionRow)> {
-    let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
-    let mut rows: Vec<(Option<String>, CollectionRow)> = Vec::new();
-
-    for (slug, card) in &catalog.cards {
-        seen.insert(card.name.to_lowercase());
-        seen.insert(slug.clone());
-        let days = learned.days_since(slug);
-        rows.push((
-            Some(slug.clone()),
-            CollectionRow {
-                familiarity: (learned.familiarity01(slug, &card.name) * 5.0).round() as u8,
-                days,
-                name: card.name.clone(),
-                carded: true,
-                age: age(days),
-                neglected: days.is_some_and(|d| d >= 180),
-            },
-        ));
-    }
-    for name in learned.ranked_names() {
-        // by name, or by slug: Spotify still says "Kanye West" where the
-        // card, at `kanye-west`, is named "Ye" — one row, not two (Joel,
-        // 10/09/2026)
-        if seen.contains(&name.to_lowercase()) || seen.contains(&crate::generate::slugify(name)) {
-            continue;
-        }
-        rows.push((
-            None,
-            CollectionRow {
-                familiarity: (learned.familiarity01("", name) * 5.0).round() as u8,
-                days: None,
-                name: name.clone(),
-                carded: false,
-                age: "never".into(),
-                neglected: false,
-            },
-        ));
-    }
-
-    match sort {
-        Sort::Familiarity => rows.sort_by(|a, b| {
-            b.1.familiarity.cmp(&a.1.familiarity).then_with(|| a.1.name.cmp(&b.1.name))
-        }),
-        Sort::Alphabetical => rows.sort_by(|a, b| a.1.name.to_lowercase().cmp(&b.1.name.to_lowercase())),
-        // most recently played first; those that never played close the
-        // line, since they have no last play
-        Sort::LastPlayed => rows.sort_by(|a, b| {
-            match (a.1.days, b.1.days) {
-                (Some(x), Some(y)) => x.cmp(&y),
-                (Some(_), None) => std::cmp::Ordering::Less,
-                (None, Some(_)) => std::cmp::Ordering::Greater,
-                (None, None) => std::cmp::Ordering::Equal,
-            }
-            .then_with(|| a.1.name.cmp(&b.1.name))
-        }),
-    }
-    if scope == Scope::Liked {
-        // an artist without a card is written under the slug of its name —
-        // the same one the gestures use below
-        rows.retain(|(slug, row)| {
-            let slug = slug.clone().unwrap_or_else(|| crate::generate::slugify(&row.name));
-            learned.liked(&slug, &row.name)
-        });
-    }
-    if !filter.is_empty() {
-        // the same folded search as everywhere else: `rosalia` finds
-        // ROSALÍA (Joel, 2026-09-29)
-        let needle = crate::generate::fold_text(filter);
-        rows.retain(|(_, row)| crate::generate::fold_text(&row.name).contains(&needle));
-    }
-    rows
+    let order = match sort {
+        Sort::Familiarity => doors::Order::Familiarity,
+        Sort::Alphabetical => doors::Order::Alphabetical,
+        Sort::LastPlayed => doors::Order::LastPlayed,
+    };
+    doors::collection(catalog, learned, order, scope == Scope::Liked, filter)
+        .into_iter()
+        .map(|artist| {
+            let row = CollectionRow {
+                familiarity: artist.familiarity,
+                age: age(artist.days),
+                neglected: artist.days.is_some_and(|d| d >= 180),
+                name: artist.name,
+                carded: artist.slug.is_some(),
+            };
+            (artist.slug, row)
+        })
+        .collect()
 }
 
 /// What is authorized, read from disk without opening anything.

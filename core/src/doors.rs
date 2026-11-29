@@ -231,6 +231,90 @@ pub fn doors(
     }
 }
 
+/// How the collection is ordered: what is known best, alphabetical, what
+/// has not been played for a long time.
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
+pub enum Order {
+    Familiarity,
+    Alphabetical,
+    LastPlayed,
+}
+
+/// An artist of the collection.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Artist {
+    /// `None` without a card: listed, but no seed — branches come from the
+    /// card, and saying so beats hiding it.
+    pub slug: Option<String>,
+    pub name: String,
+    /// Familiarity on the 0–5 scale.
+    pub familiarity: u8,
+    /// Days since it last played, if it ever did.
+    pub days: Option<i64>,
+}
+
+/// The whole collection: the catalog **and** the ranking, together —
+/// ordered, the liked only if asked, filtered by a folded text (`rosalia`
+/// finds ROSALÍA, Joel, 2026-09-29).
+pub fn collection(catalog: &Catalog, learned: &Learned, order: Order, liked_only: bool, filter: &str) -> Vec<Artist> {
+    let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
+    let mut rows: Vec<Artist> = Vec::new();
+    for (slug, card) in &catalog.cards {
+        seen.insert(card.name.to_lowercase());
+        seen.insert(slug.clone());
+        rows.push(Artist {
+            slug: Some(slug.clone()),
+            name: card.name.clone(),
+            familiarity: (learned.familiarity01(slug, &card.name) * 5.0).round() as u8,
+            days: learned.days_since(slug),
+        });
+    }
+    for name in learned.ranked_names() {
+        // by name, or by slug: Spotify still says "Kanye West" where the
+        // card, at `kanye-west`, is named "Ye" — one row, not two (Joel,
+        // 10/09/2026)
+        if seen.contains(&name.to_lowercase()) || seen.contains(&crate::generate::slugify(name)) {
+            continue;
+        }
+        rows.push(Artist {
+            slug: None,
+            name: name.clone(),
+            familiarity: (learned.familiarity01("", name) * 5.0).round() as u8,
+            days: None,
+        });
+    }
+    match order {
+        Order::Familiarity => {
+            rows.sort_by(|a, b| b.familiarity.cmp(&a.familiarity).then_with(|| a.name.cmp(&b.name)))
+        }
+        Order::Alphabetical => rows.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase())),
+        // most recently played first; those that never played close the
+        // line, since they have no last play
+        Order::LastPlayed => rows.sort_by(|a, b| {
+            match (a.days, b.days) {
+                (Some(x), Some(y)) => x.cmp(&y),
+                (Some(_), None) => std::cmp::Ordering::Less,
+                (None, Some(_)) => std::cmp::Ordering::Greater,
+                (None, None) => std::cmp::Ordering::Equal,
+            }
+            .then_with(|| a.name.cmp(&b.name))
+        }),
+    }
+    if liked_only {
+        // an artist without a card is written under the slug of its name —
+        // the same one the gestures use
+        rows.retain(|artist| {
+            let slug = artist.slug.clone().unwrap_or_else(|| crate::generate::slugify(&artist.name));
+            learned.liked(&slug, &artist.name)
+        });
+    }
+    if !filter.is_empty() {
+        let needle = crate::generate::fold_text(filter);
+        rows.retain(|artist| crate::generate::fold_text(&artist.name).contains(&needle));
+    }
+    rows
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

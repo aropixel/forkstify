@@ -1640,9 +1640,6 @@ impl Tui {
 #[derive(Clone)]
 pub struct CollectionRow {
     pub familiarity: u8,
-    /// How many days since it last played — used for sorting, not for
-    /// display, which shows `age`.
-    pub days: Option<i64>,
     pub name: String,
     /// True if the artist has a card — that is what decides whether it can
     /// be a seed, since the branches come from the card.
