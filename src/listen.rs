@@ -25,6 +25,7 @@ use crate::home::{Choice, Home, LastSession, Outcome};
 use crate::learned::Learned;
 use crate::mediakeys::{self, Control, Shown};
 use std::rc::Rc;
+use crate::timeline::{Refused, Timeline};
 use crate::sound::{request_started, track_finished, track_over, track_unavailable, Sound};
 use crate::spotify::{Resolved, WebApi};
 use std::sync::Arc;
@@ -34,7 +35,7 @@ use crate::{state_of, Round};
 use librespot_core::SpotifyUri;
 use rand::distributions::WeightedIndex;
 use rand::prelude::*;
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{HashMap, HashSet};
 
 #[allow(clippy::too_many_arguments)]
 pub fn run(
@@ -127,9 +128,7 @@ async fn async_run(
         web: Arc::new(Mutex::new(web)),
         rng: thread_rng(),
         rounds: Vec::new(),
-        past: Vec::new(),
-        current: None,
-        queue: VecDeque::new(),
+        timeline: Timeline::default(),
         current_request_id: None,
         paused: false,
         comfort,
@@ -408,9 +407,7 @@ struct Live<'a> {
     rounds: Vec<Round>,
     // playback as a linear timeline: what was played, what plays now, what
     // comes next — so `k` / `j` step back and forth like a normal player.
-    past: Vec<crate::engine::Stop>,
-    current: Option<crate::engine::Stop>,
-    queue: VecDeque<crate::engine::Stop>,
+    timeline: Timeline,
     // the librespot play request currently on air, to filter stale events
     current_request_id: Option<u64>,
     paused: bool,
@@ -896,7 +893,7 @@ impl Live<'_> {
         } else {
             self.rounds.push(Round { artists, tracks });
         }
-        self.queue = stops.into();
+        self.timeline.queue = stops.into();
         if let Advance::Blocked(why) = self.advance().await {
             self.blocked(&why);
             return;
@@ -977,19 +974,15 @@ impl Live<'_> {
         self.rounds.push(Round { artists: Vec::new(), tracks: stops.iter().map(|s| s.title.clone()).collect() });
         // `now` lands behind the highlighted line when it is still to
         // come (Joel, 09/09/2026), right after what plays otherwise
-        let before = self.past.len() + usize::from(self.current.is_some());
-        let at = self
-            .selection
-            .filter(|index| *index >= before && index - before < self.queue.len())
-            .map_or(0, |index| index - before + 1);
+        let at = self.selection.and_then(|row| self.timeline.queued(row)).map_or(0, |at| at + 1);
         match when {
-            When::EndOfBranch => self.queue.extend(stops),
+            When::EndOfBranch => self.timeline.queue.extend(stops),
             When::Now | When::NowForce => {
                 if when == When::NowForce {
-                    self.queue.truncate(at);
+                    self.timeline.queue.truncate(at);
                 }
                 for (offset, stop) in stops.into_iter().enumerate() {
-                    self.queue.insert(at + offset, stop);
+                    self.timeline.queue.insert(at + offset, stop);
                 }
             }
         }
@@ -1003,14 +996,14 @@ impl Live<'_> {
             Choice::Artist(slug) => (slug, None),
             Choice::Track { slug, title, uri } => (slug, Some((title, uri))),
         };
-        if self.current.is_some() {
+        if self.timeline.current.is_some() {
             self.sound.stop();
         }
-        self.current = None;
+        self.timeline.current = None;
         self.loading = false;
         self.progress = None;
-        self.past.clear();
-        self.queue.clear();
+        self.timeline.past.clear();
+        self.timeline.queue.clear();
         self.branches.clear();
         self.wandering = None;
         self.selection = None;
@@ -1060,14 +1053,14 @@ impl Live<'_> {
     /// discography, Joel 14/09/2026): its tracks open the journey in order,
     /// then the branches fork from the artist, as any seed.
     async fn start_album(&mut self, slug: &str, name: &str, titles: Vec<(String, Option<String>)>) {
-        if self.current.is_some() {
+        if self.timeline.current.is_some() {
             self.sound.stop();
         }
-        self.current = None;
+        self.timeline.current = None;
         self.loading = false;
         self.progress = None;
-        self.past.clear();
-        self.queue.clear();
+        self.timeline.past.clear();
+        self.timeline.queue.clear();
         self.branches.clear();
         self.wandering = None;
         self.selection = None;
@@ -1291,7 +1284,7 @@ impl Live<'_> {
                     // what plays, saying it again made a duplicate (Joel,
                     // 07/09/2026)
                     self.sound.play(track);
-                    self.current = Some(stop);
+                    self.timeline.current = Some(stop);
                     self.loading = false;
                     Load::Playing
                 }
@@ -1318,7 +1311,7 @@ impl Live<'_> {
                 if !harvesting {
                     self.spawn_resolve(&stop.title, &stop.artist, artist_id);
                 }
-                self.current = Some(stop);
+                self.timeline.current = Some(stop);
                 self.loading = true;
                 Load::Playing
             }
@@ -1365,7 +1358,7 @@ impl Live<'_> {
                 let card = self.catalog.cards.get(&stop.slug);
                 let name = card.map_or(stop.artist.clone(), |c| c.name.clone());
                 let tops = card.map(|c| c.tops.clone()).unwrap_or_default();
-                let playing = self.current.as_ref().map(|s| s.title.clone());
+                let playing = self.timeline.current.as_ref().map(|s| s.title.clone());
                 let mut screen = crate::explore::Explore::alone(&stop.slug, &name, &tops, &tracks, &self.learned, playing.as_deref());
                 screen.aim(Some(&uri), &stop.title);
                 crate::keys::set_modal(true);
@@ -1373,7 +1366,7 @@ impl Live<'_> {
             }
             Job::Resolved { title, artist, result } => {
                 let is_current = self.loading
-                    && self.current.as_ref().is_some_and(|s| s.title == title && s.artist == artist);
+                    && self.timeline.current.as_ref().is_some_and(|s| s.title == title && s.artist == artist);
                 if !is_current {
                     // a prefetch, or a track we already skipped: the cache
                     // is warm, that was the point
@@ -1389,18 +1382,18 @@ impl Live<'_> {
                         Ok(track) => self.sound.play(track),
                         Err(_) => {
                             say!(self, "{heading} — unreadable uri, skipping");
-                            self.current = None;
+                            self.timeline.current = None;
                             self.next().await;
                         }
                     },
                     Resolved::Absent => {
                         say!(self, "{heading} — not found on Spotify, skipping");
-                        self.current = None;
+                        self.timeline.current = None;
                         self.next().await;
                     }
                     Resolved::Failed(why) => {
-                        if let Some(stop) = self.current.take() {
-                            self.queue.push_front(stop);
+                        if let Some(stop) = self.timeline.current.take() {
+                            self.timeline.queue.push_front(stop);
                         }
                         self.blocked(&why);
                     }
@@ -1460,8 +1453,8 @@ impl Live<'_> {
                 });
                 // a track shown and waiting on this very harvest: from the
                 // tail now, or the title search as a last resort
-                if self.loading && self.current.as_ref().is_some_and(|s| s.slug == slug) {
-                    let (title, artist) = self.current.as_ref().map(|s| (s.title.clone(), s.artist.clone())).unwrap();
+                if self.loading && self.timeline.current.as_ref().is_some_and(|s| s.slug == slug) {
+                    let (title, artist) = self.timeline.current.as_ref().map(|s| (s.title.clone(), s.artist.clone())).unwrap();
                     match self.tail_uri(&slug, &title).and_then(|uri| SpotifyUri::from_uri(&uri).ok()) {
                         Some(track) => {
                             self.loading = false;
@@ -1947,7 +1940,7 @@ impl Live<'_> {
             },
             // with an mbid, over a running list, do not overwrite it: make
             // the card and offer the seed instead (Joel, 11/09/2026)
-            None if mbid.is_some() && (self.current.is_some() || !self.queue.is_empty()) => After::Offer,
+            None if mbid.is_some() && (self.timeline.current.is_some() || !self.timeline.queue.is_empty()) => After::Offer,
             None => After::Play { title: None, uri: None },
         };
         self.generate(&slug, Some(&name), mbid.as_deref(), spotify.as_deref(), after);
@@ -1961,7 +1954,7 @@ impl Live<'_> {
         let Some(card) = self.catalog.cards.get(slug) else { return };
         let tops = card.tops.clone();
         let learned = &self.learned;
-        let stops = self.past.iter_mut().chain(self.current.iter_mut()).chain(self.queue.iter_mut());
+        let stops = self.timeline.past.iter_mut().chain(self.timeline.current.iter_mut()).chain(self.timeline.queue.iter_mut());
         for stop in stops {
             if stop.slug.is_empty() && crate::generate::slugify(&stop.artist) == slug {
                 stop.slug = slug.to_string();
@@ -2068,21 +2061,21 @@ impl Live<'_> {
     /// recursion — the caller decides what to do with the outcome (keeps
     /// the async futures sized).
     async fn advance(&mut self) -> Advance {
-        if let Some(current) = self.current.take() {
+        if let Some(current) = self.timeline.current.take() {
             // a track that never played does not enter the past
             if !self.loading {
-                self.past.push(current);
+                self.timeline.past.push(current);
             }
         }
         self.loading = false;
-        while let Some(stop) = self.queue.pop_front() {
+        while let Some(stop) = self.timeline.queue.pop_front() {
             match self.load_stop(stop).await {
                 Load::Playing => return Advance::Playing,
                 Load::Missing => {}
                 Load::Failed(stop, why) => {
                     // a fault that has nothing to do with these tracks must
                     // not consume them: put the head back and hold
-                    self.queue.push_front(stop);
+                    self.timeline.queue.push_front(stop);
                     return Advance::Blocked(why);
                 }
             }
@@ -2097,31 +2090,31 @@ impl Live<'_> {
         // and only goes back to the previous one a second time — or when
         // still at its start (Joel, 08/09/2026)
         let position = self.progress.as_ref().map_or(0, |p| p.now().0);
-        if self.current.is_some() && !self.loading && position > RESTART_AFTER_MS {
+        if self.timeline.current.is_some() && !self.loading && position > RESTART_AFTER_MS {
             self.sound.restart();
             return;
         }
-        let interrupted = self.current.take();
+        let interrupted = self.timeline.current.take();
         loop {
-            match self.past.pop() {
+            match self.timeline.past.pop() {
                 Some(previous) => match self.load_stop(previous).await {
                     Load::Playing => {
                         if let Some(current) = interrupted {
-                            self.queue.push_front(current);
+                            self.timeline.queue.push_front(current);
                         }
                         return;
                     }
                     Load::Missing => {}
                     Load::Failed(stop, why) => {
                         // keep the past intact, stay where we were
-                        self.past.push(stop);
-                        self.current = interrupted;
+                        self.timeline.past.push(stop);
+                        self.timeline.current = interrupted;
                         self.blocked(&why);
                         return;
                     }
                 },
                 None => {
-                    self.current = interrupted;
+                    self.timeline.current = interrupted;
                     say!(self, "(already at the first track)");
                     return;
                 }
@@ -2153,7 +2146,7 @@ impl Live<'_> {
         // marching by with nothing said (Joel, 2026-09-25). A stop we
         // caused lands here too, but always with a position behind it.
         if !finished {
-            if let Some(stop) = self.current.clone() {
+            if let Some(stop) = self.timeline.current.clone() {
                 if refused {
                     say!(self, "\n⏹ {} — {}: Spotify would not play it here, skipped", stop.title, stop.artist);
                 } else if played_ms == 0 {
@@ -2170,8 +2163,8 @@ impl Live<'_> {
             self.dry_tracks += 1;
             if self.dry_tracks >= MAX_DRY_TRACKS {
                 self.dry_tracks = 0;
-                if let Some(stop) = self.current.take() {
-                    self.queue.push_front(stop);
+                if let Some(stop) = self.timeline.current.take() {
+                    self.timeline.queue.push_front(stop);
                 }
                 self.blocked(&format!("{MAX_DRY_TRACKS} tracks in a row came out silent"));
                 self.render();
@@ -2180,7 +2173,7 @@ impl Live<'_> {
         }
         // a track played through is the only thing that counts as a listen
         if finished {
-            if let Some(stop) = self.current.clone() {
+            if let Some(stop) = self.timeline.current.clone() {
                 if !stop.slug.is_empty() {
                     self.learned.played(&stop.slug, &stop.title);
                 }
@@ -2207,7 +2200,7 @@ impl Live<'_> {
             state_of(&self.rounds);
         visited.extend(self.learned.banned_artists().cloned());
         played.extend(self.learned.banned_tracks().cloned());
-        let axis = || self.past.iter().chain(self.current.iter()).chain(self.queue.iter());
+        let axis = || self.timeline.axis();
         played.extend(axis().map(|stop| stop.title.clone()));
         for stop in axis().filter(|stop| self.catalog.cards.contains_key(&stop.slug)) {
             if !universe.contains(&stop.slug) {
@@ -2237,7 +2230,7 @@ impl Live<'_> {
     /// undecided last track (we don't guess the auto-pick — later, maybe).
     /// resolve() caches, so this is a no-op once warmed.
     async fn prefetch_next(&mut self) {
-        let Some(stop) = self.queue.front() else { return };
+        let Some(stop) = self.timeline.queue.front() else { return };
         let (slug, title, artist) = (stop.slug.clone(), stop.title.clone(), stop.artist.clone());
         if self.tail_uri(&slug, &title).is_some() {
             return;
@@ -2283,15 +2276,15 @@ impl Live<'_> {
             say!(self, "unreadable uri, not playing");
             return;
         };
-        if let Some(current) = self.current.take() {
-            self.past.push(current);
+        if let Some(current) = self.timeline.current.take() {
+            self.timeline.past.push(current);
         }
         let off_map = round_artists.is_empty();
         self.rounds.push(Round { artists: round_artists, tracks: vec![stop.title.clone()] });
-        self.queue.clear();
+        self.timeline.queue.clear();
         say!(self, "\n▶ {} {} — {}", stop.source.mark(), stop.title, stop.artist);
         self.sound.play(track);
-        self.current = Some(stop);
+        self.timeline.current = Some(stop);
         if off_map {
             say!(self, "(off-catalog — the branches will start again from the last known artist)");
         }
@@ -2488,7 +2481,7 @@ impl Live<'_> {
         // tracks, or after a block, threw away everything still to come
         // (Joel, 2026-09-30 — `f1` ate the last Drake track). Where the
         // branch lands is `when`'s business, here as anywhere.
-        let starting = self.current.is_none();
+        let starting = self.timeline.current.is_none();
         let mut stops = branch.stops;
         if let Some(first) = stops.first_mut() {
             // only the first track carries the name: it is the one that
@@ -2506,16 +2499,16 @@ impl Live<'_> {
         });
         match when {
             When::EndOfBranch => {
-                self.queue.extend(stops);
+                self.timeline.queue.extend(stops);
             }
             When::Now => {
                 for stop in stops.into_iter().rev() {
-                    self.queue.push_front(stop);
+                    self.timeline.queue.push_front(stop);
                 }
             }
             When::NowForce => {
-                self.queue.clear();
-                self.queue.extend(stops);
+                self.timeline.queue.clear();
+                self.timeline.queue.extend(stops);
             }
         }
         if starting {
@@ -2539,18 +2532,11 @@ impl Live<'_> {
             say!(self, "(nothing selected — ↑↓ to choose)");
             return;
         };
-        let ahead = self.past.len() + usize::from(self.current.is_some());
-        if index < ahead {
-            say!(self, "(only what is up next can be moved)");
-            return;
+        match self.timeline.move_queued(index, step) {
+            Ok(row) => self.selection = Some(row),
+            Err(Refused::NotQueued) => say!(self, "(only what is up next can be moved)"),
+            Err(Refused::AtEnd) => {}
         }
-        let from = index - ahead;
-        let to = from as isize + step;
-        if to < 0 || to as usize >= self.queue.len() {
-            return;
-        }
-        self.queue.swap(from, to as usize);
-        self.selection = Some(ahead + to as usize);
     }
 
     fn drop_selected(&mut self) {
@@ -2566,20 +2552,8 @@ impl Live<'_> {
     /// Take line `index` of the axis out of the queue. False when the line
     /// is not queued — the past is a story, the current track is nailed.
     fn drop_line(&mut self, index: usize) -> bool {
-        // same axis as `move_selected`: past, then the current track if any
-        let before = self.past.len() + usize::from(self.current.is_some());
-        if index < before || index - before >= self.queue.len() {
+        if self.timeline.remove_queued(index).is_err() {
             return false;
-        }
-        let ahead = index - before;
-        let Some(stop) = self.queue.remove(ahead) else { return false };
-        // if it was the head of a branch, the next one takes its name
-        if let Some(head) = stop.head {
-            if let Some(next) = self.queue.get_mut(ahead) {
-                if next.head.is_none() {
-                    next.head = Some(head);
-                }
-            }
         }
         self.clamp_selection();
         true
@@ -2866,17 +2840,19 @@ impl Live<'_> {
     /// back on every line holding this track: played, playing, still to come.
     fn remark(&mut self, slug: &str, title: &str) {
         let marks: Vec<crate::engine::Source> = self
+            .timeline
             .past
             .iter()
-            .chain(self.current.iter())
-            .chain(self.queue.iter())
+            .chain(self.timeline.current.iter())
+            .chain(self.timeline.queue.iter())
             .map(|stop| crate::engine::current_source(&self.catalog, &self.tail, &self.learned, stop))
             .collect();
         for (stop, mark) in self
+            .timeline
             .past
             .iter_mut()
-            .chain(self.current.iter_mut())
-            .chain(self.queue.iter_mut())
+            .chain(self.timeline.current.iter_mut())
+            .chain(self.timeline.queue.iter_mut())
             .zip(marks)
         {
             if stop.slug == slug && stop.title == title {
@@ -2945,7 +2921,7 @@ impl Live<'_> {
     /// The number of lines on the axis: the past, the current track, the
     /// queue.
     fn axis_len(&self) -> usize {
-        self.past.len() + usize::from(self.current.is_some()) + self.queue.len()
+        self.timeline.len()
     }
 
     /// Move the selection. It starts on the current track, because that is
@@ -2955,7 +2931,7 @@ impl Live<'_> {
         if len == 0 {
             return;
         }
-        let here = self.selection.unwrap_or(self.past.len());
+        let here = self.selection.unwrap_or(self.timeline.now());
         let next = (here as isize + step).clamp(0, len as isize - 1) as usize;
         self.selection = Some(next);
     }
@@ -2963,32 +2939,9 @@ impl Live<'_> {
     /// Play the selected line. What preceded it in the queue goes to the
     /// past: we jump *to* a track, we do not pull it out of order.
     async fn play_at(&mut self, index: usize) {
-        let past_len = self.past.len();
-        if index == past_len && self.current.is_some() {
-            return;
-        }
-        let stop = if index < past_len {
-            self.past.remove(index)
-        } else {
-            let ahead = index - past_len - usize::from(self.current.is_some());
-            if ahead >= self.queue.len() {
-                return;
-            }
-            for _ in 0..ahead {
-                if let Some(skipped) = self.queue.pop_front() {
-                    self.past.push(skipped);
-                }
-            }
-            match self.queue.pop_front() {
-                Some(stop) => stop,
-                None => return,
-            }
-        };
-        if let Some(current) = self.current.take() {
-            self.past.push(current);
-        }
+        let Some(stop) = self.timeline.jump_to(index) else { return };
         if let Load::Failed(stop, why) = self.load_stop(stop).await {
-            self.queue.push_front(stop);
+            self.timeline.queue.push_front(stop);
             self.blocked(&why);
         }
     }
@@ -3069,7 +3022,7 @@ impl Live<'_> {
             return Some(crate::tui::Toast { tone: crate::tui::tone_of(&text), text, sticky: false });
         }
         if self.loading {
-            if let Some(stop) = &self.current {
+            if let Some(stop) = &self.timeline.current {
                 return Some(crate::tui::Toast {
                     text: format!("loading — {} — {}", stop.title, stop.artist),
                     tone: crate::tui::LOADING,
@@ -3112,15 +3065,16 @@ impl Live<'_> {
         let Some(player) = self.mpris.as_ref() else { return };
         let (position_ms, length_ms) = self.progress.as_ref().map_or((0, 0), Progress::now);
         let mut shown = Shown {
-            title: self.current.as_ref().map(|s| s.title.clone()).unwrap_or_default(),
-            artist: self.current.as_ref().map(|s| s.artist.clone()).unwrap_or_default(),
+            title: self.timeline.current.as_ref().map(|s| s.title.clone()).unwrap_or_default(),
+            artist: self.timeline.current.as_ref().map(|s| s.artist.clone()).unwrap_or_default(),
             next: self
+                .timeline
                 .queue
                 .front()
                 .map(|s| format!("{} — {}", s.title, s.artist))
                 .unwrap_or_default(),
             length_ms,
-            playing: self.current.as_ref().map(|_| !self.paused && !self.loading),
+            playing: self.timeline.current.as_ref().map(|_| !self.paused && !self.loading),
             serial: self.mpris_shown.serial,
         };
         let same_track = shown.title == self.mpris_shown.title && shown.artist == self.mpris_shown.artist;
@@ -3162,14 +3116,14 @@ impl Live<'_> {
             let live = !self.rounds.is_empty();
             // the footer is built field by field: the screen needs `tui`
             // exclusively while the rest is read
-            let tracks = self.past.len() + usize::from(self.current.is_some()) + self.queue.len();
+            let tracks = self.timeline.len();
             let bar = live.then(|| crate::tui::Bar {
-                current: self.current.as_ref(),
+                current: self.timeline.current.as_ref(),
                 paused: self.paused,
                 loading: self.loading,
                 progress: self.progress.as_ref().map(Progress::now),
-                position: (self.past.len() + 1, tracks),
-                next: self.queue.front(),
+                position: (self.timeline.past.len() + 1, tracks),
+                next: self.timeline.queue.front(),
             });
             // the search modal lays over the home as over the listening —
             // it is the same one, opened from elsewhere
@@ -3195,10 +3149,10 @@ impl Live<'_> {
         // `as_slices().0` would then show only its first half — a branch
         // just taken vanished, or came back a few tracks later, once the
         // head had turned around (Joel, 09/09/2026). Straighten it first.
-        self.queue.make_contiguous();
+        self.timeline.queue.make_contiguous();
         // the modal says "▶ playing" on the right line, even when the
         // track changes while it is open
-        let playing = self.current.as_ref().map(|stop| stop.title.clone());
+        let playing = self.timeline.current.as_ref().map(|stop| stop.title.clone());
         if let Some(screen) = self.explore.as_mut() {
             screen.now_playing(playing.as_deref());
         }
@@ -3219,19 +3173,21 @@ impl Live<'_> {
         // 1a: the branch column is always there, each branch unfolded
         // with its tracks (Joel, 07/09/2026)
         let notes: Vec<String> = self
+            .timeline
             .past
             .iter()
-            .chain(self.current.iter())
-            .chain(self.queue.iter())
+            .chain(self.timeline.current.iter())
+            .chain(self.timeline.queue.iter())
             .map(|stop| self.note(stop))
             .collect();
         // the artists who are **not** yours, to mark beside their name —
         // the minority, so the mark stays readable (Joel, 2026-09-25)
         let unknown: Vec<bool> = self
+            .timeline
             .past
             .iter()
-            .chain(self.current.iter())
-            .chain(self.queue.iter())
+            .chain(self.timeline.current.iter())
+            .chain(self.timeline.queue.iter())
             .map(|stop| !self.liked_artist(stop))
             .collect();
         // and the same inside each proposal, on the artist of each track:
@@ -3267,11 +3223,11 @@ impl Live<'_> {
             seed_last: &seed_last,
             forks: self.rounds.len().saturating_sub(1),
             segment: self.rounds.len(),
-            past: &self.past,
-            current: self.current.as_ref(),
+            past: &self.timeline.past,
+            current: self.timeline.current.as_ref(),
             paused: self.paused,
             loading: self.loading,
-            queue: self.queue.as_slices().0, // whole, made contiguous above
+            queue: self.timeline.queue.as_slices().0, // whole, made contiguous above
             branches: &self.branches,
             wandering: self.wandering.is_some(),
             missing: &self.missing,
@@ -3433,11 +3389,11 @@ impl Live<'_> {
         }
         let anchor = finder.insert.map(|at| {
             let before = if at == 0 {
-                self.current.as_ref().map(|s| s.title.clone())
+                self.timeline.current.as_ref().map(|s| s.title.clone())
             } else {
-                self.queue.get(at - 1).map(|s| s.title.clone())
+                self.timeline.queue.get(at - 1).map(|s| s.title.clone())
             };
-            let after = self.queue.get(at).map(|s| s.title.clone());
+            let after = self.timeline.queue.get(at).map(|s| s.title.clone());
             match (before, after) {
                 (Some(b), Some(a)) => format!("insertion lands at {} — between {b} and {a}", at + 2),
                 (Some(b), None) => format!("insertion lands at {} — after {b}, at the end of the queue", at + 2),
@@ -3532,15 +3488,12 @@ impl Live<'_> {
     /// highlighted line is the current track): that is the only case where
     /// "skip" and "ban" also move the music on.
     fn aims_at_playing(&self) -> bool {
-        self.current.is_some() && self.selection.map_or(true, |i| i == self.past.len())
+        self.timeline.aims_at_playing(self.selection)
     }
 
     /// The selection must still point at a line once the axis shrank.
     fn clamp_selection(&mut self) {
-        let len = self.axis_len();
-        if let Some(index) = self.selection {
-            self.selection = (len > 0).then(|| index.min(len - 1));
-        }
+        self.selection = self.timeline.clamp(self.selection);
     }
 
     /// `t` — the current track. Measures write to `learned/` at once and
@@ -3550,11 +3503,10 @@ impl Live<'_> {
     /// list — before the highlighted line if it is up next, right after
     /// what plays otherwise (Joel, 08/09/2026).
     fn open_insert(&mut self) {
-        let ahead = self.past.len() + usize::from(self.current.is_some());
         let at = self
             .selection
-            .filter(|index| *index >= ahead && self.screen != Screen::Home)
-            .map(|index| (index - ahead).min(self.queue.len()))
+            .filter(|_| self.screen != Screen::Home)
+            .and_then(|row| self.timeline.queued(row))
             .unwrap_or(0);
         self.open_finder(Some(at), "");
     }
@@ -3831,8 +3783,8 @@ impl Live<'_> {
             }
         };
         let (title, artist) = (stop.title.clone(), stop.artist.clone());
-        self.queue.push_back(stop);
-        say!(self, "↻ {title} — {artist}: at the end of the queue ({} to come)", self.queue.len());
+        self.timeline.queue.push_back(stop);
+        say!(self, "↻ {title} — {artist}: at the end of the queue ({} to come)", self.timeline.queue.len());
         if let Some((slug, name, spotify)) = generate {
             self.generate(&slug, Some(&name), None, spotify.as_deref(), After::Card);
         }
@@ -3934,9 +3886,9 @@ impl Live<'_> {
                     label: stop.title.clone(),
                     reason: "inserted (ti)".to_string(),
                 });
-                let at = at.min(self.queue.len());
+                let at = at.min(self.timeline.queue.len());
                 say!(self, "→ inserted at {}: {} — {}", at + 2, stop.title, stop.artist);
-                self.queue.insert(at, stop);
+                self.timeline.queue.insert(at, stop);
                 if slug.is_none() {
                     let slug = crate::generate::slugify(artist);
                     self.generate(&slug, Some(artist), None, spotify.as_deref(), After::Card);
@@ -3956,9 +3908,9 @@ impl Live<'_> {
                     label: stop.title.clone(),
                     reason: "inserted (ti)".to_string(),
                 });
-                let at = at.min(self.queue.len());
+                let at = at.min(self.timeline.queue.len());
                 say!(self, "→ inserted at {}: {} — {}", at + 2, stop.title, stop.artist);
-                self.queue.insert(at, stop);
+                self.timeline.queue.insert(at, stop);
             }
             // `:search` while listening adds at the end; it used to clear
             // what was still to come and take the sound over (Joel,
@@ -3972,14 +3924,14 @@ impl Live<'_> {
     /// Play a catalogue stop now, as a fresh segment — its address is
     /// looked up behind, like any other.
     async fn play_stop_now(&mut self, round_artists: Vec<String>, stop: crate::engine::Stop) {
-        if let Some(current) = self.current.take() {
+        if let Some(current) = self.timeline.current.take() {
             if !self.loading {
-                self.past.push(current);
+                self.timeline.past.push(current);
             }
         }
         self.loading = false;
         self.rounds.push(Round { artists: round_artists, tracks: vec![stop.title.clone()] });
-        self.queue.clear();
+        self.timeline.queue.clear();
         let _ = self.load_stop(stop).await;
         self.recompute();
     }
@@ -4037,7 +3989,7 @@ impl Live<'_> {
             }
             'b' => {
                 self.learned.ban_track(&stop.slug, &stop.title);
-                self.queue.retain(|s| s.title != stop.title);
+                self.timeline.queue.retain(|s| s.title != stop.title);
                 self.clamp_selection();
                 say!(self, "\n⊘ {} — never again", stop.title);
                 if self.aims_at_playing() {
@@ -4055,6 +4007,7 @@ impl Live<'_> {
                 // 0011: a door points to tags, the direction we are going
                 // — so the next artist's, else its own
                 let towards: Vec<String> = self
+                    .timeline
                     .queue
                     .iter()
                     .find(|next| next.slug != stop.slug)
@@ -4455,13 +4408,13 @@ impl Live<'_> {
             }
             'b' => {
                 self.learned.ban_artist(&stop.slug);
-                let before = self.queue.len();
-                self.queue.retain(|s| s.slug != stop.slug);
+                let before = self.timeline.queue.len();
+                self.timeline.queue.retain(|s| s.slug != stop.slug);
                 self.clamp_selection();
                 say!(self, 
                     "\n⊘ {} — never again ({} track(s) removed from the queue)",
                     stop.artist,
-                    before - self.queue.len()
+                    before - self.timeline.queue.len()
                 );
                 self.recompute();
             }
@@ -4549,7 +4502,7 @@ impl Live<'_> {
     /// file, and matches still fresh are left out.
     fn warm_order(&self) -> Vec<String> {
         let mut soon: Vec<String> = Vec::new();
-        let stops = self.current.iter().chain(self.queue.iter()).chain(self.branches.iter().flat_map(|b| b.stops.iter()));
+        let stops = self.timeline.current.iter().chain(self.timeline.queue.iter()).chain(self.branches.iter().flat_map(|b| b.stops.iter()));
         for stop in stops {
             if !stop.slug.is_empty() && !soon.contains(&stop.slug) {
                 soon.push(stop.slug.clone());
@@ -4653,14 +4606,7 @@ impl Live<'_> {
         // at the home the axis is not on screen: a highlight left behind
         // by `q` must not steer a gesture, what plays is the target (Joel,
         // 23/09/2026)
-        if let Some(index) = self.selection.filter(|_| self.screen != Screen::Home) {
-            let stop =
-                self.past.iter().chain(self.current.iter()).chain(self.queue.iter()).nth(index);
-            if let Some(stop) = stop {
-                return Some(stop.clone());
-            }
-        }
-        self.current.clone()
+        self.timeline.target(self.selection.filter(|_| self.screen != Screen::Home)).cloned()
     }
 
     /// Open the discography. The tail is usually cached already (`:warm`,
@@ -4764,7 +4710,7 @@ impl Live<'_> {
                 false
             }
         };
-        let playing = self.current.as_ref().map(|s| s.title.clone());
+        let playing = self.timeline.current.as_ref().map(|s| s.title.clone());
         let shown = self.discography_view(&stop.slug);
         let mut screen = crate::explore::Explore::open(
             &stop.slug,
@@ -4870,7 +4816,7 @@ impl Live<'_> {
             self.remark(&slug, &title);
         } else {
             self.learned.ban_track(&screen.slug, &title);
-            self.queue.retain(|stop| stop.title != title);
+            self.timeline.queue.retain(|stop| stop.title != title);
             screen.notice = format!("⊘ {title} — never again");
         }
         screen.refresh(&self.learned);
@@ -4889,7 +4835,7 @@ impl Live<'_> {
             self.explore = Some(screen);
             return;
         };
-        self.queue.push_back(crate::engine::Stop {
+        self.timeline.queue.push_back(crate::engine::Stop {
             slug: screen.slug.clone(),
             artist: screen.name.clone(),
             title: title.clone(),
@@ -4900,7 +4846,7 @@ impl Live<'_> {
             // the row's own recording: the live take on a live album
             uri,
         });
-        screen.notice = format!("↻ {title} — queued ({} up next)", self.queue.len());
+        screen.notice = format!("↻ {title} — queued ({} up next)", self.timeline.queue.len());
         self.explore = Some(screen);
     }
 
@@ -4917,7 +4863,7 @@ impl Live<'_> {
             self.explore = Some(screen);
             return;
         };
-        self.queue.push_front(crate::engine::Stop {
+        self.timeline.queue.push_front(crate::engine::Stop {
             slug: screen.slug.clone(),
             artist: screen.name.clone(),
             title: title.clone(),
@@ -4926,7 +4872,7 @@ impl Live<'_> {
             encore: false,
             uri,
         });
-        screen.notice = match &self.current {
+        screen.notice = match &self.timeline.current {
             Some(current) => format!("→ {title} — next, after {}", current.title),
             None => format!("→ {title} — next"),
         };
@@ -4955,7 +4901,7 @@ impl Live<'_> {
         };
         let count = tracks.len();
         for (title, source, uri) in tracks {
-            self.queue.push_back(crate::engine::Stop {
+            self.timeline.queue.push_back(crate::engine::Stop {
                 slug: screen.slug.clone(),
                 artist: screen.name.clone(),
                 title,
@@ -4968,7 +4914,7 @@ impl Live<'_> {
             });
         }
         screen.notice =
-            format!("↻ {album} — {count} track(s) queued ({} up next)", self.queue.len());
+            format!("↻ {album} — {count} track(s) queued ({} up next)", self.timeline.queue.len());
         self.explore = Some(screen);
     }
 
@@ -5376,16 +5322,16 @@ impl Live<'_> {
 
     /// Keep where we stopped, so the home screen can offer to resume.
     fn remember(&self) {
-        let Some(stop) = &self.current else { return };
+        let Some(stop) = &self.timeline.current else { return };
         crate::home::remember(&LastSession {
             slug: stop.slug.clone(),
             name: stop.artist.clone(),
             title: stop.title.clone(),
             at: "just now".to_string(),
             // the whole journey, so resume brings it all back (Joel, 14/09/2026)
-            past: self.past.clone(),
+            past: self.timeline.past.clone(),
             current: Some(stop.clone()),
-            queue: self.queue.iter().cloned().collect(),
+            queue: self.timeline.queue.iter().cloned().collect(),
             rounds: self.rounds.clone(),
         });
     }
@@ -5399,10 +5345,10 @@ impl Live<'_> {
             self.start_journey(Choice::Track { slug: saved.slug, title: saved.title, uri: None }).await;
             return;
         };
-        if self.current.is_some() {
+        if self.timeline.current.is_some() {
             self.sound.stop();
         }
-        self.current = None;
+        self.timeline.current = None;
         self.loading = false;
         self.progress = None;
         self.selection = None;
@@ -5412,8 +5358,8 @@ impl Live<'_> {
         self.notices.borrow_mut().clear();
         self.branches.clear();
         self.wandering = None;
-        self.past = saved.past;
-        self.queue = saved.queue.into_iter().collect();
+        self.timeline.past = saved.past;
+        self.timeline.queue = saved.queue.into_iter().collect();
         self.rounds = saved.rounds;
         self.screen = Screen::Session;
         self.tui.clear();
@@ -5550,10 +5496,10 @@ impl Live<'_> {
         // any more, and the fresh player holds nothing: put it back at the
         // head so the walk resumes **on it** rather than skipping it. The
         // one that failed to load is already there (`Advance::Blocked`).
-        if let Some(stop) = self.current.take() {
+        if let Some(stop) = self.timeline.current.take() {
             self.loading = false;
             self.progress = None;
-            self.queue.push_front(stop);
+            self.timeline.queue.push_front(stop);
         }
         // a session that went while paused stays paused: that is still
         // what the listener asked for, and `p` picks the queue back up
@@ -5562,7 +5508,7 @@ impl Live<'_> {
             return Some(events);
         }
         say!(self, "✓ librespot — session back");
-        if !self.queue.is_empty() {
+        if !self.timeline.queue.is_empty() {
             if let Advance::Blocked(why) = self.advance().await {
                 self.blocked(&why);
             }
@@ -5873,7 +5819,7 @@ impl Live<'_> {
         // nothing loaded but a queue waiting: the player is a fresh one,
         // opened after the session was lost, and `resume` has nothing to
         // resume. Start the head instead (Joel, 2026-09-29).
-        if self.current.is_none() && !self.queue.is_empty() {
+        if self.timeline.current.is_none() && !self.timeline.queue.is_empty() {
             self.resume_queue().await;
             return;
         }
@@ -5900,7 +5846,7 @@ impl Live<'_> {
         // the ledger says where we were before this branch; the list, once
         // the branch is out of it, says what was played
         let current = state_of(&self.rounds).1;
-        self.queue.clear();
+        self.timeline.queue.clear();
         let (_, _, _, _, played) = self.state();
         let stops = crate::engine::encore(
             &self.catalog,

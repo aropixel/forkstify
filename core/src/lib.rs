@@ -17,5 +17,6 @@ pub mod library;
 pub mod releases;
 pub mod sound;
 pub mod sync;
+pub mod timeline;
 pub mod validate;
 pub mod spotify;

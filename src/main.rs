@@ -28,6 +28,7 @@ use forkstify_core::releases;
 mod setup;
 use forkstify_core::sound;
 use forkstify_core::sync;
+use forkstify_core::timeline;
 mod tui;
 use forkstify_core::validate;
 use forkstify_core::spotify;
