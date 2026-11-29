@@ -1,7 +1,7 @@
 //! The terminal's words for what the core says (0033 §4): a notice is a
 //! code and its parameters; here is how the terminal puts it, in English,
 //! one line per entry.
-use forkstify_core::notice::{Notice, Skip};
+use forkstify_core::notice::{Notice, Short, Skip};
 
 pub fn notice(notice: &Notice) -> Vec<String> {
     match notice {
@@ -49,6 +49,38 @@ pub fn notice(notice: &Notice) -> Vec<String> {
         Notice::Stopped => vec!["\n⏹ stopped".to_string()],
         Notice::OnlyQueuedMoves => vec!["(only what is up next can be moved)".to_string()],
         Notice::OnlyQueuedRemoves => vec!["(only what is up next can be removed)".to_string()],
+        Notice::NothingPlaying => vec!["(nothing playing)".to_string()],
+        Notice::NoCardYet { artist } => vec![format!("({artist} has no card yet — its own is on its way, or :generate {artist})")],
+        Notice::EncoreShort { served, name, why } => {
+            let why = match why {
+                Short::TailComing => "its tail is coming — redo e<n> in a moment".to_string(),
+                Short::TailFailed(why) => why.clone(),
+                Short::CocoonClosed => "the tail is closed in cocoon (:comfort)".to_string(),
+                Short::TailExhausted => "its tail is exhausted".to_string(),
+            };
+            vec![match served {
+                0 => format!("(nothing unplayed left from {name} — {why})"),
+                n => format!("(only {n} from {name} — {why})"),
+            }]
+        }
+        Notice::ChoiceNotUnderstood => vec!["choice not understood".to_string()],
+        Notice::GapHasCard { n } => vec![format!("(branch {n} has a card already — f{n} takes it)")],
+        Notice::NothingToPlayFrom { name } => vec![format!("(nothing to play from {name})")],
+        Notice::WanderNoJourney => vec!["(nothing is playing — fw wanders from a journey)".to_string()],
+        Notice::WanderUnknown { target } => vec![format!("(no \"{target}\" in the catalog — :generate {target} brings them in)")],
+        Notice::WanderNothingOf { name } => vec![format!("(nothing of {name} left to play — the branches stay as they were)")],
+        Notice::WanderNowhere => vec!["(nowhere far enough to wander — everything near is played)".to_string()],
+        Notice::Wandering { to: Some(name) } => vec![format!("\n↝ wander to {name} — f<n> takes it, fr comes back")],
+        Notice::Wandering { to: None } => vec!["\n↝ wander — f<n> takes one, fr comes back to the playlist".to_string()],
+        Notice::Rerolled { from_playlist: true } => vec!["\n↻ branches from the playlist again:".to_string()],
+        Notice::Rerolled { from_playlist: false } => vec!["\n↻ other branches:".to_string()],
+        Notice::AtSeed => vec!["\n(already at the seed)".to_string()],
+        Notice::CardExists { name } => vec![format!("({name} already has a card)")],
+        Notice::CardUnderway { name } => vec![format!("(the card of {name} is already underway)")],
+        Notice::GeneratingCard { name, was: Some(old) } => {
+            vec![format!("… card of {name} — regenerating (was {old}), musicbrainz then deezer")]
+        }
+        Notice::GeneratingCard { name, was: None } => vec![format!("… card of {name} — musicbrainz then deezer, a few seconds")],
         Notice::OffCatalog => {
             vec!["(off-catalog — the branches will start again from the last known artist)".to_string()]
         }

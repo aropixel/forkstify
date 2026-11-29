@@ -13,7 +13,7 @@ use crate::engine::{Branch, Comfort, Missing};
 use crate::learned::Learned;
 use crate::sound::Sound;
 use crate::spotify::{Resolved, WebApi};
-use crate::notice::{Notice, Skip};
+use crate::notice::{Notice, Short, Skip};
 use librespot_core::SpotifyUri;
 use librespot_playback::player::{PlayerEvent, PlayerEventChannel};
 use rand::distributions::{Distribution, WeightedIndex};
@@ -130,7 +130,7 @@ pub fn state_of(rounds: &[Round]) -> (Vec<String>, String, Vec<String>, HashSet<
 }
 
 /// When a chosen branch or an encore should start.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum When {
     /// Once the current branch has played out (the default).
     EndOfBranch,
@@ -1339,5 +1339,269 @@ impl Session {
         if let Advance::Blocked(why) = self.advance().await {
             self.blocked(&why);
         }
+    }
+
+    /// Enqueue more of the current artist. `when` says where they land
+    /// (0015): at the end of the branch, right after the current track, or
+    /// right after it with the rest dropped.
+    pub async fn encore(&mut self, row: Option<usize>, count: usize, when: When) {
+        // the encore's artist is the one of the highlighted line, else of
+        // what plays (0020) — not the end of the chain of branches, which
+        // is no longer what plays since choosing a branch queues it (Joel,
+        // 09/09/2026). Off-catalog track: the last known artist, as for
+        // the branches.
+        let Some(stop) = self.timeline.target(row).cloned() else {
+            self.tell(Notice::NothingPlaying);
+            return;
+        };
+        let Some(current) = self.card_of(&stop) else {
+            self.tell(Notice::NoCardYet { artist: stop.artist.clone() });
+            return;
+        };
+        let (_, _, _, _, played) = self.engine_state();
+        // sanding is where depth is wanted: if the card's unplayed tops
+        // cannot serve the whole request, go and get the tail first (0012 §1)
+        let card = &self.catalog.cards[&current];
+        let unplayed = card.tops.iter().filter(|t| !played.contains(*t)).count();
+        let tail = if unplayed < count {
+            match self.harvest(&current, false) {
+                Ok(true) => None,
+                Ok(false) => Some(Short::TailComing),
+                Err(why) => Some(Short::TailFailed(why)),
+            }
+        } else {
+            None
+        };
+        let (_, _, _, _, played) = self.engine_state();
+        let mut stops = crate::engine::encore(
+            &self.catalog,
+            &current,
+            &self.learned,
+            &self.tail,
+            self.comfort,
+            &played,
+            count,
+            &mut self.rng,
+        );
+        for stop in &mut stops {
+            stop.encore = true;
+        }
+        // the list shows what was added (↻): only speak when the request
+        // is not served, and say why
+        if stops.len() < count {
+            let name = self.catalog.cards[&current].name.clone();
+            let why = match tail {
+                Some(why) => why,
+                None if self.comfort.value() == 5 => Short::CocoonClosed,
+                None => Short::TailExhausted,
+            };
+            self.tell(Notice::EncoreShort { served: stops.len(), name, why });
+        }
+        if stops.is_empty() {
+            return;
+        }
+        self.rounds.push(Round { artists: Vec::new(), tracks: stops.iter().map(|s| s.title.clone()).collect() });
+        // `now` lands behind the highlighted line when it is still to
+        // come (Joel, 09/09/2026), right after what plays otherwise
+        let at = row.and_then(|row| self.timeline.queued(row)).map_or(0, |at| at + 1);
+        match when {
+            When::EndOfBranch => self.timeline.queue.extend(stops),
+            When::Now | When::NowForce => {
+                if when == When::NowForce {
+                    self.timeline.queue.truncate(at);
+                }
+                for (offset, stop) in stops.into_iter().enumerate() {
+                    self.timeline.queue.insert(at + offset, stop);
+                }
+            }
+        }
+        self.render();
+    }
+
+    /// Ask for the card of an artist who has none. Four network calls and
+    /// the one-second gap MusicBrainz demands: it runs in the background,
+    /// like a discography harvest, and the screen does not wait for it.
+    ///
+    /// Over an artist who **has** a card, an explicit `mbid` regenerates
+    /// it from the sources (Joel, 23/09/2026 — the `boo` card was Boo! of
+    /// South Africa); without one, the card stands and what was meant for
+    /// the artist happens anyway. `spotify` is the id the caller holds;
+    /// when it holds none, the library's, if the artist is in the
+    /// collection.
+    pub fn generate(&mut self, slug: &str, hint: Option<&str>, mbid: Option<&str>, spotify: Option<&str>, after: After) {
+        let existing = self.catalog.cards.get(slug).map(|c| c.name.clone());
+        if let Some(name) = &existing {
+            if mbid.is_none() {
+                // nothing to generate: what was meant for the artist still
+                // happens, by the same path as a fresh card
+                self.tell(Notice::CardExists { name: name.clone() });
+                let _ = self.jobs_tx.send(Job::Existing { slug: slug.to_string(), after });
+                return;
+            }
+        }
+        if !self.generating.insert(slug.to_string()) {
+            let name = crate::generate::pretty(slug);
+            self.tell(Notice::CardUnderway { name });
+            return;
+        }
+        self.mark_pending();
+        let name = hint.map(String::from).unwrap_or_else(|| crate::generate::pretty(slug));
+        self.tell(Notice::GeneratingCard { name, was: existing.clone() });
+        let known = crate::generate::Known::of(&self.catalog);
+        let spotify = spotify.map(String::from).or_else(|| self.learned.spotify_of(slug));
+        let (asked, hint, mbid) = (slug.to_string(), hint.map(String::from), mbid.map(String::from));
+        let reported = asked.clone();
+        let tx = self.jobs_tx.clone();
+        tokio::task::spawn_local(async move {
+            let result = tokio::task::spawn_blocking(move || {
+                let mut draft = crate::generate::draft(&asked, hint.as_deref(), mbid.as_deref(), spotify.as_deref(), &known)?;
+                // the discography is born in the card's commit (0027), when
+                // MusicBrainz answers; otherwise `ad` harvests it later
+                match crate::releases::harvest(&draft.mbid) {
+                    Ok(d) if !d.releases.is_empty() => draft.discography = Some(d),
+                    Ok(_) => {}
+                    Err(why) => draft.caveats.push(format!("no discography ({why})")),
+                }
+                Ok(draft)
+            })
+            .await
+            .unwrap_or_else(|e| Err(format!("generation was interrupted ({e})")));
+            let _ = tx.send(Job::Generated { slug: reported, after, result });
+        });
+    }
+
+    /// A gap branch just got its card: from now on it is taken like any
+    /// other — **walked** like any other, the fresh card leading and other
+    /// artists after it, not an encore of the head (Joel, 20/09/2026).
+    pub async fn branch_to(&mut self, slug: &str, when: When, reason: String, proximity: u8) {
+        let Some(branch) = self.branch_of(slug, reason, proximity) else {
+            self.tell(Notice::NothingToPlayFrom { name: self.catalog.cards[slug].name.clone() });
+            return;
+        };
+        self.take_branch(branch, when).await;
+        self.render();
+    }
+
+    /// The branch a fresh card leads, from where the playlist stands.
+    pub fn branch_of(&mut self, slug: &str, reason: String, proximity: u8) -> Option<crate::engine::Branch> {
+        let (context, _, _, visited, played) = self.engine_state();
+        crate::engine::branch_from(
+            &self.catalog, &context, slug, reason, proximity as f32, &self.learned, &self.tail,
+            self.comfort, &visited, &played, self.size, &mut self.rng,
+        )
+    }
+
+    /// Choosing a branch **adds it to what is already decided** instead of
+    /// replacing it (Joel, 06/09/2026): chain a few choices and the rest of
+    /// the evening is set. The next branches are then proposed from the
+    /// **end** of the queue, not from what plays — the "chain" of the
+    /// mockups.
+    pub async fn choose(&mut self, n: usize, when: When) {
+        // gaps are numbered after the branches: choosing one asks for its
+        // card, and the branch is taken when it arrives
+        if n > self.branches.len() && n <= self.branches.len() + self.missing.len() {
+            let missing = &self.missing[n - self.branches.len() - 1];
+            let (slug, reason, proximity) = (missing.slug.clone(), missing.why.clone(), missing.proximity);
+            self.generate(&slug, None, None, None, After::Branch { when, reason, proximity });
+            return;
+        }
+        if n == 0 || n > self.branches.len() {
+            self.tell(Notice::ChoiceNotUnderstood);
+            return;
+        }
+        let branch = self.branches.remove(n - 1);
+        self.take_branch(branch, when).await;
+    }
+
+    /// `fg<n>` — the card of gap n, without taking it: the gap becomes a
+    /// branch on show, and the column stays as it was read. `f<n>` still
+    /// takes it when the card is there (Joel, 19/09/2026).
+    pub fn generate_gap(&mut self, n: usize) {
+        if n >= 1 && n <= self.branches.len() {
+            self.tell(Notice::GapHasCard { n });
+            return;
+        }
+        if n == 0 || n > self.branches.len() + self.missing.len() {
+            self.tell(Notice::ChoiceNotUnderstood);
+            return;
+        }
+        let missing = &self.missing[n - self.branches.len() - 1];
+        let (slug, reason, proximity) = (missing.slug.clone(), missing.why.clone(), missing.proximity);
+        self.generate(&slug, None, None, None, After::Gap { reason, proximity });
+    }
+
+    /// `fw` / `:wander [artist]` (feedback no. 6, settled on 2026-09-11):
+    /// leave the universe. Bare, the engine draws heads far from the
+    /// journey; with a name, the head is that artist of the catalog.
+    /// It **proposes**, it does not apply (Joel, 28/09/2026): the far
+    /// directions take the branch column and hold it, `f<n>` takes one
+    /// like any branch, `fr` gives the playlist's own directions back.
+    pub fn wander(&mut self, target: &str) {
+        if self.rounds.is_empty() {
+            self.tell(Notice::WanderNoJourney);
+            return;
+        }
+        let target = target.trim();
+        let slug = if target.is_empty() {
+            None
+        } else {
+            match self.catalog.search_names(target, 1).into_iter().next() {
+                Some(slug) => Some(slug),
+                None => {
+                    self.tell(Notice::WanderUnknown { target: target.to_string() });
+                    return;
+                }
+            }
+        };
+        let named = slug.as_ref().map(|s| self.catalog.cards[s].name.clone());
+        self.wandering = Some(slug);
+        self.recompute();
+        if self.branches.is_empty() {
+            // nothing came of it: put the wander back down rather than
+            // leave an empty column standing
+            self.wandering = None;
+            self.recompute();
+            self.tell(match named {
+                Some(name) => Notice::WanderNothingOf { name },
+                None => Notice::WanderNowhere,
+            });
+            return;
+        }
+        self.tell(Notice::Wandering { to: named });
+    }
+
+    /// Back up one branch: drop the last round and replay the artist we were
+    /// on before it. Distinct from `u`, which undoes a *gesture* (0015).
+    /// `fr` — three other branches. After a `fw`, it is what puts the
+    /// wander down and reads the playlist again (Joel, 28/09/2026).
+    pub fn reroll(&mut self) {
+        let from_playlist = self.wandering.take().is_some();
+        self.recompute();
+        self.tell(Notice::Rerolled { from_playlist });
+        self.preview();
+    }
+
+    pub async fn fork_undo(&mut self) {
+        if self.rounds.len() <= 1 {
+            self.tell(Notice::AtSeed);
+            return;
+        }
+        self.rounds.pop();
+        // the ledger says where we were before this branch; the list, once
+        // the branch is out of it, says what was played
+        let current = state_of(&self.rounds).1;
+        self.timeline.queue.clear();
+        let (_, _, _, _, played) = self.engine_state();
+        let stops = crate::engine::encore(
+            &self.catalog,
+            &current,
+            &self.learned,
+            &self.tail,
+            self.comfort,
+            &played,
+            self.size,
+            &mut self.rng,
+        );
+        self.start_segment(vec![current], stops, false).await;
     }
 }

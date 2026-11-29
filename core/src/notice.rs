@@ -42,6 +42,52 @@ pub enum Notice {
     OnlyQueuedMoves,
     /// Only what is up next can be removed.
     OnlyQueuedRemoves,
+    /// A gesture that needs something playing, with nothing playing.
+    NothingPlaying,
+    /// The artist has no card yet: its own is on its way, or `:generate`.
+    NoCardYet { artist: String },
+    /// An encore served fewer tracks than asked — `served` of them — and why.
+    EncoreShort { served: usize, name: String, why: Short },
+    /// A branch number that names nothing on offer.
+    ChoiceNotUnderstood,
+    /// `fg<n>` on a branch that already has its card.
+    GapHasCard { n: usize },
+    /// A branch from an artist drew nothing playable.
+    NothingToPlayFrom { name: String },
+    /// `fw` with no journey to wander from.
+    WanderNoJourney,
+    /// `fw <artist>`: no such artist in the catalog.
+    WanderUnknown { target: String },
+    /// `fw <artist>`: nothing of theirs left to play.
+    WanderNothingOf { name: String },
+    /// `fw`: nowhere far enough — everything near is played.
+    WanderNowhere,
+    /// The far directions are on offer, aimed at an artist or not.
+    Wandering { to: Option<String> },
+    /// Other branches; `from_playlist` when a wander was put down.
+    Rerolled { from_playlist: bool },
+    /// `fu` at the first branch.
+    AtSeed,
+    /// The artist already has a card: nothing to generate.
+    CardExists { name: String },
+    /// The artist's card is already being made.
+    CardUnderway { name: String },
+    /// A card is being made — over an older one, `was`, when regenerated.
+    GeneratingCard { name: String, was: Option<String> },
+}
+
+/// Why an encore fell short.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+pub enum Short {
+    /// The artist's tail is being harvested: asking again in a moment
+    /// serves more.
+    TailComing,
+    /// The tail could not be harvested.
+    TailFailed(String),
+    /// The cocoon closes the tail (comfort 5).
+    CocoonClosed,
+    /// Everything of the artist has played.
+    TailExhausted,
 }
 
 /// Why a track was passed over.

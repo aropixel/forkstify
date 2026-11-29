@@ -1,10 +1,12 @@
 //! The core's frontier (0032, 0033): what an interface may ask of a
-//! session, and what it may read of it. Slice 1 — playback and the queue.
+//! session, and what it may read of it. Slice 1 — playback and the queue;
+//! slice 2 — the branches and the encore.
 //!
 //! A command is an intention, never a key; its target is a row of the
 //! axis, which the interface highlights and the core resolves. What the
 //! session says comes back as notices; what it is, as the `State`.
-use crate::engine::Stop;
+use crate::engine::{Branch, Missing, Stop};
+use crate::session::When;
 use crate::session::Session;
 use crate::timeline::Refused;
 
@@ -30,6 +32,24 @@ pub enum Command {
     MoveQueued { row: usize, step: isize },
     /// Take a queued row out of the queue.
     RemoveQueued { row: usize },
+    /// Take branch `branch` (1-based, the gaps numbered after the
+    /// branches: a gap's card is made first, then it is taken).
+    Fork { branch: usize, when: When },
+    /// Make the card of gap `n` without taking it: it becomes a branch on
+    /// show.
+    GenerateGap { n: usize },
+    /// Three other branches — and the wander put down, if one stands.
+    Reroll,
+    /// Far directions instead of the playlist's own, aimed at an artist
+    /// or not; they hold until a branch is taken or `Reroll`.
+    Wander { artist: Option<String> },
+    /// Back to the branch before.
+    ForkUndo,
+    /// Let forkstify choose among the branches on show.
+    Auto,
+    /// `count` more tracks by the artist of `row` — what plays when `None`
+    /// (0020); `Now` lands behind `row` when it is still to come.
+    Encore { row: Option<usize>, count: usize, when: When },
 }
 
 /// What a command did, when the interface needs to follow it — a moved
@@ -54,6 +74,13 @@ pub struct State {
     pub loading: bool,
     /// Where the needle is, and the track's length, in milliseconds.
     pub needle: Option<(u32, u32)>,
+    /// The branches on offer at the next fork.
+    pub branches: Vec<Branch>,
+    /// The links towards artists with no card yet, numbered after the
+    /// branches.
+    pub gaps: Vec<Missing>,
+    /// A wander stands: the branches are far directions.
+    pub wandering: bool,
 }
 
 impl State {
@@ -96,6 +123,13 @@ impl Session {
                     return Applied::Refused;
                 }
             }
+            Command::Fork { branch, when } => self.choose(branch, when).await,
+            Command::GenerateGap { n } => self.generate_gap(n),
+            Command::Reroll => self.reroll(),
+            Command::Wander { artist } => self.wander(artist.as_deref().unwrap_or("")),
+            Command::ForkUndo => self.fork_undo().await,
+            Command::Auto => self.auto_advance().await,
+            Command::Encore { row, count, when } => self.encore(row, count, when).await,
         }
         Applied::Done
     }
@@ -108,6 +142,9 @@ impl Session {
             paused: self.paused,
             loading: self.loading,
             needle: self.progress.as_ref().map(crate::session::Progress::now),
+            branches: self.branches.clone(),
+            gaps: self.missing.clone(),
+            wandering: self.wandering.is_some(),
         }
     }
 }
@@ -123,13 +160,25 @@ mod tests {
         let command = Command::MoveQueued { row: 4, step: -1 };
         let wire = serde_json::to_string(&command).unwrap();
         assert_eq!(serde_json::from_str::<Command>(&wire).unwrap(), command);
+        let fork = Command::Encore { row: None, count: 3, when: When::Now };
+        assert_eq!(serde_json::from_str::<Command>(&serde_json::to_string(&fork).unwrap()).unwrap(), fork);
         let applied = serde_json::to_string(&Applied::Moved { row: 3 }).unwrap();
         assert_eq!(serde_json::from_str::<Applied>(&applied).unwrap(), Applied::Moved { row: 3 });
     }
 
     #[test]
     fn nothing_plays_while_it_is_looked_up() {
-        let mut state = State { past: vec![], current: None, queue: vec![], paused: false, loading: false, needle: None };
+        let mut state = State {
+            past: vec![],
+            current: None,
+            queue: vec![],
+            paused: false,
+            loading: false,
+            needle: None,
+            branches: vec![],
+            gaps: vec![],
+            wandering: false,
+        };
         assert!(!state.playing());
         state.current = Some(Stop {
             slug: "a".into(),

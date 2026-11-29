@@ -90,6 +90,7 @@ pub struct Head {
     pub reason: String,
 }
 
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Branch {
     pub label: String,
     pub reason: String,
@@ -208,6 +209,7 @@ pub fn graph_neighbors(
 /// (`docs/design/on-the-fly-generation.md`). They stay out of
 /// `graph_neighbors` on purpose — every walk indexes `catalog.cards`, and a
 /// neighbor without a card would be a panic waiting to happen.
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Missing {
     pub slug: String,
     /// The name to show, and the one to ask MusicBrainz for: a slug spelled

@@ -680,91 +680,6 @@ impl Finder {
 
 impl Live<'_> {
 
-    /// Enqueue more of the current artist. `when` says where they land
-    /// (0015): at the end of the branch, right after the current track, or
-    /// right after it with the rest dropped.
-    async fn encore(&mut self, count: usize, when: When) {
-        // the encore's artist is the one of the highlighted line, else of
-        // what plays (0020) — not the end of the chain of branches, which
-        // is no longer what plays since choosing a branch queues it (Joel,
-        // 09/09/2026). Off-catalog track: the last known artist, as for
-        // the branches.
-        let Some(stop) = self.target() else {
-            say!(self, "(nothing playing)");
-            return;
-        };
-        let Some(current) = self.session.card_of(&stop) else {
-            say!(
-                self,
-                "({} has no card yet — its own is on its way, or :generate {})",
-                stop.artist,
-                stop.artist
-            );
-            return;
-        };
-        let (_, _, _, _, played) = self.session.engine_state();
-        // sanding is where depth is wanted: if the card's unplayed tops
-        // cannot serve the whole request, go and get the tail first (0012 §1)
-        let card = &self.session.catalog.cards[&current];
-        let unplayed = card.tops.iter().filter(|t| !played.contains(*t)).count();
-        let tail = if unplayed < count {
-            match self.session.harvest(&current, false) {
-                Ok(true) => None,
-                Ok(false) => Some("its tail is coming — redo e<n> in a moment".to_string()),
-                Err(why) => Some(why),
-            }
-        } else {
-            None
-        };
-        let (_, _, _, _, played) = self.session.engine_state();
-        let mut stops = crate::engine::encore(
-            &self.session.catalog,
-            &current,
-            &self.session.learned,
-            &self.session.tail,
-            self.session.comfort,
-            &played,
-            count,
-            &mut self.session.rng,
-        );
-        for stop in &mut stops {
-            stop.encore = true;
-        }
-        // the list shows what was added (↻): only speak when the request
-        // is not served, and say why
-        if stops.len() < count {
-            let name = &self.session.catalog.cards[&current].name;
-            let why = match tail {
-                Some(why) => why,
-                None if self.session.comfort.value() == 5 => "the tail is closed in cocoon (:comfort)".to_string(),
-                None => "its tail is exhausted".to_string(),
-            };
-            match stops.len() {
-                0 => say!(self, "(nothing unplayed left from {name} — {why})"),
-                n => say!(self, "(only {n} from {name} — {why})"),
-            }
-        }
-        if stops.is_empty() {
-            return;
-        }
-        self.session.rounds.push(Round { artists: Vec::new(), tracks: stops.iter().map(|s| s.title.clone()).collect() });
-        // `now` lands behind the highlighted line when it is still to
-        // come (Joel, 09/09/2026), right after what plays otherwise
-        let at = self.selection.and_then(|row| self.session.timeline.queued(row)).map_or(0, |at| at + 1);
-        match when {
-            When::EndOfBranch => self.session.timeline.queue.extend(stops),
-            When::Now | When::NowForce => {
-                if when == When::NowForce {
-                    self.session.timeline.queue.truncate(at);
-                }
-                for (offset, stop) in stops.into_iter().enumerate() {
-                    self.session.timeline.queue.insert(at + offset, stop);
-                }
-            }
-        }
-        self.session.render();
-    }
-
     /// Start a journey from a seed — from the home, or at launch. It
     /// replaces the one that was playing: sound, list, branches, all of it.
     async fn start_journey(&mut self, choice: Choice) {
@@ -1008,7 +923,7 @@ impl Live<'_> {
                 if key == 'd' && !carded {
                     // 0016: arriving at an artist means making them a card
                     let slug = crate::generate::slugify(&name);
-                    self.generate(&slug, Some(&name), None, None, After::Explore);
+                    self.session.generate(&slug, Some(&name), None, None, After::Explore);
                 } else if key != 'g' && !carded {
                     self.tell(format!("({name} has no card)"));
                 } else {
@@ -1389,9 +1304,9 @@ impl Live<'_> {
     async fn after_card(&mut self, slug: &str, name: &str, after: After) {
         match after {
             After::Play { title, uri } => self.play_fresh(slug, title, uri).await,
-            After::Branch { when, reason, proximity } => self.branch_to(slug, when, reason, proximity).await,
+            After::Branch { when, reason, proximity } => self.session.branch_to(slug, when, reason, proximity).await,
             After::Gap { reason, proximity } => {
-                match self.branch_of(slug, reason, proximity) {
+                match self.session.branch_of(slug, reason, proximity) {
                     Some(branch) => {
                         self.session.branches.push(branch);
                         let n = self.session.branches.len();
@@ -1447,61 +1362,6 @@ impl Live<'_> {
         say!(self, "{what}");
     }
 
-    /// Ask for the card of an artist who has none. Four network calls and
-    /// the one-second gap MusicBrainz demands: it runs in the background,
-    /// like a discography harvest, and the screen does not wait for it.
-    ///
-    /// Over an artist who **has** a card, an explicit `mbid` regenerates
-    /// it from the sources (Joel, 23/09/2026 — the `boo` card was Boo! of
-    /// South Africa); without one, the card stands and what was meant for
-    /// the artist happens anyway. `spotify` is the id the caller holds;
-    /// when it holds none, the library's, if the artist is in the
-    /// collection.
-    fn generate(&mut self, slug: &str, hint: Option<&str>, mbid: Option<&str>, spotify: Option<&str>, after: After) {
-        let existing = self.session.catalog.cards.get(slug).map(|c| c.name.clone());
-        if let Some(name) = &existing {
-            if mbid.is_none() {
-                // nothing to generate: what was meant for the artist still
-                // happens, by the same path as a fresh card
-                self.tell(format!("({name} already has a card)"));
-                let _ = self.session.jobs_tx.send(Job::Existing { slug: slug.to_string(), after });
-                return;
-            }
-        }
-        if !self.session.generating.insert(slug.to_string()) {
-            let name = crate::generate::pretty(slug);
-            self.tell(format!("(the card of {name} is already underway)"));
-            return;
-        }
-        self.session.mark_pending();
-        let name = hint.map(String::from).unwrap_or_else(|| crate::generate::pretty(slug));
-        match &existing {
-            Some(old) => self.tell(format!("… card of {name} — regenerating (was {old}), musicbrainz then deezer")),
-            None => self.tell(format!("… card of {name} — musicbrainz then deezer, a few seconds")),
-        }
-        let known = crate::generate::Known::of(&self.session.catalog);
-        let spotify = spotify.map(String::from).or_else(|| self.session.learned.spotify_of(slug));
-        let (asked, hint, mbid) = (slug.to_string(), hint.map(String::from), mbid.map(String::from));
-        let reported = asked.clone();
-        let tx = self.session.jobs_tx.clone();
-        tokio::task::spawn_local(async move {
-            let result = tokio::task::spawn_blocking(move || {
-                let mut draft = crate::generate::draft(&asked, hint.as_deref(), mbid.as_deref(), spotify.as_deref(), &known)?;
-                // the discography is born in the card's commit (0027), when
-                // MusicBrainz answers; otherwise `ad` harvests it later
-                match crate::releases::harvest(&draft.mbid) {
-                    Ok(d) if !d.releases.is_empty() => draft.discography = Some(d),
-                    Ok(_) => {}
-                    Err(why) => draft.caveats.push(format!("no discography ({why})")),
-                }
-                Ok(draft)
-            })
-            .await
-            .unwrap_or_else(|e| Err(format!("generation was interrupted ({e})")));
-            let _ = tx.send(Job::Generated { slug: reported, after, result });
-        });
-    }
-
     /// `:generate <name> [mbid] [spotify-id]`, from either screen: the name
     /// as typed, then the ids, told apart by their shape — a MusicBrainz id
     /// in place of the search by name, a Spotify id to put in the card and
@@ -1547,7 +1407,7 @@ impl Live<'_> {
             None if mbid.is_some() && (self.session.timeline.current.is_some() || !self.session.timeline.queue.is_empty()) => After::Offer,
             None => After::Play { title: None, uri: None },
         };
-        self.generate(&slug, Some(&name), mbid.as_deref(), spotify.as_deref(), after);
+        self.session.generate(&slug, Some(&name), mbid.as_deref(), spotify.as_deref(), after);
     }
 
     /// A card was just born and we wanted to hear it: from the home the
@@ -1600,27 +1460,6 @@ impl Live<'_> {
         }
     }
 
-    /// A gap branch just got its card: from now on it is taken like any
-    /// other — **walked** like any other, the fresh card leading and other
-    /// artists after it, not an encore of the head (Joel, 20/09/2026).
-    async fn branch_to(&mut self, slug: &str, when: When, reason: String, proximity: u8) {
-        let Some(branch) = self.branch_of(slug, reason, proximity) else {
-            say!(self, "(nothing to play from {})", self.session.catalog.cards[slug].name);
-            return;
-        };
-        self.session.take_branch(branch, when).await;
-        self.session.render();
-    }
-
-    /// The branch a fresh card leads, from where the playlist stands.
-    fn branch_of(&mut self, slug: &str, reason: String, proximity: u8) -> Option<crate::engine::Branch> {
-        let (context, _, _, visited, played) = self.session.engine_state();
-        crate::engine::branch_from(
-            &self.session.catalog, &context, slug, reason, proximity as f32, &self.session.learned, &self.session.tail,
-            self.session.comfort, &visited, &played, self.session.size, &mut self.session.rng,
-        )
-    }
-
     /// A media-key / MPRIS control, mapped to the same actions as the keys.
     async fn on_control(&mut self, control: Control) {
         // MPRIS is a client of the frontier like the keys (0033 §6). `Play`
@@ -1635,45 +1474,6 @@ impl Live<'_> {
             Control::Stop => Command::Stop,
         };
         self.session.handle(command).await;
-    }
-
-    /// Choosing a branch **adds it to what is already decided** instead of
-    /// replacing it (Joel, 06/09/2026): chain a few choices and the rest of
-    /// the evening is set. The next branches are then proposed from the
-    /// **end** of the queue, not from what plays — the "chain" of the
-    /// mockups.
-    async fn choose(&mut self, n: usize, when: When) {
-        // gaps are numbered after the branches: choosing one asks for its
-        // card, and the branch is taken when it arrives
-        if n > self.session.branches.len() && n <= self.session.branches.len() + self.session.missing.len() {
-            let missing = &self.session.missing[n - self.session.branches.len() - 1];
-            let (slug, reason, proximity) = (missing.slug.clone(), missing.why.clone(), missing.proximity);
-            self.generate(&slug, None, None, None, After::Branch { when, reason, proximity });
-            return;
-        }
-        if n == 0 || n > self.session.branches.len() {
-            say!(self, "choice not understood");
-            return;
-        }
-        let branch = self.session.branches.remove(n - 1);
-        self.session.take_branch(branch, when).await;
-    }
-
-    /// `fg<n>` — the card of gap n, without taking it: the gap becomes a
-    /// branch on show, and the column stays as it was read. `f<n>` still
-    /// takes it when the card is there (Joel, 19/09/2026).
-    fn generate_gap(&mut self, n: usize) {
-        if n >= 1 && n <= self.session.branches.len() {
-            say!(self, "(branch {n} has a card already — f{n} takes it)");
-            return;
-        }
-        if n == 0 || n > self.session.branches.len() + self.session.missing.len() {
-            say!(self, "choice not understood");
-            return;
-        }
-        let missing = &self.session.missing[n - self.session.branches.len() - 1];
-        let (slug, reason, proximity) = (missing.slug.clone(), missing.why.clone(), missing.proximity);
-        self.generate(&slug, None, None, None, After::Gap { reason, proximity });
     }
 
     /// `x` — remove the track under the selection from the queue. It can
@@ -1887,7 +1687,9 @@ impl Live<'_> {
                 Some(row) => {
                     self.session.handle(Command::JumpTo { row }).await;
                 }
-                None => self.session.auto_advance().await,
+                None => {
+                    self.session.handle(Command::Auto).await;
+                }
             },
             Cmd::Up => self.move_selection(-1),
             // both ends of the axis: the start of the evening, or the end
@@ -1913,26 +1715,28 @@ impl Live<'_> {
             Cmd::Comfort(n) => self.colon(&format!("comfort {n}")),
 
             // --- f, the branch namespace ---
-            Cmd::Digit(n) => self.choose(n, When::EndOfBranch).await,
-            Cmd::Fork { branch, when } => self.choose(branch, when).await,
-            Cmd::ForkGenerate(n) => self.generate_gap(n),
+            Cmd::Digit(branch) => {
+                self.session.handle(Command::Fork { branch, when: When::EndOfBranch }).await;
+            }
+            Cmd::Fork { branch, when } => {
+                self.session.handle(Command::Fork { branch, when }).await;
+            }
+            Cmd::ForkGenerate(n) => {
+                self.session.handle(Command::GenerateGap { n }).await;
+            }
             Cmd::Peek => self.session.preview(),
             Cmd::Reroll => {
-                // after a `fw`, `fr` is what puts the wander down and reads
-                // the playlist again (Joel, 28/09/2026)
-                let wandering = self.session.wandering.take().is_some();
-                self.session.recompute();
-                if wandering {
-                    say!(self, "\n\u{21bb} branches from the playlist again:");
-                } else {
-                    say!(self, "\n\u{21bb} other branches:");
-                }
-                self.session.preview();
+                self.session.handle(Command::Reroll).await;
             }
-            Cmd::ForkUndo => self.fork_undo().await,
+            Cmd::ForkUndo => {
+                self.session.handle(Command::ForkUndo).await;
+            }
 
             // --- e, encore ---
-            Cmd::Encore { count, when } => self.encore(count, when).await,
+            Cmd::Encore { count, when } => {
+                let row = self.selection.filter(|_| self.screen != Screen::Home);
+                self.session.handle(Command::Encore { row, count, when }).await;
+            }
 
             // --- navigation ---
             Cmd::Next => {
@@ -1967,7 +1771,9 @@ impl Live<'_> {
             Cmd::Artist(k) => self.on_artist_key(k),
             // the reader turns `fw` into the `:wander ` line; a bare Wander
             // can only come from elsewhere — it wanders far
-            Cmd::Wander => self.wander(""),
+            Cmd::Wander => {
+                self.session.handle(Command::Wander { artist: None }).await;
+            }
             // two home keys, with no use once listening
             Cmd::Resume => say!(self, "\n(r is for the home: here, fu backs up one branch)"),
             Cmd::Browse => say!(self, "\n(b is for the home: here, the sound is already on)"),
@@ -2354,9 +2160,9 @@ impl Live<'_> {
             paused: state.paused,
             loading: state.loading,
             queue: &state.queue,
-            branches: &self.session.branches,
-            wandering: self.session.wandering.is_some(),
-            missing: &self.session.missing,
+            branches: &state.branches,
+            wandering: state.wandering,
+            missing: &state.gaps,
             panel: true,
             notes: &notes,
             unknown: &unknown,
@@ -2838,7 +2644,7 @@ impl Live<'_> {
         self.session.timeline.queue.push_back(stop);
         say!(self, "↻ {title} — {artist}: at the end of the queue ({} to come)", self.session.timeline.queue.len());
         if let Some((slug, name, spotify)) = generate {
-            self.generate(&slug, Some(&name), None, spotify.as_deref(), After::Card);
+            self.session.generate(&slug, Some(&name), None, spotify.as_deref(), After::Card);
         }
     }
 
@@ -2923,7 +2729,7 @@ impl Live<'_> {
                         title: Some(title.clone()),
                         uri: Some(uri.clone()),
                     };
-                    self.generate(&slug, Some(artist), None, spotify.as_deref(), after);
+                    self.session.generate(&slug, Some(artist), None, spotify.as_deref(), after);
                 }
             }
             return;
@@ -2943,7 +2749,7 @@ impl Live<'_> {
                 self.session.timeline.queue.insert(at, stop);
                 if slug.is_none() {
                     let slug = crate::generate::slugify(artist);
-                    self.generate(&slug, Some(artist), None, spotify.as_deref(), After::Card);
+                    self.session.generate(&slug, Some(artist), None, spotify.as_deref(), After::Card);
                 }
             }
             // ti on an artist: their best unplayed track
@@ -4280,49 +4086,6 @@ impl Live<'_> {
         }
     }
 
-    /// `fw` / `:wander [artist]` (feedback no. 6, settled on 2026-09-11):
-    /// leave the universe. Bare, the engine draws heads far from the
-    /// journey; with a name, the head is that artist of the catalog.
-    /// It **proposes**, it does not apply (Joel, 28/09/2026): the far
-    /// directions take the branch column and hold it, `f<n>` takes one
-    /// like any branch, `fr` gives the playlist's own directions back.
-    fn wander(&mut self, target: &str) {
-        if self.session.rounds.is_empty() {
-            say!(self, "(nothing is playing — fw wanders from a journey)");
-            return;
-        }
-        let target = target.trim();
-        let slug = if target.is_empty() {
-            None
-        } else {
-            match self.session.catalog.search_names(target, 1).into_iter().next() {
-                Some(slug) => Some(slug),
-                None => {
-                    say!(self, "(no \"{target}\" in the catalog — :generate {target} brings them in)");
-                    return;
-                }
-            }
-        };
-        let named = slug.as_ref().map(|s| self.session.catalog.cards[s].name.clone());
-        self.session.wandering = Some(slug);
-        self.session.recompute();
-        if self.session.branches.is_empty() {
-            // nothing came of it: put the wander back down rather than
-            // leave an empty column standing
-            self.session.wandering = None;
-            self.session.recompute();
-            match named {
-                Some(name) => say!(self, "(nothing of {name} left to play — the branches stay as they were)"),
-                None => say!(self, "(nowhere far enough to wander — everything near is played)"),
-            }
-            return;
-        }
-        match named {
-            Some(name) => say!(self, "\n↝ wander to {name} — f<n> takes it, fr comes back"),
-            None => say!(self, "\n↝ wander — f<n> takes one, fr comes back to the playlist"),
-        }
-    }
-
     /// A gesture the grammar accepts but the code does not serve yet. Saying
     /// so beats a silent no-op: the key is right, the wiring is missing.
     fn not_yet(&self, keys: &str, what: &str) {
@@ -4342,7 +4105,8 @@ impl Live<'_> {
             self.open_finder(None, &query);
         }
         if let Some(target) = self.wander_requested.take() {
-            self.wander(&target);
+            let artist = (!target.trim().is_empty()).then_some(target);
+            self.session.handle(Command::Wander { artist }).await;
         }
         if std::mem::take(&mut self.warm_requested) {
             match self.aimed_artist() {
@@ -4372,7 +4136,7 @@ impl Live<'_> {
                     Some((Some(slug), name)) => self.open_explore_of(&slug, &name).await,
                     Some((None, name)) => {
                         let slug = crate::generate::slugify(&name);
-                        self.generate(&slug, Some(&name), None, None, After::Explore);
+                        self.session.generate(&slug, Some(&name), None, None, After::Explore);
                     }
                     None => say!(self, "(nothing highlighted — ↑↓ to choose)"),
                 }
@@ -4597,31 +4361,6 @@ impl Live<'_> {
         self.overlay = Some((title.to_string(), lines));
     }
 
-    /// Back up one branch: drop the last round and replay the artist we were
-    /// on before it. Distinct from `u`, which undoes a *gesture* (0015).
-    async fn fork_undo(&mut self) {
-        if self.session.rounds.len() <= 1 {
-            say!(self, "\n(already at the seed)");
-            return;
-        }
-        self.session.rounds.pop();
-        // the ledger says where we were before this branch; the list, once
-        // the branch is out of it, says what was played
-        let current = state_of(&self.session.rounds).1;
-        self.session.timeline.queue.clear();
-        let (_, _, _, _, played) = self.session.engine_state();
-        let stops = crate::engine::encore(
-            &self.session.catalog,
-            &current,
-            &self.session.learned,
-            &self.session.tail,
-            self.session.comfort,
-            &played,
-            self.session.size,
-            &mut self.session.rng,
-        );
-        self.session.start_segment(vec![current], stops, false).await;
-    }
 }
 
 /// Where a track of the discography comes from, for the playlist's glyph.
