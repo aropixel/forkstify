@@ -31,7 +31,8 @@ fn refresh_cache() -> std::path::PathBuf {
     crate::config::state_file("web-refresh-token", "target/spike-webapi-refresh")
 }
 fn resolve_cache() -> std::path::PathBuf {
-    crate::config::state_file("resolve-cache.json", "target/resolve-cache.json")
+    // shared by every profile: universal on one machine (0034)
+    crate::profile::shared_cache().join("resolve-cache.json")
 }
 /// The scopes the stored refresh token was granted with. A refresh token
 /// keeps its scopes for life: when the list grows (the setup's harvest),

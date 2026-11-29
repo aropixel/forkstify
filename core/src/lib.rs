@@ -19,6 +19,7 @@ pub mod doors;
 pub mod learned;
 pub mod library;
 pub mod notice;
+pub mod profile;
 pub mod reason;
 pub mod releases;
 pub mod search;

@@ -16,6 +16,7 @@ use forkstify_core::engine;
 use forkstify_core::generate;
 use forkstify_core::explore;
 use forkstify_core::fork;
+use forkstify_core::profile;
 use forkstify_core::frontier;
 mod home;
 use forkstify_core::import;
@@ -364,8 +365,24 @@ fn log_panics() {
 }
 
 fn main() -> anyhow::Result<()> {
+    let mut args: Vec<String> = std::env::args().skip(1).collect();
+    // `--profile <name>`, anywhere (0034); git's merge driver and the
+    // reference's validation need none
+    let asked = match args.iter().position(|a| a == "--profile") {
+        Some(at) if at + 1 < args.len() => {
+            let name = args.remove(at + 1);
+            args.remove(at);
+            Some(name)
+        }
+        _ => None,
+    };
+    if !matches!(args.first().map(String::as_str), Some("merge-learned" | "validate")) {
+        if let Err(why) = profile::open(asked.as_deref()) {
+            eprintln!("{why}");
+            std::process::exit(2);
+        }
+    }
     log_panics();
-    let args: Vec<String> = std::env::args().skip(1).collect();
     // with no argument, forkstify opens its home — the subcommands are
     // bound to disappear (Joel, 05/09/2026)
     let (command, target, path) = match args.as_slice() {

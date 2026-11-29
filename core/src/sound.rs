@@ -29,7 +29,11 @@ fn credentials_cache() -> std::path::PathBuf {
 /// The name that shows up in the phone's device list. It is the product's
 /// name in the outside world, so it says the distribution, not the spike it
 /// came from.
-pub const DEVICE_NAME: &str = "forkstify";
+/// Named after the profile (0034): the phone says whose credentials it
+/// hands over.
+pub fn device_name() -> String {
+    format!("forkstify · {}", crate::profile::active())
+}
 
 /// The discovery's HTTP endpoint, the one the phone connects to once it
 /// has found the device. librespot picks a random port by default, which
@@ -66,7 +70,7 @@ pub async fn discover() -> Result<String, Box<dyn std::error::Error>> {
     let config = SessionConfig::default();
     let cache = Cache::new(Some(credentials_cache()), None, None, None)?;
     let mut builder = Discovery::builder(config.device_id.clone(), config.client_id.clone())
-        .name(DEVICE_NAME)
+        .name(device_name())
         .device_type(DeviceType::Computer)
         .port(DISCOVERY_PORT);
     if let Some(ip) = lan_ip() {

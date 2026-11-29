@@ -154,7 +154,7 @@ pub fn disconnected_rows(status: &Status, catalog: &Catalog) -> Vec<Row> {
         ));
         rows.push(Row::Text(format!(
             "     open spotify on the phone, \"available devices\",\n     then pick \"{}\" from the list.",
-            crate::sound::DEVICE_NAME
+            crate::sound::device_name()
         )));
         rows.push(Row::Dim(format!(
             "     not in the list? a firewall may drop the phone: allow tcp port {} from the local network.",
@@ -171,7 +171,7 @@ pub fn disconnected_rows(status: &Status, catalog: &Catalog) -> Vec<Row> {
             rows.push(Row::Text("the phone credentials are missing.".into()));
             rows.push(Row::Text(format!(
                 "on spotify: \"available devices\", then \"{}\".",
-                crate::sound::DEVICE_NAME
+                crate::sound::device_name()
             )));
         }
         if !status.web {

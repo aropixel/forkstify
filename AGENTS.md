@@ -130,6 +130,11 @@ The detail is in `docs/decisions/`. In summary:
   whole state, events and replies; reasons and notices are structured codes
   each interface words; MPRIS is a client; migration by slices
   ([0033](docs/decisions/0033-the-shape-of-the-core-frontier.md)).
+- **Profiles**: one clone per profile (its fork, or the local mode), one
+  folder per profile in each XDG directory, the discographies, the model
+  and the resolution cache shared; a choice screen when there are several,
+  `--profile`, `:profile`; the Spotify device named after the profile
+  ([0034](docs/decisions/0034-profiles.md)).
 - **The engine's numbers are tunable in the configuration**: a `[tuning]`
   section in `config.toml`, one name per number, defaults = the previous
   code, read at launch

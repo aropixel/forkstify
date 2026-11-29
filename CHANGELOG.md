@@ -12,6 +12,15 @@ the version it cuts, so this file cannot fall behind.
 
 ## Unreleased
 
+### Added
+
+- **Profiles.** Several people can use forkstify on one computer, each
+  with their own catalog, Spotify account and listening. The first time
+  this version runs, launch it **once from a terminal with
+  `forkstify --profile <your name>`**: what you had moves into that
+  profile. After that, forkstify opens on it as before. The phone now
+  shows the device as "forkstify · <your name>".
+
 ### Changed
 
 - **Enter on a track already played goes back in time.** It plays in

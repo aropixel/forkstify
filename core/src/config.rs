@@ -353,11 +353,9 @@ spotify_match_days = 30.0
 warm_pause_seconds = 120.0
 ";
 
+/// The active profile's configuration (0034).
 fn path() -> PathBuf {
-    let base = std::env::var("XDG_CONFIG_HOME")
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| PathBuf::from(std::env::var("HOME").unwrap_or_default()).join(".config"));
-    base.join("forkstify").join("config.toml")
+    crate::profile::config_dir().join("config.toml")
 }
 
 impl Config {
@@ -385,14 +383,10 @@ impl Config {
     }
 }
 
-/// Where the catalog is cloned by the setup: `$XDG_DATA_HOME/forkstify/catalog`,
-/// else `~/.local/share/forkstify/catalog` — the path leaves `~/Work`,
-/// which was Joel's (workstream A, `docs/design/before-release.md`).
+/// Where the setup clones the active profile's catalog (0034):
+/// `$XDG_DATA_HOME/forkstify/profiles/<name>/catalog`.
 pub fn default_catalog_dir() -> PathBuf {
-    let base = std::env::var("XDG_DATA_HOME")
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| PathBuf::from(std::env::var("HOME").unwrap_or_default()).join(".local/share"));
-    base.join("forkstify").join("catalog")
+    crate::profile::data_dir().join("catalog")
 }
 
 /// Write `[catalog] path` into the configuration file, textually: the
@@ -436,17 +430,12 @@ pub fn set_catalog_path(dir: &std::path::Path) -> Result<(), String> {
     std::fs::write(&file, joined).map_err(|e| format!("config not written ({e})"))
 }
 
-/// Where tokens and caches live: `$XDG_STATE_HOME/forkstify`, else
-/// `~/.local/state/forkstify`. They used to sit in `target/`, relative to
-/// the directory the binary was launched from — which a launch from the
-/// desktop's bar no longer has (0021).
+/// Where the active profile's tokens and state live (0034):
+/// `$XDG_STATE_HOME/forkstify/profiles/<name>`. They sat in `target/` once,
+/// relative to the directory the binary was launched from — which a launch
+/// from the desktop's bar does not have (0021).
 pub fn state_dir() -> PathBuf {
-    let base = std::env::var("XDG_STATE_HOME")
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| PathBuf::from(std::env::var("HOME").unwrap_or_default()).join(".local/state"));
-    let dir = base.join("forkstify");
-    let _ = std::fs::create_dir_all(&dir);
-    dir
+    crate::profile::state_dir()
 }
 
 /// The comfort to open with: the last one chosen, if forkstify remembers

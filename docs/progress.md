@@ -185,6 +185,17 @@ terminal):
   session which discography the screen has open. Tried by Joel and
   merged into `main`. **Next: the profiles** (one core per profile, 0033
   §7), **then closing the core.**
+- **Profiles, step 1 — the paths** (2026-11-29, on the branch): decision
+  [0034](decisions/0034-profiles.md). `core/src/profile.rs`: the active
+  profile, its config, data and state folders, the shared cache, the
+  list, the last used; `profile::open` at launch (`--profile`, else the
+  only one, else the last used). Every path goes through it —
+  `config::state_dir`, the config file, the catalog's default place, the
+  saved journey; the resolution cache moves to the shared cache. The
+  layout from before migrates once into the profile asked, the catalog's
+  path in the config following (tried in a sandbox home); without
+  `--profile` it says so and stops. The Spotify device is "forkstify ·
+  <name>". Next, step 2: the choice screen, `:profile`, `:profile new`.
 
 ## The Spotify library stays on the machine (2026-11-29)
 

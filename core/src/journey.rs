@@ -41,11 +41,9 @@ pub struct Saved {
     pub rounds: Vec<crate::session::Round>,
 }
 
+/// The active profile's journey (0034).
 fn saved_path() -> PathBuf {
-    let base = std::env::var("XDG_CACHE_HOME")
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| PathBuf::from(std::env::var("HOME").unwrap_or_default()).join(".cache"));
-    base.join("forkstify").join("last.json")
+    crate::profile::state_dir().join("last.json")
 }
 
 pub fn save(saved: &Saved) {
