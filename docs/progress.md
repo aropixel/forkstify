@@ -182,7 +182,9 @@ terminal):
   to show again or stopped, a card ready to play, open or offer, the
   diff, the proposal and its question, the conflicts. The terminal's
   `on_job` is now six lines and `on_answer` draws. `watching` tells the
-  session which discography the screen has open.
+  session which discography the screen has open. Tried by Joel and
+  merged into `main`. **Next: the profiles** (one core per profile, 0033
+  §7), **then closing the core.**
 
 ## The Spotify library stays on the machine (2026-11-29)
 
