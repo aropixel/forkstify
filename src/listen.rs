@@ -53,7 +53,7 @@ use crate::sound::{request_started, track_finished, track_over, track_unavailabl
 use crate::spotify::{Resolved, WebApi};
 use std::sync::Arc;
 use tokio::sync::Mutex;
-use crate::session::{state_of, Round};
+use crate::session::state_of;
 use librespot_core::SpotifyUri;
 use rand::prelude::*;
 use std::collections::{HashMap, HashSet};
@@ -691,105 +691,28 @@ impl Live<'_> {
     /// Start a journey from a seed — from the home, or at launch. It
     /// replaces the one that was playing: sound, list, branches, all of it.
     async fn start_journey(&mut self, choice: Choice) {
-        let (seed, opening_track) = match choice {
-            Choice::Artist(slug) => (slug, None),
-            Choice::Track { slug, title, uri } => (slug, Some((title, uri))),
-        };
-        if self.session.timeline.current.is_some() {
-            self.session.sound.stop();
-        }
-        self.session.timeline.current = None;
-        self.session.loading = false;
-        self.session.progress = None;
-        self.session.timeline.past.clear();
-        self.session.timeline.queue.clear();
-        self.session.branches.clear();
-        self.session.wandering = None;
+        self.leave_for_session();
+        self.session.handle(Command::Start { seed: choice }).await;
+    }
+
+    /// The screen's side of a new journey: what was open is closed, the
+    /// listening screen comes.
+    fn leave_for_session(&mut self) {
         self.selection = None;
         self.overlay = None;
         self.help_open = false;
         self.explore = None;
         self.notices.borrow_mut().clear();
-        self.session.rounds = vec![Round { artists: vec![seed.clone()], tracks: Vec::new() }];
-        // opening: the chosen track first if the seed was one, then the
-        // seed's own tops (Joel's call, 05/09: the seed can be both)
-        let mut opening = crate::engine::encore(
-            &self.session.catalog,
-            &seed,
-            &self.session.learned,
-            &self.session.tail,
-            self.session.comfort,
-            &Default::default(),
-            self.session.size,
-            &mut self.session.rng,
-        );
-        if let Some((title, uri)) = opening_track {
-            opening.retain(|stop| stop.title != title);
-            // the glyph the track deserves, not "top" whatever it is: the
-            // home's track seed is a **liked** one by construction
-            // (Joel, 2026-09-29)
-            let source =
-                crate::engine::source_of(&self.session.catalog, &self.session.tail, &self.session.learned, &seed, &title);
-            opening.insert(
-                0,
-                crate::engine::Stop {
-                    slug: seed.clone(),
-                    artist: self.session.catalog.cards[&seed].name.clone(),
-                    title,
-                    source,
-                    head: None,
-                    encore: false,
-                    uri,
-                },
-            );
-        }
         self.screen = Screen::Session;
         self.tui.clear();
-        self.session.start_segment(vec![seed], opening, true).await;
     }
 
     /// Play a whole album as a new seed (⏎ on an album line of the
     /// discography, Joel 14/09/2026): its tracks open the journey in order,
     /// then the branches fork from the artist, as any seed.
     async fn start_album(&mut self, slug: &str, name: &str, titles: Vec<(String, Option<String>)>) {
-        if self.session.timeline.current.is_some() {
-            self.session.sound.stop();
-        }
-        self.session.timeline.current = None;
-        self.session.loading = false;
-        self.session.progress = None;
-        self.session.timeline.past.clear();
-        self.session.timeline.queue.clear();
-        self.session.branches.clear();
-        self.session.wandering = None;
-        self.selection = None;
-        self.overlay = None;
-        self.help_open = false;
-        self.explore = None;
-        self.notices.borrow_mut().clear();
-        let opening: Vec<crate::engine::Stop> = titles
-            .into_iter()
-            .map(|(title, uri)| crate::engine::Stop {
-                slug: slug.to_string(),
-                artist: name.to_string(),
-                source: crate::engine::source_of(
-                    &self.session.catalog,
-                    &self.session.tail,
-                    &self.session.learned,
-                    slug,
-                    &title,
-                ),
-                title,
-                head: None,
-                encore: false,
-                uri,
-            })
-            .collect();
-        self.session.rounds = vec![Round { artists: vec![slug.to_string()], tracks: Vec::new() }];
-        self.screen = Screen::Session;
-        self.tui.clear();
-        say!(self, "▶ {name} — the whole album");
-        self.session.start_segment(vec![slug.to_string()], opening, true).await;
+        self.leave_for_session();
+        self.session.handle(Command::StartAlbum { slug: slug.to_string(), name: name.to_string(), tracks: titles }).await;
     }
 
     /// A key at the home: the sound goes on underneath, `p` holds it, the
@@ -3843,18 +3766,7 @@ impl Live<'_> {
 
     /// Keep where we stopped, so the home screen can offer to resume.
     fn remember(&self) {
-        let Some(stop) = &self.session.timeline.current else { return };
-        crate::home::remember(&LastSession {
-            slug: stop.slug.clone(),
-            name: stop.artist.clone(),
-            title: stop.title.clone(),
-            at: "just now".to_string(),
-            // the whole journey, so resume brings it all back (Joel, 14/09/2026)
-            past: self.session.timeline.past.clone(),
-            current: Some(stop.clone()),
-            queue: self.session.timeline.queue.iter().cloned().collect(),
-            rounds: self.session.rounds.clone(),
-        });
+        self.session.save_journey();
     }
 
     /// `r` — resume the saved journey: its history, the track that was
@@ -3862,32 +3774,8 @@ impl Live<'_> {
     /// full journey falls back to starting from the last track (Joel,
     /// 14/09/2026).
     async fn restore(&mut self, saved: LastSession) {
-        let (Some(current), false) = (saved.current, saved.rounds.is_empty()) else {
-            self.start_journey(Choice::Track { slug: saved.slug, title: saved.title, uri: None }).await;
-            return;
-        };
-        if self.session.timeline.current.is_some() {
-            self.session.sound.stop();
-        }
-        self.session.timeline.current = None;
-        self.session.loading = false;
-        self.session.progress = None;
-        self.selection = None;
-        self.overlay = None;
-        self.help_open = false;
-        self.explore = None;
-        self.notices.borrow_mut().clear();
-        self.session.branches.clear();
-        self.session.wandering = None;
-        self.session.timeline.past = saved.past;
-        self.session.timeline.queue = saved.queue.into_iter().collect();
-        self.session.rounds = saved.rounds;
-        self.screen = Screen::Session;
-        self.tui.clear();
-        // replay the track that was on air; the queue and history are back
-        let _ = self.session.load_stop(current).await;
-        self.session.recompute();
-        self.session.render();
+        self.leave_for_session();
+        self.session.resume(saved).await;
     }
 
     /// A gesture the grammar accepts but the code does not serve yet. Saying

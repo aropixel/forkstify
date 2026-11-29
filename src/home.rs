@@ -20,59 +20,10 @@ use crate::learned::Learned;
 use crate::tui::{Collection, CollectionRow, HomeView, Row, Tui};
 use rand::distributions::WeightedIndex;
 use rand::prelude::*;
-use serde::{Deserialize, Serialize};
-use std::path::PathBuf;
 
-/// What was chosen to start. The seed can be either (Joel's call,
-/// 05/09/2026): an artist starts a segment on itself, a track plays then
-/// branches from its artist.
-pub enum Choice {
-    Artist(String),
-    /// `uri`: the exact recording, when the search showed which one.
-    Track { slug: String, title: String, uri: Option<String> },
-}
-
-/// The last journey, to "resume". Lives in the cache, not in the catalog:
-/// it is session, not knowledge.
-#[derive(Serialize, Deserialize, Clone)]
-pub struct LastSession {
-    pub slug: String,
-    pub name: String,
-    pub title: String,
-    pub at: String,
-    /// The whole journey, so "resume" brings back the history and what was
-    /// still to come, not only the last track (Joel, 14/09/2026). Absent in
-    /// files written before then: resume then falls back to the last track.
-    #[serde(default)]
-    pub past: Vec<crate::engine::Stop>,
-    #[serde(default)]
-    pub current: Option<crate::engine::Stop>,
-    #[serde(default)]
-    pub queue: Vec<crate::engine::Stop>,
-    #[serde(default)]
-    pub rounds: Vec<crate::Round>,
-}
-
-fn last_path() -> PathBuf {
-    let base = std::env::var("XDG_CACHE_HOME")
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| PathBuf::from(std::env::var("HOME").unwrap_or_default()).join(".cache"));
-    base.join("forkstify").join("last.json")
-}
-
-pub fn remember(last: &LastSession) {
-    let path = last_path();
-    if let Some(dir) = path.parent() {
-        let _ = std::fs::create_dir_all(dir);
-    }
-    if let Ok(text) = serde_json::to_string(last) {
-        let _ = std::fs::write(path, text);
-    }
-}
-
-fn recall() -> Option<LastSession> {
-    serde_json::from_str(&std::fs::read_to_string(last_path()).ok()?).ok()
-}
+/// What was chosen to start, and the journey kept for "resume": the
+/// core's (slice 5 of 0033), under the terminal's old names.
+pub use forkstify_core::journey::{recall, Saved as LastSession, Seed as Choice};
 
 /// How the collection is sorted. Three readings of the same list: what we
 /// know best, alphabetical order, and what has not been played for a long

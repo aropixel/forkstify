@@ -73,6 +73,12 @@ pub enum Command {
     Generate { name: String, mbid: Option<String>, spotify: Option<String> },
     /// Put tracks in the queue.
     Queue { stops: Vec<Stop>, place: Place },
+    /// A new journey from a seed.
+    Start { seed: crate::journey::Seed },
+    /// A new journey on a whole album, its tracks in order.
+    StartAlbum { slug: String, name: String, tracks: Vec<(String, Option<String>)> },
+    /// The saved journey, back.
+    Resume,
 }
 
 /// Which track a gesture is about.
@@ -233,6 +239,12 @@ impl Session {
             Command::Catalog(gesture) => self.catalog_gesture(gesture),
             Command::Generate { name, mbid, spotify } => self.generate_named(&name, mbid, spotify),
             Command::Queue { stops, place } => self.queue(stops, place),
+            Command::Start { seed } => self.start(seed).await,
+            Command::StartAlbum { slug, name, tracks } => self.start_album(&slug, &name, tracks).await,
+            Command::Resume => match crate::journey::recall() {
+                Some(saved) => self.resume(saved).await,
+                None => return Applied::Refused,
+            },
         }
         Applied::Done
     }

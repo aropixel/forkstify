@@ -1878,4 +1878,101 @@ impl Session {
             }
         }
     }
+
+    /// Clear the journey for a new one: the sound stopped, the timeline
+    /// and the branches emptied.
+    fn reset(&mut self) {
+        if self.timeline.current.is_some() {
+            self.sound.stop();
+        }
+        self.timeline = crate::timeline::Timeline::default();
+        self.loading = false;
+        self.progress = None;
+        self.branches.clear();
+        self.wandering = None;
+    }
+
+    /// Start a journey from a seed: the chosen track first if the seed was
+    /// one, then the seed's own tops (Joel's call, 05/09/2026).
+    pub async fn start(&mut self, seed: crate::journey::Seed) {
+        let (seed, opening_track) = match seed {
+            crate::journey::Seed::Artist(slug) => (slug, None),
+            crate::journey::Seed::Track { slug, title, uri } => (slug, Some((title, uri))),
+        };
+        self.reset();
+        self.rounds = vec![Round { artists: vec![seed.clone()], tracks: Vec::new() }];
+        let mut opening = crate::engine::encore(
+            &self.catalog,
+            &seed,
+            &self.learned,
+            &self.tail,
+            self.comfort,
+            &Default::default(),
+            self.size,
+            &mut self.rng,
+        );
+        if let Some((title, uri)) = opening_track {
+            opening.retain(|stop| stop.title != title);
+            // the glyph the track deserves, not "top" whatever it is: the
+            // home's track seed is a liked one by construction (Joel,
+            // 2026-09-29)
+            let source = crate::engine::source_of(&self.catalog, &self.tail, &self.learned, &seed, &title);
+            let artist = self.catalog.cards[&seed].name.clone();
+            opening.insert(
+                0,
+                crate::engine::Stop { slug: seed.clone(), artist, title, source, head: None, encore: false, uri },
+            );
+        }
+        self.start_segment(vec![seed], opening, true).await;
+    }
+
+    /// Start a journey on a whole album, in its order.
+    pub async fn start_album(&mut self, slug: &str, name: &str, tracks: Vec<(String, Option<String>)>) {
+        self.reset();
+        let opening: Vec<crate::engine::Stop> = tracks
+            .into_iter()
+            .map(|(title, uri)| crate::engine::Stop {
+                slug: slug.to_string(),
+                artist: name.to_string(),
+                source: crate::engine::source_of(&self.catalog, &self.tail, &self.learned, slug, &title),
+                title,
+                head: None,
+                encore: false,
+                uri,
+            })
+            .collect();
+        self.rounds = vec![Round { artists: vec![slug.to_string()], tracks: Vec::new() }];
+        self.tell(Notice::WholeAlbum { name: name.to_string() });
+        self.start_segment(vec![slug.to_string()], opening, true).await;
+    }
+
+    /// Bring a saved journey back: its history, the track that was on air,
+    /// what was still to come. A save without the whole journey falls back
+    /// to starting from its last track.
+    pub async fn resume(&mut self, saved: crate::journey::Saved) {
+        let (Some(current), false) = (saved.current, saved.rounds.is_empty()) else {
+            self.start(crate::journey::Seed::Track { slug: saved.slug, title: saved.title, uri: None }).await;
+            return;
+        };
+        self.reset();
+        self.timeline = crate::timeline::Timeline::from_parts(saved.past, None, saved.queue);
+        self.rounds = saved.rounds;
+        let _ = self.load_stop(current).await;
+        self.recompute();
+    }
+
+    /// Keep the journey for "resume" (Joel, 14/09/2026: the whole of it).
+    pub fn save_journey(&self) {
+        let Some(stop) = &self.timeline.current else { return };
+        crate::journey::save(&crate::journey::Saved {
+            slug: stop.slug.clone(),
+            name: stop.artist.clone(),
+            title: stop.title.clone(),
+            at: "just now".to_string(),
+            past: self.timeline.past.clone(),
+            current: Some(stop.clone()),
+            queue: self.timeline.queue.iter().cloned().collect(),
+            rounds: self.rounds.clone(),
+        });
+    }
 }

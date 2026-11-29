@@ -119,6 +119,8 @@ pub enum Notice {
     GenerateUsage,
     /// `:generate` on an artist with a card, without an id to regenerate it.
     CardExistsRegenerate { name: String, asked: String },
+    /// A journey starts on a whole album.
+    WholeAlbum { name: String },
 }
 
 /// What a skipped track became.

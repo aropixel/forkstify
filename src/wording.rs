@@ -170,6 +170,7 @@ pub fn notice(notice: &Notice) -> Vec<String> {
         Notice::CardExistsRegenerate { name, asked } => {
             vec![format!("({name} already has a card — :generate {asked} <mbid> [spotify-id] regenerates it)")]
         }
+        Notice::WholeAlbum { name } => vec![format!("▶ {name} — the whole album")],
         Notice::OffCatalog => {
             vec!["(off-catalog — the branches will start again from the last known artist)".to_string()]
         }
