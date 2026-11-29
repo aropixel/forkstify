@@ -25,13 +25,14 @@ use crate::home::{Choice, Home, LastSession, Outcome};
 use crate::learned::Learned;
 use crate::mediakeys::{self, Control, Shown};
 use std::rc::Rc;
+use crate::session::Session;
 use crate::timeline::{Refused, Timeline};
 use crate::sound::{request_started, track_finished, track_over, track_unavailable, Sound};
 use crate::spotify::{Resolved, WebApi};
 use std::sync::Arc;
 use tokio::sync::Mutex;
 use librespot_playback::player::{PlayerEvent, PlayerEventChannel};
-use crate::{state_of, Round};
+use crate::session::{state_of, Round};
 use librespot_core::SpotifyUri;
 use rand::distributions::WeightedIndex;
 use rand::prelude::*;
@@ -120,18 +121,31 @@ async fn async_run(
     autosave.tick().await;
 
     let mut live = Live {
-        catalog,
-        catalog_dir: catalog_dir.to_path_buf(),
-        learned,
-        tail,
-        sound,
-        web: Arc::new(Mutex::new(web)),
-        rng: thread_rng(),
-        rounds: Vec::new(),
-        timeline: Timeline::default(),
-        current_request_id: None,
-        paused: false,
-        comfort,
+        session: Session {
+            catalog,
+            catalog_dir: catalog_dir.to_path_buf(),
+            learned,
+            tail,
+            sound,
+            web: Arc::new(Mutex::new(web)),
+            rng: thread_rng(),
+            rounds: Vec::new(),
+            timeline: Timeline::default(),
+            current_request_id: None,
+            paused: false,
+            comfort,
+            web_ok: true,
+            over_while_paused: None,
+            sound_retry: None,
+            sound_next_wait: RECONNECT_FIRST_WAIT,
+            wandering: None,
+            branches: Vec::new(),
+            missing: Vec::new(),
+            generating: HashSet::new(),
+            loading: false,
+            harvesting: HashMap::new(),
+            releasing: HashSet::new(),
+        },
         notices: std::cell::RefCell::new(Vec::new()),
         tui,
         selection: None,
@@ -140,12 +154,7 @@ async fn async_run(
         overlay_scroll: 0,
         typed: String::new(),
         warm_requested: false,
-        web_ok: true,
-        over_while_paused: None,
-        sound_retry: None,
-        sound_next_wait: RECONNECT_FIRST_WAIT,
         wander_requested: None,
-        wandering: None,
         link_pending: None,
         suggest: None,
         suggestions: crate::suggest::Store::load(),
@@ -153,9 +162,6 @@ async fn async_run(
         start_requested: None,
         album_requested: None,
         search_requested: None,
-        branches: Vec::new(),
-        missing: Vec::new(),
-        generating: HashSet::new(),
         finder: None,
         size: 3,
         progress: None,
@@ -166,11 +172,8 @@ async fn async_run(
         album_wanted: false,
         sync_tx,
         jobs_tx,
-        loading: false,
         dry_advances: 0,
         dry_tracks: 0,
-        harvesting: HashMap::new(),
-        releasing: HashSet::new(),
         warming: None,
         warm_next: std::time::Instant::now() + std::time::Duration::from_secs(60),
         spotify_used: std::cell::Cell::new(std::time::Instant::now()),
@@ -187,7 +190,7 @@ async fn async_run(
         mpris_shown: Shown::default(),
         mpris_sampled: None,
     };
-    let mut events = live.sound.events();
+    let mut events = live.session.sound.events();
     // one tick per second moves the progress bar; it only repaints when
     // something is playing
     let mut tick = tokio::time::interval(std::time::Duration::from_secs(1));
@@ -210,10 +213,10 @@ async fn async_run(
                 Some(ref ev) => {
                     // remember which track is really current…
                     if let Some(id) = request_started(ev) {
-                        live.current_request_id = Some(id);
+                        live.session.current_request_id = Some(id);
                         // a fresh track: the end kept from a paused one is
                         // not about this one
-                        live.over_while_paused = None;
+                        live.session.over_while_paused = None;
                     // …and only react to the end of THAT track, not stray
                     // events from one we already skipped past — and never
                     // while paused: losing the output, a bluetooth speaker
@@ -221,14 +224,14 @@ async fn async_run(
                     // read as "the track ended" and started the next one on
                     // its own (Joel, 2026-09-23). A paused player has no
                     // business moving on.
-                    } else if live.current_request_id.is_some()
-                        && track_over(ev) == live.current_request_id
+                    } else if live.session.current_request_id.is_some()
+                        && track_over(ev) == live.session.current_request_id
                     {
-                        if live.paused {
+                        if live.session.paused {
                             // a paused player has no business moving on
                             // (Joel, 2026-09-23) — but the end must not be
                             // lost either: `p` acts on it (2026-09-30)
-                            live.over_while_paused =
+                            live.session.over_while_paused =
                                 Some((track_finished(ev), track_unavailable(ev)));
                             live.paint();
                         } else {
@@ -305,10 +308,10 @@ async fn async_run(
         }
     }
 
-    live.sound.stop();
+    live.session.sound.stop();
     // what was learned leaves with the session (0017) — said on screen
     // long enough to be read
-    let report = match crate::sync::sync(&live.catalog_dir) {
+    let report = match crate::sync::sync(&live.session.catalog_dir) {
         Ok(word) => (format!("✓ {word}"), true),
         Err(why) => (format!("⏹ learned not pushed — {why} (next launch)"), false),
     };
@@ -389,30 +392,8 @@ const WANDER_BRANCHES: usize = 3;
 const ALBUM_TOPS: usize = 4;
 
 struct Live<'a> {
-    /// **The session owns its catalog** since 09/09/2026: a generated card
-    /// must exist for the engine at once, not at the next launch
-    /// (`docs/design/on-the-fly-generation.md`). It was lent read-only
-    /// until then.
-    catalog: Catalog,
-    /// Where the cards live: an edit modifies and commits them (0013).
-    catalog_dir: std::path::PathBuf,
-    learned: Learned,
-    /// The long tail, harvested on demand (0012 §1, fourth source).
-    tail: Tail,
-    sound: Sound,
-    /// The web API, shared with the background tasks: a lock serializes
-    /// the calls, which is also what Spotify's quota asks for.
-    web: Arc<Mutex<WebApi>>,
-    rng: ThreadRng,
-    rounds: Vec<Round>,
-    // playback as a linear timeline: what was played, what plays now, what
-    // comes next — so `k` / `j` step back and forth like a normal player.
-    timeline: Timeline,
-    // the librespot play request currently on air, to filter stale events
-    current_request_id: Option<u64>,
-    paused: bool,
-    /// The comfort dial (0001), from the config, adjustable with `:comfort`.
-    comfort: Comfort,
+    /// Everything of the journey that is not this screen (0033).
+    session: Session,
     /// What forkstify just said — cleared at every command, so a block (the
     /// leader, `?`) shows alone and whole.
     notices: std::cell::RefCell<Vec<String>>,
@@ -442,29 +423,8 @@ struct Live<'a> {
     /// `:warm` asked for a harvest; the command handler is not async, the
     /// loop does it on the next turn.
     warm_requested: bool,
-    /// What the Web API last answered. A file on disk cannot say it.
-    web_ok: bool,
-    /// The current track ended **while paused**, and the end was not
-    /// acted on — a paused player has no business moving on (Joel,
-    /// 2026-09-23). What it was: `(finished, refused)`. Kept so that
-    /// starting again moves on instead of asking librespot to resume a
-    /// track that is over, which leaves the list stuck for good.
-    over_while_paused: Option<(bool, bool)>,
-    /// A reconnection to librespot is being backed off: when the last
-    /// attempt was, and how long to wait before the next. `None` while the
-    /// session holds. The wait doubles up to a minute — a dead access
-    /// point must not be hammered once a second (Joel, 2026-09-29).
-    sound_retry: Option<(std::time::Instant, std::time::Duration)>,
-    /// The wait to apply if the attempt now out comes back a failure.
-    sound_next_wait: std::time::Duration,
     /// `:wander [artist]` asked; the command handler is not async either.
     wander_requested: Option<String>,
-    /// A `fw` stands: the branch column proposes far directions instead of
-    /// the playlist's own, and holds them across the tracks that follow.
-    /// `Some(None)` is a bare wander, `Some(Some(slug))` one aimed at an
-    /// artist. `fr` puts it down, and so does taking a branch (Joel,
-    /// 28/09/2026: `fw` proposes, it no longer applies).
-    wandering: Option<Option<String>>,
     /// `ac` chose a target and now asks how close — or reopened a drawn
     /// connection to set it: the question stays until a digit, ⏎, `x` or
     /// esc (Joel, 2026-09-23).
@@ -487,14 +447,6 @@ struct Live<'a> {
     album_requested: Option<(String, String, Vec<(String, Option<String>)>)>,
     /// `:search <text>` asked for a search; same reason, same turn.
     search_requested: Option<String>,
-    branches: Vec<crate::engine::Branch>,
-    /// The neighborhood links that point to a missing card (0016):
-    /// directions the catalog names but cannot walk yet. They are numbered
-    /// after the branches.
-    missing: Vec<crate::engine::Missing>,
-    /// The cards being generated, so a second `f<n>` does not launch the
-    /// same job again — like `harvesting` for the discographies.
-    generating: HashSet<String>,
     /// The search modal, when open.
     finder: Option<Finder>,
     size: usize,
@@ -523,9 +475,6 @@ struct Live<'a> {
     /// harvested. The screen shows first, the loop finishes the gesture
     /// when the answer comes (Joel, 08/09/2026).
     jobs_tx: tokio::sync::mpsc::UnboundedSender<Job>,
-    /// The current track is on screen but its address is still being
-    /// looked up — nothing sounds yet.
-    loading: bool,
     /// Branches auto-chosen in a row without a single track reaching the
     /// speakers. A track that is region-locked ends the instant it starts,
     /// so a run of unplayable tracks would cycle branches forever without a
@@ -536,12 +485,6 @@ struct Live<'a> {
     /// connections to the access point drop quietly: the count is what the
     /// ear would notice, so it does not need the session to own up.
     dry_tracks: u32,
-    /// Discographies being harvested right now, so a second `ad` or `e<n>`
-    /// does not launch the same job twice.
-    harvesting: HashMap<String, bool>,
-    /// The cards whose `discography/` file is being harvested from
-    /// MusicBrainz, so a second `ad` does not ask again.
-    releasing: HashSet<String>,
     /// The background warm-up (Joel, 2026-10-21): which artist it is
     /// matching, when it may take the next one, and the last time the
     /// player itself asked Spotify — the warm-up stays out of its way.
@@ -889,11 +832,11 @@ impl Live<'_> {
         }
         let tracks = stops.iter().map(|s| s.title.clone()).collect();
         if opening {
-            self.rounds[0].tracks = tracks;
+            self.session.rounds[0].tracks = tracks;
         } else {
-            self.rounds.push(Round { artists, tracks });
+            self.session.rounds.push(Round { artists, tracks });
         }
-        self.timeline.queue = stops.into();
+        self.session.timeline.queue = stops.into();
         if let Advance::Blocked(why) = self.advance().await {
             self.blocked(&why);
             return;
@@ -929,7 +872,7 @@ impl Live<'_> {
         let (_, _, _, _, played) = self.state();
         // sanding is where depth is wanted: if the card's unplayed tops
         // cannot serve the whole request, go and get the tail first (0012 §1)
-        let card = &self.catalog.cards[&current];
+        let card = &self.session.catalog.cards[&current];
         let unplayed = card.tops.iter().filter(|t| !played.contains(*t)).count();
         let tail = if unplayed < count {
             match self.harvest(&current, false) {
@@ -942,14 +885,14 @@ impl Live<'_> {
         };
         let (_, _, _, _, played) = self.state();
         let mut stops = crate::engine::encore(
-            &self.catalog,
+            &self.session.catalog,
             &current,
-            &self.learned,
-            &self.tail,
-            self.comfort,
+            &self.session.learned,
+            &self.session.tail,
+            self.session.comfort,
             &played,
             count,
-            &mut self.rng,
+            &mut self.session.rng,
         );
         for stop in &mut stops {
             stop.encore = true;
@@ -957,10 +900,10 @@ impl Live<'_> {
         // the list shows what was added (↻): only speak when the request
         // is not served, and say why
         if stops.len() < count {
-            let name = &self.catalog.cards[&current].name;
+            let name = &self.session.catalog.cards[&current].name;
             let why = match tail {
                 Some(why) => why,
-                None if self.comfort.value() == 5 => "the tail is closed in cocoon (:comfort)".to_string(),
+                None if self.session.comfort.value() == 5 => "the tail is closed in cocoon (:comfort)".to_string(),
                 None => "its tail is exhausted".to_string(),
             };
             match stops.len() {
@@ -971,18 +914,18 @@ impl Live<'_> {
         if stops.is_empty() {
             return;
         }
-        self.rounds.push(Round { artists: Vec::new(), tracks: stops.iter().map(|s| s.title.clone()).collect() });
+        self.session.rounds.push(Round { artists: Vec::new(), tracks: stops.iter().map(|s| s.title.clone()).collect() });
         // `now` lands behind the highlighted line when it is still to
         // come (Joel, 09/09/2026), right after what plays otherwise
-        let at = self.selection.and_then(|row| self.timeline.queued(row)).map_or(0, |at| at + 1);
+        let at = self.selection.and_then(|row| self.session.timeline.queued(row)).map_or(0, |at| at + 1);
         match when {
-            When::EndOfBranch => self.timeline.queue.extend(stops),
+            When::EndOfBranch => self.session.timeline.queue.extend(stops),
             When::Now | When::NowForce => {
                 if when == When::NowForce {
-                    self.timeline.queue.truncate(at);
+                    self.session.timeline.queue.truncate(at);
                 }
                 for (offset, stop) in stops.into_iter().enumerate() {
-                    self.timeline.queue.insert(at + offset, stop);
+                    self.session.timeline.queue.insert(at + offset, stop);
                 }
             }
         }
@@ -996,33 +939,33 @@ impl Live<'_> {
             Choice::Artist(slug) => (slug, None),
             Choice::Track { slug, title, uri } => (slug, Some((title, uri))),
         };
-        if self.timeline.current.is_some() {
-            self.sound.stop();
+        if self.session.timeline.current.is_some() {
+            self.session.sound.stop();
         }
-        self.timeline.current = None;
-        self.loading = false;
+        self.session.timeline.current = None;
+        self.session.loading = false;
         self.progress = None;
-        self.timeline.past.clear();
-        self.timeline.queue.clear();
-        self.branches.clear();
-        self.wandering = None;
+        self.session.timeline.past.clear();
+        self.session.timeline.queue.clear();
+        self.session.branches.clear();
+        self.session.wandering = None;
         self.selection = None;
         self.overlay = None;
         self.help_open = false;
         self.explore = None;
         self.notices.borrow_mut().clear();
-        self.rounds = vec![Round { artists: vec![seed.clone()], tracks: Vec::new() }];
+        self.session.rounds = vec![Round { artists: vec![seed.clone()], tracks: Vec::new() }];
         // opening: the chosen track first if the seed was one, then the
         // seed's own tops (Joel's call, 05/09: the seed can be both)
         let mut opening = crate::engine::encore(
-            &self.catalog,
+            &self.session.catalog,
             &seed,
-            &self.learned,
-            &self.tail,
-            self.comfort,
+            &self.session.learned,
+            &self.session.tail,
+            self.session.comfort,
             &Default::default(),
             self.size,
-            &mut self.rng,
+            &mut self.session.rng,
         );
         if let Some((title, uri)) = opening_track {
             opening.retain(|stop| stop.title != title);
@@ -1030,12 +973,12 @@ impl Live<'_> {
             // home's track seed is a **liked** one by construction
             // (Joel, 2026-09-29)
             let source =
-                crate::engine::source_of(&self.catalog, &self.tail, &self.learned, &seed, &title);
+                crate::engine::source_of(&self.session.catalog, &self.session.tail, &self.session.learned, &seed, &title);
             opening.insert(
                 0,
                 crate::engine::Stop {
                     slug: seed.clone(),
-                    artist: self.catalog.cards[&seed].name.clone(),
+                    artist: self.session.catalog.cards[&seed].name.clone(),
                     title,
                     source,
                     head: None,
@@ -1053,16 +996,16 @@ impl Live<'_> {
     /// discography, Joel 14/09/2026): its tracks open the journey in order,
     /// then the branches fork from the artist, as any seed.
     async fn start_album(&mut self, slug: &str, name: &str, titles: Vec<(String, Option<String>)>) {
-        if self.timeline.current.is_some() {
-            self.sound.stop();
+        if self.session.timeline.current.is_some() {
+            self.session.sound.stop();
         }
-        self.timeline.current = None;
-        self.loading = false;
+        self.session.timeline.current = None;
+        self.session.loading = false;
         self.progress = None;
-        self.timeline.past.clear();
-        self.timeline.queue.clear();
-        self.branches.clear();
-        self.wandering = None;
+        self.session.timeline.past.clear();
+        self.session.timeline.queue.clear();
+        self.session.branches.clear();
+        self.session.wandering = None;
         self.selection = None;
         self.overlay = None;
         self.help_open = false;
@@ -1074,9 +1017,9 @@ impl Live<'_> {
                 slug: slug.to_string(),
                 artist: name.to_string(),
                 source: crate::engine::source_of(
-                    &self.catalog,
-                    &self.tail,
-                    &self.learned,
+                    &self.session.catalog,
+                    &self.session.tail,
+                    &self.session.learned,
                     slug,
                     &title,
                 ),
@@ -1086,7 +1029,7 @@ impl Live<'_> {
                 uri,
             })
             .collect();
-        self.rounds = vec![Round { artists: vec![slug.to_string()], tracks: Vec::new() }];
+        self.session.rounds = vec![Round { artists: vec![slug.to_string()], tracks: Vec::new() }];
         self.screen = Screen::Session;
         self.tui.clear();
         say!(self, "▶ {name} — the whole album");
@@ -1139,7 +1082,7 @@ impl Live<'_> {
             }
             _ => {}
         }
-        let live = !self.rounds.is_empty();
+        let live = !self.session.rounds.is_empty();
         // the track namespace and the horizontal axis work here as when
         // listening, on what plays underneath (Joel, 23/09/2026): the
         // collection holds artists and never highlights a track, so the
@@ -1185,17 +1128,17 @@ impl Live<'_> {
         // `cc` opens the dial here as when listening; the keys that follow
         // go to it before the home sees them
         if matches!(cmd, Cmd::ComfortMode) {
-            self.comfort_before = Some(self.comfort);
+            self.comfort_before = Some(self.session.comfort);
             say!(self, "comfort zone — ↑↓ to adjust, enter confirms, esc cancels");
             return true;
         }
         // an artist measure taken at the home changes the branches of the
         // session playing underneath
         let measured = matches!(cmd, Cmd::Artist(_));
-        let before = self.comfort.value();
-        let outcome = self.home.on_cmd(cmd, &self.catalog, &mut self.learned, &mut self.comfort, live);
-        if self.comfort.value() != before {
-            crate::config::remember_comfort(self.comfort.value());
+        let before = self.session.comfort.value();
+        let outcome = self.home.on_cmd(cmd, &self.session.catalog, &mut self.session.learned, &mut self.session.comfort, live);
+        if self.session.comfort.value() != before {
+            crate::config::remember_comfort(self.session.comfort.value());
         }
         // what the home has to say goes in a toast, as when listening
         if let Some(said) = self.home.take_said() {
@@ -1260,8 +1203,8 @@ impl Live<'_> {
         // (Joel, 2026-09-25, and the same wall that morning: eight
         // connections to the access point fell to none while the playlist
         // emptied). `alive()` was drawn in the header and read nowhere else.
-        if !self.sound.alive() {
-            self.web_ok = false;
+        if !self.session.sound.alive() {
+            self.session.web_ok = false;
             return Load::Failed(stop, "the session to Spotify is gone".to_string());
         }
         let heading = format!("▶ {} {} — {}", stop.source.mark(), stop.title, stop.artist);
@@ -1272,6 +1215,7 @@ impl Live<'_> {
         let known = match stop.uri.clone().or_else(|| self.tail_uri(&stop.slug, &stop.title)) {
             Some(uri) => Some(Resolved::Track(uri)),
             None => self
+                .session
                 .web
                 .try_lock()
                 .ok()
@@ -1283,9 +1227,9 @@ impl Live<'_> {
                     // nothing to say: the screen's footer already announces
                     // what plays, saying it again made a duplicate (Joel,
                     // 07/09/2026)
-                    self.sound.play(track);
-                    self.timeline.current = Some(stop);
-                    self.loading = false;
+                    self.session.sound.play(track);
+                    self.session.timeline.current = Some(stop);
+                    self.session.loading = false;
                     Load::Playing
                 }
                 Err(_) => {
@@ -1298,7 +1242,7 @@ impl Live<'_> {
                 Load::Missing
             }
             Some(Resolved::Failed(why)) => {
-                self.web_ok = false;
+                self.session.web_ok = false;
                 Load::Failed(stop, why)
             }
             None => {
@@ -1311,8 +1255,8 @@ impl Live<'_> {
                 if !harvesting {
                     self.spawn_resolve(&stop.title, &stop.artist, artist_id);
                 }
-                self.timeline.current = Some(stop);
-                self.loading = true;
+                self.session.timeline.current = Some(stop);
+                self.session.loading = true;
                 Load::Playing
             }
         }
@@ -1321,14 +1265,14 @@ impl Live<'_> {
     /// The Spotify id of the artist behind a stop, when its card carries
     /// one: what the resolution holds the search's hits to (23/09/2026).
     fn artist_id_of(&self, slug: &str) -> Option<String> {
-        self.catalog.cards.get(slug).and_then(|card| card.spotify.clone())
+        self.session.catalog.cards.get(slug).and_then(|card| card.spotify.clone())
     }
 
     /// Ask Spotify for a track's address, off the loop. The cache inside
     /// `WebApi` remembers the answer; the loop hears of it as a job.
     fn spawn_resolve(&self, title: &str, artist: &str, artist_id: Option<String>) {
         self.spotify_used.set(std::time::Instant::now());
-        let web = self.web.clone();
+        let web = self.session.web.clone();
         let tx = self.jobs_tx.clone();
         let (title, artist) = (title.to_string(), artist.to_string());
         tokio::task::spawn_local(async move {
@@ -1355,45 +1299,45 @@ impl Live<'_> {
                     say!(self, "(the album of {} — nothing playable)", stop.title);
                     return;
                 }
-                let card = self.catalog.cards.get(&stop.slug);
+                let card = self.session.catalog.cards.get(&stop.slug);
                 let name = card.map_or(stop.artist.clone(), |c| c.name.clone());
                 let tops = card.map(|c| c.tops.clone()).unwrap_or_default();
-                let playing = self.timeline.current.as_ref().map(|s| s.title.clone());
-                let mut screen = crate::explore::Explore::alone(&stop.slug, &name, &tops, &tracks, &self.learned, playing.as_deref());
+                let playing = self.session.timeline.current.as_ref().map(|s| s.title.clone());
+                let mut screen = crate::explore::Explore::alone(&stop.slug, &name, &tops, &tracks, &self.session.learned, playing.as_deref());
                 screen.aim(Some(&uri), &stop.title);
                 crate::keys::set_modal(true);
                 self.explore = Some(screen);
             }
             Job::Resolved { title, artist, result } => {
-                let is_current = self.loading
-                    && self.timeline.current.as_ref().is_some_and(|s| s.title == title && s.artist == artist);
+                let is_current = self.session.loading
+                    && self.session.timeline.current.as_ref().is_some_and(|s| s.title == title && s.artist == artist);
                 if !is_current {
                     // a prefetch, or a track we already skipped: the cache
                     // is warm, that was the point
                     return;
                 }
-                self.loading = false;
+                self.session.loading = false;
                 // the api answered, whatever it answered — only a failure
                 // to reach it says otherwise
-                self.web_ok = !matches!(result, Resolved::Failed(_));
+                self.session.web_ok = !matches!(result, Resolved::Failed(_));
                 let heading = format!("▶ {title} — {artist}");
                 match result {
                     Resolved::Track(uri) => match SpotifyUri::from_uri(&uri) {
-                        Ok(track) => self.sound.play(track),
+                        Ok(track) => self.session.sound.play(track),
                         Err(_) => {
                             say!(self, "{heading} — unreadable uri, skipping");
-                            self.timeline.current = None;
+                            self.session.timeline.current = None;
                             self.next().await;
                         }
                     },
                     Resolved::Absent => {
                         say!(self, "{heading} — not found on Spotify, skipping");
-                        self.timeline.current = None;
+                        self.session.timeline.current = None;
                         self.next().await;
                     }
                     Resolved::Failed(why) => {
-                        if let Some(stop) = self.timeline.current.take() {
-                            self.timeline.queue.push_front(stop);
+                        if let Some(stop) = self.session.timeline.current.take() {
+                            self.session.timeline.queue.push_front(stop);
                         }
                         self.blocked(&why);
                     }
@@ -1408,7 +1352,7 @@ impl Live<'_> {
                     tracks
                         .into_iter()
                         .map(|hit| {
-                            let slug = self.catalog.search_names(&hit.artist, 1).into_iter().next();
+                            let slug = self.session.catalog.search_names(&hit.artist, 1).into_iter().next();
                             // album, year and length first: that is what
                             // tells the Olympia take from the studio one
                             let mut note: Vec<String> = Vec::new();
@@ -1434,7 +1378,7 @@ impl Live<'_> {
                 }));
             }
             Job::Harvested { slug, result, quiet } => {
-                self.harvesting.remove(&slug);
+                self.session.harvesting.remove(&slug);
                 if self.warming.as_deref() == Some(slug.as_str()) {
                     self.warming = None;
                     // a match that failed or came back short is most often
@@ -1443,22 +1387,22 @@ impl Live<'_> {
                         self.warm_next = std::time::Instant::now() + std::time::Duration::from_secs(600);
                     }
                 }
-                let name = self.catalog.cards.get(&slug).map(|c| c.name.clone()).unwrap_or(slug.clone());
+                let name = self.session.catalog.cards.get(&slug).map(|c| c.name.clone()).unwrap_or(slug.clone());
                 let result = result.map(|(tracks, complete)| {
                     // the branches on the table keep their tracks: a list
                     // that changes under the eyes is not wanted (Joel,
                     // 11/09/2026) — the tail serves the next draws
-                    self.tail.keep(&slug, tracks.clone(), complete);
+                    self.session.tail.keep(&slug, tracks.clone(), complete);
                     tracks
                 });
                 // a track shown and waiting on this very harvest: from the
                 // tail now, or the title search as a last resort
-                if self.loading && self.timeline.current.as_ref().is_some_and(|s| s.slug == slug) {
-                    let (title, artist) = self.timeline.current.as_ref().map(|s| (s.title.clone(), s.artist.clone())).unwrap();
+                if self.session.loading && self.session.timeline.current.as_ref().is_some_and(|s| s.slug == slug) {
+                    let (title, artist) = self.session.timeline.current.as_ref().map(|s| (s.title.clone(), s.artist.clone())).unwrap();
                     match self.tail_uri(&slug, &title).and_then(|uri| SpotifyUri::from_uri(&uri).ok()) {
                         Some(track) => {
-                            self.loading = false;
-                            self.sound.play(track);
+                            self.session.loading = false;
+                            self.session.sound.play(track);
                         }
                         None => {
                             let artist_id = self.artist_id_of(&slug);
@@ -1473,9 +1417,9 @@ impl Live<'_> {
                             Some(_) => {
                                 let shown = self.discography_view(&slug);
                                 if let Some(screen) = self.explore.as_mut().filter(|s| s.slug == slug && !s.lone) {
-                                    screen.reload(&shown, &self.learned);
+                                    screen.reload(&shown, &self.session.learned);
                                     // an incomplete match: the rest is still coming
-                                    screen.loading = !self.tail.fresh(&slug);
+                                    screen.loading = !self.session.tail.fresh(&slug);
                                 }
                             }
                             None if quiet => {}
@@ -1500,7 +1444,7 @@ impl Live<'_> {
                 let draft = match result {
                     Ok(draft) => draft,
                     Err(why) => {
-                        self.generating.remove(&slug);
+                        self.session.generating.remove(&slug);
                         self.mark_pending();
                         return self.tell(format!(
                             "⏹ {} — {why}",
@@ -1511,7 +1455,7 @@ impl Live<'_> {
                 // the vector, behind (0019): the text is composed now, from
                 // the catalog as it is, the model runs off the loop
                 let text = match toml::from_str::<crate::catalog::Card>(&draft.toml) {
-                    Ok(card) => crate::embed::text_of(&slug, &card, &self.catalog.cards),
+                    Ok(card) => crate::embed::text_of(&slug, &card, &self.session.catalog.cards),
                     Err(_) => String::new(),
                 };
                 if !crate::embed::model_cached() {
@@ -1529,7 +1473,7 @@ impl Live<'_> {
                 });
             }
             Job::Vectorized { slug, after, draft, vector } => {
-                self.generating.remove(&slug);
+                self.session.generating.remove(&slug);
                 let (name, tops, links) = (draft.name.clone(), draft.tops, draft.links);
                 let releases = draft.discography.as_ref().map_or(0, |d| d.releases.len());
                 let caveats = draft.caveats.join(" · ");
@@ -1537,7 +1481,7 @@ impl Live<'_> {
                     Ok(v) => (Some(v), None),
                     Err(why) => (None, Some(why)),
                 };
-                let replaced = self.catalog.cards.get(&slug).map(|c| c.name.clone());
+                let replaced = self.session.catalog.cards.get(&slug).map(|c| c.name.clone());
                 let learned_dropped = match self.adopt(draft, vector) {
                     Ok(dropped) => dropped,
                     Err(why) => {
@@ -1547,7 +1491,7 @@ impl Live<'_> {
                 };
                 // the card now exists for the engine: the link that asked
                 // for it is no longer a gap
-                self.missing.retain(|m| m.slug != slug);
+                self.session.missing.retain(|m| m.slug != slug);
                 let mut done = match replaced {
                     Some(old) => format!("✓ {name} — card regenerated (was {old}): {tops} top(s), {links} link(s)"),
                     None => format!("✓ {name} — generated card: {tops} top(s), {links} link(s)"),
@@ -1637,10 +1581,10 @@ impl Live<'_> {
                         // the session owns its catalog: a card that arrived
                         // from the reference may fill a gap on show
                         if update.cards > 0 {
-                            match Catalog::load(&self.catalog_dir) {
+                            match Catalog::load(&self.session.catalog_dir) {
                                 Ok(mut catalog) => {
-                                    self.learned.weave_into(&mut catalog);
-                                    self.catalog = catalog;
+                                    self.session.learned.weave_into(&mut catalog);
+                                    self.session.catalog = catalog;
                                     self.recompute();
                                 }
                                 Err(why) => self.tell(format!("⏹ catalog not reloaded: {why} — relaunch")),
@@ -1666,10 +1610,10 @@ impl Live<'_> {
                 }
             }
             Job::Released { slug, result } => {
-                self.releasing.remove(&slug);
-                let name = self.catalog.cards.get(&slug).map(|c| c.name.clone()).unwrap_or_else(|| crate::generate::pretty(&slug));
+                self.session.releasing.remove(&slug);
+                let name = self.session.catalog.cards.get(&slug).map(|c| c.name.clone()).unwrap_or_else(|| crate::generate::pretty(&slug));
                 let watching = self.explore.as_ref().is_some_and(|s| s.slug == slug);
-                match result.and_then(|d| crate::releases::commit_one(&self.catalog_dir, &slug, &d)) {
+                match result.and_then(|d| crate::releases::commit_one(&self.session.catalog_dir, &slug, &d)) {
                     Ok(Some(n)) => {
                         say!(self, "✓ discography of {name} — {n} release(s) from MusicBrainz, committed");
                         // what plays it comes next: the Spotify match
@@ -1692,7 +1636,7 @@ impl Live<'_> {
                 }
             }
             Job::Existing { slug, after } => {
-                let name = self.catalog.cards.get(&slug).map(|c| c.name.clone()).unwrap_or(slug.clone());
+                let name = self.session.catalog.cards.get(&slug).map(|c| c.name.clone()).unwrap_or(slug.clone());
                 self.after_card(&slug, &name, after).await;
             }
         }
@@ -1707,8 +1651,8 @@ impl Live<'_> {
             After::Gap { reason, proximity } => {
                 match self.branch_of(slug, reason, proximity) {
                     Some(branch) => {
-                        self.branches.push(branch);
-                        let n = self.branches.len();
+                        self.session.branches.push(branch);
+                        let n = self.session.branches.len();
                         self.tell(format!("✓ {name} — card ready · branch {n}"));
                     }
                     None => self.tell(format!("✓ {name} — card ready, but nothing of it plays yet")),
@@ -1732,7 +1676,7 @@ impl Live<'_> {
     /// exists, and a file stays there when the session is long gone (Joel,
     /// 2026-09-25: nothing played all morning under a green tick).
     fn status_now(&self) -> Vec<(String, bool)> {
-        let sound = self.sound.alive();
+        let sound = self.session.sound.alive();
         let mut rows = vec![
             (
                 if sound {
@@ -1744,7 +1688,7 @@ impl Live<'_> {
                 },
                 sound,
             ),
-            (if self.web_ok { "✓ api web" } else { "⏹ api web — no answer" }.to_string(), self.web_ok),
+            (if self.session.web_ok { "✓ api web" } else { "⏹ api web — no answer" }.to_string(), self.session.web_ok),
         ];
         // whatever the caller put after those two — the sync word — is its
         // own business and stays as it was given
@@ -1764,8 +1708,8 @@ impl Live<'_> {
     /// Carry over to the shown gaps what the session is generating, so the
     /// column says it instead of staying mute.
     fn mark_pending(&mut self) {
-        for missing in &mut self.missing {
-            missing.pending = self.generating.contains(&missing.slug);
+        for missing in &mut self.session.missing {
+            missing.pending = self.session.generating.contains(&missing.slug);
         }
     }
 
@@ -1781,10 +1725,10 @@ impl Live<'_> {
             .map_err(|e| format!("the composed card does not read back ({e})"))?;
         // the text the vector came from, fingerprinted into the index so a
         // later regeneration knows this line is current (2026-09-21)
-        let text = crate::embed::text_of(&draft.slug, &card, &self.catalog.cards);
-        let (mut edit, identity_changed) = match self.catalog.cards.get(&draft.slug) {
+        let text = crate::embed::text_of(&draft.slug, &card, &self.session.catalog.cards);
+        let (mut edit, identity_changed) = match self.session.catalog.cards.get(&draft.slug) {
             Some(old) => crate::edit::regenerate_card(
-                &self.catalog_dir,
+                &self.session.catalog_dir,
                 &draft.slug,
                 &draft.name,
                 &draft.toml,
@@ -1794,7 +1738,7 @@ impl Live<'_> {
             )?,
             None => (
                 crate::edit::create_card(
-                    &self.catalog_dir,
+                    &self.session.catalog_dir,
                     &draft.slug,
                     &draft.name,
                     &draft.toml,
@@ -1807,10 +1751,10 @@ impl Live<'_> {
         // 0026: the `audience` links that waited for this card are checked
         // now, after `text` — which is what the vector came from, so the
         // index records it as it was and knows when to catch up
-        crate::edit::confirm_audience(&self.catalog_dir, &mut edit, &draft.slug, &card.tags, &mut self.catalog.cards)?;
+        crate::edit::confirm_audience(&self.session.catalog_dir, &mut edit, &draft.slug, &card.tags, &mut self.session.catalog.cards)?;
         let mut learned_dropped = false;
         if identity_changed {
-            if let Some(path) = self.learned.forget(&draft.slug) {
+            if let Some(path) = self.session.learned.forget(&draft.slug) {
                 edit.removed.push(path);
                 edit.body = Some(format!(
                     "{}\nlearned/ of the old artist dropped.",
@@ -1821,9 +1765,9 @@ impl Live<'_> {
         }
         // the discography too (0027, 0028 §3); a regeneration that found
         // none keeps the old file — unless the artist changed
-        let discography = crate::releases::path_of(&self.catalog_dir, &draft.slug);
+        let discography = crate::releases::path_of(&self.session.catalog_dir, &draft.slug);
         match &draft.discography {
-            Some(d) => edit.also.push(crate::releases::write_file(&self.catalog_dir, &draft.slug, d)?),
+            Some(d) => edit.also.push(crate::releases::write_file(&self.session.catalog_dir, &draft.slug, d)?),
             None if identity_changed && discography.exists() => {
                 std::fs::remove_file(&discography).map_err(|e| format!("old discography not removed ({e})"))?;
                 edit.removed.push(discography);
@@ -1833,12 +1777,12 @@ impl Live<'_> {
         // the vector goes in the same commit (0019): the index shipped with
         // the fork never lags behind its cards
         if let Some(vector) = &vector {
-            edit.also.push(crate::embed::write_vector(&self.catalog_dir, &draft.slug, &text, vector)?);
+            edit.also.push(crate::embed::write_vector(&self.session.catalog_dir, &draft.slug, &text, vector)?);
         }
-        crate::edit::commit(&self.catalog_dir, &edit)?;
-        self.catalog.cards.insert(draft.slug.clone(), card);
+        crate::edit::commit(&self.session.catalog_dir, &edit)?;
+        self.session.catalog.cards.insert(draft.slug.clone(), card);
         if let Some(vector) = vector {
-            self.catalog.vectors.insert(draft.slug, vector);
+            self.session.catalog.vectors.insert(draft.slug, vector);
         }
         Ok(learned_dropped)
     }
@@ -1854,7 +1798,7 @@ impl Live<'_> {
     /// when it holds none, the library's, if the artist is in the
     /// collection.
     fn generate(&mut self, slug: &str, hint: Option<&str>, mbid: Option<&str>, spotify: Option<&str>, after: After) {
-        let existing = self.catalog.cards.get(slug).map(|c| c.name.clone());
+        let existing = self.session.catalog.cards.get(slug).map(|c| c.name.clone());
         if let Some(name) = &existing {
             if mbid.is_none() {
                 // nothing to generate: what was meant for the artist still
@@ -1864,7 +1808,7 @@ impl Live<'_> {
                 return;
             }
         }
-        if !self.generating.insert(slug.to_string()) {
+        if !self.session.generating.insert(slug.to_string()) {
             let name = crate::generate::pretty(slug);
             self.tell(format!("(the card of {name} is already underway)"));
             return;
@@ -1875,8 +1819,8 @@ impl Live<'_> {
             Some(old) => self.tell(format!("… card of {name} — regenerating (was {old}), musicbrainz then deezer")),
             None => self.tell(format!("… card of {name} — musicbrainz then deezer, a few seconds")),
         }
-        let known = crate::generate::Known::of(&self.catalog);
-        let spotify = spotify.map(String::from).or_else(|| self.learned.spotify_of(slug));
+        let known = crate::generate::Known::of(&self.session.catalog);
+        let spotify = spotify.map(String::from).or_else(|| self.session.learned.spotify_of(slug));
         let (asked, hint, mbid) = (slug.to_string(), hint.map(String::from), mbid.map(String::from));
         let reported = asked.clone();
         let tx = self.jobs_tx.clone();
@@ -1925,14 +1869,14 @@ impl Live<'_> {
             return;
         }
         let slug = crate::generate::slugify(&name);
-        if let Some(card) = self.catalog.cards.get(&slug).filter(|_| mbid.is_none()) {
+        if let Some(card) = self.session.catalog.cards.get(&slug).filter(|_| mbid.is_none()) {
             self.tell(format!(
                 "({} already has a card — :generate {name} <mbid> [spotify-id] regenerates it)",
                 card.name
             ));
             return;
         }
-        let after = match self.missing.iter().find(|m| m.slug == slug) {
+        let after = match self.session.missing.iter().find(|m| m.slug == slug) {
             Some(missing) => After::Branch {
                 when: When::EndOfBranch,
                 reason: missing.why.clone(),
@@ -1940,7 +1884,7 @@ impl Live<'_> {
             },
             // with an mbid, over a running list, do not overwrite it: make
             // the card and offer the seed instead (Joel, 11/09/2026)
-            None if mbid.is_some() && (self.timeline.current.is_some() || !self.timeline.queue.is_empty()) => After::Offer,
+            None if mbid.is_some() && (self.session.timeline.current.is_some() || !self.session.timeline.queue.is_empty()) => After::Offer,
             None => After::Play { title: None, uri: None },
         };
         self.generate(&slug, Some(&name), mbid.as_deref(), spotify.as_deref(), after);
@@ -1951,10 +1895,10 @@ impl Live<'_> {
     /// card was asked for (Joel, 10/09/2026 — `tl` said "nothing to learn"
     /// on a track that was playing).
     fn attach_stops(&mut self, slug: &str) {
-        let Some(card) = self.catalog.cards.get(slug) else { return };
+        let Some(card) = self.session.catalog.cards.get(slug) else { return };
         let tops = card.tops.clone();
-        let learned = &self.learned;
-        let stops = self.timeline.past.iter_mut().chain(self.timeline.current.iter_mut()).chain(self.timeline.queue.iter_mut());
+        let learned = &self.session.learned;
+        let stops = self.session.timeline.past.iter_mut().chain(self.session.timeline.current.iter_mut()).chain(self.session.timeline.queue.iter_mut());
         for stop in stops {
             if stop.slug.is_empty() && crate::generate::slugify(&stop.artist) == slug {
                 stop.slug = slug.to_string();
@@ -1982,14 +1926,14 @@ impl Live<'_> {
             self.start_journey(choice).await;
             return;
         }
-        let card = &self.catalog.cards[slug];
+        let card = &self.session.catalog.cards[slug];
         let stop = match title {
             Some(title) => crate::engine::Stop {
                 slug: slug.to_string(),
                 artist: card.name.clone(),
                 title: title.clone(),
                 // the like first (0018), then the card
-                source: if self.learned.track_liked(slug, &title) {
+                source: if self.session.learned.track_liked(slug, &title) {
                     crate::engine::Source::Liked
                 } else if card.tops.contains(&title) {
                     crate::engine::Source::Top
@@ -2003,8 +1947,8 @@ impl Live<'_> {
             None => {
                 let (_, _, _, _, played) = self.state();
                 let mut stops = crate::engine::encore(
-                    &self.catalog, slug, &self.learned, &self.tail, self.comfort, &played, 1,
-                    &mut self.rng,
+                    &self.session.catalog, slug, &self.session.learned, &self.session.tail, self.session.comfort, &played, 1,
+                    &mut self.session.rng,
                 );
                 let Some(stop) = stops.pop() else {
                     say!(self, "(nothing to play from {})", card.name);
@@ -2025,7 +1969,7 @@ impl Live<'_> {
     /// artists after it, not an encore of the head (Joel, 20/09/2026).
     async fn branch_to(&mut self, slug: &str, when: When, reason: String, proximity: u8) {
         let Some(branch) = self.branch_of(slug, reason, proximity) else {
-            say!(self, "(nothing to play from {})", self.catalog.cards[slug].name);
+            say!(self, "(nothing to play from {})", self.session.catalog.cards[slug].name);
             return;
         };
         self.take_branch(branch, when).await;
@@ -2036,8 +1980,8 @@ impl Live<'_> {
     fn branch_of(&mut self, slug: &str, reason: String, proximity: u8) -> Option<crate::engine::Branch> {
         let (context, _, _, visited, played) = self.state();
         crate::engine::branch_from(
-            &self.catalog, &context, slug, reason, proximity as f32, &self.learned, &self.tail,
-            self.comfort, &visited, &played, self.size, &mut self.rng,
+            &self.session.catalog, &context, slug, reason, proximity as f32, &self.session.learned, &self.session.tail,
+            self.session.comfort, &visited, &played, self.size, &mut self.session.rng,
         )
     }
 
@@ -2046,7 +1990,7 @@ impl Live<'_> {
     fn blocked(&self, why: &str) {
         say!(self, "\n⏹ playback interrupted: {why}.");
         say!(self, "   The track stays at the head of the queue — j to retry.");
-        if self.sound.alive() {
+        if self.session.sound.alive() {
             say!(self, "   If it persists: q then relaunch — the Spotify");
             say!(self, "   authorization is asked again by itself if it expired.");
         } else {
@@ -2061,21 +2005,21 @@ impl Live<'_> {
     /// recursion — the caller decides what to do with the outcome (keeps
     /// the async futures sized).
     async fn advance(&mut self) -> Advance {
-        if let Some(current) = self.timeline.current.take() {
+        if let Some(current) = self.session.timeline.current.take() {
             // a track that never played does not enter the past
-            if !self.loading {
-                self.timeline.past.push(current);
+            if !self.session.loading {
+                self.session.timeline.past.push(current);
             }
         }
-        self.loading = false;
-        while let Some(stop) = self.timeline.queue.pop_front() {
+        self.session.loading = false;
+        while let Some(stop) = self.session.timeline.queue.pop_front() {
             match self.load_stop(stop).await {
                 Load::Playing => return Advance::Playing,
                 Load::Missing => {}
                 Load::Failed(stop, why) => {
                     // a fault that has nothing to do with these tracks must
                     // not consume them: put the head back and hold
-                    self.timeline.queue.push_front(stop);
+                    self.session.timeline.queue.push_front(stop);
                     return Advance::Blocked(why);
                 }
             }
@@ -2090,31 +2034,31 @@ impl Live<'_> {
         // and only goes back to the previous one a second time — or when
         // still at its start (Joel, 08/09/2026)
         let position = self.progress.as_ref().map_or(0, |p| p.now().0);
-        if self.timeline.current.is_some() && !self.loading && position > RESTART_AFTER_MS {
-            self.sound.restart();
+        if self.session.timeline.current.is_some() && !self.session.loading && position > RESTART_AFTER_MS {
+            self.session.sound.restart();
             return;
         }
-        let interrupted = self.timeline.current.take();
+        let interrupted = self.session.timeline.current.take();
         loop {
-            match self.timeline.past.pop() {
+            match self.session.timeline.past.pop() {
                 Some(previous) => match self.load_stop(previous).await {
                     Load::Playing => {
                         if let Some(current) = interrupted {
-                            self.timeline.queue.push_front(current);
+                            self.session.timeline.queue.push_front(current);
                         }
                         return;
                     }
                     Load::Missing => {}
                     Load::Failed(stop, why) => {
                         // keep the past intact, stay where we were
-                        self.timeline.past.push(stop);
-                        self.timeline.current = interrupted;
+                        self.session.timeline.past.push(stop);
+                        self.session.timeline.current = interrupted;
                         self.blocked(&why);
                         return;
                     }
                 },
                 None => {
-                    self.timeline.current = interrupted;
+                    self.session.timeline.current = interrupted;
                     say!(self, "(already at the first track)");
                     return;
                 }
@@ -2146,7 +2090,7 @@ impl Live<'_> {
         // marching by with nothing said (Joel, 2026-09-25). A stop we
         // caused lands here too, but always with a position behind it.
         if !finished {
-            if let Some(stop) = self.timeline.current.clone() {
+            if let Some(stop) = self.session.timeline.current.clone() {
                 if refused {
                     say!(self, "\n⏹ {} — {}: Spotify would not play it here, skipped", stop.title, stop.artist);
                 } else if played_ms == 0 {
@@ -2163,8 +2107,8 @@ impl Live<'_> {
             self.dry_tracks += 1;
             if self.dry_tracks >= MAX_DRY_TRACKS {
                 self.dry_tracks = 0;
-                if let Some(stop) = self.timeline.current.take() {
-                    self.timeline.queue.push_front(stop);
+                if let Some(stop) = self.session.timeline.current.take() {
+                    self.session.timeline.queue.push_front(stop);
                 }
                 self.blocked(&format!("{MAX_DRY_TRACKS} tracks in a row came out silent"));
                 self.render();
@@ -2173,9 +2117,9 @@ impl Live<'_> {
         }
         // a track played through is the only thing that counts as a listen
         if finished {
-            if let Some(stop) = self.timeline.current.clone() {
+            if let Some(stop) = self.session.timeline.current.clone() {
                 if !stop.slug.is_empty() {
-                    self.learned.played(&stop.slug, &stop.title);
+                    self.session.learned.played(&stop.slug, &stop.title);
                 }
             }
         }
@@ -2197,18 +2141,18 @@ impl Live<'_> {
     /// ledger `fu` pops.
     fn state(&self) -> (Vec<String>, String, Vec<String>, HashSet<String>, HashSet<String>) {
         let (mut context, mut current, mut universe, mut visited, mut played) =
-            state_of(&self.rounds);
-        visited.extend(self.learned.banned_artists().cloned());
-        played.extend(self.learned.banned_tracks().cloned());
-        let axis = || self.timeline.axis();
+            state_of(&self.session.rounds);
+        visited.extend(self.session.learned.banned_artists().cloned());
+        played.extend(self.session.learned.banned_tracks().cloned());
+        let axis = || self.session.timeline.axis();
         played.extend(axis().map(|stop| stop.title.clone()));
-        for stop in axis().filter(|stop| self.catalog.cards.contains_key(&stop.slug)) {
+        for stop in axis().filter(|stop| self.session.catalog.cards.contains_key(&stop.slug)) {
             if !universe.contains(&stop.slug) {
                 universe.push(stop.slug.clone());
             }
             visited.insert(stop.slug.clone());
         }
-        let segment = crate::engine::segment_of(axis(), |slug| self.catalog.cards.contains_key(slug));
+        let segment = crate::engine::segment_of(axis(), |slug| self.session.catalog.cards.contains_key(slug));
         if let Some(last) = segment.last() {
             current = last.clone();
             context = segment;
@@ -2230,7 +2174,7 @@ impl Live<'_> {
     /// undecided last track (we don't guess the auto-pick — later, maybe).
     /// resolve() caches, so this is a no-op once warmed.
     async fn prefetch_next(&mut self) {
-        let Some(stop) = self.timeline.queue.front() else { return };
+        let Some(stop) = self.session.timeline.queue.front() else { return };
         let (slug, title, artist) = (stop.slug.clone(), stop.title.clone(), stop.artist.clone());
         if self.tail_uri(&slug, &title).is_some() {
             return;
@@ -2238,12 +2182,13 @@ impl Live<'_> {
         let artist_id = self.artist_id_of(&slug);
         // an identified card: its discography is what the track will be
         // resolved from, so that is what to fetch ahead
-        if artist_id.is_some() && !self.tail.has(&slug) {
+        if artist_id.is_some() && !self.session.tail.has(&slug) {
             let _ = self.harvest(&slug, true);
             return;
         }
         // already known, or lock held by a call in flight: nothing to launch
         let known = self
+            .session
             .web
             .try_lock()
             .map(|web| web.cached(&title, &artist, artist_id.as_deref()).is_some())
@@ -2259,7 +2204,7 @@ impl Live<'_> {
         if slug.is_empty() {
             return None;
         }
-        crate::discography::find(self.tail.of(slug), title).map(|t| t.uri.clone())
+        crate::discography::find(self.session.tail.of(slug), title).map(|t| t.uri.clone())
     }
 
     /// See the branches on demand, wherever we are in the segment (`p`).
@@ -2276,15 +2221,15 @@ impl Live<'_> {
             say!(self, "unreadable uri, not playing");
             return;
         };
-        if let Some(current) = self.timeline.current.take() {
-            self.timeline.past.push(current);
+        if let Some(current) = self.session.timeline.current.take() {
+            self.session.timeline.past.push(current);
         }
         let off_map = round_artists.is_empty();
-        self.rounds.push(Round { artists: round_artists, tracks: vec![stop.title.clone()] });
-        self.timeline.queue.clear();
+        self.session.rounds.push(Round { artists: round_artists, tracks: vec![stop.title.clone()] });
+        self.session.timeline.queue.clear();
         say!(self, "\n▶ {} {} — {}", stop.source.mark(), stop.title, stop.artist);
-        self.sound.play(track);
-        self.timeline.current = Some(stop);
+        self.session.sound.play(track);
+        self.session.timeline.current = Some(stop);
         if off_map {
             say!(self, "(off-catalog — the branches will start again from the last known artist)");
         }
@@ -2306,11 +2251,11 @@ impl Live<'_> {
             Control::Play => self.set_paused(false).await,
             Control::Pause => self.set_paused(true).await,
             Control::Stop => {
-                self.paused = true;
-                self.sound.stop();
+                self.session.paused = true;
+                self.session.sound.stop();
                 // the Stopped event we just caused must not be read as a
                 // track ending (which would advance) — drop the current id
-                self.current_request_id = None;
+                self.session.current_request_id = None;
                 say!(self, "\n⏹ stopped");
             }
         }
@@ -2319,42 +2264,42 @@ impl Live<'_> {
     fn recompute(&mut self) {
         // no session: no branch to propose — the home recomputes only when
         // one is live, and an edit made there must not ask for more
-        if self.rounds.is_empty() {
-            self.branches.clear();
-            self.missing.clear();
+        if self.session.rounds.is_empty() {
+            self.session.branches.clear();
+            self.session.missing.clear();
             return;
         }
         let (context, _, universe, visited, played) = self.state();
-        match self.wandering.clone() {
+        match self.session.wandering.clone() {
             // a `fw` stands: the column holds the far directions, track
             // after track, until `f<n>` takes one or `fr` gives the
             // playlist's own back (Joel, 28/09/2026)
             Some(target) => {
-                self.branches = crate::engine::wander(
-                    &self.catalog, &context, &universe, target.as_deref(), &self.learned,
-                    &self.tail, self.comfort, &visited, &played, self.size, WANDER_BRANCHES,
-                    &mut self.rng,
+                self.session.branches = crate::engine::wander(
+                    &self.session.catalog, &context, &universe, target.as_deref(), &self.session.learned,
+                    &self.session.tail, self.session.comfort, &visited, &played, self.size, WANDER_BRANCHES,
+                    &mut self.session.rng,
                 );
                 // a wander leaves the universe on purpose: the gaps around
                 // the artist we are leaving have nothing to say about it
-                self.missing.clear();
+                self.session.missing.clear();
             }
             None => {
-                self.branches = crate::engine::propose(
-                    &self.catalog, &context, &universe, &self.learned, &self.tail, self.comfort,
-                    &visited, &played, self.size, &mut self.rng,
+                self.session.branches = crate::engine::propose(
+                    &self.session.catalog, &context, &universe, &self.session.learned, &self.session.tail, self.session.comfort,
+                    &visited, &played, self.size, &mut self.session.rng,
                 );
                 // the links that lead nowhere: no longer thrown away, they
                 // are proposed (0016 — on-the-fly generation)
-                self.missing = crate::engine::missing_neighbors(&self.catalog, &context, &visited);
-                self.missing.truncate(3);
+                self.session.missing = crate::engine::missing_neighbors(&self.session.catalog, &context, &visited);
+                self.session.missing.truncate(3);
             }
         }
         // "less often" / "more often" ride on the branches that
         // start with the artist concerned (0014)
-        for branch in &mut self.branches {
+        for branch in &mut self.session.branches {
             if let Some(first) = branch.artists.first() {
-                branch.weight *= self.learned.weight(first);
+                branch.weight *= self.session.learned.weight(first);
             }
         }
         self.mark_pending();
@@ -2367,14 +2312,15 @@ impl Live<'_> {
     /// `:warm` and `ad` did). One request per artist, cached for good;
     /// a card without a Spotify id is simply skipped.
     fn harvest_proposed(&mut self) {
-        if !self.comfort.wants_tail() {
+        if !self.session.comfort.wants_tail() {
             return;
         }
         let slugs: Vec<String> = self
+            .session
             .branches
             .iter()
             .flat_map(|branch| branch.artists.iter().cloned())
-            .filter(|slug| !self.tail.has(slug))
+            .filter(|slug| !self.session.tail.has(slug))
             .collect();
         for slug in slugs {
             let _ = self.harvest(&slug, true);
@@ -2395,10 +2341,10 @@ impl Live<'_> {
             return;
         }
         self.dry_advances += 1;
-        if self.branches.is_empty() {
+        if self.session.branches.is_empty() {
             // a gap is not a branch: it needs the network before it can
             // play, and a random draw does not keep anyone waiting (0016)
-            match self.missing.len() {
+            match self.session.missing.len() {
                 0 => say!(self, "\n(dead end — u to go back, q to quit)"),
                 n => say!(
                     self,
@@ -2407,9 +2353,9 @@ impl Live<'_> {
             }
             return;
         }
-        let weights: Vec<f32> = self.branches.iter().map(|b| b.weight.max(0.1)).collect();
-        let index = WeightedIndex::new(&weights).unwrap().sample(&mut self.rng);
-        let branch = self.branches.swap_remove(index);
+        let weights: Vec<f32> = self.session.branches.iter().map(|b| b.weight.max(0.1)).collect();
+        let index = WeightedIndex::new(&weights).unwrap().sample(&mut self.session.rng);
+        let branch = self.session.branches.swap_remove(index);
         self.take_branch(branch, When::EndOfBranch).await;
     }
 
@@ -2421,17 +2367,17 @@ impl Live<'_> {
     async fn choose(&mut self, n: usize, when: When) {
         // gaps are numbered after the branches: choosing one asks for its
         // card, and the branch is taken when it arrives
-        if n > self.branches.len() && n <= self.branches.len() + self.missing.len() {
-            let missing = &self.missing[n - self.branches.len() - 1];
+        if n > self.session.branches.len() && n <= self.session.branches.len() + self.session.missing.len() {
+            let missing = &self.session.missing[n - self.session.branches.len() - 1];
             let (slug, reason, proximity) = (missing.slug.clone(), missing.why.clone(), missing.proximity);
             self.generate(&slug, None, None, None, After::Branch { when, reason, proximity });
             return;
         }
-        if n == 0 || n > self.branches.len() {
+        if n == 0 || n > self.session.branches.len() {
             say!(self, "choice not understood");
             return;
         }
-        let branch = self.branches.remove(n - 1);
+        let branch = self.session.branches.remove(n - 1);
         self.take_branch(branch, when).await;
     }
 
@@ -2439,15 +2385,15 @@ impl Live<'_> {
     /// branch on show, and the column stays as it was read. `f<n>` still
     /// takes it when the card is there (Joel, 19/09/2026).
     fn generate_gap(&mut self, n: usize) {
-        if n >= 1 && n <= self.branches.len() {
+        if n >= 1 && n <= self.session.branches.len() {
             say!(self, "(branch {n} has a card already — f{n} takes it)");
             return;
         }
-        if n == 0 || n > self.branches.len() + self.missing.len() {
+        if n == 0 || n > self.session.branches.len() + self.session.missing.len() {
             say!(self, "choice not understood");
             return;
         }
-        let missing = &self.missing[n - self.branches.len() - 1];
+        let missing = &self.session.missing[n - self.session.branches.len() - 1];
         let (slug, reason, proximity) = (missing.slug.clone(), missing.why.clone(), missing.proximity);
         self.generate(&slug, None, None, None, After::Gap { reason, proximity });
     }
@@ -2461,9 +2407,9 @@ impl Live<'_> {
         if !context.iter().any(|slug| slug == fresh) {
             context.push(fresh.to_string());
         }
-        self.missing = crate::engine::missing_neighbors(&self.catalog, &context, &visited);
-        self.missing.retain(|m| !self.branches.iter().any(|b| b.artists.first() == Some(&m.slug)));
-        self.missing.truncate(3);
+        self.session.missing = crate::engine::missing_neighbors(&self.session.catalog, &context, &visited);
+        self.session.missing.retain(|m| !self.session.branches.iter().any(|b| b.artists.first() == Some(&m.slug)));
+        self.session.missing.truncate(3);
         self.mark_pending();
     }
 
@@ -2473,7 +2419,7 @@ impl Live<'_> {
     async fn take_branch(&mut self, branch: crate::engine::Branch, when: When) {
         // a branch taken settles where we go: the wander, if one stood, has
         // done its job and the next directions read the playlist again
-        self.wandering = None;
+        self.session.wandering = None;
         // nothing on air — the seed has not started, or a fault left the
         // walk holding: the branch has to be *started*, not only queued.
         // It used to go through `start_segment`, which **replaced the
@@ -2481,7 +2427,7 @@ impl Live<'_> {
         // tracks, or after a block, threw away everything still to come
         // (Joel, 2026-09-30 — `f1` ate the last Drake track). Where the
         // branch lands is `when`'s business, here as anywhere.
-        let starting = self.timeline.current.is_none();
+        let starting = self.session.timeline.current.is_none();
         let mut stops = branch.stops;
         if let Some(first) = stops.first_mut() {
             // only the first track carries the name: it is the one that
@@ -2493,22 +2439,22 @@ impl Live<'_> {
         }
         // nothing to say: the branch shows in the list with its reason
         // (Joel, 07/09/2026 — the footer never grows)
-        self.rounds.push(Round {
+        self.session.rounds.push(Round {
             artists: branch.artists,
             tracks: stops.iter().map(|s| s.title.clone()).collect(),
         });
         match when {
             When::EndOfBranch => {
-                self.timeline.queue.extend(stops);
+                self.session.timeline.queue.extend(stops);
             }
             When::Now => {
                 for stop in stops.into_iter().rev() {
-                    self.timeline.queue.push_front(stop);
+                    self.session.timeline.queue.push_front(stop);
                 }
             }
             When::NowForce => {
-                self.timeline.queue.clear();
-                self.timeline.queue.extend(stops);
+                self.session.timeline.queue.clear();
+                self.session.timeline.queue.extend(stops);
             }
         }
         if starting {
@@ -2532,7 +2478,7 @@ impl Live<'_> {
             say!(self, "(nothing selected — ↑↓ to choose)");
             return;
         };
-        match self.timeline.move_queued(index, step) {
+        match self.session.timeline.move_queued(index, step) {
             Ok(row) => self.selection = Some(row),
             Err(Refused::NotQueued) => say!(self, "(only what is up next can be moved)"),
             Err(Refused::AtEnd) => {}
@@ -2552,7 +2498,7 @@ impl Live<'_> {
     /// Take line `index` of the axis out of the queue. False when the line
     /// is not queued — the past is a story, the current track is nailed.
     fn drop_line(&mut self, index: usize) -> bool {
-        if self.timeline.remove_queued(index).is_err() {
+        if self.session.timeline.remove_queued(index).is_err() {
             return false;
         }
         self.clamp_selection();
@@ -2751,7 +2697,7 @@ impl Live<'_> {
             // discography's albums
             Cmd::PageDown | Cmd::PageUp => {}
             Cmd::ComfortMode => {
-                self.comfort_before = Some(self.comfort);
+                self.comfort_before = Some(self.session.comfort);
                 say!(self, "comfort zone — ↑↓ to adjust, enter confirms, esc cancels");
             }
             // c<n>: the comfort zone in one go (Joel, 08/09/2026)
@@ -2765,7 +2711,7 @@ impl Live<'_> {
             Cmd::Reroll => {
                 // after a `fw`, `fr` is what puts the wander down and reads
                 // the playlist again (Joel, 28/09/2026)
-                let wandering = self.wandering.take().is_some();
+                let wandering = self.session.wandering.take().is_some();
                 self.recompute();
                 if wandering {
                     say!(self, "\n\u{21bb} branches from the playlist again:");
@@ -2840,19 +2786,21 @@ impl Live<'_> {
     /// back on every line holding this track: played, playing, still to come.
     fn remark(&mut self, slug: &str, title: &str) {
         let marks: Vec<crate::engine::Source> = self
+            .session
             .timeline
             .past
             .iter()
-            .chain(self.timeline.current.iter())
-            .chain(self.timeline.queue.iter())
-            .map(|stop| crate::engine::current_source(&self.catalog, &self.tail, &self.learned, stop))
+            .chain(self.session.timeline.current.iter())
+            .chain(self.session.timeline.queue.iter())
+            .map(|stop| crate::engine::current_source(&self.session.catalog, &self.session.tail, &self.session.learned, stop))
             .collect();
         for (stop, mark) in self
+            .session
             .timeline
             .past
             .iter_mut()
-            .chain(self.timeline.current.iter_mut())
-            .chain(self.timeline.queue.iter_mut())
+            .chain(self.session.timeline.current.iter_mut())
+            .chain(self.session.timeline.queue.iter_mut())
             .zip(marks)
         {
             if stop.slug == slug && stop.title == title {
@@ -2871,7 +2819,7 @@ impl Live<'_> {
         let title = format!("{} — {}", stop.title, stop.artist);
         let mut lines = Vec::new();
         // the same glyph the list carries, so `tl` reads here too
-        let source = crate::engine::current_source(&self.catalog, &self.tail, &self.learned, &stop);
+        let source = crate::engine::current_source(&self.session.catalog, &self.session.tail, &self.session.learned, &stop);
         lines.push(format!(" mark: {} {}", source.mark(), source.word()));
         if let Some(feat) = featuring(&stop.title) {
             lines.push(format!(" featuring: {feat}"));
@@ -2885,7 +2833,7 @@ impl Live<'_> {
         // the recording the line holds, else the one a title would play —
         // the first copy of the title used to answer, the live album for
         // the studio take (Joel, 2026-10-05)
-        let tail = self.tail.of(&stop.slug);
+        let tail = self.session.tail.of(&stop.slug);
         let copy = stop
             .uri
             .as_ref()
@@ -2900,18 +2848,18 @@ impl Live<'_> {
                 lines.push(format!(" album: {album}"));
             }
         }
-        let card = &self.catalog.cards[&stop.slug];
+        let card = &self.session.catalog.cards[&stop.slug];
         if !card.tags.is_empty() {
             lines.push(format!(" tags: {}", card.tags.join(", ")));
         }
         lines.push(format!(
             " familiarity {:.0}% · weight {:.2} · {} link(s), {} top(s)",
-            self.learned.familiarity01(&stop.slug, &card.name) * 100.0,
-            self.learned.weight(&stop.slug),
+            self.session.learned.familiarity01(&stop.slug, &card.name) * 100.0,
+            self.session.learned.weight(&stop.slug),
             card.links.len(),
             card.tops.len()
         ));
-        match self.branches.first() {
+        match self.session.branches.first() {
             Some(branch) => lines.push(format!(" from here: {} ({})", branch.label, branch.reason)),
             None => lines.push(" from here: nothing proposed for now".into()),
         }
@@ -2921,7 +2869,7 @@ impl Live<'_> {
     /// The number of lines on the axis: the past, the current track, the
     /// queue.
     fn axis_len(&self) -> usize {
-        self.timeline.len()
+        self.session.timeline.len()
     }
 
     /// Move the selection. It starts on the current track, because that is
@@ -2931,7 +2879,7 @@ impl Live<'_> {
         if len == 0 {
             return;
         }
-        let here = self.selection.unwrap_or(self.timeline.now());
+        let here = self.selection.unwrap_or(self.session.timeline.now());
         let next = (here as isize + step).clamp(0, len as isize - 1) as usize;
         self.selection = Some(next);
     }
@@ -2939,9 +2887,9 @@ impl Live<'_> {
     /// Play the selected line. What preceded it in the queue goes to the
     /// past: we jump *to* a track, we do not pull it out of order.
     async fn play_at(&mut self, index: usize) {
-        let Some(stop) = self.timeline.jump_to(index) else { return };
+        let Some(stop) = self.session.timeline.jump_to(index) else { return };
         if let Load::Failed(stop, why) = self.load_stop(stop).await {
-            self.timeline.queue.push_front(stop);
+            self.session.timeline.queue.push_front(stop);
             self.blocked(&why);
         }
     }
@@ -2949,16 +2897,16 @@ impl Live<'_> {
     /// The `c` mode: the arrows move the gauge, enter confirms, esc gives
     /// the previous value back. Nothing is applied until confirmed.
     fn on_comfort_key(&mut self, cmd: Cmd) -> bool {
-        let value = self.comfort.value();
+        let value = self.session.comfort.value();
         match cmd {
-            Cmd::Up | Cmd::Next => self.comfort = Comfort::new((value + 1).min(5)),
-            Cmd::Down | Cmd::Prev => self.comfort = Comfort::new(value.saturating_sub(1)),
+            Cmd::Up | Cmd::Next => self.session.comfort = Comfort::new((value + 1).min(5)),
+            Cmd::Down | Cmd::Prev => self.session.comfort = Comfort::new(value.saturating_sub(1)),
             Cmd::Auto => {
                 self.comfort_before = None;
                 // remembered from one launch to the next (Joel, 14/09/2026)
                 crate::config::remember_comfort(value);
                 // the dial changes which branches make sense — when there are any
-                if !self.rounds.is_empty() {
+                if !self.session.rounds.is_empty() {
                     self.recompute();
                 }
                 say!(self, "comfort zone: {} — {}", value, comfort_word(value));
@@ -2966,14 +2914,14 @@ impl Live<'_> {
             }
             Cmd::Escape => {
                 if let Some(before) = self.comfort_before.take() {
-                    self.comfort = before;
+                    self.session.comfort = before;
                 }
                 return true;
             }
             Cmd::Quit => return false,
             _ => {}
         }
-        let value = self.comfort.value();
+        let value = self.session.comfort.value();
         say!(self, "comfort zone — {} — {}   ↑↓ adjust · enter confirm · esc cancel",
              value, comfort_word(value));
         true
@@ -3018,11 +2966,11 @@ impl Live<'_> {
         // close, and the toast stays until a digit, ⏎ or esc (Joel,
         // 23/09/2026)
         if let Some(pending) = &self.link_pending {
-            let text = pending.scale(&self.catalog.proximities);
+            let text = pending.scale(&self.session.catalog.proximities);
             return Some(crate::tui::Toast { tone: crate::tui::tone_of(&text), text, sticky: false });
         }
-        if self.loading {
-            if let Some(stop) = &self.timeline.current {
+        if self.session.loading {
+            if let Some(stop) = &self.session.timeline.current {
                 return Some(crate::tui::Toast {
                     text: format!("loading — {} — {}", stop.title, stop.artist),
                     tone: crate::tui::LOADING,
@@ -3039,8 +2987,8 @@ impl Live<'_> {
                 sticky: true,
             });
         }
-        if let Some((slug, _)) = self.harvesting.iter().find(|(_, quiet)| !**quiet) {
-            let name = self.catalog.cards.get(slug).map(|c| c.name.as_str()).unwrap_or(slug);
+        if let Some((slug, _)) = self.session.harvesting.iter().find(|(_, quiet)| !**quiet) {
+            let name = self.session.catalog.cards.get(slug).map(|c| c.name.as_str()).unwrap_or(slug);
             return Some(crate::tui::Toast {
                 text: format!("discography of {name} — loading"),
                 tone: crate::tui::LOADING,
@@ -3065,16 +3013,17 @@ impl Live<'_> {
         let Some(player) = self.mpris.as_ref() else { return };
         let (position_ms, length_ms) = self.progress.as_ref().map_or((0, 0), Progress::now);
         let mut shown = Shown {
-            title: self.timeline.current.as_ref().map(|s| s.title.clone()).unwrap_or_default(),
-            artist: self.timeline.current.as_ref().map(|s| s.artist.clone()).unwrap_or_default(),
+            title: self.session.timeline.current.as_ref().map(|s| s.title.clone()).unwrap_or_default(),
+            artist: self.session.timeline.current.as_ref().map(|s| s.artist.clone()).unwrap_or_default(),
             next: self
+                .session
                 .timeline
                 .queue
                 .front()
                 .map(|s| format!("{} — {}", s.title, s.artist))
                 .unwrap_or_default(),
             length_ms,
-            playing: self.timeline.current.as_ref().map(|_| !self.paused && !self.loading),
+            playing: self.session.timeline.current.as_ref().map(|_| !self.session.paused && !self.session.loading),
             serial: self.mpris_shown.serial,
         };
         let same_track = shown.title == self.mpris_shown.title && shown.artist == self.mpris_shown.artist;
@@ -3100,12 +3049,12 @@ impl Live<'_> {
     fn paint(&mut self) {
         self.mirror();
         if let Some(screen) = &self.suggest {
-            let cards = &self.catalog.cards;
+            let cards = &self.session.catalog.cards;
             let name = |slug: &str| cards.get(slug).map(|c| c.name.clone()).unwrap_or_else(|| crate::generate::pretty(slug));
             let audience = |artist: &str, anchor: &str| {
                 cards.get(artist).is_some_and(|c| c.links.iter().any(|l| l.to == anchor && l.kind == crate::catalog::AUDIENCE))
             };
-            let (title, lines) = screen.view(&name, &audience, &self.catalog.proximities, &crate::learned::today_iso());
+            let (title, lines) = screen.view(&name, &audience, &self.session.catalog.proximities, &crate::learned::today_iso());
             // the highlighted row stays in sight on a long list
             let cursor_line = lines.iter().position(|l| l.starts_with('▸')).unwrap_or(0);
             let visible = self.tui_height().saturating_sub(6) as usize;
@@ -3113,26 +3062,26 @@ impl Live<'_> {
             self.overlay = Some((title, lines));
         }
         if self.screen == Screen::Home {
-            let live = !self.rounds.is_empty();
+            let live = !self.session.rounds.is_empty();
             // the footer is built field by field: the screen needs `tui`
             // exclusively while the rest is read
-            let tracks = self.timeline.len();
+            let tracks = self.session.timeline.len();
             let bar = live.then(|| crate::tui::Bar {
-                current: self.timeline.current.as_ref(),
-                paused: self.paused,
-                loading: self.loading,
+                current: self.session.timeline.current.as_ref(),
+                paused: self.session.paused,
+                loading: self.session.loading,
                 progress: self.progress.as_ref().map(Progress::now),
-                position: (self.timeline.past.len() + 1, tracks),
-                next: self.timeline.queue.front(),
+                position: (self.session.timeline.past.len() + 1, tracks),
+                next: self.session.timeline.queue.front(),
             });
             // the search modal lays over the home as over the listening —
             // it is the same one, opened from elsewhere
             let finder = self.finder.as_ref().map(|finder| self.finder_view(finder));
             self.home.draw(
-                &self.catalog,
-                &self.learned,
-                &self.tail,
-                self.comfort,
+                &self.session.catalog,
+                &self.session.learned,
+                &self.session.tail,
+                self.session.comfort,
                 self.comfort_before.is_some(),
                 &self.status_now(),
                 bar,
@@ -3149,56 +3098,59 @@ impl Live<'_> {
         // `as_slices().0` would then show only its first half — a branch
         // just taken vanished, or came back a few tracks later, once the
         // head had turned around (Joel, 09/09/2026). Straighten it first.
-        self.timeline.queue.make_contiguous();
+        self.session.timeline.queue.make_contiguous();
         // the modal says "▶ playing" on the right line, even when the
         // track changes while it is open
-        let playing = self.timeline.current.as_ref().map(|stop| stop.title.clone());
+        let playing = self.session.timeline.current.as_ref().map(|stop| stop.title.clone());
         if let Some(screen) = self.explore.as_mut() {
             screen.now_playing(playing.as_deref());
         }
-        let path: Vec<String> = state_of(&self.rounds)
+        let path: Vec<String> = state_of(&self.session.rounds)
             .2
             .iter()
-            .filter_map(|slug| self.catalog.cards.get(slug).map(|c| c.name.clone()))
+            .filter_map(|slug| self.session.catalog.cards.get(slug).map(|c| c.name.clone()))
             .collect();
-        let seed = self.rounds[0].artists.first().cloned().unwrap_or_default();
+        let seed = self.session.rounds[0].artists.first().cloned().unwrap_or_default();
         let prompt = if !self.typed.is_empty() {
             self.typed.clone()
         } else {
             format!(
                 "[1-{} branch · h/l · p · space = the keys · q]",
-                (self.branches.len() + self.missing.len()).max(1)
+                (self.session.branches.len() + self.session.missing.len()).max(1)
             )
         };
         // 1a: the branch column is always there, each branch unfolded
         // with its tracks (Joel, 07/09/2026)
         let notes: Vec<String> = self
+            .session
             .timeline
             .past
             .iter()
-            .chain(self.timeline.current.iter())
-            .chain(self.timeline.queue.iter())
+            .chain(self.session.timeline.current.iter())
+            .chain(self.session.timeline.queue.iter())
             .map(|stop| self.note(stop))
             .collect();
         // the artists who are **not** yours, to mark beside their name —
         // the minority, so the mark stays readable (Joel, 2026-09-25)
         let unknown: Vec<bool> = self
+            .session
             .timeline
             .past
             .iter()
-            .chain(self.timeline.current.iter())
-            .chain(self.timeline.queue.iter())
+            .chain(self.session.timeline.current.iter())
+            .chain(self.session.timeline.queue.iter())
             .map(|stop| !self.liked_artist(stop))
             .collect();
         // and the same inside each proposal, on the artist of each track:
         // the mark belongs beside the name it speaks of (Joel, 2026-09-25)
         let unknown_branches: Vec<Vec<bool>> = self
+            .session
             .branches
             .iter()
             .map(|branch| branch.stops.iter().map(|stop| !self.liked_artist(stop)).collect())
             .collect();
         // the seed block (maquette 2b): everything descends from it
-        let seed_card = self.catalog.cards.get(&seed);
+        let seed_card = self.session.catalog.cards.get(&seed);
         let seed_name = seed_card.map(|c| c.name.clone()).unwrap_or_else(|| seed.clone());
         let seed_facts = seed_card
             .map(|c| {
@@ -3211,7 +3163,7 @@ impl Live<'_> {
                 )
             })
             .unwrap_or_default();
-        let seed_last = match self.learned.days_since(&seed) {
+        let seed_last = match self.session.learned.days_since(&seed) {
             Some(days) => format!("last played {}", crate::home::age(Some(days))),
             None => "never played".to_string(),
         };
@@ -3221,16 +3173,16 @@ impl Live<'_> {
             seed_name: &seed_name,
             seed_facts: &seed_facts,
             seed_last: &seed_last,
-            forks: self.rounds.len().saturating_sub(1),
-            segment: self.rounds.len(),
-            past: &self.timeline.past,
-            current: self.timeline.current.as_ref(),
-            paused: self.paused,
-            loading: self.loading,
-            queue: self.timeline.queue.as_slices().0, // whole, made contiguous above
-            branches: &self.branches,
-            wandering: self.wandering.is_some(),
-            missing: &self.missing,
+            forks: self.session.rounds.len().saturating_sub(1),
+            segment: self.session.rounds.len(),
+            past: &self.session.timeline.past,
+            current: self.session.timeline.current.as_ref(),
+            paused: self.session.paused,
+            loading: self.session.loading,
+            queue: self.session.timeline.queue.as_slices().0, // whole, made contiguous above
+            branches: &self.session.branches,
+            wandering: self.session.wandering.is_some(),
+            missing: &self.session.missing,
             panel: true,
             notes: &notes,
             unknown: &unknown,
@@ -3238,8 +3190,8 @@ impl Live<'_> {
             selection: self.selection,
             overlay: self.overlay.as_ref().map(|(t, l)| (t.as_str(), l.as_slice(), self.overlay_scroll)),
             comfort_mode: self.comfort_before.is_some(),
-            comfort: self.comfort.value(),
-            comfort_word: comfort_word(self.comfort.value()),
+            comfort: self.session.comfort.value(),
+            comfort_word: comfort_word(self.session.comfort.value()),
             progress: self.progress.as_ref().map(Progress::now),
             toast: self.toast(),
             finder: self.finder.as_ref().map(|f| self.finder_view(f)),
@@ -3252,7 +3204,7 @@ impl Live<'_> {
     /// `:sync`, and a refused push: the learned committed, the fork's
     /// commits brought in, ours pushed.
     fn resync(&mut self) {
-        let (line, ok) = match crate::sync::resync(&self.catalog_dir) {
+        let (line, ok) = match crate::sync::resync(&self.session.catalog_dir) {
             Ok(word) => {
                 say!(self, "✓ {word}");
                 (format!("⇅ {word}"), true)
@@ -3272,12 +3224,12 @@ impl Live<'_> {
     /// background. Nothing to say when nothing moved; a push that is
     /// refused (the fork moved meanwhile) is followed by a `:sync`.
     fn autosave(&mut self) {
-        if !crate::sync::dirty(&self.catalog_dir) {
+        if !crate::sync::dirty(&self.session.catalog_dir) {
             return;
         }
-        match crate::sync::commit_learned(&self.catalog_dir) {
+        match crate::sync::commit_learned(&self.session.catalog_dir) {
             Ok(Some(subject)) => {
-                let dir = self.catalog_dir.clone();
+                let dir = self.session.catalog_dir.clone();
                 let tx = self.sync_tx.clone();
                 std::thread::spawn(move || {
                     let _ = tx.send(match crate::sync::push(&dir) {
@@ -3297,7 +3249,7 @@ impl Live<'_> {
     /// current one are ignored — a skipped track may still speak.
     fn follow_needle(&mut self, event: &PlayerEvent) -> bool {
         use PlayerEvent::*;
-        let mine = |id: &u64| Some(*id) == self.current_request_id;
+        let mine = |id: &u64| Some(*id) == self.session.current_request_id;
         let sampled = std::time::Instant::now();
         let duration_ms = self.progress.as_ref().map_or(0, |p| p.duration_ms);
         match event {
@@ -3389,11 +3341,11 @@ impl Live<'_> {
         }
         let anchor = finder.insert.map(|at| {
             let before = if at == 0 {
-                self.timeline.current.as_ref().map(|s| s.title.clone())
+                self.session.timeline.current.as_ref().map(|s| s.title.clone())
             } else {
-                self.timeline.queue.get(at - 1).map(|s| s.title.clone())
+                self.session.timeline.queue.get(at - 1).map(|s| s.title.clone())
             };
-            let after = self.timeline.queue.get(at).map(|s| s.title.clone());
+            let after = self.session.timeline.queue.get(at).map(|s| s.title.clone());
             match (before, after) {
                 (Some(b), Some(a)) => format!("insertion lands at {} — between {b} and {a}", at + 2),
                 (Some(b), None) => format!("insertion lands at {} — after {b}, at the end of the queue", at + 2),
@@ -3420,7 +3372,7 @@ impl Live<'_> {
             return "off-catalog".to_string();
         }
         let mut parts: Vec<String> = Vec::new();
-        match self.learned.track_stats(&stop.slug, &stop.title) {
+        match self.session.learned.track_stats(&stop.slug, &stop.title) {
             Some((plays, days, skipped)) => {
                 let n = plays.round().max(1.0) as u64;
                 if plays >= 0.5 {
@@ -3448,7 +3400,7 @@ impl Live<'_> {
                 None
             }
             Some(stop) if stop.slug.is_empty() => {
-                if self.generating.contains(&crate::generate::slugify(&stop.artist)) {
+                if self.session.generating.contains(&crate::generate::slugify(&stop.artist)) {
                     say!(self, "\n({} — its card is underway, retry in a moment)", stop.artist);
                 } else {
                     say!(self, "\n({} — off-catalog, nothing to learn)", stop.artist);
@@ -3469,7 +3421,7 @@ impl Live<'_> {
     /// when the slug is empty, which is the case of a track just inserted.
     fn liked_artist(&self, stop: &crate::engine::Stop) -> bool {
         let slug = self.card_of(stop).unwrap_or_default();
-        self.learned.liked(&slug, &stop.artist)
+        self.session.learned.liked(&slug, &stop.artist)
     }
 
     /// The card this stop belongs to: its own slug, or the one its
@@ -3481,19 +3433,19 @@ impl Live<'_> {
     /// on the journey's last artist, which is **someone else**: an encore
     /// on an inserted Kanye West track sanded Orelsan (Joel, 2026-09-25).
     fn card_of(&self, stop: &crate::engine::Stop) -> Option<String> {
-        crate::engine::card_of(&self.catalog.cards, stop)
+        crate::engine::card_of(&self.session.catalog.cards, stop)
     }
 
     /// Whether a gesture aims at what plays (no selection, or the
     /// highlighted line is the current track): that is the only case where
     /// "skip" and "ban" also move the music on.
     fn aims_at_playing(&self) -> bool {
-        self.timeline.aims_at_playing(self.selection)
+        self.session.timeline.aims_at_playing(self.selection)
     }
 
     /// The selection must still point at a line once the axis shrank.
     fn clamp_selection(&mut self) {
-        self.selection = self.timeline.clamp(self.selection);
+        self.selection = self.session.timeline.clamp(self.selection);
     }
 
     /// `t` — the current track. Measures write to `learned/` at once and
@@ -3506,7 +3458,7 @@ impl Live<'_> {
         let at = self
             .selection
             .filter(|_| self.screen != Screen::Home)
-            .and_then(|row| self.timeline.queued(row))
+            .and_then(|row| self.session.timeline.queued(row))
             .unwrap_or(0);
         self.open_finder(Some(at), "");
     }
@@ -3550,10 +3502,10 @@ impl Live<'_> {
         // side (←), which `ac` did not show (Joel, 23/09/2026). Enter on
         // one reopens its question. The card's own links are not listed —
         // they are not this gesture's business, `ae` edits those.
-        let name = |slug: &str| self.catalog.cards.get(slug).map(|c| c.name.clone()).unwrap_or_else(|| crate::generate::pretty(slug));
+        let name = |slug: &str| self.session.catalog.cards.get(slug).map(|c| c.name.clone()).unwrap_or_else(|| crate::generate::pretty(slug));
         let mut drawn: Vec<(String, String, u8)> = Vec::new();
         let mut linked: Vec<Found> = Vec::new();
-        let all = self.learned.all_connections();
+        let all = self.session.learned.all_connections();
         for (from, to, n) in all.iter().filter(|(from, _, _)| *from == from_slug) {
             drawn.push(((*from).clone(), (*to).clone(), *n));
             linked.push(Found { hit: Hit::Artist((*to).clone()), mark: '✓', note: drawn_note(true, &name(to), *n) });
@@ -3602,8 +3554,8 @@ impl Live<'_> {
         let needle = crate::generate::fold_text(&query);
         // artists first — a card is where a branch can start
         if finder.insert.is_none() {
-            for slug in self.catalog.search_names(&query, 4) {
-                let card = &self.catalog.cards[&slug];
+            for slug in self.session.catalog.search_names(&query, 4) {
+                let card = &self.session.catalog.cards[&slug];
                 let note = format!(
                     "{} links · {} tops",
                     card.links.len(),
@@ -3614,15 +3566,15 @@ impl Live<'_> {
         }
         // then the titles the cards know — tops, and what the ear liked
         let mut titles: Vec<Found> = Vec::new();
-        for (slug, card) in &self.catalog.cards {
-            let liked = self.learned.liked_tracks(slug);
+        for (slug, card) in &self.session.catalog.cards {
+            let liked = self.session.learned.liked_tracks(slug);
             let known = card.tops.iter().chain(liked.iter().copied());
             for title in known {
                 if !crate::generate::fold_text(title).contains(&needle) || titles.iter().any(|f| matches!(&f.hit, Hit::Track { title: t, slug: Some(s), .. } if t == title && s == slug)) {
                     continue;
                 }
                 let is_liked = liked.contains(&title);
-                let note = match self.learned.track_stats(slug, title) {
+                let note = match self.session.learned.track_stats(slug, title) {
                     Some((plays, _, _)) if plays >= 0.5 => format!("{} play{}", plays.round() as u64, if plays >= 1.5 { "s" } else { "" }),
                     _ => "never played".to_string(),
                 };
@@ -3647,7 +3599,7 @@ impl Live<'_> {
             finder.spotify = None;
             finder.asked = query.clone();
             self.spotify_used.set(std::time::Instant::now());
-            let web = self.web.clone();
+            let web = self.session.web.clone();
             let tx = self.jobs_tx.clone();
             tokio::task::spawn_local(async move {
                 let result = web.lock().await.search_tracks(&query, 6).await;
@@ -3735,7 +3687,7 @@ impl Live<'_> {
         entry.2 = proximity;
         let (from, to) = (entry.0.clone(), entry.1.clone());
         let outgoing = from == from_slug;
-        let name = |slug: &str| self.catalog.cards.get(slug).map(|c| c.name.clone()).unwrap_or_else(|| crate::generate::pretty(slug));
+        let name = |slug: &str| self.session.catalog.cards.get(slug).map(|c| c.name.clone()).unwrap_or_else(|| crate::generate::pretty(slug));
         let note = drawn_note(outgoing, &name(&other), proximity);
         if let Some(row) = finder.linked.iter_mut().find(|f| matches!(&f.hit, Hit::Artist(s) if *s == other)) {
             row.note = note;
@@ -3765,17 +3717,17 @@ impl Live<'_> {
             Hit::Artist(slug) => {
                 let (_, _, _, _, played) = self.state();
                 let mut stops = crate::engine::encore(
-                    &self.catalog, slug, &self.learned, &self.tail, self.comfort, &played, 1,
-                    &mut self.rng,
+                    &self.session.catalog, slug, &self.session.learned, &self.session.tail, self.session.comfort, &played, 1,
+                    &mut self.session.rng,
                 );
                 let Some(stop) = stops.pop() else {
-                    say!(self, "(nothing unplayed left from {})", self.catalog.cards[slug].name);
+                    say!(self, "(nothing unplayed left from {})", self.session.catalog.cards[slug].name);
                     return;
                 };
                 (stop, None)
             }
             Hit::Track { artist, slug, spotify, .. } => {
-                let Some(stop) = stop_of(&found.hit, &self.catalog, &self.learned) else { return };
+                let Some(stop) = stop_of(&found.hit, &self.session.catalog, &self.session.learned) else { return };
                 let behind = slug
                     .is_none()
                     .then(|| (crate::generate::slugify(artist), artist.clone(), spotify.clone()));
@@ -3783,8 +3735,8 @@ impl Live<'_> {
             }
         };
         let (title, artist) = (stop.title.clone(), stop.artist.clone());
-        self.timeline.queue.push_back(stop);
-        say!(self, "↻ {title} — {artist}: at the end of the queue ({} to come)", self.timeline.queue.len());
+        self.session.timeline.queue.push_back(stop);
+        say!(self, "↻ {title} — {artist}: at the end of the queue ({} to come)", self.session.timeline.queue.len());
         if let Some((slug, name, spotify)) = generate {
             self.generate(&slug, Some(&name), None, spotify.as_deref(), After::Card);
         }
@@ -3809,7 +3761,7 @@ impl Live<'_> {
         // 23/09/2026; enter used to undraw on the spot). Whichever side
         // `ac` was opened on, the connection is edited where it is held.
         if let Some((from_slug, to_slug, proximity)) = drawn {
-            let name = |slug: &str| self.catalog.cards.get(slug).map(|c| c.name.clone()).unwrap_or_else(|| crate::generate::pretty(slug));
+            let name = |slug: &str| self.session.catalog.cards.get(slug).map(|c| c.name.clone()).unwrap_or_else(|| crate::generate::pretty(slug));
             let pending = LinkPending {
                 from_name: name(&from_slug),
                 to_name: name(&to_slug),
@@ -3827,7 +3779,7 @@ impl Live<'_> {
             let target = match &found.hit {
                 Hit::Artist(slug) => Some((
                     slug.clone(),
-                    self.catalog.cards.get(slug).map(|c| c.name.clone())
+                    self.session.catalog.cards.get(slug).map(|c| c.name.clone())
                         .unwrap_or_else(|| slug.replace('-', " ")),
                 )),
                 // a catalog track: its artist's card; an off-catalog one:
@@ -3835,7 +3787,7 @@ impl Live<'_> {
                 // proposal (0016), it need not exist yet to be written
                 Hit::Track { slug: Some(slug), artist, .. } => Some((
                     slug.clone(),
-                    self.catalog.cards.get(slug).map(|c| c.name.clone())
+                    self.session.catalog.cards.get(slug).map(|c| c.name.clone())
                         .unwrap_or_else(|| artist.clone()),
                 )),
                 Hit::Track { artist, .. } => Some((crate::generate::slugify(artist), artist.clone())),
@@ -3881,14 +3833,14 @@ impl Live<'_> {
             // catalog, its card is generated behind (0016) without making
             // it wait: it will be attached when it arrives
             (Some(at), Hit::Track { artist, slug, spotify, .. }) => {
-                let Some(mut stop) = stop_of(&found.hit, &self.catalog, &self.learned) else { return };
+                let Some(mut stop) = stop_of(&found.hit, &self.session.catalog, &self.session.learned) else { return };
                 stop.head = Some(crate::engine::Head {
                     label: stop.title.clone(),
                     reason: "inserted (ti)".to_string(),
                 });
-                let at = at.min(self.timeline.queue.len());
+                let at = at.min(self.session.timeline.queue.len());
                 say!(self, "→ inserted at {}: {} — {}", at + 2, stop.title, stop.artist);
-                self.timeline.queue.insert(at, stop);
+                self.session.timeline.queue.insert(at, stop);
                 if slug.is_none() {
                     let slug = crate::generate::slugify(artist);
                     self.generate(&slug, Some(artist), None, spotify.as_deref(), After::Card);
@@ -3898,19 +3850,19 @@ impl Live<'_> {
             (Some(at), Hit::Artist(slug)) => {
                 let (_, _, _, _, played) = self.state();
                 let mut stops = crate::engine::encore(
-                    &self.catalog, slug, &self.learned, &self.tail, self.comfort, &played, 1, &mut self.rng,
+                    &self.session.catalog, slug, &self.session.learned, &self.session.tail, self.session.comfort, &played, 1, &mut self.session.rng,
                 );
                 let Some(mut stop) = stops.pop() else {
-                    say!(self, "(nothing unplayed left from {})", self.catalog.cards[slug].name);
+                    say!(self, "(nothing unplayed left from {})", self.session.catalog.cards[slug].name);
                     return;
                 };
                 stop.head = Some(crate::engine::Head {
                     label: stop.title.clone(),
                     reason: "inserted (ti)".to_string(),
                 });
-                let at = at.min(self.timeline.queue.len());
+                let at = at.min(self.session.timeline.queue.len());
                 say!(self, "→ inserted at {}: {} — {}", at + 2, stop.title, stop.artist);
-                self.timeline.queue.insert(at, stop);
+                self.session.timeline.queue.insert(at, stop);
             }
             // `:search` while listening adds at the end; it used to clear
             // what was still to come and take the sound over (Joel,
@@ -3924,14 +3876,14 @@ impl Live<'_> {
     /// Play a catalogue stop now, as a fresh segment — its address is
     /// looked up behind, like any other.
     async fn play_stop_now(&mut self, round_artists: Vec<String>, stop: crate::engine::Stop) {
-        if let Some(current) = self.timeline.current.take() {
-            if !self.loading {
-                self.timeline.past.push(current);
+        if let Some(current) = self.session.timeline.current.take() {
+            if !self.session.loading {
+                self.session.timeline.past.push(current);
             }
         }
-        self.loading = false;
-        self.rounds.push(Round { artists: round_artists, tracks: vec![stop.title.clone()] });
-        self.timeline.queue.clear();
+        self.session.loading = false;
+        self.session.rounds.push(Round { artists: round_artists, tracks: vec![stop.title.clone()] });
+        self.session.timeline.queue.clear();
         let _ = self.load_stop(stop).await;
         self.recompute();
     }
@@ -3964,18 +3916,18 @@ impl Live<'_> {
             'l' => {
                 // toggle: like, or take the like back — no penalty, unlike
                 // ts (Joel, 14/09/2026)
-                if self.learned.track_liked(&stop.slug, &stop.title) {
-                    self.learned.unlike_track(&stop.slug, &stop.title);
+                if self.session.learned.track_liked(&stop.slug, &stop.title) {
+                    self.session.learned.unlike_track(&stop.slug, &stop.title);
                     say!(self, "\n♡ {} — like removed", stop.title);
                 } else {
-                    self.learned.like_track(&stop.slug, &stop.title);
+                    self.session.learned.like_track(&stop.slug, &stop.title);
                     say!(self, "\n♥ {} — more often", stop.title);
                 }
                 self.remark(&stop.slug, &stop.title);
             }
             'a' => self.track_about(stop),
             's' => {
-                self.learned.skip_track(&stop.slug, &stop.title);
+                self.session.learned.skip_track(&stop.slug, &stop.title);
                 if self.aims_at_playing() {
                     say!(self, "\n↷ {} — less often, skipped", stop.title);
                     self.next().await;
@@ -3988,15 +3940,15 @@ impl Live<'_> {
                 }
             }
             'b' => {
-                self.learned.ban_track(&stop.slug, &stop.title);
-                self.timeline.queue.retain(|s| s.title != stop.title);
+                self.session.learned.ban_track(&stop.slug, &stop.title);
+                self.session.timeline.queue.retain(|s| s.title != stop.title);
                 self.clamp_selection();
                 say!(self, "\n⊘ {} — never again", stop.title);
                 if self.aims_at_playing() {
                     self.next().await;
                 }
             }
-            'm' => match self.learned.mark(&stop.artist, &stop.title) {
+            'm' => match self.session.learned.mark(&stop.artist, &stop.title) {
                 Ok(()) => say!(self, "\n⚑ {} — set aside", stop.title),
                 Err(e) => say!(self, "\n(mark not written: {e})"),
             },
@@ -4007,16 +3959,17 @@ impl Live<'_> {
                 // 0011: a door points to tags, the direction we are going
                 // — so the next artist's, else its own
                 let towards: Vec<String> = self
+                    .session
                     .timeline
                     .queue
                     .iter()
                     .find(|next| next.slug != stop.slug)
-                    .and_then(|next| self.catalog.cards.get(&next.slug))
-                    .or_else(|| self.catalog.cards.get(&stop.slug))
+                    .and_then(|next| self.session.catalog.cards.get(&next.slug))
+                    .or_else(|| self.session.catalog.cards.get(&stop.slug))
                     .map(|card| card.tags.iter().take(2).cloned().collect())
                     .unwrap_or_default();
                 let done = crate::edit::add_door(
-                    &self.catalog_dir,
+                    &self.session.catalog_dir,
                     &stop.slug,
                     &stop.artist,
                     &stop.title,
@@ -4069,8 +4022,8 @@ impl Live<'_> {
     /// the catalog the engine walks, which follows on the spot rather than
     /// at the next launch.
     fn set_connection(&mut self, from_slug: &str, to_slug: &str, proximity: u8) {
-        self.learned.connect(from_slug, to_slug, proximity);
-        if let Some(card) = self.catalog.cards.get_mut(from_slug) {
+        self.session.learned.connect(from_slug, to_slug, proximity);
+        if let Some(card) = self.session.catalog.cards.get_mut(from_slug) {
             card.links.retain(|l| !(l.to == to_slug && l.kind == crate::catalog::MINE));
             card.links.push(crate::catalog::Link {
                 to: to_slug.to_string(),
@@ -4088,8 +4041,8 @@ impl Live<'_> {
     /// artists; otherwise — or when `again` asks — Claude Code is called
     /// in the background, and the music goes on.
     fn suggest_for(&mut self, slug: &str, again: bool) {
-        let name = self.catalog.cards.get(slug).map(|c| c.name.clone()).unwrap_or_else(|| crate::generate::pretty(slug));
-        let ask = match crate::suggest::ask(&self.catalog, &self.learned, slug) {
+        let name = self.session.catalog.cards.get(slug).map(|c| c.name.clone()).unwrap_or_else(|| crate::generate::pretty(slug));
+        let ask = match crate::suggest::ask(&self.session.catalog, &self.session.learned, slug) {
             Ok(ask) => ask,
             Err(why) => return say!(self, "⏹ {why}"),
         };
@@ -4111,7 +4064,7 @@ impl Live<'_> {
         if !more && !self.suggestions.waiting(None).is_empty() {
             return self.open_suggest(None);
         }
-        match crate::suggest::ask_orphans(&self.catalog, &self.learned, &self.suggestions, 10) {
+        match crate::suggest::ask_orphans(&self.session.catalog, &self.session.learned, &self.suggestions, 10) {
             Some(ask) => {
                 let count = ask.targets.len();
                 self.ask_agent("*".to_string(), format!("about {count} artist(s) nothing ties to the ones you like"), ask);
@@ -4147,7 +4100,7 @@ impl Live<'_> {
         let about = if general {
             "the orphans".to_string()
         } else {
-            self.catalog.cards.get(&key).map(|c| c.name.clone()).unwrap_or_else(|| key.clone())
+            self.session.catalog.cards.get(&key).map(|c| c.name.clone()).unwrap_or_else(|| key.clone())
         };
         let proposals = match result {
             Ok(proposals) => crate::suggest::keep(&ask, proposals),
@@ -4175,7 +4128,7 @@ impl Live<'_> {
             .suggestions
             .waiting(only)
             .into_iter()
-            .partition(|p| self.catalog.cards.contains_key(&p.artist) && !crate::suggest::tied(&self.catalog, &p.artist).contains(&p.anchor));
+            .partition(|p| self.session.catalog.cards.contains_key(&p.artist) && !crate::suggest::tied(&self.session.catalog, &p.artist).contains(&p.anchor));
         for p in &settled {
             self.suggestions.settle(&p.artist, &p.anchor);
         }
@@ -4264,7 +4217,7 @@ impl Live<'_> {
     /// `learned/`, and no trace of where it came from (`agent.md`).
     fn accept_connection(&mut self, proposal: &crate::suggest::Proposal, proximity: u8) {
         self.set_connection(&proposal.artist, &proposal.anchor, proximity);
-        let name = |slug: &str| self.catalog.cards.get(slug).map(|c| c.name.clone()).unwrap_or_default();
+        let name = |slug: &str| self.session.catalog.cards.get(slug).map(|c| c.name.clone()).unwrap_or_default();
         let said = format!("✓ connected {} → {} ({proximity} · learned/)", name(&proposal.artist), name(&proposal.anchor));
         self.settle_suggestion(proposal, said);
     }
@@ -4272,21 +4225,21 @@ impl Live<'_> {
     /// `c` then `y` — a link in the artist's card, committed, its body
     /// saying the agent suggested it; the engine follows on the spot.
     fn accept_link(&mut self, proposal: &crate::suggest::Proposal, proximity: u8, kind: &str) {
-        let name = |slug: &str| self.catalog.cards.get(slug).map(|c| c.name.clone()).unwrap_or_default();
+        let name = |slug: &str| self.session.catalog.cards.get(slug).map(|c| c.name.clone()).unwrap_or_default();
         let (from, to) = (name(&proposal.artist), name(&proposal.anchor));
-        let written = crate::suggest::written_proximity(&self.catalog.proximities, kind, proximity);
+        let written = crate::suggest::written_proximity(&self.session.catalog.proximities, kind, proximity);
         let summary = crate::suggest::link_summary(&from, &to, kind, proximity);
-        let promotes = self.catalog.cards.get(&proposal.artist).is_some_and(|c| {
+        let promotes = self.session.catalog.cards.get(&proposal.artist).is_some_and(|c| {
             c.links.iter().any(|l| l.to == proposal.anchor && l.kind == crate::catalog::AUDIENCE)
         });
         let mut body = format!("Suggested by the agent (Claude Code), {}.", crate::learned::today_iso());
         if promotes {
             body.push_str(" It replaces the audience link (0026).");
         }
-        let edit = crate::edit::add_link(&self.catalog_dir, &proposal.artist, &proposal.anchor, kind, written, &proposal.reason, summary, body);
-        let said = match edit.and_then(|edit| crate::edit::commit(&self.catalog_dir, &edit)) {
+        let edit = crate::edit::add_link(&self.session.catalog_dir, &proposal.artist, &proposal.anchor, kind, written, &proposal.reason, summary, body);
+        let said = match edit.and_then(|edit| crate::edit::commit(&self.session.catalog_dir, &edit)) {
             Ok(()) => {
-                if let Some(card) = self.catalog.cards.get_mut(&proposal.artist) {
+                if let Some(card) = self.session.catalog.cards.get_mut(&proposal.artist) {
                     // a promoted `audience` line is replaced, as on disk
                     card.links.retain(|l| !(l.to == proposal.anchor && l.kind == crate::catalog::AUDIENCE));
                     card.links.push(crate::catalog::Link {
@@ -4312,8 +4265,8 @@ impl Live<'_> {
 
     /// `x` — declined: remembered in `learned/`, so it never comes back.
     fn decline_suggestion(&mut self, proposal: &crate::suggest::Proposal) {
-        self.learned.decline(&proposal.artist, &proposal.anchor);
-        let name = |slug: &str| self.catalog.cards.get(slug).map(|c| c.name.clone()).unwrap_or_default();
+        self.session.learned.decline(&proposal.artist, &proposal.anchor);
+        let name = |slug: &str| self.session.catalog.cards.get(slug).map(|c| c.name.clone()).unwrap_or_default();
         let said = format!("declined {} → {} (won't come back)", name(&proposal.artist), name(&proposal.anchor));
         self.settle_suggestion(proposal, said);
     }
@@ -4324,9 +4277,9 @@ impl Live<'_> {
     /// answers "where did I draw what", which the modal of one artist
     /// cannot.
     fn connections_overlay(&mut self) {
-        let name = |slug: &str| self.catalog.cards.get(slug).map(|c| c.name.clone()).unwrap_or_else(|| crate::generate::pretty(slug));
+        let name = |slug: &str| self.session.catalog.cards.get(slug).map(|c| c.name.clone()).unwrap_or_else(|| crate::generate::pretty(slug));
         let mut all: Vec<(String, String, u8)> =
-            self.learned.all_connections().into_iter().map(|(from, to, n)| (name(from), name(to), n)).collect();
+            self.session.learned.all_connections().into_iter().map(|(from, to, n)| (name(from), name(to), n)).collect();
         all.sort_by(|a, b| a.0.to_lowercase().cmp(&b.0.to_lowercase()).then(a.1.to_lowercase().cmp(&b.1.to_lowercase())));
         if all.is_empty() {
             self.overlay = Some(("your connections".to_string(), vec![" (none drawn yet — ac draws one)".to_string()]));
@@ -4358,8 +4311,8 @@ impl Live<'_> {
         let Some(LinkPending { from_slug, from_name, to_slug, to_name, .. }) = self.link_pending.take() else {
             return;
         };
-        self.learned.disconnect(&from_slug, &to_slug);
-        if let Some(card) = self.catalog.cards.get_mut(&from_slug) {
+        self.session.learned.disconnect(&from_slug, &to_slug);
+        if let Some(card) = self.session.catalog.cards.get_mut(&from_slug) {
             card.links.retain(|l| !(l.to == to_slug && l.kind == crate::catalog::MINE));
         }
         say!(self, "✕ {from_name} → {to_name} — connection undrawn");
@@ -4397,31 +4350,31 @@ impl Live<'_> {
         }
         match key {
             'l' => {
-                let weight = self.learned.like_artist(&stop.slug);
+                let weight = self.session.learned.like_artist(&stop.slug);
                 say!(self, "\n↑ {} — more often (weight {weight:.2})", stop.artist);
                 self.recompute();
             }
             's' => {
-                let weight = self.learned.skip_artist(&stop.slug);
+                let weight = self.session.learned.skip_artist(&stop.slug);
                 say!(self, "\n↓ {} — less often (weight {weight:.2})", stop.artist);
                 self.recompute();
             }
             'b' => {
-                self.learned.ban_artist(&stop.slug);
-                let before = self.timeline.queue.len();
-                self.timeline.queue.retain(|s| s.slug != stop.slug);
+                self.session.learned.ban_artist(&stop.slug);
+                let before = self.session.timeline.queue.len();
+                self.session.timeline.queue.retain(|s| s.slug != stop.slug);
                 self.clamp_selection();
                 say!(self, 
                     "\n⊘ {} — never again ({} track(s) removed from the queue)",
                     stop.artist,
-                    before - self.timeline.queue.len()
+                    before - self.session.timeline.queue.len()
                 );
                 self.recompute();
             }
             'e' => self.edit_card(&stop),
             // `aS` — what the agent proposes around this artist (2026-10-07)
             'S' => {
-                if stop.slug.is_empty() || !self.catalog.cards.contains_key(&stop.slug) {
+                if stop.slug.is_empty() || !self.session.catalog.cards.contains_key(&stop.slug) {
                     say!(self, "({} has no card — :generate them first, then aS)", stop.artist);
                     return;
                 }
@@ -4432,11 +4385,11 @@ impl Live<'_> {
                 // lives in `learned/`, never in the card: a card is
                 // knowledge one may propose, this is one ear's taste. A
                 // card link is written by hand now, through `ae`.
-                if stop.slug.is_empty() || !self.catalog.cards.contains_key(&stop.slug) {
+                if stop.slug.is_empty() || !self.session.catalog.cards.contains_key(&stop.slug) {
                     say!(self, "({} has no card — :generate them first, then ac)", stop.artist);
                     return;
                 }
-                let name = self.catalog.cards[&stop.slug].name.clone();
+                let name = self.session.catalog.cards[&stop.slug].name.clone();
                 say!(self, "connect {name} — pick an artist (esc cancels)");
                 self.open_connect(&stop.slug, &name);
             }
@@ -4454,21 +4407,21 @@ impl Live<'_> {
     /// no Spotify id, or no `discography/` file yet — then MusicBrainz is
     /// asked for it (0029 §4), and the match follows when it is committed.
     fn harvest(&mut self, slug: &str, quiet: bool) -> Result<bool, String> {
-        if self.tail.fresh(slug) {
+        if self.session.tail.fresh(slug) {
             return Ok(true);
         }
-        let releases = crate::releases::read(&self.catalog_dir, slug);
-        let usable = self.tail.has(slug);
-        if self.harvesting.contains_key(slug) {
+        let releases = crate::releases::read(&self.session.catalog_dir, slug);
+        let usable = self.session.tail.has(slug);
+        if self.session.harvesting.contains_key(slug) {
             return Ok(usable);
         }
         // one match behind at a time: each is minutes on the shared client
         // id, and a branch on show does not need it now — the next need
         // asks again. What the listener asks for always goes.
-        if quiet && !self.harvesting.is_empty() {
+        if quiet && !self.session.harvesting.is_empty() {
             return if usable { Ok(true) } else { Err("another discography is being matched".to_string()) };
         }
-        let card = &self.catalog.cards[slug];
+        let card = &self.session.catalog.cards[slug];
         let Some(spotify_id) = card.spotify.clone() else {
             return Err(format!("{} has no Spotify id in its card", card.name));
         };
@@ -4482,8 +4435,8 @@ impl Live<'_> {
         if !quiet {
             self.spotify_used.set(std::time::Instant::now());
         }
-        self.harvesting.insert(slug.to_string(), quiet);
-        let web = self.web.clone();
+        self.session.harvesting.insert(slug.to_string(), quiet);
+        let web = self.session.web.clone();
         let tx = self.jobs_tx.clone();
         let slug = slug.to_string();
         tokio::task::spawn_local(async move {
@@ -4502,17 +4455,18 @@ impl Live<'_> {
     /// file, and matches still fresh are left out.
     fn warm_order(&self) -> Vec<String> {
         let mut soon: Vec<String> = Vec::new();
-        let stops = self.timeline.current.iter().chain(self.timeline.queue.iter()).chain(self.branches.iter().flat_map(|b| b.stops.iter()));
+        let stops = self.session.timeline.current.iter().chain(self.session.timeline.queue.iter()).chain(self.session.branches.iter().flat_map(|b| b.stops.iter()));
         for stop in stops {
             if !stop.slug.is_empty() && !soon.contains(&stop.slug) {
                 soon.push(stop.slug.clone());
             }
         }
         let mut listened: Vec<(f32, String)> = self
+            .session
             .catalog
             .cards
             .iter()
-            .map(|(slug, card)| (self.learned.familiarity01(slug, &card.name), slug.clone()))
+            .map(|(slug, card)| (self.session.learned.familiarity01(slug, &card.name), slug.clone()))
             .filter(|(familiarity, slug)| *familiarity > 0.0 && !soon.contains(slug))
             .collect();
         listened.sort_by(|a, b| b.0.total_cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
@@ -4525,9 +4479,9 @@ impl Live<'_> {
     /// One the warm-up may take: a card with a Spotify id and a
     /// `discography/` file, not banned.
     fn warmable(&self, slug: &str) -> bool {
-        self.catalog.cards.get(slug).is_some_and(|card| card.spotify.is_some())
-            && !self.learned.artist_is_banned(slug)
-            && crate::releases::path_of(&self.catalog_dir, slug).exists()
+        self.session.catalog.cards.get(slug).is_some_and(|card| card.spotify.is_some())
+            && !self.session.learned.artist_is_banned(slug)
+            && crate::releases::path_of(&self.session.catalog_dir, slug).exists()
     }
 
     /// The background warm-up, on the second's tick: one artist at a time,
@@ -4537,19 +4491,19 @@ impl Live<'_> {
     /// counts what is ready.
     fn warm(&mut self) {
         let now = std::time::Instant::now();
-        if now < self.warm_next || self.warming.is_some() || !self.harvesting.is_empty() {
+        if now < self.warm_next || self.warming.is_some() || !self.session.harvesting.is_empty() {
             return;
         }
         if now.duration_since(self.spotify_used.get()) < std::time::Duration::from_secs(60) {
             return;
         }
-        let Some(slug) = self.warm_order().into_iter().find(|slug| !self.tail.fresh(slug)) else {
+        let Some(slug) = self.warm_order().into_iter().find(|slug| !self.session.tail.fresh(slug)) else {
             // everything is ready: look again in a while
             self.warm_next = now + std::time::Duration::from_secs(600);
             return;
         };
         self.warm_next = now + std::time::Duration::from_secs_f32(crate::config::tuning().warm_pause_seconds);
-        if matches!(self.harvest(&slug, true), Ok(_)) && self.harvesting.contains_key(&slug) {
+        if matches!(self.harvest(&slug, true), Ok(_)) && self.session.harvesting.contains_key(&slug) {
             self.warming = Some(slug);
         }
     }
@@ -4558,14 +4512,15 @@ impl Live<'_> {
     /// have a fresh match.
     fn warm_count(&self) -> (usize, usize) {
         let listened: Vec<&String> = self
+            .session
             .catalog
             .cards
             .iter()
-            .filter(|(slug, card)| self.learned.familiarity01(slug, &card.name) > 0.0)
+            .filter(|(slug, card)| self.session.learned.familiarity01(slug, &card.name) > 0.0)
             .map(|(slug, _)| slug)
             .filter(|slug| self.warmable(slug))
             .collect();
-        let ready = listened.iter().filter(|slug| self.tail.fresh(slug)).count();
+        let ready = listened.iter().filter(|slug| self.session.tail.fresh(slug)).count();
         (ready, listened.len())
     }
 
@@ -4574,19 +4529,19 @@ impl Live<'_> {
     /// the tops and fills in; it never shows a release to take it back
     /// (Joel, 2026-10-21: "why show what will never play?").
     fn discography_view(&self, slug: &str) -> Vec<crate::discography::TailTrack> {
-        self.tail.of(slug).to_vec()
+        self.session.tail.of(slug).to_vec()
     }
 
     /// A card with no `discography/` file: harvest it from MusicBrainz
     /// behind, once (0029 §4). It reports as `Job::Released`.
     fn release(&mut self, slug: &str) {
-        if crate::releases::path_of(&self.catalog_dir, slug).exists() || self.releasing.contains(slug) {
+        if crate::releases::path_of(&self.session.catalog_dir, slug).exists() || self.session.releasing.contains(slug) {
             return;
         }
-        let Some(mbid) = self.catalog.cards.get(slug).and_then(|c| c.mbid.clone()) else {
+        let Some(mbid) = self.session.catalog.cards.get(slug).and_then(|c| c.mbid.clone()) else {
             return;
         };
-        self.releasing.insert(slug.to_string());
+        self.session.releasing.insert(slug.to_string());
         let tx = self.jobs_tx.clone();
         let slug = slug.to_string();
         tokio::task::spawn_local(async move {
@@ -4606,7 +4561,7 @@ impl Live<'_> {
         // at the home the axis is not on screen: a highlight left behind
         // by `q` must not steer a gesture, what plays is the target (Joel,
         // 23/09/2026)
-        self.timeline.target(self.selection.filter(|_| self.screen != Screen::Home)).cloned()
+        self.session.timeline.target(self.selection.filter(|_| self.screen != Screen::Home)).cloned()
     }
 
     /// Open the discography. The tail is usually cached already (`:warm`,
@@ -4641,20 +4596,20 @@ impl Live<'_> {
             return;
         };
         if !stop.slug.is_empty() {
-            let tail = self.tail.of(&stop.slug);
+            let tail = self.session.tail.of(&stop.slug);
             // the recording named, or the copy of the title the player takes
             let held = match &stop.uri {
                 Some(uri) => tail.iter().any(|t| &t.uri == uri),
                 None => crate::discography::find(tail, &stop.title).is_some(),
             };
             // never matched yet: `ad` matches, and lands when it is there
-            if held || !self.tail.has(&stop.slug) {
+            if held || !self.session.tail.has(&stop.slug) {
                 self.open_explore().await;
                 return;
             }
         }
         let artist_id = self.artist_id_of(&stop.slug);
-        let uri = stop.uri.clone().or_else(|| match self.web.try_lock().ok()?.cached(&stop.title, &stop.artist, artist_id.as_deref())? {
+        let uri = stop.uri.clone().or_else(|| match self.session.web.try_lock().ok()?.cached(&stop.title, &stop.artist, artist_id.as_deref())? {
             Resolved::Track(uri) => Some(uri),
             _ => None,
         });
@@ -4668,7 +4623,7 @@ impl Live<'_> {
         };
         say!(self, "… the album of {}", stop.title);
         self.spotify_used.set(std::time::Instant::now());
-        let web = self.web.clone();
+        let web = self.session.web.clone();
         let tx = self.jobs_tx.clone();
         tokio::task::spawn_local(async move {
             let result = async {
@@ -4696,27 +4651,27 @@ impl Live<'_> {
         // a harvest from before the dates cannot make an album: the cache
         // is regenerable and outside the repo, redo it rather than show it
         // wrong
-        if self.tail.has(&stop.slug) && !self.tail.dated(&stop.slug) {
-            self.tail.forget(&stop.slug);
+        if self.session.tail.has(&stop.slug) && !self.session.tail.dated(&stop.slug) {
+            self.session.tail.forget(&stop.slug);
         }
         // the screen opens on what we have — the tops, the learned — and
         // the discography comes behind, saying so (Joel, 08/09/2026)
         let loading = match self.harvest(&stop.slug, false) {
             Ok(known) => !known,
             // no file yet: MusicBrainz first, then the match (0029 §4)
-            Err(_) if self.releasing.contains(&stop.slug) => true,
+            Err(_) if self.session.releasing.contains(&stop.slug) => true,
             Err(why) => {
                 say!(self, "⏹ {why}");
                 false
             }
         };
-        let playing = self.timeline.current.as_ref().map(|s| s.title.clone());
+        let playing = self.session.timeline.current.as_ref().map(|s| s.title.clone());
         let shown = self.discography_view(&stop.slug);
         let mut screen = crate::explore::Explore::open(
             &stop.slug,
-            &self.catalog.cards[&stop.slug],
+            &self.session.catalog.cards[&stop.slug],
             &shown,
-            &self.learned,
+            &self.session.learned,
             playing.as_deref(),
         );
         if screen.albums.is_empty() && !loading {
@@ -4804,22 +4759,22 @@ impl Live<'_> {
             return;
         };
         if like {
-            if self.learned.track_liked(&screen.slug, &title) {
-                self.learned.unlike_track(&screen.slug, &title);
+            if self.session.learned.track_liked(&screen.slug, &title) {
+                self.session.learned.unlike_track(&screen.slug, &title);
                 screen.notice = format!("♡ {title} — like removed");
             } else {
-                self.learned.like_track(&screen.slug, &title);
+                self.session.learned.like_track(&screen.slug, &title);
                 screen.notice = format!("♥ {title} — liked");
             }
             // the same track may be sitting in the queue behind the modal
             let slug = screen.slug.clone();
             self.remark(&slug, &title);
         } else {
-            self.learned.ban_track(&screen.slug, &title);
-            self.timeline.queue.retain(|stop| stop.title != title);
+            self.session.learned.ban_track(&screen.slug, &title);
+            self.session.timeline.queue.retain(|stop| stop.title != title);
             screen.notice = format!("⊘ {title} — never again");
         }
-        screen.refresh(&self.learned);
+        screen.refresh(&self.session.learned);
         self.explore = Some(screen);
     }
 
@@ -4835,7 +4790,7 @@ impl Live<'_> {
             self.explore = Some(screen);
             return;
         };
-        self.timeline.queue.push_back(crate::engine::Stop {
+        self.session.timeline.queue.push_back(crate::engine::Stop {
             slug: screen.slug.clone(),
             artist: screen.name.clone(),
             title: title.clone(),
@@ -4846,7 +4801,7 @@ impl Live<'_> {
             // the row's own recording: the live take on a live album
             uri,
         });
-        screen.notice = format!("↻ {title} — queued ({} up next)", self.timeline.queue.len());
+        screen.notice = format!("↻ {title} — queued ({} up next)", self.session.timeline.queue.len());
         self.explore = Some(screen);
     }
 
@@ -4863,7 +4818,7 @@ impl Live<'_> {
             self.explore = Some(screen);
             return;
         };
-        self.timeline.queue.push_front(crate::engine::Stop {
+        self.session.timeline.queue.push_front(crate::engine::Stop {
             slug: screen.slug.clone(),
             artist: screen.name.clone(),
             title: title.clone(),
@@ -4872,7 +4827,7 @@ impl Live<'_> {
             encore: false,
             uri,
         });
-        screen.notice = match &self.timeline.current {
+        screen.notice = match &self.session.timeline.current {
             Some(current) => format!("→ {title} — next, after {}", current.title),
             None => format!("→ {title} — next"),
         };
@@ -4901,7 +4856,7 @@ impl Live<'_> {
         };
         let count = tracks.len();
         for (title, source, uri) in tracks {
-            self.timeline.queue.push_back(crate::engine::Stop {
+            self.session.timeline.queue.push_back(crate::engine::Stop {
                 slug: screen.slug.clone(),
                 artist: screen.name.clone(),
                 title,
@@ -4914,7 +4869,7 @@ impl Live<'_> {
             });
         }
         screen.notice =
-            format!("↻ {album} — {count} track(s) queued ({} up next)", self.timeline.queue.len());
+            format!("↻ {album} — {count} track(s) queued ({} up next)", self.session.timeline.queue.len());
         self.explore = Some(screen);
     }
 
@@ -4952,7 +4907,7 @@ impl Live<'_> {
             return;
         }
         let done = crate::edit::set_tops(
-            &self.catalog_dir,
+            &self.session.catalog_dir,
             &screen.slug,
             &screen.name,
             &screen.adds(),
@@ -4961,7 +4916,7 @@ impl Live<'_> {
         match done {
             Ok(edit) => {
                 let summary = edit.summary.clone();
-                screen.notice = match crate::edit::commit(&self.catalog_dir, &edit) {
+                screen.notice = match crate::edit::commit(&self.session.catalog_dir, &edit) {
                     Ok(()) => format!("✓ {summary} — committed (engine sees it next launch)"),
                     Err(why) => format!("✓ {summary} — written, but not committed ({why})"),
                 };
@@ -5039,12 +4994,12 @@ impl Live<'_> {
     /// The loop blocks meanwhile — the sound goes on in its own thread,
     /// but a track ending waits for the editor to close.
     fn edit_card(&mut self, stop: &crate::engine::Stop) {
-        if stop.slug.is_empty() || !self.catalog.cards.contains_key(&stop.slug) {
+        if stop.slug.is_empty() || !self.session.catalog.cards.contains_key(&stop.slug) {
             say!(self, "({} has no card — :generate them first, then ae)", stop.artist);
             return;
         }
-        let path = crate::edit::card_path(&self.catalog_dir, &stop.slug);
-        let name = self.catalog.cards[&stop.slug].name.clone();
+        let path = crate::edit::card_path(&self.session.catalog_dir, &stop.slug);
+        let name = self.session.catalog.cards[&stop.slug].name.clone();
         let before = std::fs::read_to_string(&path).unwrap_or_default();
         if !self.in_editor(&path) {
             return;
@@ -5056,9 +5011,9 @@ impl Live<'_> {
         }
         match toml::from_str::<crate::catalog::Card>(&after) {
             Ok(card) => {
-                self.catalog.cards.insert(stop.slug.clone(), card);
-                let edit = crate::edit::edited_by_hand(&self.catalog_dir, &stop.slug, &name);
-                match crate::edit::commit(&self.catalog_dir, &edit) {
+                self.session.catalog.cards.insert(stop.slug.clone(), card);
+                let edit = crate::edit::edited_by_hand(&self.session.catalog_dir, &stop.slug, &name);
+                match crate::edit::commit(&self.session.catalog_dir, &edit) {
                     Ok(()) => say!(self, "✓ {name} — edited by hand, committed"),
                     Err(why) => say!(self, "⏹ {name} — edited, not committed: {why}"),
                 }
@@ -5109,15 +5064,15 @@ impl Live<'_> {
     }
 
     fn catalog_status(&mut self) {
-        let status = crate::fork::status(&self.catalog_dir);
+        let status = crate::fork::status(&self.session.catalog_dir);
         if status.merging || status.pending {
             // a stopped merge: resuming is what :catalog is for then
-            match crate::fork::resume(&self.catalog_dir) {
+            match crate::fork::resume(&self.session.catalog_dir) {
                 Ok(update) => {
                     self.conflicts.clear();
-                    if let Ok(mut catalog) = Catalog::load(&self.catalog_dir) {
-                        self.learned.weave_into(&mut catalog);
-                        self.catalog = catalog;
+                    if let Ok(mut catalog) = Catalog::load(&self.session.catalog_dir) {
+                        self.session.learned.weave_into(&mut catalog);
+                        self.session.catalog = catalog;
                         self.recompute();
                     }
                     self.tell(format!("⇅ {}", update.word));
@@ -5139,7 +5094,7 @@ impl Live<'_> {
             self.tell("(the catalog is busy — one gesture at a time)".to_string());
             return;
         }
-        let dir = self.catalog_dir.clone();
+        let dir = self.session.catalog_dir.clone();
         let tx = self.jobs_tx.clone();
         let what = match key {
             'd' => "… C diff — fetch upstream, comparing to the reference",
@@ -5168,7 +5123,7 @@ impl Live<'_> {
             self.tell("(nothing to open — o opens a card a merge stopped on)".to_string());
             return;
         };
-        let path = crate::edit::card_path(&self.catalog_dir, &slug);
+        let path = crate::edit::card_path(&self.session.catalog_dir, &slug);
         if !self.in_editor(&path) {
             return;
         }
@@ -5182,7 +5137,7 @@ impl Live<'_> {
         if let Err(why) = toml::from_str::<crate::catalog::Card>(&text) {
             return self.tell(format!("⊘ {slug} — the card does not read ({}): o to open it again", why.message()));
         }
-        let added = std::process::Command::new("git").arg("-C").arg(&self.catalog_dir).args(["add", "--"]).arg(&path).status();
+        let added = std::process::Command::new("git").arg("-C").arg(&self.session.catalog_dir).args(["add", "--"]).arg(&path).status();
         if !added.is_ok_and(|s| s.success()) {
             return self.tell(format!("⏹ {slug} — resolved, but git add failed: by hand, then :catalog"));
         }
@@ -5203,7 +5158,7 @@ impl Live<'_> {
     fn catalog_shell(&mut self) {
         use std::os::unix::process::CommandExt;
         use std::process::{Command, Stdio};
-        let dir = self.catalog_dir.clone();
+        let dir = self.session.catalog_dir.clone();
         let quiet = |mut command: Command| {
             command.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).process_group(0);
             command
@@ -5237,7 +5192,7 @@ impl Live<'_> {
             (Some("size"), None) => say!(self, "Branch size: {}", self.size),
             (Some("comfort"), Some(n)) => match n.parse::<u8>() {
                 Ok(n) if n <= 5 => {
-                    self.comfort = Comfort::new(n);
+                    self.session.comfort = Comfort::new(n);
                     crate::config::remember_comfort(n);
                     say!(self, "Comfort zone: {n} — {}", comfort_word(n));
                     // the dial changes which branches make sense from here
@@ -5293,7 +5248,7 @@ impl Live<'_> {
                     words.pop();
                 }
                 let name = words.join(" ");
-                match self.catalog.search_names(&name, 1).into_iter().next() {
+                match self.session.catalog.search_names(&name, 1).into_iter().next() {
                     Some(slug) => self.suggest_for(&slug, again),
                     None => say!(self, "({name}: no card of that name)"),
                 }
@@ -5303,7 +5258,7 @@ impl Live<'_> {
             (Some("catalog"), Some("update")) => self.catalog_gesture('u'),
             (Some("catalog"), Some("shell")) => self.catalog_shell(),
             (Some("catalog"), Some("fork")) => match text.split_whitespace().nth(2) {
-                Some(url) => match crate::fork::fork(&self.catalog_dir, url) {
+                Some(url) => match crate::fork::fork(&self.session.catalog_dir, url) {
                     Ok(word) => say!(self, "✓ {word}"),
                     Err(why) => say!(self, "⏹ {why}"),
                 },
@@ -5312,8 +5267,8 @@ impl Live<'_> {
             (Some("catalog"), Some(other)) => say!(self, "(:catalog {other} — diff, propose, update, shell, or fork <url>)"),
             (Some("comfort"), None) => say!(self, 
                 "Comfort zone: {} — {}",
-                self.comfort.value(),
-                comfort_word(self.comfort.value())
+                self.session.comfort.value(),
+                comfort_word(self.session.comfort.value())
             ),
             (Some(other), _) => self.not_yet(&format!(":{other}"), "this command"),
             (None, _) => {}
@@ -5322,17 +5277,17 @@ impl Live<'_> {
 
     /// Keep where we stopped, so the home screen can offer to resume.
     fn remember(&self) {
-        let Some(stop) = &self.timeline.current else { return };
+        let Some(stop) = &self.session.timeline.current else { return };
         crate::home::remember(&LastSession {
             slug: stop.slug.clone(),
             name: stop.artist.clone(),
             title: stop.title.clone(),
             at: "just now".to_string(),
             // the whole journey, so resume brings it all back (Joel, 14/09/2026)
-            past: self.timeline.past.clone(),
+            past: self.session.timeline.past.clone(),
             current: Some(stop.clone()),
-            queue: self.timeline.queue.iter().cloned().collect(),
-            rounds: self.rounds.clone(),
+            queue: self.session.timeline.queue.iter().cloned().collect(),
+            rounds: self.session.rounds.clone(),
         });
     }
 
@@ -5345,22 +5300,22 @@ impl Live<'_> {
             self.start_journey(Choice::Track { slug: saved.slug, title: saved.title, uri: None }).await;
             return;
         };
-        if self.timeline.current.is_some() {
-            self.sound.stop();
+        if self.session.timeline.current.is_some() {
+            self.session.sound.stop();
         }
-        self.timeline.current = None;
-        self.loading = false;
+        self.session.timeline.current = None;
+        self.session.loading = false;
         self.progress = None;
         self.selection = None;
         self.overlay = None;
         self.help_open = false;
         self.explore = None;
         self.notices.borrow_mut().clear();
-        self.branches.clear();
-        self.wandering = None;
-        self.timeline.past = saved.past;
-        self.timeline.queue = saved.queue.into_iter().collect();
-        self.rounds = saved.rounds;
+        self.session.branches.clear();
+        self.session.wandering = None;
+        self.session.timeline.past = saved.past;
+        self.session.timeline.queue = saved.queue.into_iter().collect();
+        self.session.rounds = saved.rounds;
         self.screen = Screen::Session;
         self.tui.clear();
         // replay the track that was on air; the queue and history are back
@@ -5375,7 +5330,7 @@ impl Live<'_> {
         match done {
             Ok(edit) => {
                 let summary = edit.summary.clone();
-                match crate::edit::commit(&self.catalog_dir, &edit) {
+                match crate::edit::commit(&self.session.catalog_dir, &edit) {
                     Ok(()) => say!(self, "✓ {summary} — committed"),
                     Err(why) => say!(self, "✓ {summary} — written, but not committed ({why})"),
                 }
@@ -5394,7 +5349,7 @@ impl Live<'_> {
     /// directions take the branch column and hold it, `f<n>` takes one
     /// like any branch, `fr` gives the playlist's own directions back.
     fn wander(&mut self, target: &str) {
-        if self.rounds.is_empty() {
+        if self.session.rounds.is_empty() {
             say!(self, "(nothing is playing — fw wanders from a journey)");
             return;
         }
@@ -5402,7 +5357,7 @@ impl Live<'_> {
         let slug = if target.is_empty() {
             None
         } else {
-            match self.catalog.search_names(target, 1).into_iter().next() {
+            match self.session.catalog.search_names(target, 1).into_iter().next() {
                 Some(slug) => Some(slug),
                 None => {
                     say!(self, "(no \"{target}\" in the catalog — :generate {target} brings them in)");
@@ -5410,13 +5365,13 @@ impl Live<'_> {
                 }
             }
         };
-        let named = slug.as_ref().map(|s| self.catalog.cards[s].name.clone());
-        self.wandering = Some(slug);
+        let named = slug.as_ref().map(|s| self.session.catalog.cards[s].name.clone());
+        self.session.wandering = Some(slug);
         self.recompute();
-        if self.branches.is_empty() {
+        if self.session.branches.is_empty() {
             // nothing came of it: put the wander back down rather than
             // leave an empty column standing
-            self.wandering = None;
+            self.session.wandering = None;
             self.recompute();
             match named {
                 Some(name) => say!(self, "(nothing of {name} left to play — the branches stay as they were)"),
@@ -5445,19 +5400,19 @@ impl Live<'_> {
     /// ailment, more often a region lock than a broken session, and
     /// reopening on it would cut the sound for nothing.
     fn watch_sound(&mut self) {
-        if self.sound.alive() {
-            self.sound_retry = None;
+        if self.session.sound.alive() {
+            self.session.sound_retry = None;
             return;
         }
         let now = std::time::Instant::now();
-        let first = self.sound_retry.is_none();
-        let Some(wait) = next_attempt(self.sound_retry, now) else { return };
+        let first = self.session.sound_retry.is_none();
+        let Some(wait) = next_attempt(self.session.sound_retry, now) else { return };
         if first {
             say!(self, "\n⟳ librespot — session lost, opening it again…");
         }
         // a zero wait marks "a job is out"; the answer sets the real one
-        self.sound_retry = Some((now, std::time::Duration::ZERO));
-        self.sound_next_wait = wait;
+        self.session.sound_retry = Some((now, std::time::Duration::ZERO));
+        self.session.sound_next_wait = wait;
         let tx = self.jobs_tx.clone();
         tokio::task::spawn_local(async move {
             let result = match tokio::time::timeout(RECONNECT_TIMEOUT, crate::sound::Sound::connect()).await {
@@ -5477,38 +5432,38 @@ impl Live<'_> {
         let fresh = match result {
             Ok(sound) => sound,
             Err(why) => {
-                let wait = self.sound_next_wait;
-                self.sound_retry = Some((std::time::Instant::now(), wait));
+                let wait = self.session.sound_next_wait;
+                self.session.sound_retry = Some((std::time::Instant::now(), wait));
                 say!(self, "⏹ librespot — {why}; trying again in {}s", wait.as_secs());
                 return None;
             }
         };
         // the old player lets go of the sound card before the new one ever
         // asks for it; dropping it here takes its event channel with it
-        self.sound.stop();
-        self.sound = fresh;
-        self.sound_retry = None;
+        self.session.sound.stop();
+        self.session.sound = fresh;
+        self.session.sound_retry = None;
         // the Web API was blamed for the same outage: let the next call
         // say whether it is really down
-        self.web_ok = true;
-        let events = self.sound.events();
+        self.session.web_ok = true;
+        let events = self.session.sound.events();
         // a track shown as playing when the session went is not playing
         // any more, and the fresh player holds nothing: put it back at the
         // head so the walk resumes **on it** rather than skipping it. The
         // one that failed to load is already there (`Advance::Blocked`).
-        if let Some(stop) = self.timeline.current.take() {
-            self.loading = false;
+        if let Some(stop) = self.session.timeline.current.take() {
+            self.session.loading = false;
             self.progress = None;
-            self.timeline.queue.push_front(stop);
+            self.session.timeline.queue.push_front(stop);
         }
         // a session that went while paused stays paused: that is still
         // what the listener asked for, and `p` picks the queue back up
-        if self.paused {
+        if self.session.paused {
             say!(self, "✓ librespot — session back (paused: p starts again)");
             return Some(events);
         }
         say!(self, "✓ librespot — session back");
-        if !self.timeline.queue.is_empty() {
+        if !self.session.timeline.queue.is_empty() {
             if let Advance::Blocked(why) = self.advance().await {
                 self.blocked(&why);
             }
@@ -5543,9 +5498,9 @@ impl Live<'_> {
                     // `:warm` means "go and get it now": forget any cached
                     // harvest first, so an empty one no longer blocks the
                     // retry (Joel, 14/09/2026 — Jarvis Cocker stuck at 0)
-                    self.tail.forget(&slug);
+                    self.session.tail.forget(&slug);
                     match self.harvest(&slug, false) {
-                        Ok(true) => say!(self, "✓ discography of {name} — {} tracks already cached", self.tail.of(&slug).len()),
+                        Ok(true) => say!(self, "✓ discography of {name} — {} tracks already cached", self.session.tail.of(&slug).len()),
                         Ok(false) => say!(self, "… discography of {name} being fetched"),
                         Err(why) => say!(self, "⏹ {why}"),
                     }
@@ -5584,13 +5539,13 @@ impl Live<'_> {
     /// branch chain, which is no longer what sounds (Joel, 14/09/2026).
     fn aimed_artist(&self) -> Option<(Option<String>, String)> {
         if self.screen == Screen::Home {
-            return self.home.highlighted(&self.catalog, &self.learned);
+            return self.home.highlighted(&self.session.catalog, &self.session.learned);
         }
         let stop = self.target()?;
         let slug = self.card_of(&stop);
         let name = slug
             .as_ref()
-            .map(|s| self.catalog.cards[s].name.clone())
+            .map(|s| self.session.catalog.cards[s].name.clone())
             .unwrap_or_else(|| stop.artist.clone());
         Some((slug, name))
     }
@@ -5793,7 +5748,7 @@ impl Live<'_> {
     /// `p`, and the desktop's ⏯: hold or start again, whichever we are
     /// not doing.
     async fn play_pause(&mut self) {
-        self.set_paused(!self.paused).await;
+        self.set_paused(!self.session.paused).await;
     }
 
     /// Hold, or start again — said outright rather than toggled. MPRIS
@@ -5801,29 +5756,29 @@ impl Live<'_> {
     /// say: asking a playing player to play changes nothing (Joel,
     /// 2026-09-30).
     async fn set_paused(&mut self, paused: bool) {
-        if self.paused == paused {
+        if self.session.paused == paused {
             return;
         }
-        self.paused = paused;
+        self.session.paused = paused;
         if paused {
-            self.sound.pause();
+            self.session.sound.pause();
             return;
         }
         // the track ended while we were holding: librespot has nothing
         // left to resume and would answer nothing at all, which left the
         // list stuck for good. Act on that end now (Joel, 2026-09-30).
-        if let Some((finished, refused)) = self.over_while_paused.take() {
+        if let Some((finished, refused)) = self.session.over_while_paused.take() {
             self.on_track_over(finished, refused).await;
             return;
         }
         // nothing loaded but a queue waiting: the player is a fresh one,
         // opened after the session was lost, and `resume` has nothing to
         // resume. Start the head instead (Joel, 2026-09-29).
-        if self.timeline.current.is_none() && !self.timeline.queue.is_empty() {
+        if self.session.timeline.current.is_none() && !self.session.timeline.queue.is_empty() {
             self.resume_queue().await;
             return;
         }
-        self.sound.resume();
+        self.session.sound.resume();
     }
 
     /// Start the head of the queue when there is nothing on air — after a
@@ -5838,25 +5793,25 @@ impl Live<'_> {
     /// Back up one branch: drop the last round and replay the artist we were
     /// on before it. Distinct from `u`, which undoes a *gesture* (0015).
     async fn fork_undo(&mut self) {
-        if self.rounds.len() <= 1 {
+        if self.session.rounds.len() <= 1 {
             say!(self, "\n(already at the seed)");
             return;
         }
-        self.rounds.pop();
+        self.session.rounds.pop();
         // the ledger says where we were before this branch; the list, once
         // the branch is out of it, says what was played
-        let current = state_of(&self.rounds).1;
-        self.timeline.queue.clear();
+        let current = state_of(&self.session.rounds).1;
+        self.session.timeline.queue.clear();
         let (_, _, _, _, played) = self.state();
         let stops = crate::engine::encore(
-            &self.catalog,
+            &self.session.catalog,
             &current,
-            &self.learned,
-            &self.tail,
-            self.comfort,
+            &self.session.learned,
+            &self.session.tail,
+            self.session.comfort,
             &played,
             self.size,
-            &mut self.rng,
+            &mut self.session.rng,
         );
         self.start_segment(vec![current], stops, false).await;
     }

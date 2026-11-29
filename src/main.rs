@@ -27,6 +27,7 @@ mod mediakeys;
 use forkstify_core::releases;
 mod setup;
 use forkstify_core::sound;
+use forkstify_core::session;
 use forkstify_core::sync;
 use forkstify_core::timeline;
 mod tui;
@@ -96,40 +97,7 @@ fn resolve(catalog: &Catalog, text: &str) -> Option<String> {
     }
 }
 
-/// One chosen branch: the artists it walked (empty for an encore) and the
-/// tracks it played. `u` pops a whole round.
-#[derive(Clone, serde::Serialize, serde::Deserialize)]
-pub struct Round {
-    pub artists: Vec<String>,
-    pub tracks: Vec<String>,
-}
-
-/// The engine state derived from the journey so far: the context (last
-/// non-empty branch), the current artist, the universe/visited artists and
-/// the played tracks. Shared by the dry navigator and the live listener.
-///
-/// With no round yet — the home, nothing played — everything is empty: it
-/// used to unwrap, and a connection accepted from the home brought the
-/// player down (Joel, 2026-10-07, read in `crash.log`).
-pub fn state_of(rounds: &[Round]) -> (Vec<String>, String, Vec<String>, HashSet<String>, HashSet<String>) {
-    let context: Vec<String> = rounds
-        .iter()
-        .rev()
-        .find(|round| !round.artists.is_empty())
-        .map(|round| round.artists.clone())
-        .unwrap_or_default();
-    let current = context.last().cloned().unwrap_or_default();
-    let mut universe: Vec<String> = Vec::new();
-    for slug in rounds.iter().flat_map(|round| round.artists.iter()) {
-        if !universe.contains(slug) {
-            universe.push(slug.clone());
-        }
-    }
-    let visited: HashSet<String> = universe.iter().cloned().collect();
-    let played: HashSet<String> =
-        rounds.iter().flat_map(|round| round.tracks.iter().cloned()).collect();
-    (context, current, universe, visited, played)
-}
+pub use forkstify_core::session::{state_of, Round};
 
 /// Print the branch menu (shared by both modes).
 pub fn show_branches(catalog: &Catalog, current: &str, branches: &[engine::Branch]) {

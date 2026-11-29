@@ -15,6 +15,7 @@ pub mod discography;
 pub mod learned;
 pub mod library;
 pub mod releases;
+pub mod session;
 pub mod sound;
 pub mod sync;
 pub mod timeline;
