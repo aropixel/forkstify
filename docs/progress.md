@@ -104,7 +104,8 @@ terminal):
   unchanged, a new test covers the composed ones). The column's gauge
   reads the link type from the value, no longer from the sentence. A
   saved journey from before does not load (its reasons were strings):
-  `r` offers nothing until the next one is saved.
+  `r` offers nothing until the next one is saved. Tried by Joel and
+  merged into `main`. **Next: slice 3, the `t` and `a` gestures.**
 
 ## The Spotify library stays on the machine (2026-11-29)
 
