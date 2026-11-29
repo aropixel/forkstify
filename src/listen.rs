@@ -1851,7 +1851,7 @@ impl Live<'_> {
             card.tops.len()
         ));
         match self.session.branches.first() {
-            Some(branch) => lines.push(format!(" from here: {} ({})", branch.label, branch.reason)),
+            Some(branch) => lines.push(format!(" from here: {} ({})", branch.label, crate::wording::reason(&branch.reason))),
             None => lines.push(" from here: nothing proposed for now".into()),
         }
         self.overlay = Some((title, lines));
@@ -2742,7 +2742,7 @@ impl Live<'_> {
                 let Some(mut stop) = stop_of(&found.hit, &self.session.catalog, &self.session.learned) else { return };
                 stop.head = Some(crate::engine::Head {
                     label: stop.title.clone(),
-                    reason: "inserted (ti)".to_string(),
+                    reason: crate::reason::Reason::Inserted,
                 });
                 let at = at.min(self.session.timeline.queue.len());
                 say!(self, "→ inserted at {}: {} — {}", at + 2, stop.title, stop.artist);
@@ -2764,7 +2764,7 @@ impl Live<'_> {
                 };
                 stop.head = Some(crate::engine::Head {
                     label: stop.title.clone(),
-                    reason: "inserted (ti)".to_string(),
+                    reason: crate::reason::Reason::Inserted,
                 });
                 let at = at.min(self.session.timeline.queue.len());
                 say!(self, "→ inserted at {}: {} — {}", at + 2, stop.title, stop.artist);
@@ -3567,7 +3567,7 @@ impl Live<'_> {
             artist: screen.name.clone(),
             title: title.clone(),
             source,
-            head: Some(crate::engine::Head { label: title.clone(), reason: "inserted (ti)".to_string() }),
+            head: Some(crate::engine::Head { label: title.clone(), reason: crate::reason::Reason::Inserted }),
             encore: false,
             uri,
         });

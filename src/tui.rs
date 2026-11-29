@@ -11,7 +11,7 @@
 //! Colors are **roles**, never hex values: forkstify borrows the terminal
 //! palette, so switching the Omarchy theme rethemes it.
 
-use crate::engine::{Branch, Head, Source, Stop};
+use crate::engine::{Branch, Source, Stop};
 use ratatui::backend::CrosstermBackend;
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::{Color, Modifier, Style};
@@ -570,8 +570,9 @@ fn render(frame: &mut ratatui::Frame, view: &View) {
                 playing_line = lines.len();
             }
         }
-        let opening = match &stop.head {
-            Some(Head { reason, .. }) => Some(reason.as_str()),
+        let worded = stop.head.as_ref().map(|head| crate::wording::reason(&head.reason));
+        let opening = match &worded {
+            Some(reason) => Some(reason.as_str()),
             None if stop_index == 0 => Some(seed_reason.as_str()),
             None => None,
         };
@@ -1010,19 +1011,17 @@ fn proximity_of(branch: &Branch) -> (Color, String, Option<String>) {
     let cells: String = (0..5)
         .map(|i| if (i as f32) < branch.weight.round() { '█' } else { '░' })
         .collect();
-    if branch.reason.starts_with("close to") {
+    if branch.reason.is_vector() {
         // the adventurous branch: the engine put the cosine on the 1–5 scale
         let cosine = branch.weight / 5.0;
         (VECTOR, cells, Some(format!("{cosine:.2}")))
     } else {
-        // the graph: the typed link is the first word of the reason
-        let kind = branch
-            .reason
-            .split(" — ")
-            .next()
-            .and_then(|head| head.split(" · ").next())
-            .unwrap_or("")
-            .to_string();
+        // the graph: the typed link's word; a reason with no link says
+        // itself whole
+        let kind = match branch.reason.kind() {
+            Some(kind) => crate::wording::label(kind).to_string(),
+            None => crate::wording::reason(&branch.reason),
+        };
         (CATALOG, cells, Some(kind))
     }
 }
@@ -1092,10 +1091,11 @@ fn render_panel(frame: &mut ratatui::Frame, column: Rect, view: &View) {
         let (tone, cells, word) = proximity_of(branch);
         // the reason, wrapped at 5 cells; when it is only the link word
         // ("stay within the universe"), the gauge does not repeat it
-        let bare = word.as_deref() == Some(branch.reason.as_str());
+        let reason = crate::wording::reason(&branch.reason);
+        let bare = word.as_deref() == Some(reason.as_str());
         let word = if bare { None } else { word };
-        if !branch.reason.is_empty() {
-            for piece in wrap_words(&branch.reason, width.saturating_sub(5)) {
+        if !reason.is_empty() {
+            for piece in wrap_words(&reason, width.saturating_sub(5)) {
                 lines.push(Line::from(Span::styled(
                     format!("     {piece}"),
                     Style::default().fg(MUTED),
@@ -1147,7 +1147,7 @@ fn render_panel(frame: &mut ratatui::Frame, column: Rect, view: &View) {
             ),
             Span::styled(missing.name.clone(), Style::default().fg(MUTED)),
         ]));
-        for piece in wrap_words(&missing.why, width.saturating_sub(5)) {
+        for piece in wrap_words(&crate::wording::reason(&missing.why), width.saturating_sub(5)) {
             lines.push(Line::from(Span::styled(
                 format!("     {piece}"),
                 Style::default().fg(DIM),
@@ -1755,6 +1755,8 @@ fn render_collection(frame: &mut ratatui::Frame, area: Rect, view: &Collection) 
 
 #[cfg(test)]
 mod tests {
+    use crate::engine::Head;
+    use crate::reason::Reason;
     use super::*;
     use ratatui::backend::TestBackend;
 
@@ -1774,15 +1776,18 @@ mod tests {
         vec![
             Branch {
                 label: "The Creatures".to_string(),
-                reason: "shared members — Siouxsie Sioux and Budgie · shared tags: post-punk, uk"
-                    .to_string(),
+                reason: Reason::Link {
+                    kind: "member".into(),
+                    note: Some("Siouxsie Sioux and Budgie".into()),
+                    shared_tags: vec!["post-punk".into(), "uk".into()],
+                },
                 artists: vec!["the-creatures".to_string()],
                 stops: vec![stop("Right Now", "The Creatures"), stop("Miss the Girl", "The Creatures")],
                 weight: 5.0,
             },
             Branch {
                 label: "Chelsea Wolfe".to_string(),
-                reason: "close to the branch's center (0.78) · shared tags: uk".to_string(),
+                reason: Reason::Close { score: 0.78, shared_tags: vec!["uk".into()] },
                 artists: vec!["chelsea-wolfe".to_string()],
                 stops: vec![stop("Carrion Flowers", "Chelsea Wolfe")],
                 weight: 0.78 * 5.0,
@@ -1790,8 +1795,8 @@ mod tests {
         ]
     }
 
-    fn headed(mut stop: Stop, label: &str, reason: &str) -> Stop {
-        stop.head = Some(Head { label: label.to_string(), reason: reason.to_string() });
+    fn headed(mut stop: Stop, label: &str, reason: Reason) -> Stop {
+        stop.head = Some(Head { label: label.to_string(), reason });
         stop
     }
 
@@ -1817,7 +1822,7 @@ mod tests {
             name: "Georges Moustaki".into(),
             kind: "similar".into(),
             proximity: 4,
-            why: "similar · around Jacques Brel".into(),
+            why: Reason::Gap { kind: "similar".into(), note: None, around: "Jacques Brel".into() },
             pending,
         }
     }
@@ -2056,7 +2061,7 @@ mod tests {
     #[test]
     fn a_bare_reason_is_said_once_by_the_gauge() {
         let mut around = branches();
-        around[0].reason = "stay within the journey's universe".to_string();
+        around[0].reason = Reason::Universe;
         around[0].weight = 4.0;
         // 110 columns: the reason (34 cells) must fit on one line of the
         // column, otherwise it folds and reads in two pieces
@@ -2071,14 +2076,18 @@ mod tests {
         let current = headed(
             stop("Cities in Dust", "Siouxsie and the Banshees"),
             "Siouxsie and the Banshees",
-            "family ties — Robert Smith played guitar there in 1983",
+            Reason::Link { kind: "family".into(), note: Some("Robert Smith played guitar there in 1983".into()), shared_tags: vec![] },
         );
         let mut israel = stop("Israel", "Siouxsie and the Banshees");
         israel.encore = true;
         let queue = [
             israel,
-            headed(stop("Right Now", "The Creatures"), "The Creatures", "shared members"),
-            headed(stop("Alison", "Slowdive"), "Slowdive", "close to the branch's center (0.74)"),
+            headed(
+                stop("Right Now", "The Creatures"),
+                "The Creatures",
+                Reason::Link { kind: "member".into(), note: None, shared_tags: vec![] },
+            ),
+            headed(stop("Alison", "Slowdive"), "Slowdive", Reason::Close { score: 0.74, shared_tags: vec![] }),
         ];
         let rows = playlist(160, 30, &branches(), &past, Some(&current), &queue, &[]);
         let text = rows.join("\n");

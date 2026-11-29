@@ -2,6 +2,50 @@
 //! code and its parameters; here is how the terminal puts it, in English,
 //! one line per entry.
 use forkstify_core::notice::{Notice, Short, Skip};
+use forkstify_core::reason::Reason;
+
+/// The words for a link type — the catalog keeps the type, the terminal
+/// says it.
+const LABELS: [(&str, &str); 8] = [
+    (forkstify_core::catalog::MINE, "yours"),
+    ("member", "shared members"),
+    ("collab", "collaboration"),
+    ("similar", "similar"),
+    ("family", "family ties"),
+    ("scene", "same scene"),
+    ("influence", "influence"),
+    (forkstify_core::catalog::AUDIENCE, "same listeners"),
+];
+
+/// A link type in words.
+pub fn label(kind: &str) -> &str {
+    LABELS.iter().find(|(k, _)| *k == kind).map(|(_, l)| *l).unwrap_or(kind)
+}
+
+/// A reason, in one sentence (the project's rule).
+pub fn reason(reason: &Reason) -> String {
+    let tags = |shared: &[String]| {
+        if shared.is_empty() {
+            String::new()
+        } else {
+            format!(" · shared tags: {}", shared.join(", "))
+        }
+    };
+    let note = |note: &Option<String>| note.as_ref().map(|n| format!(" — {n}")).unwrap_or_default();
+    match reason {
+        Reason::Link { kind, note: n, shared_tags } => format!("{}{}{}", label(kind), note(n), tags(shared_tags)),
+        Reason::Via { artist, reason: inner } => format!("via {artist}: {}", self::reason(inner)),
+        Reason::Backed { reason: inner, artists } => {
+            format!("{} · linked to {artists} artists of the branch", self::reason(inner))
+        }
+        Reason::Close { score, shared_tags } => format!("close to the branch's center ({score:.2}){}", tags(shared_tags)),
+        Reason::Universe => "stay within the journey's universe".to_string(),
+        Reason::WanderTo { artist } => format!("wander — to {artist}, as asked"),
+        Reason::WanderFar { score } => format!("wander — far from the journey ({score:.2})"),
+        Reason::Gap { kind, note: n, around } => format!("{}{} · around {around}", label(kind), note(n)),
+        Reason::Inserted => "inserted (ti)".to_string(),
+    }
+}
 
 pub fn notice(notice: &Notice) -> Vec<String> {
     match notice {
@@ -102,5 +146,22 @@ mod tests {
         assert_eq!(lost[0], "\n⏹ playback interrupted: timeout.");
         assert!(lost[2].contains("opens again by itself"));
         assert_eq!(notice(&Notice::OnlyGaps { count: 2 }), ["\n(nothing to play right away — 2 card(s) to generate, f1 to f2)"]);
+    }
+
+    /// A reason is a value; the terminal words it as the engine used to.
+    #[test]
+    fn reasons_read_as_before() {
+        let link = Reason::Link {
+            kind: "member".into(),
+            note: Some("Sumner, Hook and Morris".into()),
+            shared_tags: vec!["uk".into(), "80s".into()],
+        };
+        assert_eq!(reason(&link), "shared members — Sumner, Hook and Morris · shared tags: uk, 80s");
+        let via = Reason::Via { artist: "King Hannah".into(), reason: Box::new(Reason::Link { kind: "similar".into(), note: None, shared_tags: vec![] }) };
+        assert_eq!(reason(&via), "via King Hannah: similar");
+        let backed = Reason::Backed { reason: Box::new(link), artists: 2 };
+        assert!(reason(&backed).ends_with(" · linked to 2 artists of the branch"));
+        assert_eq!(reason(&Reason::Close { score: 0.78, shared_tags: vec![] }), "close to the branch's center (0.78)");
+        assert_eq!(reason(&Reason::Gap { kind: "scene".into(), note: None, around: "Joy Division".into() }), "same scene · around Joy Division");
     }
 }

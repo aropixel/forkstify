@@ -14,6 +14,7 @@ use crate::learned::Learned;
 use crate::sound::Sound;
 use crate::spotify::{Resolved, WebApi};
 use crate::notice::{Notice, Short, Skip};
+use crate::reason::Reason;
 use librespot_core::SpotifyUri;
 use librespot_playback::player::{PlayerEvent, PlayerEventChannel};
 use rand::distributions::{Distribution, WeightedIndex};
@@ -149,11 +150,11 @@ pub enum After {
     Play { title: Option<String>, uri: Option<String> },
     /// A gap branch: taken like the others, where the key asked for it.
     /// `proximity` is the link's, the branch's weight.
-    Branch { when: When, reason: String, proximity: u8 },
+    Branch { when: When, reason: Reason, proximity: u8 },
     /// `fg<n>` — the card of a gap, and nothing queued: the gap turns into
     /// a branch on show, walked like the others, and the gaps are refreshed
     /// around the fresh card (Joel, 19–20/09/2026).
-    Gap { reason: String, proximity: u8 },
+    Gap { reason: Reason, proximity: u8 },
     /// The card alone: the track is already in the queue (`ti` on an
     /// off-catalog track), it waits for nothing — it will be attached.
     Card,
@@ -1473,7 +1474,7 @@ impl Session {
     /// A gap branch just got its card: from now on it is taken like any
     /// other — **walked** like any other, the fresh card leading and other
     /// artists after it, not an encore of the head (Joel, 20/09/2026).
-    pub async fn branch_to(&mut self, slug: &str, when: When, reason: String, proximity: u8) {
+    pub async fn branch_to(&mut self, slug: &str, when: When, reason: Reason, proximity: u8) {
         let Some(branch) = self.branch_of(slug, reason, proximity) else {
             self.tell(Notice::NothingToPlayFrom { name: self.catalog.cards[slug].name.clone() });
             return;
@@ -1483,7 +1484,7 @@ impl Session {
     }
 
     /// The branch a fresh card leads, from where the playlist stands.
-    pub fn branch_of(&mut self, slug: &str, reason: String, proximity: u8) -> Option<crate::engine::Branch> {
+    pub fn branch_of(&mut self, slug: &str, reason: Reason, proximity: u8) -> Option<crate::engine::Branch> {
         let (context, _, _, visited, played) = self.engine_state();
         crate::engine::branch_from(
             &self.catalog, &context, slug, reason, proximity as f32, &self.learned, &self.tail,

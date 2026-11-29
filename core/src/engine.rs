@@ -8,6 +8,7 @@
 //! sands the current artist; the others walk a direction, one track per
 //! artist along the way.
 
+use crate::reason::Reason;
 use crate::catalog::{Card, Catalog};
 use crate::discography::{self, Tail};
 use crate::learned::Learned;
@@ -87,38 +88,18 @@ pub struct Stop {
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Head {
     pub label: String,
-    pub reason: String,
+    pub reason: Reason,
 }
 
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Branch {
     pub label: String,
-    pub reason: String,
+    pub reason: Reason,
     /// Slugs walked by this branch (empty when sanding the current artist).
     pub artists: Vec<String>,
     pub stops: Vec<Stop>,
     /// On the proximity scale (1–5); vector scores are mapped onto it.
     pub weight: f32,
-}
-
-// Reason labels are interface text.
-const LABELS: [(&str, &str); 8] = [
-    (crate::catalog::MINE, "yours"),
-    ("member", "shared members"),
-    ("collab", "collaboration"),
-    ("similar", "similar"),
-    ("family", "family ties"),
-    ("scene", "same scene"),
-    ("influence", "influence"),
-    (crate::catalog::AUDIENCE, "same listeners"),
-];
-
-fn label(kind: &str) -> &str {
-    LABELS
-        .iter()
-        .find(|(k, _)| *k == kind)
-        .map(|(_, l)| *l)
-        .unwrap_or(kind)
 }
 
 // The adventurous leap's thresholds — under the floor the vector space is
@@ -135,18 +116,8 @@ fn genre_tags(card: &Card) -> impl Iterator<Item = &str> {
     crate::catalog::genre_tags(&card.tags)
 }
 
-fn reason(kind: &str, note: Option<&str>, a: &Card, b: &Card) -> String {
-    let mut text = label(kind).to_string();
-    if let Some(note) = note {
-        text.push_str(" — ");
-        text.push_str(note);
-    }
-    let shared = shared_tags(a, b);
-    if !shared.is_empty() {
-        text.push_str(" · shared tags: ");
-        text.push_str(&shared.join(", "));
-    }
-    text
+fn reason(kind: &str, note: Option<&str>, a: &Card, b: &Card) -> Reason {
+    Reason::Link { kind: kind.to_string(), note: note.map(String::from), shared_tags: shared_tags(a, b) }
 }
 
 fn cosine(a: &[f32], b: &[f32]) -> f32 {
@@ -162,11 +133,11 @@ pub fn graph_neighbors(
     catalog: &Catalog,
     current: &str,
     excluded: &HashSet<String>,
-) -> Vec<(String, u8, String)> {
+) -> Vec<(String, u8, Reason)> {
     let card = &catalog.cards[current];
-    let mut candidates: HashMap<String, (u8, String)> = HashMap::new();
-    let mut offer = |slug: &str, proximity: u8, why: String| {
-        let entry = candidates.entry(slug.to_string()).or_insert((0, String::new()));
+    let mut candidates: HashMap<String, (u8, Reason)> = HashMap::new();
+    let mut offer = |slug: &str, proximity: u8, why: Reason| {
+        let entry = candidates.entry(slug.to_string()).or_insert((0, Reason::Universe));
         if proximity > entry.0 {
             *entry = (proximity, why);
         }
@@ -192,7 +163,7 @@ pub fn graph_neighbors(
         }
     }
 
-    let mut sorted: Vec<(String, u8, String)> = candidates
+    let mut sorted: Vec<(String, u8, Reason)> = candidates
         .into_iter()
         .map(|(slug, (proximity, why))| (slug, proximity, why))
         .collect();
@@ -217,7 +188,7 @@ pub struct Missing {
     pub name: String,
     pub kind: String,
     pub proximity: u8,
-    pub why: String,
+    pub why: Reason,
     /// Generation is underway: the column says so rather than letting one
     /// think an `f<n>` did nothing.
     pub pending: bool,
@@ -229,23 +200,18 @@ pub fn missing_neighbors(
     context: &[String],
     excluded: &HashSet<String>,
 ) -> Vec<Missing> {
-    let mut best: HashMap<String, (u8, String, String)> = HashMap::new();
+    let mut best: HashMap<String, (u8, String, Reason)> = HashMap::new();
     for source in context {
         let Some(card) = catalog.cards.get(source) else { continue };
         for link in &card.links {
             if catalog.cards.contains_key(&link.to) || excluded.contains(&link.to) {
                 continue;
             }
-            let mut why = label(&link.kind).to_string();
-            if let Some(note) = &link.note {
-                why.push_str(" — ");
-                why.push_str(note);
-            }
-            why.push_str(&format!(" · around {}", card.name));
+            let why = Reason::Gap { kind: link.kind.clone(), note: link.note.clone(), around: card.name.clone() };
             let proximity = catalog.proximity(link);
             let entry = best
                 .entry(link.to.clone())
-                .or_insert((0, link.kind.clone(), String::new()));
+                .or_insert((0, link.kind.clone(), Reason::Universe));
             if proximity > entry.0 {
                 *entry = (proximity, link.kind.clone(), why);
             }
@@ -273,16 +239,16 @@ fn graph_neighbors_of(
     catalog: &Catalog,
     context: &[String],
     excluded: &HashSet<String>,
-) -> Vec<(String, f32, String)> {
-    let mut merged: HashMap<String, (u8, String, usize)> = HashMap::new();
+) -> Vec<(String, f32, Reason)> {
+    let mut merged: HashMap<String, (u8, Reason, usize)> = HashMap::new();
     for source in context {
         for (slug, proximity, why) in graph_neighbors(catalog, source, excluded) {
             let why = if source == context.last().unwrap() {
                 why
             } else {
-                format!("via {}: {}", catalog.cards[source].name, why)
+                Reason::Via { artist: catalog.cards[source].name.clone(), reason: Box::new(why) }
             };
-            let entry = merged.entry(slug).or_insert((0, String::new(), 0));
+            let entry = merged.entry(slug).or_insert((0, Reason::Universe, 0));
             entry.2 += 1;
             if proximity > entry.0 {
                 entry.0 = proximity;
@@ -290,12 +256,10 @@ fn graph_neighbors_of(
             }
         }
     }
-    let mut sorted: Vec<(String, f32, String)> = merged
+    let mut sorted: Vec<(String, f32, Reason)> = merged
         .into_iter()
-        .map(|(slug, (proximity, mut why, count))| {
-            if count > 1 {
-                why.push_str(&format!(" · linked to {count} artists of the branch"));
-            }
+        .map(|(slug, (proximity, why, count))| {
+            let why = if count > 1 { Reason::Backed { reason: Box::new(why), artists: count } } else { why };
             // half a point per extra artist of the branch backing it
             (slug, proximity as f32 + 0.5 * (count as f32 - 1.0), why)
         })
@@ -650,7 +614,7 @@ fn walk(
     catalog: &Catalog,
     current: &str,
     head: String,
-    head_reason: String,
+    head_reason: Reason,
     head_weight: f32,
     learned: &Learned,
     tail: &Tail,
@@ -827,7 +791,7 @@ fn stay(
         .join(" → ");
     Some(Branch {
         label,
-        reason: "stay within the journey's universe".to_string(),
+        reason: Reason::Universe,
         artists,
         stops,
         weight: 4.0,
@@ -885,11 +849,11 @@ pub fn propose(
     let graph_slots = if outside.is_empty() { slots } else { slots.saturating_sub(1) };
 
     // draw the heads from a reservoir of good candidates (0012 again)
-    let by_slug: HashMap<&String, (&f32, &String)> = graph
+    let by_slug: HashMap<&String, (&f32, &Reason)> = graph
         .iter()
         .map(|(slug, weight, why)| (slug, (weight, why)))
         .collect();
-    let mut heads: Vec<(String, String, f32)> = Vec::new();
+    let mut heads: Vec<(String, Reason, f32)> = Vec::new();
     // 0001: comfort *is* familiarity. It does not filter, it leans —
     // towards what we know in the cocoon, towards what we don't wide open.
     // comfort leans by familiarity; artist freshness rotates who leads, so
@@ -921,12 +885,7 @@ pub fn propose(
         let Some(slug) = draw_weighted(&mut outside_pool, rng) else { break };
         let score = *outside_scores[&slug];
         let target = &catalog.cards[&slug];
-        let shared = shared_tags(card, target);
-        let mut why = format!("close to the branch's center ({score:.2})");
-        if !shared.is_empty() {
-            why.push_str(" · shared tags: ");
-            why.push_str(&shared.join(", "));
-        }
+        let why = Reason::Close { score, shared_tags: shared_tags(card, target) };
         heads.push((slug, why, score * 5.0));
     }
 
@@ -950,7 +909,7 @@ pub fn branch_from(
     catalog: &Catalog,
     context: &[String],
     head: &str,
-    reason: String,
+    reason: Reason,
     weight: f32,
     learned: &Learned,
     tail: &Tail,
@@ -993,10 +952,10 @@ pub fn wander(
     rng: &mut impl Rng,
 ) -> Vec<Branch> {
     let Some(current) = context.last().map(String::as_str) else { return Vec::new() };
-    let heads: Vec<(String, String, f32)> = match target {
+    let heads: Vec<(String, Reason, f32)> = match target {
         Some(slug) => match catalog.cards.get(slug) {
             Some(card) => {
-                vec![(slug.to_string(), format!("wander — to {}, as asked", card.name), 3.0)]
+                vec![(slug.to_string(), Reason::WanderTo { artist: card.name.clone() }, 3.0)]
             }
             None => Vec::new(),
         },
@@ -1033,7 +992,7 @@ pub fn wander(
             while heads.len() < count {
                 let Some(slug) = draw_weighted(&mut pool, rng) else { break };
                 let score = far.iter().find(|(s, _)| *s == slug).map(|(_, c)| *c).unwrap_or(0.0);
-                heads.push((slug, format!("wander — far from the journey ({score:.2})"), 1.0));
+                heads.push((slug, Reason::WanderFar { score }, 1.0));
             }
             heads
         }
@@ -1114,7 +1073,7 @@ mod tests {
                 .next()
                 .expect("somewhere far");
             assert_eq!(branch.artists[0], "fela-kuti", "{}", branch.label);
-            assert!(branch.reason.starts_with("wander — far"), "{}", branch.reason);
+            assert!(matches!(branch.reason, Reason::WanderFar { .. }), "{:?}", branch.reason);
         }
 
         // asked: the head is the artist named, however close
@@ -1223,7 +1182,7 @@ mod tests {
         assert_eq!(missing[0].slug, "georges-moustaki");
         assert_eq!(missing[0].name, "Georges Moustaki");
         assert_eq!(missing[0].proximity, 4);
-        assert!(missing[0].why.contains("around Jacques Brel"), "{}", missing[0].why);
+        assert!(matches!(&missing[0].why, Reason::Gap { around, .. } if around == "Jacques Brel"), "{:?}", missing[0].why);
         assert!(!missing[0].pending);
     }
 
@@ -1267,7 +1226,7 @@ mod tests {
             &catalog,
             &["jacques-brel".to_string()],
             "georges-moustaki",
-            "similar · around Jacques Brel".into(),
+            Reason::Gap { kind: "similar".into(), note: None, around: "Jacques Brel".into() },
             4.0,
             &learned,
             &no_tail(),
@@ -1285,7 +1244,7 @@ mod tests {
         assert_eq!(branch.weight, 4.0);
         // a head nobody knows gives no branch
         assert!(branch_from(
-            &catalog, &[], "nobody", String::new(), 1.0, &learned, &no_tail(), Comfort::new(3),
+            &catalog, &[], "nobody", Reason::Universe, 1.0, &learned, &no_tail(), Comfort::new(3),
             &HashSet::new(), &HashSet::new(), 3, &mut rng
         )
         .is_none());
@@ -1343,7 +1302,7 @@ mod tests {
                 heads.insert(branch.artists[0].clone());
             }
             // a walk through the Beatles: its second artist is a hop
-            let branch = branch_from(&catalog, &["start".to_string()], "the-beatles", String::new(), 4.0, &learned, &no_tail(), Comfort::new(3), &HashSet::new(), &HashSet::new(), 2, &mut rng)
+            let branch = branch_from(&catalog, &["start".to_string()], "the-beatles", Reason::Universe, 4.0, &learned, &no_tail(), Comfort::new(3), &HashSet::new(), &HashSet::new(), 2, &mut rng)
                 .expect("something to play");
             hops.extend(branch.artists.get(1).cloned());
         }
@@ -1702,7 +1661,7 @@ mod tests {
             artist: slug.into(),
             title: format!("{slug} — one"),
             source: Source::Top,
-            head: head.then(|| Head { label: slug.into(), reason: String::new() }),
+            head: head.then(|| Head { label: slug.into(), reason: Reason::Inserted }),
             encore: false,
             uri: None,
         };

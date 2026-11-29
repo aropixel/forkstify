@@ -215,7 +215,7 @@ mod tests {
     #[test]
     fn a_removed_head_passes_its_name_on() {
         let mut t = journey();
-        t.queue[0].head = Some(Head { label: "branch".into(), reason: "why".into() });
+        t.queue[0].head = Some(Head { label: "branch".into(), reason: crate::reason::Reason::Universe });
         assert_eq!(t.remove_queued(3).unwrap().title, "q1");
         assert_eq!(t.queue[0].title, "q2");
         assert_eq!(t.queue[0].head.as_ref().unwrap().label, "branch");

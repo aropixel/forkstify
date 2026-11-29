@@ -95,6 +95,16 @@ terminal):
   built by the engine (`engine.rs`'s labels, `Head.reason`,
   `Missing.why`); 0033 wants them structured before the desktop app can
   word them. Next: that, then slice 3, the `t` and `a` gestures.
+- **Reasons structured** (2026-11-29, on the branch): `core/src/reason.rs`
+  — `Link` (type, note, shared tags), `Via`, `Backed`, `Close` (cosine,
+  shared tags), `Universe`, `WanderTo`, `WanderFar`, `Gap`, `Inserted`.
+  `Branch.reason`, `Head.reason`, `Missing.why` and `After` carry it; the
+  engine no longer holds the link-type labels — `src/wording.rs` does,
+  and words every reason as before (the terminal's screen tests pass
+  unchanged, a new test covers the composed ones). The column's gauge
+  reads the link type from the value, no longer from the sentence. A
+  saved journey from before does not load (its reasons were strings):
+  `r` offers nothing until the next one is saved.
 
 ## The Spotify library stays on the machine (2026-11-29)
 

@@ -26,6 +26,7 @@ use forkstify_core::library;
 use forkstify_core::notice;
 mod listen;
 mod mediakeys;
+use forkstify_core::reason;
 use forkstify_core::releases;
 mod setup;
 use forkstify_core::sound;
@@ -110,9 +111,7 @@ pub fn show_branches(catalog: &Catalog, current: &str, branches: &[engine::Branc
     }
     for (i, branch) in branches.iter().enumerate() {
         println!("\n  {}  {}", i + 1, branch.label);
-        if !branch.reason.is_empty() {
-            println!("     {}", branch.reason);
-        }
+        println!("     {}", crate::wording::reason(&branch.reason));
         for stop in &branch.stops {
             println!("     {} {} — {}", stop.source.mark(), stop.title, stop.artist);
         }

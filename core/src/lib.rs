@@ -16,6 +16,7 @@ pub mod discography;
 pub mod learned;
 pub mod library;
 pub mod notice;
+pub mod reason;
 pub mod releases;
 pub mod session;
 pub mod sound;
