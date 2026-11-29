@@ -425,7 +425,9 @@ impl Session {
     /// title on the axis — past, current, queue — counts as played. The
     /// rounds remain the fallback (nothing known on the axis) and the
     /// ledger `fu` pops.
-    pub fn state(&self) -> (Vec<String>, String, Vec<String>, HashSet<String>, HashSet<String>) {
+    /// The engine's view of the journey: context, current artist, universe,
+    /// visited artists, played tracks.
+    pub fn engine_state(&self) -> (Vec<String>, String, Vec<String>, HashSet<String>, HashSet<String>) {
         let (mut context, mut current, mut universe, mut visited, mut played) =
             state_of(&self.rounds);
         visited.extend(self.learned.banned_artists().cloned());
@@ -460,7 +462,7 @@ impl Session {
     /// its links, one step further. The next recompute reads the playlist
     /// as it stands, like `fr` (Joel, 20/09/2026).
     pub fn refresh_gaps(&mut self, fresh: &str) {
-        let (mut context, _, _, visited, _) = self.state();
+        let (mut context, _, _, visited, _) = self.engine_state();
         if !context.iter().any(|slug| slug == fresh) {
             context.push(fresh.to_string());
         }
@@ -900,7 +902,7 @@ impl Session {
             self.missing.clear();
             return;
         }
-        let (context, _, universe, visited, played) = self.state();
+        let (context, _, universe, visited, played) = self.engine_state();
         match self.wandering.clone() {
             // a `fw` stands: the column holds the far directions, track
             // after track, until `f<n>` takes one or `fr` gives the

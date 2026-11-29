@@ -10,6 +10,7 @@ pub mod engine;
 pub mod generate;
 pub mod explore;
 pub mod fork;
+pub mod frontier;
 pub mod import;
 pub mod discography;
 pub mod learned;

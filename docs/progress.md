@@ -66,6 +66,22 @@ terminal):
   move into a core `Session` that owns catalog, learned layer, tail, web
   API, sound and timeline, the terminal keeping only its screen fields.
   Notices (`say!`) become the session's structured events on the way.
+- **Step 2 done** (2026-11-29, on the branch): `core/src/session.rs` owns
+  the journey's state — catalog, learned, tail, web API, sound, timeline,
+  rounds, branches and gaps, pause, needle, warm-up, reconnection, the
+  background jobs (`When`, `After`, `Job`) — and 50-odd methods, playback
+  among them (load, advance, back, end of track, pause, auto draw, take a
+  branch, harvests, reconnection). `core/src/notice.rs`: structured
+  notices, worded by `src/wording.rs` with the terminal's lines unchanged
+  (tested); 20 codes so far, the other ~140 `say!` still in `listen.rs`.
+  `:suggest` keeps a channel of its own in the terminal.
+- **Step 3 done — the frontier of slice 1** (`core/src/frontier.rs`):
+  `Command` (toggle, play, pause, stop, next, previous, jump to a row,
+  move or remove a queued row), `Applied`, and `State` (the axis, pause,
+  loading, needle). The terminal's keys, **MPRIS** (now a client, 0033 §6)
+  and the drawing of the axis and the bar go through it. `listen.rs`:
+  6,100 → 4,800 lines. 162 tests. **Slice 1 awaits Joel's try of the
+  terminal before merging into `main`.**
 
 ## The Spotify library stays on the machine (2026-11-29)
 

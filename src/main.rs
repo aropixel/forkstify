@@ -16,6 +16,7 @@ use forkstify_core::engine;
 use forkstify_core::generate;
 use forkstify_core::explore;
 use forkstify_core::fork;
+use forkstify_core::frontier;
 mod home;
 use forkstify_core::import;
 mod keys;

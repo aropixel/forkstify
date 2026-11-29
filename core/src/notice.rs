@@ -35,6 +35,13 @@ pub enum Notice {
     /// What plays has no card: the branches start again from the last
     /// artist the catalog knows.
     OffCatalog,
+    /// The sound was stopped; the timeline stays.
+    Stopped,
+    /// Only what is up next can be moved: the past is a story, the current
+    /// track is nailed.
+    OnlyQueuedMoves,
+    /// Only what is up next can be removed.
+    OnlyQueuedRemoves,
 }
 
 /// Why a track was passed over.

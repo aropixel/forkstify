@@ -46,6 +46,9 @@ pub fn notice(notice: &Notice) -> Vec<String> {
         Notice::BranchesAlwaysShown => vec!["the branches are always shown, on the right".to_string()],
         Notice::UnreadableUri => vec!["unreadable uri, not playing".to_string()],
         Notice::Playing { source, title, artist } => vec![format!("\n▶ {} {title} — {artist}", source.mark())],
+        Notice::Stopped => vec!["\n⏹ stopped".to_string()],
+        Notice::OnlyQueuedMoves => vec!["(only what is up next can be moved)".to_string()],
+        Notice::OnlyQueuedRemoves => vec!["(only what is up next can be removed)".to_string()],
         Notice::OffCatalog => {
             vec!["(off-catalog — the branches will start again from the last known artist)".to_string()]
         }

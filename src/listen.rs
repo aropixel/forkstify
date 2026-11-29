@@ -34,10 +34,11 @@ use crate::learned::Learned;
 use crate::mediakeys::{self, Control, Shown};
 use std::rc::Rc;
 use crate::notice::Notice;
-use crate::session::{After, Job, Progress, Session, RECONNECT_FIRST_WAIT};
+use crate::frontier::{Applied, Command};
+use crate::session::{After, Job, Session, RECONNECT_FIRST_WAIT};
 #[cfg(test)]
 use crate::session::{next_attempt, RECONNECT_MAX_WAIT};
-use crate::timeline::{Refused, Timeline};
+use crate::timeline::Timeline;
 use crate::sound::{request_started, track_finished, track_over, track_unavailable, Sound};
 use crate::spotify::{Resolved, WebApi};
 use std::sync::Arc;
@@ -701,7 +702,7 @@ impl Live<'_> {
             );
             return;
         };
-        let (_, _, _, _, played) = self.session.state();
+        let (_, _, _, _, played) = self.session.engine_state();
         // sanding is where depth is wanted: if the card's unplayed tops
         // cannot serve the whole request, go and get the tail first (0012 §1)
         let card = &self.session.catalog.cards[&current];
@@ -715,7 +716,7 @@ impl Live<'_> {
         } else {
             None
         };
-        let (_, _, _, _, played) = self.session.state();
+        let (_, _, _, _, played) = self.session.engine_state();
         let mut stops = crate::engine::encore(
             &self.session.catalog,
             &current,
@@ -872,7 +873,7 @@ impl Live<'_> {
     /// rest is the home's grammar.
     async fn on_home_cmd(&mut self, cmd: Cmd) -> bool {
         if matches!(cmd, Cmd::PlayPause) {
-            self.session.play_pause().await;
+            self.session.handle(Command::TogglePause).await;
             return true;
         }
         // the key helper, as when listening (Joel, 10/09/2026): space opens
@@ -932,11 +933,11 @@ impl Live<'_> {
                 return true;
             }
             Cmd::Next if live => {
-                self.session.next().await;
+                self.session.handle(Command::Next).await;
                 return true;
             }
             Cmd::Prev if live => {
-                self.session.back().await;
+                self.session.handle(Command::Previous).await;
                 return true;
             }
             Cmd::Next | Cmd::Prev => {
@@ -1580,7 +1581,7 @@ impl Live<'_> {
                 uri: None,
             },
             None => {
-                let (_, _, _, _, played) = self.session.state();
+                let (_, _, _, _, played) = self.session.engine_state();
                 let mut stops = crate::engine::encore(
                     &self.session.catalog, slug, &self.session.learned, &self.session.tail, self.session.comfort, &played, 1,
                     &mut self.session.rng,
@@ -1613,7 +1614,7 @@ impl Live<'_> {
 
     /// The branch a fresh card leads, from where the playlist stands.
     fn branch_of(&mut self, slug: &str, reason: String, proximity: u8) -> Option<crate::engine::Branch> {
-        let (context, _, _, visited, played) = self.session.state();
+        let (context, _, _, visited, played) = self.session.engine_state();
         crate::engine::branch_from(
             &self.session.catalog, &context, slug, reason, proximity as f32, &self.session.learned, &self.session.tail,
             self.session.comfort, &visited, &played, self.session.size, &mut self.session.rng,
@@ -1622,26 +1623,18 @@ impl Live<'_> {
 
     /// A media-key / MPRIS control, mapped to the same actions as the keys.
     async fn on_control(&mut self, control: Control) {
-        match control {
-            Control::Next => self.session.next().await,
-            Control::Previous => {
-                self.session.back().await;
-                self.session.render();
-            }
-            Control::PlayPause => self.session.play_pause().await,
-            // `Play` and `Pause` are not the toggle: they say which one
-            // they want, and repeating them changes nothing
-            Control::Play => self.session.set_paused(false).await,
-            Control::Pause => self.session.set_paused(true).await,
-            Control::Stop => {
-                self.session.paused = true;
-                self.session.sound.stop();
-                // the Stopped event we just caused must not be read as a
-                // track ending (which would advance) — drop the current id
-                self.session.current_request_id = None;
-                say!(self, "\n⏹ stopped");
-            }
-        }
+        // MPRIS is a client of the frontier like the keys (0033 §6). `Play`
+        // and `Pause` are not the toggle: they say which one they want, and
+        // repeating them changes nothing
+        let command = match control {
+            Control::Next => Command::Next,
+            Control::Previous => Command::Previous,
+            Control::PlayPause => Command::TogglePause,
+            Control::Play => Command::Play,
+            Control::Pause => Command::Pause,
+            Control::Stop => Command::Stop,
+        };
+        self.session.handle(command).await;
     }
 
     /// Choosing a branch **adds it to what is already decided** instead of
@@ -1689,30 +1682,28 @@ impl Live<'_> {
     /// queue. Only what is up next moves: the past is a story, the current
     /// track is nailed. The branch name travels with its track. It shows
     /// in the numbering, it is not said.
-    fn move_selected(&mut self, step: isize) {
-        let Some(index) = self.selection else {
+    async fn move_selected(&mut self, step: isize) {
+        let Some(row) = self.selection else {
             say!(self, "(nothing selected — ↑↓ to choose)");
             return;
         };
-        match self.session.timeline.move_queued(index, step) {
-            Ok(row) => self.selection = Some(row),
-            Err(Refused::NotQueued) => say!(self, "(only what is up next can be moved)"),
-            Err(Refused::AtEnd) => {}
+        if let Applied::Moved { row } = self.session.handle(Command::MoveQueued { row, step }).await {
+            self.selection = Some(row);
         }
     }
 
-    fn drop_selected(&mut self) {
-        let Some(index) = self.selection else {
+    async fn drop_selected(&mut self) {
+        let Some(row) = self.selection else {
             say!(self, "(nothing selected — ↑↓ to choose)");
             return;
         };
-        if !self.drop_line(index) {
-            say!(self, "(only what is up next can be removed)");
+        if self.session.handle(Command::RemoveQueued { row }).await == Applied::Done {
+            self.clamp_selection();
         }
     }
 
-    /// Take line `index` of the axis out of the queue. False when the line
-    /// is not queued — the past is a story, the current track is nailed.
+    /// Take line `index` of the axis out of the queue, quietly. False when
+    /// the line is not queued.
     fn drop_line(&mut self, index: usize) -> bool {
         if self.session.timeline.remove_queued(index).is_err() {
             return false;
@@ -1893,7 +1884,9 @@ impl Live<'_> {
             // enter plays what is selected; without a selection it keeps
             // its usual meaning — "choose for me"
             Cmd::Auto => match self.selection.take() {
-                Some(index) => self.session.play_at(index).await,
+                Some(row) => {
+                    self.session.handle(Command::JumpTo { row }).await;
+                }
                 None => self.session.auto_advance().await,
             },
             Cmd::Up => self.move_selection(-1),
@@ -1906,9 +1899,9 @@ impl Live<'_> {
                 self.selection = None;
                 self.overlay = None;
             }
-            Cmd::Remove => self.drop_selected(),
-            Cmd::MoveDown => self.move_selected(1),
-            Cmd::MoveUp => self.move_selected(-1),
+            Cmd::Remove => self.drop_selected().await,
+            Cmd::MoveDown => self.move_selected(1).await,
+            Cmd::MoveUp => self.move_selected(-1).await,
             // the page keys only mean something in a long list: the
             // discography's albums
             Cmd::PageDown | Cmd::PageUp => {}
@@ -1942,12 +1935,16 @@ impl Live<'_> {
             Cmd::Encore { count, when } => self.encore(count, when).await,
 
             // --- navigation ---
-            Cmd::Next => self.session.next().await,
+            Cmd::Next => {
+                self.session.handle(Command::Next).await;
+            }
             Cmd::Prev => {
-                self.session.back().await;
+                self.session.handle(Command::Previous).await;
                 self.session.render();
             }
-            Cmd::PlayPause => self.session.play_pause().await,
+            Cmd::PlayPause => {
+                self.session.handle(Command::TogglePause).await;
+            }
             Cmd::Help(namespace) => {
                 // space opens the help, and closes it at the entry level;
                 // esc closes it from anywhere
@@ -2206,19 +2203,14 @@ impl Live<'_> {
     /// every call, it is one stored value.
     fn mirror(&mut self) {
         let Some(player) = self.mpris.as_ref() else { return };
-        let (position_ms, length_ms) = self.session.progress.as_ref().map_or((0, 0), Progress::now);
+        let state = self.session.state();
+        let (position_ms, length_ms) = state.needle.unwrap_or((0, 0));
         let mut shown = Shown {
-            title: self.session.timeline.current.as_ref().map(|s| s.title.clone()).unwrap_or_default(),
-            artist: self.session.timeline.current.as_ref().map(|s| s.artist.clone()).unwrap_or_default(),
-            next: self
-                .session
-                .timeline
-                .queue
-                .front()
-                .map(|s| format!("{} — {}", s.title, s.artist))
-                .unwrap_or_default(),
+            title: state.current.as_ref().map(|s| s.title.clone()).unwrap_or_default(),
+            artist: state.current.as_ref().map(|s| s.artist.clone()).unwrap_or_default(),
+            next: state.queue.first().map(|s| format!("{} — {}", s.title, s.artist)).unwrap_or_default(),
             length_ms,
-            playing: self.session.timeline.current.as_ref().map(|_| !self.session.paused && !self.session.loading),
+            playing: state.current.as_ref().map(|_| state.playing()),
             serial: self.mpris_shown.serial,
         };
         let same_track = shown.title == self.mpris_shown.title && shown.artist == self.mpris_shown.artist;
@@ -2244,6 +2236,8 @@ impl Live<'_> {
     fn paint(&mut self) {
         self.hear();
         self.mirror();
+        // what the frontier says of the playback (0033): the axis, the needle
+        let state = self.session.state();
         if let Some(screen) = &self.suggest {
             let cards = &self.session.catalog.cards;
             let name = |slug: &str| cards.get(slug).map(|c| c.name.clone()).unwrap_or_else(|| crate::generate::pretty(slug));
@@ -2261,14 +2255,14 @@ impl Live<'_> {
             let live = !self.session.rounds.is_empty();
             // the footer is built field by field: the screen needs `tui`
             // exclusively while the rest is read
-            let tracks = self.session.timeline.len();
+            let tracks = state.past.len() + usize::from(state.current.is_some()) + state.queue.len();
             let bar = live.then(|| crate::tui::Bar {
-                current: self.session.timeline.current.as_ref(),
-                paused: self.session.paused,
-                loading: self.session.loading,
-                progress: self.session.progress.as_ref().map(Progress::now),
-                position: (self.session.timeline.past.len() + 1, tracks),
-                next: self.session.timeline.queue.front(),
+                current: state.current.as_ref(),
+                paused: state.paused,
+                loading: state.loading,
+                progress: state.needle,
+                position: (state.past.len() + 1, tracks),
+                next: state.queue.first(),
             });
             // the search modal lays over the home as over the listening —
             // it is the same one, opened from elsewhere
@@ -2290,14 +2284,9 @@ impl Live<'_> {
             );
             return;
         }
-        // the queue is a ring buffer: after a `push_front` it wraps, and
-        // `as_slices().0` would then show only its first half — a branch
-        // just taken vanished, or came back a few tracks later, once the
-        // head had turned around (Joel, 09/09/2026). Straighten it first.
-        self.session.timeline.queue.make_contiguous();
         // the modal says "▶ playing" on the right line, even when the
         // track changes while it is open
-        let playing = self.session.timeline.current.as_ref().map(|stop| stop.title.clone());
+        let playing = state.current.as_ref().map(|stop| stop.title.clone());
         if let Some(screen) = self.explore.as_mut() {
             screen.now_playing(playing.as_deref());
         }
@@ -2317,24 +2306,13 @@ impl Live<'_> {
         };
         // 1a: the branch column is always there, each branch unfolded
         // with its tracks (Joel, 07/09/2026)
-        let notes: Vec<String> = self
-            .session
-            .timeline
-            .past
-            .iter()
-            .chain(self.session.timeline.current.iter())
-            .chain(self.session.timeline.queue.iter())
+        let axis = || state.past.iter().chain(state.current.iter()).chain(state.queue.iter());
+        let notes: Vec<String> = axis()
             .map(|stop| self.note(stop))
             .collect();
         // the artists who are **not** yours, to mark beside their name —
         // the minority, so the mark stays readable (Joel, 2026-09-25)
-        let unknown: Vec<bool> = self
-            .session
-            .timeline
-            .past
-            .iter()
-            .chain(self.session.timeline.current.iter())
-            .chain(self.session.timeline.queue.iter())
+        let unknown: Vec<bool> = axis()
             .map(|stop| !self.session.liked_artist(stop))
             .collect();
         // and the same inside each proposal, on the artist of each track:
@@ -2371,11 +2349,11 @@ impl Live<'_> {
             seed_last: &seed_last,
             forks: self.session.rounds.len().saturating_sub(1),
             segment: self.session.rounds.len(),
-            past: &self.session.timeline.past,
-            current: self.session.timeline.current.as_ref(),
-            paused: self.session.paused,
-            loading: self.session.loading,
-            queue: self.session.timeline.queue.as_slices().0, // whole, made contiguous above
+            past: &state.past,
+            current: state.current.as_ref(),
+            paused: state.paused,
+            loading: state.loading,
+            queue: &state.queue,
             branches: &self.session.branches,
             wandering: self.session.wandering.is_some(),
             missing: &self.session.missing,
@@ -2388,7 +2366,7 @@ impl Live<'_> {
             comfort_mode: self.comfort_before.is_some(),
             comfort: self.session.comfort.value(),
             comfort_word: comfort_word(self.session.comfort.value()),
-            progress: self.session.progress.as_ref().map(Progress::now),
+            progress: state.needle,
             toast: self.toast(),
             finder: self.finder.as_ref().map(|f| self.finder_view(f)),
             explore: self.explore.as_ref(),
@@ -2837,7 +2815,7 @@ impl Live<'_> {
     fn queue_found(&mut self, found: &Found) {
         let (stop, generate) = match &found.hit {
             Hit::Artist(slug) => {
-                let (_, _, _, _, played) = self.session.state();
+                let (_, _, _, _, played) = self.session.engine_state();
                 let mut stops = crate::engine::encore(
                     &self.session.catalog, slug, &self.session.learned, &self.session.tail, self.session.comfort, &played, 1,
                     &mut self.session.rng,
@@ -2970,7 +2948,7 @@ impl Live<'_> {
             }
             // ti on an artist: their best unplayed track
             (Some(at), Hit::Artist(slug)) => {
-                let (_, _, _, _, played) = self.session.state();
+                let (_, _, _, _, played) = self.session.engine_state();
                 let mut stops = crate::engine::encore(
                     &self.session.catalog, slug, &self.session.learned, &self.session.tail, self.session.comfort, &played, 1, &mut self.session.rng,
                 );
@@ -4631,7 +4609,7 @@ impl Live<'_> {
         // the branch is out of it, says what was played
         let current = state_of(&self.session.rounds).1;
         self.session.timeline.queue.clear();
-        let (_, _, _, _, played) = self.session.state();
+        let (_, _, _, _, played) = self.session.engine_state();
         let stops = crate::engine::encore(
             &self.session.catalog,
             &current,
