@@ -37,6 +37,11 @@ users come. **Windows has no tester yet**: it builds and bundles, nothing
 more is known. Step 1 is done but for Windows; next is step 2, extracting
 the core.
 
+**Step 2, first call** (Joel, 2026-11-29): the core is a library driven
+only by commands and events, the daemon later as a transport
+([0032](decisions/0032-the-core-is-a-library-behind-commands.md)). Next:
+the shape of that frontier.
+
 ## The Spotify library stays on the machine (2026-11-29)
 
 Step 0 of the sequence in

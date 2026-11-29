@@ -467,10 +467,12 @@ settle**; the sequence at the end is a **direction**.
 
 ## To settle
 
-- Library or daemon: each interface embeds the core (direction, sober), or
-  a playing daemon with the terminal, the desktop app and the bar widget as
-  clients — `forkstify serve` leans towards the second, or at least towards
-  a frontier that allows both.
+- ~~Library or daemon~~ — settled by
+  [0032](../decisions/0032-the-core-is-a-library-behind-commands.md): a
+  library driven only by serializable commands and events; the daemon later,
+  as a transport in front of that frontier.
+- The shape of the core's frontier: its commands (from the `:` commands of
+  0013), its state, its events.
 - Does the terminal version leave Linux? ratatui runs everywhere; nothing
   requires it.
 - The sync protocol between the app and the service: edits, counters,
