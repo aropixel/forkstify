@@ -84,7 +84,17 @@ terminal):
 - **Slice 1 tried by Joel and merged into `main`** (2026-11-29). One
   change asked on the way: Enter on a played track goes back in time —
   it plays in its place, what came after returns to the head of the
-  queue. **Next: slice 2, branches and encore.**
+  queue.
+- **Slice 2 — branches and encore** (2026-11-29): `Fork`, `GenerateGap`,
+  `Reroll`, `Wander`, `ForkUndo`, `Auto`, `Encore` (its row explicit, 0020)
+  in `frontier.rs`; `State` carries the branches, the gaps and the wander,
+  and the branch column is drawn from it; nine methods moved to the
+  session, their messages notices (40 codes now). `listen.rs`: 4,550
+  lines. Tried by Joel and merged into `main`. **Left open: the reasons**
+  — of branches, queued tracks and gaps — are still English sentences
+  built by the engine (`engine.rs`'s labels, `Head.reason`,
+  `Missing.why`); 0033 wants them structured before the desktop app can
+  word them. Next: that, then slice 3, the `t` and `a` gestures.
 
 ## The Spotify library stays on the machine (2026-11-29)
 
