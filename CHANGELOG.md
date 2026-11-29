@@ -12,6 +12,15 @@ the version it cuts, so this file cannot fall behind.
 
 ## Unreleased
 
+### Changed
+
+- **Enter on a track already played goes back in time.** It plays in
+  its place, and what came after it — the track that was playing
+  included — comes back up next, as pressing "previous" again and again
+  would. It used to be taken out of the past and replayed after the
+  current track. Jumping ahead in the queue keeps the history in the
+  order things went by.
+
 ### Fixed
 
 - **The phone finds forkstify behind a firewall, and on a machine with

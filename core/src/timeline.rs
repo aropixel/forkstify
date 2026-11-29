@@ -106,18 +106,25 @@ impl Timeline {
         Ok(stop)
     }
 
-    /// Jump to a row: what preceded it in the queue goes to the past — we
-    /// jump *to* a track, we do not pull it out of order — and so does the
-    /// current track. Returns the track to play; `None` on the current row
-    /// or past the end, and nothing moves.
+    /// Jump to a row. Ahead, what preceded it in the queue goes to the past
+    /// — we jump *to* a track, we do not pull it out of order — after the
+    /// current track. Back in the past, it is going back in time, as
+    /// "previous" pressed again and again: the row plays in its place, and
+    /// what came after it, the current track included, returns to the head
+    /// of the queue (Joel, 2026-11-29 — the row used to be taken out of
+    /// the past and replayed after the current track). Returns the track
+    /// to play; `None` on the current row or past the end, and nothing
+    /// moves.
     pub fn jump_to(&mut self, row: usize) -> Option<Stop> {
         if row == self.now() && self.current.is_some() {
             return None;
         }
         if row < self.past.len() {
-            let stop = self.past.remove(row);
-            if let Some(current) = self.current.take() {
-                self.past.push(current);
+            let mut later: Vec<Stop> = self.past.drain(row + 1..).collect();
+            let stop = self.past.pop()?;
+            later.extend(self.current.take());
+            for stop in later.into_iter().rev() {
+                self.queue.push_front(stop);
             }
             return Some(stop);
         }
@@ -223,11 +230,20 @@ mod tests {
         assert!(t.current.is_none() && t.queue.is_empty());
     }
 
+    /// Back in the past is back in time: what came after the row, the
+    /// current track included, returns to the head of the queue.
     #[test]
-    fn jumping_back_takes_the_row_out_of_the_past() {
+    fn jumping_back_goes_back_in_time() {
         let mut t = journey();
         assert_eq!(t.jump_to(0).unwrap().title, "p1");
+        assert!(t.past.is_empty() && t.current.is_none());
         assert_eq!(titles(&t), ["p2", "n", "q1", "q2", "q3"]);
+        assert_eq!(t.queue[0].title, "p2", "p2 comes back first, then what was playing");
+        assert_eq!(t.queue[1].title, "n");
+        let mut t = journey();
+        assert_eq!(t.jump_to(1).unwrap().title, "p2");
+        assert_eq!(t.past.len(), 1);
+        assert_eq!(t.queue[0].title, "n");
     }
 
     #[test]
