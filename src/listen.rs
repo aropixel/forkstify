@@ -10,6 +10,13 @@
 
 use crate::catalog::Catalog;
 use crate::keys::{self, Cmd, When};
+
+/// What the agent answered about one artist (`:suggest`).
+struct SuggestAnswer {
+    key: String,
+    ask: crate::suggest::Ask,
+    result: Result<Vec<crate::suggest::Proposal>, String>,
+}
 use crate::tui::{Tui, View};
 
 /// What the session says on screen. A log line, not a print: from the
@@ -25,7 +32,7 @@ use crate::home::{Choice, Home, LastSession, Outcome};
 use crate::learned::Learned;
 use crate::mediakeys::{self, Control, Shown};
 use std::rc::Rc;
-use crate::session::Session;
+use crate::session::{After, Job, Session};
 use crate::timeline::{Refused, Timeline};
 use crate::sound::{request_started, track_finished, track_over, track_unavailable, Sound};
 use crate::spotify::{Resolved, WebApi};
@@ -117,6 +124,7 @@ async fn async_run(
     // exit, and on `:sync`; the push happens in the background
     let (sync_tx, mut sync_rx) = tokio::sync::mpsc::unbounded_channel::<Result<String, String>>();
     let (jobs_tx, mut jobs_rx) = tokio::sync::mpsc::unbounded_channel::<Job>();
+    let (suggest_tx, mut suggest_rx) = tokio::sync::mpsc::unbounded_channel::<SuggestAnswer>();
     let mut autosave = tokio::time::interval(std::time::Duration::from_secs(600));
     autosave.tick().await;
 
@@ -145,6 +153,7 @@ async fn async_run(
             loading: false,
             harvesting: HashMap::new(),
             releasing: HashSet::new(),
+            jobs_tx,
         },
         notices: std::cell::RefCell::new(Vec::new()),
         tui,
@@ -171,7 +180,7 @@ async fn async_run(
         explore_requested: false,
         album_wanted: false,
         sync_tx,
-        jobs_tx,
+        suggest_tx,
         dry_advances: 0,
         dry_tracks: 0,
         warming: None,
@@ -250,6 +259,12 @@ async fn async_run(
                 live.watch_sound();
                 live.warm();
                 if live.progress.as_ref().is_some_and(|p| p.running) || live.toast_active() {
+                    live.paint();
+                }
+            }
+            answer = suggest_rx.recv() => {
+                if let Some(SuggestAnswer { key, ask, result }) = answer {
+                    live.suggested(key, ask, result);
                     live.paint();
                 }
             }
@@ -474,7 +489,9 @@ struct Live<'a> {
     /// Where the network jobs report: a title resolved, a discography
     /// harvested. The screen shows first, the loop finishes the gesture
     /// when the answer comes (Joel, 08/09/2026).
-    jobs_tx: tokio::sync::mpsc::UnboundedSender<Job>,
+    /// What the agent answers (`:suggest`) — the terminal's own task, apart
+    /// from the session's jobs.
+    suggest_tx: tokio::sync::mpsc::UnboundedSender<SuggestAnswer>,
     /// Branches auto-chosen in a row without a single track reaching the
     /// speakers. A track that is region-locked ends the instant it starts,
     /// so a run of unplayable tracks would cycle branches forever without a
@@ -530,64 +547,7 @@ enum Screen {
     Session,
 }
 
-/// What a background job brings back.
-enum Job {
-    Resolved { title: String, artist: String, result: Resolved },
-    /// `tA` outside the discography: the Spotify album of a recording.
-    Album { stop: crate::engine::Stop, uri: String, result: Result<serde_json::Value, String> },
-    Searched { query: String, result: Result<Vec<crate::spotify::SearchHit>, String> },
-    /// `quiet`: fetched behind for a proposed branch, nobody asked —
-    /// nothing to say, whatever comes back.
-    Harvested { slug: String, result: Result<(Vec<crate::discography::TailTrack>, bool), String>, quiet: bool },
-    Generated { slug: String, after: After, result: Result<crate::generate::Draft, String> },
-    /// `ad` on a card with no `discography/` file: what MusicBrainz says
-    /// the artist released (0029 §4), to write and commit.
-    Released { slug: String, result: Result<crate::releases::Discography, String> },
-    /// The card asked for already exists: nothing to generate, but what
-    /// was meant for the artist still happens (Joel, 10/09/2026 — enter
-    /// on "Kanye West" answered "Ye already has a card" and stopped).
-    Existing { slug: String, after: After },
-    /// The fresh card's vector (0019) — or why there is none; the card is
-    /// adopted either way.
-    Vectorized { slug: String, after: After, draft: crate::generate::Draft, vector: Result<Vec<f32>, String> },
-    /// A session opened again after librespot lost the old one. Boxed:
-    /// a `Sound` is far larger than the other answers, and every `Job`
-    /// would carry the weight.
-    Reconnected(Box<Result<crate::sound::Sound, String>>),
-    /// The catalog gestures, run off the loop (workstream B).
-    Diffed(Result<crate::fork::Diff, String>),
-    Proposed(Result<crate::fork::Proposal, String>),
-    Updated(Result<crate::fork::Update, String>),
-    PullRequest(Result<String, String>),
-    /// What the agent answered about one artist (`:suggest`).
-    Suggested { key: String, ask: crate::suggest::Ask, result: Result<Vec<crate::suggest::Proposal>, String> },
-}
 
-/// What was meant for the artist **once it has a card**. Generation takes
-/// a few seconds; the intent is kept with it, or the gesture would get
-/// lost on the way.
-enum After {
-    /// The search: start from the artist, with this track as the opening
-    /// if there was one.
-    Play { title: Option<String>, uri: Option<String> },
-    /// A gap branch: taken like the others, where the key asked for it.
-    /// `proximity` is the link's, the branch's weight.
-    Branch { when: When, reason: String, proximity: u8 },
-    /// `fg<n>` — the card of a gap, and nothing queued: the gap turns into
-    /// a branch on show, walked like the others, and the gaps are refreshed
-    /// around the fresh card (Joel, 19–20/09/2026).
-    Gap { reason: String, proximity: u8 },
-    /// The card alone: the track is already in the queue (`ti` on an
-    /// off-catalog track), it waits for nothing — it will be attached.
-    Card,
-    /// `ad` on an artist without a card: the card first, its discography
-    /// as soon as it is there (Joel, 10/09/2026).
-    Explore,
-    /// `:generate <name> <mbid>` while something plays: the card is made
-    /// but the journey is **not** started — it would wipe the current
-    /// list. Instead a lingering toast offers it (Joel, 11/09/2026).
-    Offer,
-}
 
 /// The needle: a position sampled at an instant, a duration, and whether
 /// time is running. librespot only speaks at starts, pauses and seeks; the
@@ -1267,7 +1227,7 @@ impl Live<'_> {
     fn spawn_resolve(&self, title: &str, artist: &str, artist_id: Option<String>) {
         self.spotify_used.set(std::time::Instant::now());
         let web = self.session.web.clone();
-        let tx = self.jobs_tx.clone();
+        let tx = self.session.jobs_tx.clone();
         let (title, artist) = (title.to_string(), artist.to_string());
         tokio::task::spawn_local(async move {
             let result = web.lock().await.resolve(&title, &artist, artist_id.as_deref()).await;
@@ -1455,7 +1415,7 @@ impl Live<'_> {
                 if !crate::embed::model_cached() {
                     self.tell(format!("… vector of {} — first run: the model is downloading (241 MB)", draft.name));
                 }
-                let tx = self.jobs_tx.clone();
+                let tx = self.session.jobs_tx.clone();
                 let reported = slug.clone();
                 tokio::task::spawn_local(async move {
                     let vector = tokio::task::spawn_blocking(move || {
@@ -1566,7 +1526,6 @@ impl Live<'_> {
                 Ok(url) => self.tell(format!("✓ pull request opened — {url}")),
                 Err(why) => self.tell(format!("⏹ pull request: {why}")),
             },
-            Job::Suggested { key, ask, result } => self.suggested(key, ask, result),
             Job::Updated(result) => {
                 self.catalog_busy = false;
                 match result {
@@ -1716,7 +1675,7 @@ impl Live<'_> {
                 // nothing to generate: what was meant for the artist still
                 // happens, by the same path as a fresh card
                 self.tell(format!("({name} already has a card)"));
-                let _ = self.jobs_tx.send(Job::Existing { slug: slug.to_string(), after });
+                let _ = self.session.jobs_tx.send(Job::Existing { slug: slug.to_string(), after });
                 return;
             }
         }
@@ -1735,7 +1694,7 @@ impl Live<'_> {
         let spotify = spotify.map(String::from).or_else(|| self.session.learned.spotify_of(slug));
         let (asked, hint, mbid) = (slug.to_string(), hint.map(String::from), mbid.map(String::from));
         let reported = asked.clone();
-        let tx = self.jobs_tx.clone();
+        let tx = self.session.jobs_tx.clone();
         tokio::task::spawn_local(async move {
             let result = tokio::task::spawn_blocking(move || {
                 let mut draft = crate::generate::draft(&asked, hint.as_deref(), mbid.as_deref(), spotify.as_deref(), &known)?;
@@ -2391,7 +2350,7 @@ impl Live<'_> {
             self.overlay = None;
             if matches!(&cmd, Cmd::Unknown(seq) if seq == "y") {
                 self.tell("… gh pr create".to_string());
-                let tx = self.jobs_tx.clone();
+                let tx = self.session.jobs_tx.clone();
                 tokio::task::spawn_local(async move {
                     let result = tokio::task::spawn_blocking(move || crate::fork::create_pull_request(&proposal))
                         .await
@@ -3377,7 +3336,7 @@ impl Live<'_> {
             finder.asked = query.clone();
             self.spotify_used.set(std::time::Instant::now());
             let web = self.session.web.clone();
-            let tx = self.jobs_tx.clone();
+            let tx = self.session.jobs_tx.clone();
             tokio::task::spawn_local(async move {
                 let result = web.lock().await.search_tracks(&query, 6).await;
                 let _ = tx.send(Job::Searched { query, result });
@@ -3859,13 +3818,13 @@ impl Live<'_> {
             return say!(self, "(already asking Claude Code {about})");
         }
         self.suggesting.insert(key.clone(), (about, std::time::Instant::now()));
-        let tx = self.jobs_tx.clone();
+        let tx = self.suggest_tx.clone();
         tokio::task::spawn_local(async move {
             let prompt = ask.prompt.clone();
             let result = tokio::task::spawn_blocking(move || crate::suggest::call(&prompt))
                 .await
                 .unwrap_or_else(|e| Err(format!("interrupted ({e})")));
-            let _ = tx.send(Job::Suggested { key, ask, result });
+            let _ = tx.send(SuggestAnswer { key, ask, result });
         });
     }
 
@@ -4214,7 +4173,7 @@ impl Live<'_> {
         }
         self.session.harvesting.insert(slug.to_string(), quiet);
         let web = self.session.web.clone();
-        let tx = self.jobs_tx.clone();
+        let tx = self.session.jobs_tx.clone();
         let slug = slug.to_string();
         tokio::task::spawn_local(async move {
             let result = crate::spotify::WebApi::discography(&web, &spotify_id, &releases)
@@ -4267,7 +4226,7 @@ impl Live<'_> {
             return;
         };
         self.session.releasing.insert(slug.to_string());
-        let tx = self.jobs_tx.clone();
+        let tx = self.session.jobs_tx.clone();
         let slug = slug.to_string();
         tokio::task::spawn_local(async move {
             let result = tokio::task::spawn_blocking(move || crate::releases::harvest(&mbid))
@@ -4349,7 +4308,7 @@ impl Live<'_> {
         say!(self, "… the album of {}", stop.title);
         self.spotify_used.set(std::time::Instant::now());
         let web = self.session.web.clone();
-        let tx = self.jobs_tx.clone();
+        let tx = self.session.jobs_tx.clone();
         tokio::task::spawn_local(async move {
             let result = async {
                 let track = web.lock().await.get_json(&format!("https://api.spotify.com/v1/tracks/{id}?market=from_token")).await?;
@@ -4820,7 +4779,7 @@ impl Live<'_> {
             return;
         }
         let dir = self.session.catalog_dir.clone();
-        let tx = self.jobs_tx.clone();
+        let tx = self.session.jobs_tx.clone();
         let what = match key {
             'd' => "… C diff — fetch upstream, comparing to the reference",
             'p' => "… C propose — fetch upstream, worktree proposal, commit, push",
@@ -5138,7 +5097,7 @@ impl Live<'_> {
         // a zero wait marks "a job is out"; the answer sets the real one
         self.session.sound_retry = Some((now, std::time::Duration::ZERO));
         self.session.sound_next_wait = wait;
-        let tx = self.jobs_tx.clone();
+        let tx = self.session.jobs_tx.clone();
         tokio::task::spawn_local(async move {
             let result = match tokio::time::timeout(RECONNECT_TIMEOUT, crate::sound::Sound::connect()).await {
                 Ok(opened) => opened.map_err(|why| why.to_string()),

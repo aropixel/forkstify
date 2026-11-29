@@ -12,7 +12,7 @@ use crate::discography::Tail;
 use crate::engine::{Branch, Comfort, Missing};
 use crate::learned::Learned;
 use crate::sound::Sound;
-use crate::spotify::WebApi;
+use crate::spotify::{Resolved, WebApi};
 use crate::timeline::Timeline;
 use rand::rngs::ThreadRng;
 use std::collections::{HashMap, HashSet};
@@ -52,6 +52,75 @@ pub fn state_of(rounds: &[Round]) -> (Vec<String>, String, Vec<String>, HashSet<
     let visited: HashSet<String> = universe.iter().cloned().collect();
     let played: HashSet<String> = rounds.iter().flat_map(|round| round.tracks.iter().cloned()).collect();
     (context, current, universe, visited, played)
+}
+
+/// When a chosen branch or an encore should start.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum When {
+    /// Once the current branch has played out (the default).
+    EndOfBranch,
+    /// Right after the current track, keeping what was queued.
+    Now,
+    /// Right after the current track, dropping what was queued.
+    NowForce,
+}
+
+/// What was meant for the artist **once it has a card**. Generation takes
+/// a few seconds; the intent is kept with it, or the gesture would get
+/// lost on the way.
+pub enum After {
+    /// The search: start from the artist, with this track as the opening
+    /// if there was one.
+    Play { title: Option<String>, uri: Option<String> },
+    /// A gap branch: taken like the others, where the key asked for it.
+    /// `proximity` is the link's, the branch's weight.
+    Branch { when: When, reason: String, proximity: u8 },
+    /// `fg<n>` — the card of a gap, and nothing queued: the gap turns into
+    /// a branch on show, walked like the others, and the gaps are refreshed
+    /// around the fresh card (Joel, 19–20/09/2026).
+    Gap { reason: String, proximity: u8 },
+    /// The card alone: the track is already in the queue (`ti` on an
+    /// off-catalog track), it waits for nothing — it will be attached.
+    Card,
+    /// `ad` on an artist without a card: the card first, its discography
+    /// as soon as it is there (Joel, 10/09/2026).
+    Explore,
+    /// `:generate <name> <mbid>` while something plays: the card is made
+    /// but the journey is **not** started — it would wipe the current
+    /// list. Instead a lingering toast offers it (Joel, 11/09/2026).
+    Offer,
+}
+
+/// What a background task hands back to the session.
+/// What a background job brings back.
+pub enum Job {
+    Resolved { title: String, artist: String, result: Resolved },
+    /// `tA` outside the discography: the Spotify album of a recording.
+    Album { stop: crate::engine::Stop, uri: String, result: Result<serde_json::Value, String> },
+    Searched { query: String, result: Result<Vec<crate::spotify::SearchHit>, String> },
+    /// `quiet`: fetched behind for a proposed branch, nobody asked —
+    /// nothing to say, whatever comes back.
+    Harvested { slug: String, result: Result<(Vec<crate::discography::TailTrack>, bool), String>, quiet: bool },
+    Generated { slug: String, after: After, result: Result<crate::generate::Draft, String> },
+    /// `ad` on a card with no `discography/` file: what MusicBrainz says
+    /// the artist released (0029 §4), to write and commit.
+    Released { slug: String, result: Result<crate::releases::Discography, String> },
+    /// The card asked for already exists: nothing to generate, but what
+    /// was meant for the artist still happens (Joel, 10/09/2026 — enter
+    /// on "Kanye West" answered "Ye already has a card" and stopped).
+    Existing { slug: String, after: After },
+    /// The fresh card's vector (0019) — or why there is none; the card is
+    /// adopted either way.
+    Vectorized { slug: String, after: After, draft: crate::generate::Draft, vector: Result<Vec<f32>, String> },
+    /// A session opened again after librespot lost the old one. Boxed:
+    /// a `Sound` is far larger than the other answers, and every `Job`
+    /// would carry the weight.
+    Reconnected(Box<Result<crate::sound::Sound, String>>),
+    /// The catalog gestures, run off the loop (workstream B).
+    Diffed(Result<crate::fork::Diff, String>),
+    Proposed(Result<crate::fork::Proposal, String>),
+    Updated(Result<crate::fork::Update, String>),
+    PullRequest(Result<String, String>),
 }
 
 pub struct Session {
@@ -106,6 +175,9 @@ pub struct Session {
     /// The cards whose `discography/` file is being harvested from
     /// MusicBrainz, so a second `ad` does not ask again.
     pub releasing: HashSet<String>,
+    /// Where background tasks hand their answers back; the loop that owns
+    /// the session reads the other end.
+    pub jobs_tx: tokio::sync::mpsc::UnboundedSender<Job>,
 }
 
 impl Session {

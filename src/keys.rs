@@ -14,18 +14,10 @@
 
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Mutex;
+
+pub use forkstify_core::session::When;
 use tokio::sync::mpsc::UnboundedSender;
 
-/// When a chosen branch or an encore should start.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub enum When {
-    /// Once the current branch has played out (the default).
-    EndOfBranch,
-    /// Right after the current track, keeping what was queued.
-    Now,
-    /// Right after the current track, dropping what was queued.
-    NowForce,
-}
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Cmd {
