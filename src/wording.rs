@@ -43,6 +43,12 @@ pub fn notice(notice: &Notice) -> Vec<String> {
         }
         Notice::SoundBack { paused: true } => vec!["✓ librespot — session back (paused: p starts again)".to_string()],
         Notice::SoundBack { paused: false } => vec!["✓ librespot — session back".to_string()],
+        Notice::BranchesAlwaysShown => vec!["the branches are always shown, on the right".to_string()],
+        Notice::UnreadableUri => vec!["unreadable uri, not playing".to_string()],
+        Notice::Playing { source, title, artist } => vec![format!("\n▶ {} {title} — {artist}", source.mark())],
+        Notice::OffCatalog => {
+            vec!["(off-catalog — the branches will start again from the last known artist)".to_string()]
+        }
     }
 }
 

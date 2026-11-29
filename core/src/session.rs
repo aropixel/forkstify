@@ -13,13 +13,87 @@ use crate::engine::{Branch, Comfort, Missing};
 use crate::learned::Learned;
 use crate::sound::Sound;
 use crate::spotify::{Resolved, WebApi};
-use crate::notice::Notice;
+use crate::notice::{Notice, Skip};
+use librespot_core::SpotifyUri;
+use librespot_playback::player::{PlayerEvent, PlayerEventChannel};
+use rand::distributions::{Distribution, WeightedIndex};
 use crate::timeline::Timeline;
 use rand::rngs::ThreadRng;
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::Arc;
 use tokio::sync::Mutex;
+
+/// Past this point of the track, "previous" restarts it instead of going
+/// back — three seconds, as players have learned to do.
+pub const RESTART_AFTER_MS: u32 = 3_000;
+
+/// How many branches may auto-advance in a row with nothing reaching the
+/// speakers before the music stops and asks for a hand (Joel, 11/09/2026).
+pub const MAX_DRY_ADVANCES: u32 = 4;
+
+/// How many **tracks** may end in a row with nothing having come out before
+/// the music stops and says so. The branch guard above counts branches, so
+/// a single branch could still march twenty-eight tracks past in silence —
+/// which is what a lost Spotify session looks like from inside (Joel,
+/// 2026-09-25). Three: one unplayable track among playable ones is an
+/// accident, three in a row is a wall.
+pub const MAX_DRY_TRACKS: u32 = 3;
+
+/// How long to wait before opening the session again after a first
+/// failure, and the ceiling the wait doubles up to: an access point that
+/// is not coming back must not be asked once a second.
+pub const RECONNECT_FIRST_WAIT: std::time::Duration = std::time::Duration::from_secs(5);
+
+pub const RECONNECT_MAX_WAIT: std::time::Duration = std::time::Duration::from_secs(60);
+
+/// How long one attempt is given. Without it a connection that never
+/// answers would leave the retry marked "a job is out" for good, and the
+/// session would never be tried again.
+pub const RECONNECT_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(20);
+
+/// `fw` — how many far directions it proposes at once. Three, like the
+/// branches it replaces in the column: the numbers stay the numbers.
+pub const WANDER_BRANCHES: usize = 3;
+
+/// What came of trying to load one stop.
+pub enum Load {
+    Playing,
+    /// Spotify has no such track: skip it, the walk goes on.
+    Missing,
+    /// The lookup never went through. The stop comes back untouched so the
+    /// caller can put it away instead of losing it.
+    Failed(crate::engine::Stop, String),
+}
+
+/// What came of trying to move forward.
+pub enum Advance {
+    Playing,
+    /// Nothing left ahead — time to take a branch.
+    Exhausted,
+    /// An outage, not an end: the walk holds where it is.
+    Blocked(String),
+}
+
+/// Whether to open the session again **now**, and with what wait if this
+/// attempt fails in turn. `None` means hold: either an attempt is already
+/// out — a zero wait marks it — or the backoff has not run out. Pure, so
+/// the rhythm can be read without a Spotify session in the room.
+pub fn next_attempt(
+    retry: Option<(std::time::Instant, std::time::Duration)>,
+    now: std::time::Instant,
+) -> Option<std::time::Duration> {
+    match retry {
+        // one attempt at a time: the job that is out has to come back
+        Some((_, wait)) if wait.is_zero() => None,
+        Some((last, wait)) if now.duration_since(last) < wait => None,
+        // it failed and the wait has run out: try again, and wait longer
+        // next time
+        Some((_, wait)) => Some((wait * 2).min(RECONNECT_MAX_WAIT)),
+        // the first loss: at once
+        None => Some(RECONNECT_FIRST_WAIT),
+    }
+}
 
 /// One chosen branch: the artists it walked (empty for an encore) and the
 /// tracks it played. `u` pops a whole round.
@@ -500,5 +574,768 @@ impl Session {
     /// Say something to whoever drives the session.
     pub fn tell(&self, notice: Notice) {
         self.notices.borrow_mut().push(notice);
+    }
+
+    /// Start a segment: record it, make it the future, play its first track.
+    /// `opening` = the seed's own tops (already the first round, don't push).
+    /// A segment that **opens** — a seed, a whole album, the artist `fu`
+    /// backs up to. The queue is its own: these all start from nothing,
+    /// and each one cleared it just before calling. A branch does not come
+    /// through here; it has a `when` saying where it lands, and goes
+    /// through `take_branch` (2026-09-30).
+    pub async fn start_segment(
+        &mut self,
+        artists: Vec<String>,
+        stops: Vec<crate::engine::Stop>,
+        opening: bool,
+    ) {
+        if stops.is_empty() {
+            return;
+        }
+        let tracks = stops.iter().map(|s| s.title.clone()).collect();
+        if opening {
+            self.rounds[0].tracks = tracks;
+        } else {
+            self.rounds.push(Round { artists, tracks });
+        }
+        self.timeline.queue = stops.into();
+        if let Advance::Blocked(why) = self.advance().await {
+            self.blocked(&why);
+            return;
+        }
+        // branches for this segment are computed once, up front, so `1`-`3`
+        // and `p` work anytime; they are only *shown* on the last track
+        self.recompute();
+        self.render();
+    }
+
+    /// Load a stop as the current track. If the cache knows its address it
+    /// plays now; otherwise it is **shown now and looked up behind** — the
+    /// screen never waits for Spotify (Joel, 08/09/2026). The answer comes
+    /// back through `Job::Resolved`.
+    pub async fn load_stop(&mut self, stop: crate::engine::Stop) -> Load {
+        // No session to Spotify, no track: the address may be in hand and
+        // librespot still has nothing to open it with. This is a fault of
+        // the connection, not of these tracks, so it holds the queue like
+        // any other — the whole list used to march by in silence instead
+        // (Joel, 2026-09-25, and the same wall that morning: eight
+        // connections to the access point fell to none while the playlist
+        // emptied). `alive()` was drawn in the header and read nowhere else.
+        if !self.sound.alive() {
+            self.web_ok = false;
+            return Load::Failed(stop, "the session to Spotify is gone".to_string());
+        }
+        let artist_id = self.artist_id_of(&stop.slug);
+        // the recording the gesture named first, then the artist's own
+        // discography: harvested by id, it cannot hand over a namesake's
+        // track, which the title search can
+        let known = match stop.uri.clone().or_else(|| self.tail_uri(&stop.slug, &stop.title)) {
+            Some(uri) => Some(Resolved::Track(uri)),
+            None => self
+                .web
+                .try_lock()
+                .ok()
+                .and_then(|web| web.cached(&stop.title, &stop.artist, artist_id.as_deref())),
+        };
+        match known {
+            Some(Resolved::Track(uri)) => match SpotifyUri::from_uri(&uri) {
+                Ok(track) => {
+                    // nothing to say: the screen's footer already announces
+                    // what plays, saying it again made a duplicate (Joel,
+                    // 07/09/2026)
+                    self.sound.play(track);
+                    self.timeline.current = Some(stop);
+                    self.loading = false;
+                    Load::Playing
+                }
+                Err(_) => {
+                    self.tell(Notice::skipped(&stop, Skip::UnreadableUri));
+                    Load::Missing
+                }
+            },
+            Some(Resolved::Absent) => {
+                self.tell(Notice::skipped(&stop, Skip::NotOnSpotify));
+                Load::Missing
+            }
+            Some(Resolved::Failed(why)) => {
+                self.web_ok = false;
+                Load::Failed(stop, why)
+            }
+            None => {
+                // an identified card without its tail yet: the discography
+                // is fetched first, and the track resolved from it when it
+                // lands (`Job::Harvested`); the title search only if it
+                // cannot be — the search took "The Answer" by Boo to The
+                // Boo Radleys (Joel, 23/09/2026)
+                let harvesting = artist_id.is_some() && matches!(self.harvest(&stop.slug, true), Ok(false));
+                if !harvesting {
+                    self.spawn_resolve(&stop.title, &stop.artist, artist_id);
+                }
+                self.timeline.current = Some(stop);
+                self.loading = true;
+                Load::Playing
+            }
+        }
+    }
+
+    /// Ask Spotify for a track's address, off the loop. The cache inside
+    /// `WebApi` remembers the answer; the loop hears of it as a job.
+    pub fn spawn_resolve(&self, title: &str, artist: &str, artist_id: Option<String>) {
+        self.spotify_used.set(std::time::Instant::now());
+        let web = self.web.clone();
+        let tx = self.jobs_tx.clone();
+        let (title, artist) = (title.to_string(), artist.to_string());
+        tokio::task::spawn_local(async move {
+            let result = web.lock().await.resolve(&title, &artist, artist_id.as_deref()).await;
+            let _ = tx.send(Job::Resolved { title, artist, result });
+        });
+    }
+
+    /// An outage stops the walk rather than turning every remaining track
+    /// into a "not found". Nothing is lost — the queue kept its head.
+    pub fn blocked(&self, why: &str) {
+        // a lost session opens again by itself now (Joel, 2026-09-29):
+        // what the reader needs is what is going on, not an order
+        self.tell(Notice::Interrupted { why: why.to_string(), sound_alive: self.sound.alive() });
+    }
+
+    /// Move to the next track (the current one falls into the past). No
+    /// recursion — the caller decides what to do with the outcome (keeps
+    /// the async futures sized).
+    pub async fn advance(&mut self) -> Advance {
+        if let Some(current) = self.timeline.current.take() {
+            // a track that never played does not enter the past
+            if !self.loading {
+                self.timeline.past.push(current);
+            }
+        }
+        self.loading = false;
+        while let Some(stop) = self.timeline.queue.pop_front() {
+            match self.load_stop(stop).await {
+                Load::Playing => return Advance::Playing,
+                Load::Missing => {}
+                Load::Failed(stop, why) => {
+                    // a fault that has nothing to do with these tracks must
+                    // not consume them: put the head back and hold
+                    self.timeline.queue.push_front(stop);
+                    return Advance::Blocked(why);
+                }
+            }
+        }
+        Advance::Exhausted
+    }
+
+    /// Step back to the previous track, like a player's "previous". The
+    /// current track goes back to the front of the queue so `j` returns to it.
+    pub async fn back(&mut self) {
+        // like any player: "previous" first restarts the current track,
+        // and only goes back to the previous one a second time — or when
+        // still at its start (Joel, 08/09/2026)
+        let position = self.progress.as_ref().map_or(0, |p| p.now().0);
+        if self.timeline.current.is_some() && !self.loading && position > RESTART_AFTER_MS {
+            self.sound.restart();
+            return;
+        }
+        let interrupted = self.timeline.current.take();
+        loop {
+            match self.timeline.past.pop() {
+                Some(previous) => match self.load_stop(previous).await {
+                    Load::Playing => {
+                        if let Some(current) = interrupted {
+                            self.timeline.queue.push_front(current);
+                        }
+                        return;
+                    }
+                    Load::Missing => {}
+                    Load::Failed(stop, why) => {
+                        // keep the past intact, stay where we were
+                        self.timeline.past.push(stop);
+                        self.timeline.current = interrupted;
+                        self.blocked(&why);
+                        return;
+                    }
+                },
+                None => {
+                    self.timeline.current = interrupted;
+                    self.tell(Notice::AtFirstTrack);
+                    return;
+                }
+            }
+        }
+    }
+
+    /// Move on from the current track: a branch chosen during it starts now
+    /// (this is where a deferred choice fires); otherwise the segment plays
+    /// its next track, and when it runs out the music auto-advances.
+    /// Since choosing a branch **adds** it to the queue, there is no
+    /// "pending" branch anymore: everything decided is in the queue.
+    pub async fn next(&mut self) {
+        match self.advance().await {
+            Advance::Playing => {}
+            // nothing ahead and nothing prepared: draw
+            Advance::Exhausted => self.auto_advance().await,
+            Advance::Blocked(why) => self.blocked(&why),
+        }
+    }
+
+    pub async fn on_track_over(&mut self, finished: bool, refused: bool) {
+        // read before clearing: what the track had played says whether it
+        // ended on its own or was cut short
+        let played_ms = self.progress.as_ref().map_or(0, |p| p.now().0);
+        self.progress = None;
+        // A track that ends without having played is not a skip we asked
+        // for, and it used to pass in silence — a whole morning of tracks
+        // marching by with nothing said (Joel, 2026-09-25). A stop we
+        // caused lands here too, but always with a position behind it.
+        if !finished {
+            if let Some(stop) = self.timeline.current.clone() {
+                if refused {
+                    self.tell(Notice::skipped(&stop, Skip::Refused));
+                } else if played_ms == 0 {
+                    self.tell(Notice::skipped(&stop, Skip::Silent));
+                }
+            }
+        }
+        // three in a row and it is not the tracks: the session is gone,
+        // or Spotify is refusing everything. Stop, keep what is left, and
+        // say it — the list used to empty in silence (Joel, 2026-09-25).
+        // A track we cut short ourselves has a position behind it, so only
+        // a silent one counts.
+        if !finished && played_ms == 0 {
+            self.dry_tracks += 1;
+            if self.dry_tracks >= MAX_DRY_TRACKS {
+                self.dry_tracks = 0;
+                if let Some(stop) = self.timeline.current.take() {
+                    self.timeline.queue.push_front(stop);
+                }
+                self.blocked(&format!("{MAX_DRY_TRACKS} tracks in a row came out silent"));
+                self.render();
+                return;
+            }
+        }
+        // a track played through is the only thing that counts as a listen
+        if finished {
+            if let Some(stop) = self.timeline.current.clone() {
+                if !stop.slug.is_empty() {
+                    self.learned.played(&stop.slug, &stop.title);
+                }
+            }
+        }
+        self.next().await;
+    }
+
+    /// Start a chosen branch (records it, plays its first track, shows it).
+    /// Show what plays now and what comes next; on the segment's last track,
+    /// show the branches instead of an empty "up next" (Joel, 04/09/2026).
+    /// The axis and the panel are drawn from the state: nothing is left to
+    /// print here. The method stays as an anchor for the existing calls.
+    pub fn render(&self) {}
+
+    /// See the branches on demand, wherever we are in the segment (`p`).
+    /// A richer "preview then pick ahead" belongs to the future GUI.
+    /// `fp` — the panel no longer hides, it is always on the right. The key
+    /// stays to say so rather than do nothing.
+    pub fn preview(&self) {
+        self.tell(Notice::BranchesAlwaysShown);
+    }
+
+    /// Play an exact Spotify uri now (from `/` search), as a fresh segment.
+    pub async fn play_uri(&mut self, round_artists: Vec<String>, stop: crate::engine::Stop, uri: &str) {
+        let Ok(track) = SpotifyUri::from_uri(uri) else {
+            self.tell(Notice::UnreadableUri);
+            return;
+        };
+        if let Some(current) = self.timeline.current.take() {
+            self.timeline.past.push(current);
+        }
+        let off_map = round_artists.is_empty();
+        self.rounds.push(Round { artists: round_artists, tracks: vec![stop.title.clone()] });
+        self.timeline.queue.clear();
+        self.tell(Notice::Playing { source: stop.source, title: stop.title.clone(), artist: stop.artist.clone() });
+        self.sound.play(track);
+        self.timeline.current = Some(stop);
+        if off_map {
+            self.tell(Notice::OffCatalog);
+        }
+        self.recompute();
+        self.render();
+    }
+
+
+    /// Resolve the *next* track's uri ahead of time so the transition is
+    /// instant instead of waiting on `/v1/search` when the current track
+    /// ends. The next track is a pending branch's first stop if one is
+    /// waiting, otherwise the head of the queue; nothing to do at an
+    /// undecided last track (we don't guess the auto-pick — later, maybe).
+    /// resolve() caches, so this is a no-op once warmed.
+    pub async fn prefetch_next(&mut self) {
+        let Some(stop) = self.timeline.queue.front() else { return };
+        let (slug, title, artist) = (stop.slug.clone(), stop.title.clone(), stop.artist.clone());
+        if self.tail_uri(&slug, &title).is_some() {
+            return;
+        }
+        let artist_id = self.artist_id_of(&slug);
+        // an identified card: its discography is what the track will be
+        // resolved from, so that is what to fetch ahead
+        if artist_id.is_some() && !self.tail.has(&slug) {
+            let _ = self.harvest(&slug, true);
+            return;
+        }
+        // already known, or lock held by a call in flight: nothing to launch
+        let known = self
+            .web
+            .try_lock()
+            .map(|web| web.cached(&title, &artist, artist_id.as_deref()).is_some())
+            .unwrap_or(true);
+        if !known {
+            self.spawn_resolve(&title, &artist, artist_id);
+        }
+    }
+
+    pub fn recompute(&mut self) {
+        // no session: no branch to propose — the home recomputes only when
+        // one is live, and an edit made there must not ask for more
+        if self.rounds.is_empty() {
+            self.branches.clear();
+            self.missing.clear();
+            return;
+        }
+        let (context, _, universe, visited, played) = self.state();
+        match self.wandering.clone() {
+            // a `fw` stands: the column holds the far directions, track
+            // after track, until `f<n>` takes one or `fr` gives the
+            // playlist's own back (Joel, 28/09/2026)
+            Some(target) => {
+                self.branches = crate::engine::wander(
+                    &self.catalog, &context, &universe, target.as_deref(), &self.learned,
+                    &self.tail, self.comfort, &visited, &played, self.size, WANDER_BRANCHES,
+                    &mut self.rng,
+                );
+                // a wander leaves the universe on purpose: the gaps around
+                // the artist we are leaving have nothing to say about it
+                self.missing.clear();
+            }
+            None => {
+                self.branches = crate::engine::propose(
+                    &self.catalog, &context, &universe, &self.learned, &self.tail, self.comfort,
+                    &visited, &played, self.size, &mut self.rng,
+                );
+                // the links that lead nowhere: no longer thrown away, they
+                // are proposed (0016 — on-the-fly generation)
+                self.missing = crate::engine::missing_neighbors(&self.catalog, &context, &visited);
+                self.missing.truncate(3);
+            }
+        }
+        // "less often" / "more often" ride on the branches that
+        // start with the artist concerned (0014)
+        for branch in &mut self.branches {
+            if let Some(first) = branch.artists.first() {
+                branch.weight *= self.learned.weight(first);
+            }
+        }
+        self.mark_pending();
+        self.harvest_proposed();
+    }
+
+    /// The tails of the artists the proposed branches walk through, fetched
+    /// behind as soon as the dial opens (Joel, 11/09/2026: at comfort 3 the
+    /// tail never came up — a branch never went to get it, only `e<n>`,
+    /// `:warm` and `ad` did). One request per artist, cached for good;
+    /// a card without a Spotify id is simply skipped.
+    pub fn harvest_proposed(&mut self) {
+        if !self.comfort.wants_tail() {
+            return;
+        }
+        let slugs: Vec<String> = self
+            .branches
+            .iter()
+            .flat_map(|branch| branch.artists.iter().cloned())
+            .filter(|slug| !self.tail.has(slug))
+            .collect();
+        for slug in slugs {
+            let _ = self.harvest(&slug, true);
+        }
+    }
+
+    /// Take a branch (by weight) and start playing it. The draw is over the
+    /// branches *on show*: proposing three then playing a fourth made
+    /// "enter" unreadable (Joel, 05/09/2026).
+    pub async fn auto_advance(&mut self) {
+        // a wall of unplayable tracks (region-locked, pulled from Spotify)
+        // must not spin the branches forever with nothing on air: after a
+        // few dry rounds, stop and hand it back (Joel, 11/09/2026)
+        if self.dry_advances >= MAX_DRY_ADVANCES {
+            self.dry_advances = 0;
+            self.tell(Notice::NothingWouldPlay { branches: MAX_DRY_ADVANCES });
+            return;
+        }
+        self.dry_advances += 1;
+        if self.branches.is_empty() {
+            // a gap is not a branch: it needs the network before it can
+            // play, and a random draw does not keep anyone waiting (0016)
+            match self.missing.len() {
+                0 => self.tell(Notice::DeadEnd),
+                count => self.tell(Notice::OnlyGaps { count }),
+            }
+            return;
+        }
+        let weights: Vec<f32> = self.branches.iter().map(|b| b.weight.max(0.1)).collect();
+        let index = WeightedIndex::new(&weights).unwrap().sample(&mut self.rng);
+        let branch = self.branches.swap_remove(index);
+        self.take_branch(branch, When::EndOfBranch).await;
+    }
+
+    /// Put a branch in the queue, where the key asked for it. Separate from
+    /// `choose` because a generated card comes by the same path, several
+    /// seconds after the keystroke.
+    pub async fn take_branch(&mut self, branch: crate::engine::Branch, when: When) {
+        // a branch taken settles where we go: the wander, if one stood, has
+        // done its job and the next directions read the playlist again
+        self.wandering = None;
+        // nothing on air — the seed has not started, or a fault left the
+        // walk holding: the branch has to be *started*, not only queued.
+        // It used to go through `start_segment`, which **replaced the
+        // queue** for anything but `fn<n>`: a branch taken between two
+        // tracks, or after a block, threw away everything still to come
+        // (Joel, 2026-09-30 — `f1` ate the last Drake track). Where the
+        // branch lands is `when`'s business, here as anywhere.
+        let starting = self.timeline.current.is_none();
+        let mut stops = branch.stops;
+        if let Some(first) = stops.first_mut() {
+            // only the first track carries the name: it is the one that
+            // opens the branch on screen
+            first.head = Some(crate::engine::Head {
+                label: branch.label.clone(),
+                reason: branch.reason.clone(),
+            });
+        }
+        // nothing to say: the branch shows in the list with its reason
+        // (Joel, 07/09/2026 — the footer never grows)
+        self.rounds.push(Round {
+            artists: branch.artists,
+            tracks: stops.iter().map(|s| s.title.clone()).collect(),
+        });
+        match when {
+            When::EndOfBranch => {
+                self.timeline.queue.extend(stops);
+            }
+            When::Now => {
+                for stop in stops.into_iter().rev() {
+                    self.timeline.queue.push_front(stop);
+                }
+            }
+            When::NowForce => {
+                self.timeline.queue.clear();
+                self.timeline.queue.extend(stops);
+            }
+        }
+        if starting {
+            if let Advance::Blocked(why) = self.advance().await {
+                self.blocked(&why);
+            }
+        }
+        // the next directions start from where the queue ends
+        self.recompute();
+        self.render();
+    }
+
+    /// Play the selected line. What preceded it in the queue goes to the
+    /// past: we jump *to* a track, we do not pull it out of order.
+    pub async fn play_at(&mut self, index: usize) {
+        let Some(stop) = self.timeline.jump_to(index) else { return };
+        if let Load::Failed(stop, why) = self.load_stop(stop).await {
+            self.timeline.queue.push_front(stop);
+            self.blocked(&why);
+        }
+    }
+
+    /// Keep the needle in step with what librespot says: position at every
+    /// start, pause and seek, duration at every track change. Returns true
+    /// when the screen should follow. Events of a request that is not the
+    /// current one are ignored — a skipped track may still speak.
+    pub fn follow_needle(&mut self, event: &PlayerEvent) -> bool {
+        use PlayerEvent::*;
+        let mine = |id: &u64| Some(*id) == self.current_request_id;
+        let sampled = std::time::Instant::now();
+        let duration_ms = self.progress.as_ref().map_or(0, |p| p.duration_ms);
+        match event {
+            Playing { play_request_id, position_ms, .. } if mine(play_request_id) => {
+                // a track is truly on air: neither guard is counting
+                self.dry_advances = 0;
+                self.dry_tracks = 0;
+                self.progress =
+                    Some(Progress { position_ms: *position_ms, duration_ms, sampled, running: true });
+                true
+            }
+            Paused { play_request_id, position_ms, .. } if mine(play_request_id) => {
+                self.progress =
+                    Some(Progress { position_ms: *position_ms, duration_ms, sampled, running: false });
+                true
+            }
+            Seeked { play_request_id, position_ms, .. }
+            | PositionCorrection { play_request_id, position_ms, .. }
+            | PositionChanged { play_request_id, position_ms, .. }
+                if mine(play_request_id) =>
+            {
+                if let Some(p) = self.progress.as_mut() {
+                    p.position_ms = *position_ms;
+                    p.sampled = sampled;
+                }
+                true
+            }
+            TrackChanged { audio_item } => {
+                let running = self.progress.as_ref().is_some_and(|p| p.running);
+                let position_ms = self.progress.as_ref().map_or(0, |p| p.now().0);
+                self.progress = Some(Progress {
+                    position_ms,
+                    duration_ms: audio_item.duration_ms,
+                    sampled,
+                    running,
+                });
+                true
+            }
+            _ => false,
+        }
+    }
+
+    /// Play a catalogue stop now, as a fresh segment — its address is
+    /// looked up behind, like any other.
+    pub async fn play_stop_now(&mut self, round_artists: Vec<String>, stop: crate::engine::Stop) {
+        if let Some(current) = self.timeline.current.take() {
+            if !self.loading {
+                self.timeline.past.push(current);
+            }
+        }
+        self.loading = false;
+        self.rounds.push(Round { artists: round_artists, tracks: vec![stop.title.clone()] });
+        self.timeline.queue.clear();
+        let _ = self.load_stop(stop).await;
+        self.recompute();
+    }
+
+    /// The long tail of one artist: what `discography/` lists, matched with
+    /// Spotify on this machine (0027 §4, 0028 §5). Says nothing: the caller
+    /// decides what the listener needs to hear.
+    ///
+    /// `Ok(true)` when a tail is there to use — matched again behind if it
+    /// is past its month or incomplete —, `Ok(false)` when the match was
+    /// launched (it reports as `Job::Harvested`), `Err` when it cannot be:
+    /// no Spotify id, or no `discography/` file yet — then MusicBrainz is
+    /// asked for it (0029 §4), and the match follows when it is committed.
+    pub fn harvest(&mut self, slug: &str, quiet: bool) -> Result<bool, String> {
+        if self.tail.fresh(slug) {
+            return Ok(true);
+        }
+        let releases = crate::releases::read(&self.catalog_dir, slug);
+        let usable = self.tail.has(slug);
+        if self.harvesting.contains_key(slug) {
+            return Ok(usable);
+        }
+        // one match behind at a time: each is minutes on the shared client
+        // id, and a branch on show does not need it now — the next need
+        // asks again. What the listener asks for always goes.
+        if quiet && !self.harvesting.is_empty() {
+            return if usable { Ok(true) } else { Err("another discography is being matched".to_string()) };
+        }
+        let card = &self.catalog.cards[slug];
+        let Some(spotify_id) = card.spotify.clone() else {
+            return Err(format!("{} has no Spotify id in its card", card.name));
+        };
+        let Some(releases) = releases else {
+            let name = card.name.clone();
+            self.release(slug);
+            return if usable { Ok(true) } else { Err(format!("no discography of {name} yet — asking MusicBrainz")) };
+        };
+        // an old tail plays on while the new match runs: nobody waits on it
+        let quiet = quiet || usable;
+        if !quiet {
+            self.spotify_used.set(std::time::Instant::now());
+        }
+        self.harvesting.insert(slug.to_string(), quiet);
+        let web = self.web.clone();
+        let tx = self.jobs_tx.clone();
+        let slug = slug.to_string();
+        tokio::task::spawn_local(async move {
+            let result = crate::spotify::WebApi::discography(&web, &spotify_id, &releases)
+                .await
+                .map_err(|why| format!("unreachable ({why})"));
+            let _ = tx.send(Job::Harvested { slug, result, quiet });
+        });
+        Ok(usable)
+    }
+
+    /// The background warm-up, on the second's tick: one artist at a time,
+    /// `warm_pause_seconds` between two, never within a minute of the
+    /// player's own calls nor while another match runs — so a track to
+    /// play or an `ad` never queues behind it. Says nothing; `:catalog`
+    /// counts what is ready.
+    pub fn warm(&mut self) {
+        let now = std::time::Instant::now();
+        if now < self.warm_next || self.warming.is_some() || !self.harvesting.is_empty() {
+            return;
+        }
+        if now.duration_since(self.spotify_used.get()) < std::time::Duration::from_secs(60) {
+            return;
+        }
+        let Some(slug) = self.warm_order().into_iter().find(|slug| !self.tail.fresh(slug)) else {
+            // everything is ready: look again in a while
+            self.warm_next = now + std::time::Duration::from_secs(600);
+            return;
+        };
+        self.warm_next = now + std::time::Duration::from_secs_f32(crate::config::tuning().warm_pause_seconds);
+        if matches!(self.harvest(&slug, true), Ok(_)) && self.harvesting.contains_key(&slug) {
+            self.warming = Some(slug);
+        }
+    }
+
+    /// A card with no `discography/` file: harvest it from MusicBrainz
+    /// behind, once (0029 §4). It reports as `Job::Released`.
+    pub fn release(&mut self, slug: &str) {
+        if crate::releases::path_of(&self.catalog_dir, slug).exists() || self.releasing.contains(slug) {
+            return;
+        }
+        let Some(mbid) = self.catalog.cards.get(slug).and_then(|c| c.mbid.clone()) else {
+            return;
+        };
+        self.releasing.insert(slug.to_string());
+        let tx = self.jobs_tx.clone();
+        let slug = slug.to_string();
+        tokio::task::spawn_local(async move {
+            let result = tokio::task::spawn_blocking(move || crate::releases::harvest(&mbid))
+                .await
+                .unwrap_or_else(|e| Err(format!("the harvest was interrupted ({e})")));
+            let _ = tx.send(Job::Released { slug, result });
+        });
+    }
+
+    /// The session to librespot is opened again by itself, and the walk
+    /// picks up at the track it was holding. It used to be "q then
+    /// relaunch" on screen, and the evening stopped there (Joel,
+    /// 2026-09-29).
+    ///
+    /// Called on the one-second tick, and it **does not wait**: opening a
+    /// session takes seconds, and a dead access point takes all of the
+    /// timeout. The work goes to a job, like a resolve or a harvest, so
+    /// the keyboard stays answering while it tries.
+    ///
+    /// Only `alive()` triggers it — the session saying it is gone. A run
+    /// of tracks that end in silence (`dry_tracks`) is a different
+    /// ailment, more often a region lock than a broken session, and
+    /// reopening on it would cut the sound for nothing.
+    pub fn watch_sound(&mut self) {
+        if self.sound.alive() {
+            self.sound_retry = None;
+            return;
+        }
+        let now = std::time::Instant::now();
+        let first = self.sound_retry.is_none();
+        let Some(wait) = next_attempt(self.sound_retry, now) else { return };
+        if first {
+            self.tell(Notice::SoundLost);
+        }
+        // a zero wait marks "a job is out"; the answer sets the real one
+        self.sound_retry = Some((now, std::time::Duration::ZERO));
+        self.sound_next_wait = wait;
+        let tx = self.jobs_tx.clone();
+        tokio::task::spawn_local(async move {
+            let result = match tokio::time::timeout(RECONNECT_TIMEOUT, crate::sound::Sound::connect()).await {
+                Ok(opened) => opened.map_err(|why| why.to_string()),
+                Err(_) => Err("no answer in time".to_string()),
+            };
+            let _ = tx.send(Job::Reconnected(Box::new(result)));
+        });
+    }
+
+    /// The reconnection came back. On success the old `Sound` is dropped
+    /// here — which stops the player that went with the dead session — and
+    /// the **new** event channel goes back to the loop: the one it holds
+    /// belongs to that player and closes with it, which the next `recv`
+    /// would read as the end of the session.
+    pub async fn reconnected(&mut self, result: Result<crate::sound::Sound, String>) -> Option<PlayerEventChannel> {
+        let fresh = match result {
+            Ok(sound) => sound,
+            Err(why) => {
+                let wait = self.sound_next_wait;
+                self.sound_retry = Some((std::time::Instant::now(), wait));
+                self.tell(Notice::SoundRetry { why: why.to_string(), wait_secs: wait.as_secs() });
+                return None;
+            }
+        };
+        // the old player lets go of the sound card before the new one ever
+        // asks for it; dropping it here takes its event channel with it
+        self.sound.stop();
+        self.sound = fresh;
+        self.sound_retry = None;
+        // the Web API was blamed for the same outage: let the next call
+        // say whether it is really down
+        self.web_ok = true;
+        let events = self.sound.events();
+        // a track shown as playing when the session went is not playing
+        // any more, and the fresh player holds nothing: put it back at the
+        // head so the walk resumes **on it** rather than skipping it. The
+        // one that failed to load is already there (`Advance::Blocked`).
+        if let Some(stop) = self.timeline.current.take() {
+            self.loading = false;
+            self.progress = None;
+            self.timeline.queue.push_front(stop);
+        }
+        // a session that went while paused stays paused: that is still
+        // what the listener asked for, and `p` picks the queue back up
+        if self.paused {
+            self.tell(Notice::SoundBack { paused: true });
+            return Some(events);
+        }
+        self.tell(Notice::SoundBack { paused: false });
+        if !self.timeline.queue.is_empty() {
+            if let Advance::Blocked(why) = self.advance().await {
+                self.blocked(&why);
+            }
+        }
+        Some(events)
+    }
+
+    /// `p`, and the desktop's ⏯: hold or start again, whichever we are
+    /// not doing.
+    pub async fn play_pause(&mut self) {
+        self.set_paused(!self.paused).await;
+    }
+
+    /// Hold, or start again — said outright rather than toggled. MPRIS
+    /// has `Play` and `Pause` beside `PlayPause`, and they mean what they
+    /// say: asking a playing player to play changes nothing (Joel,
+    /// 2026-09-30).
+    pub async fn set_paused(&mut self, paused: bool) {
+        if self.paused == paused {
+            return;
+        }
+        self.paused = paused;
+        if paused {
+            self.sound.pause();
+            return;
+        }
+        // the track ended while we were holding: librespot has nothing
+        // left to resume and would answer nothing at all, which left the
+        // list stuck for good. Act on that end now (Joel, 2026-09-30).
+        if let Some((finished, refused)) = self.over_while_paused.take() {
+            self.on_track_over(finished, refused).await;
+            return;
+        }
+        // nothing loaded but a queue waiting: the player is a fresh one,
+        // opened after the session was lost, and `resume` has nothing to
+        // resume. Start the head instead (Joel, 2026-09-29).
+        if self.timeline.current.is_none() && !self.timeline.queue.is_empty() {
+            self.resume_queue().await;
+            return;
+        }
+        self.sound.resume();
+    }
+
+    /// Start the head of the queue when there is nothing on air — after a
+    /// session was opened again, or any other time the player holds
+    /// nothing while the walk still has somewhere to go.
+    pub async fn resume_queue(&mut self) {
+        if let Advance::Blocked(why) = self.advance().await {
+            self.blocked(&why);
+        }
     }
 }

@@ -11,10 +11,6 @@
 use crate::catalog::Catalog;
 use crate::keys::{self, Cmd, When};
 
-/// A track passed over, as the session says it.
-fn skipped(stop: &crate::engine::Stop, why: Skip) -> Notice {
-    Notice::Skipped { source: stop.source, title: stop.title.clone(), artist: stop.artist.clone(), why }
-}
 
 /// What the agent answered about one artist (`:suggest`).
 struct SuggestAnswer {
@@ -37,17 +33,17 @@ use crate::home::{Choice, Home, LastSession, Outcome};
 use crate::learned::Learned;
 use crate::mediakeys::{self, Control, Shown};
 use std::rc::Rc;
-use crate::notice::{Notice, Skip};
-use crate::session::{After, Job, Progress, Session};
+use crate::notice::Notice;
+use crate::session::{After, Job, Progress, Session, RECONNECT_FIRST_WAIT};
+#[cfg(test)]
+use crate::session::{next_attempt, RECONNECT_MAX_WAIT};
 use crate::timeline::{Refused, Timeline};
 use crate::sound::{request_started, track_finished, track_over, track_unavailable, Sound};
 use crate::spotify::{Resolved, WebApi};
 use std::sync::Arc;
 use tokio::sync::Mutex;
-use librespot_playback::player::{PlayerEvent, PlayerEventChannel};
 use crate::session::{state_of, Round};
 use librespot_core::SpotifyUri;
-use rand::distributions::WeightedIndex;
 use rand::prelude::*;
 use std::collections::{HashMap, HashSet};
 
@@ -220,7 +216,7 @@ async fn async_run(
         Some(choice) => live.start_journey(choice).await,
         None => live.tui.clear(),
     }
-    live.prefetch_next().await;
+    live.session.prefetch_next().await;
     live.paint();
 
     loop {
@@ -251,11 +247,11 @@ async fn async_run(
                                 Some((track_finished(ev), track_unavailable(ev)));
                             live.paint();
                         } else {
-                            live.on_track_over(track_finished(ev), track_unavailable(ev)).await;
-                            live.prefetch_next().await;
+                            live.session.on_track_over(track_finished(ev), track_unavailable(ev)).await;
+                            live.session.prefetch_next().await;
                             live.paint();
                         }
-                    } else if live.follow_needle(ev) {
+                    } else if live.session.follow_needle(ev) {
                         live.paint();
                     }
                 }
@@ -263,8 +259,8 @@ async fn async_run(
             },
             _ = tick.tick() => {
                 // a lost session is opened again by itself, off the loop
-                live.watch_sound();
-                live.warm();
+                live.session.watch_sound();
+                live.session.warm();
                 if live.session.progress.as_ref().is_some_and(|p| p.running) || live.toast_active() {
                     live.paint();
                 }
@@ -282,13 +278,13 @@ async fn async_run(
                     // only the loop can swap in
                     match job {
                         Job::Reconnected(result) => {
-                            if let Some(fresh) = live.reconnected(*result).await {
+                            if let Some(fresh) = live.session.reconnected(*result).await {
                                 events = fresh;
                             }
                         }
                         job => live.on_job(job).await,
                     }
-                    live.prefetch_next().await;
+                    live.session.prefetch_next().await;
                     live.paint();
                 }
             }
@@ -314,7 +310,7 @@ async fn async_run(
                         live.remember();
                         break;
                     }
-                    live.prefetch_next().await;
+                    live.session.prefetch_next().await;
                     live.paint();
                 }
                 None => break,
@@ -322,7 +318,7 @@ async fn async_run(
             control = ctrl_rx.recv() => match control {
                 Some(control) => {
                     live.on_control(control).await;
-                    live.prefetch_next().await;
+                    live.session.prefetch_next().await;
                     live.paint();
                 }
                 None => {}
@@ -342,19 +338,6 @@ async fn async_run(
     Ok(live.leave)
 }
 
-/// Past this point of the track, "previous" restarts it instead of going
-/// back — three seconds, as players have learned to do.
-const RESTART_AFTER_MS: u32 = 3_000;
-/// How many branches may auto-advance in a row with nothing reaching the
-/// speakers before the music stops and asks for a hand (Joel, 11/09/2026).
-const MAX_DRY_ADVANCES: u32 = 4;
-/// How many **tracks** may end in a row with nothing having come out before
-/// the music stops and says so. The branch guard above counts branches, so
-/// a single branch could still march twenty-eight tracks past in silence —
-/// which is what a lost Spotify session looks like from inside (Joel,
-/// 2026-09-25). Three: one unplayable track among playable ones is an
-/// accident, three in a row is a wall.
-const MAX_DRY_TRACKS: u32 = 3;
 
 /// What each closeness means, from the farthest to the closest — the
 /// words `ac` lays out while it asks (Joel, 2026-09-28). The **kinds** at
@@ -374,39 +357,8 @@ pub fn closeness_meaning(level: u8) -> &'static str {
     CLOSENESS.iter().find(|(at, _)| *at == level).map(|(_, words)| *words).unwrap_or("")
 }
 
-/// Whether to open the session again **now**, and with what wait if this
-/// attempt fails in turn. `None` means hold: either an attempt is already
-/// out — a zero wait marks it — or the backoff has not run out. Pure, so
-/// the rhythm can be read without a Spotify session in the room.
-fn next_attempt(
-    retry: Option<(std::time::Instant, std::time::Duration)>,
-    now: std::time::Instant,
-) -> Option<std::time::Duration> {
-    match retry {
-        // one attempt at a time: the job that is out has to come back
-        Some((_, wait)) if wait.is_zero() => None,
-        Some((last, wait)) if now.duration_since(last) < wait => None,
-        // it failed and the wait has run out: try again, and wait longer
-        // next time
-        Some((_, wait)) => Some((wait * 2).min(RECONNECT_MAX_WAIT)),
-        // the first loss: at once
-        None => Some(RECONNECT_FIRST_WAIT),
-    }
-}
 
-/// How long to wait before opening the session again after a first
-/// failure, and the ceiling the wait doubles up to: an access point that
-/// is not coming back must not be asked once a second.
-const RECONNECT_FIRST_WAIT: std::time::Duration = std::time::Duration::from_secs(5);
-const RECONNECT_MAX_WAIT: std::time::Duration = std::time::Duration::from_secs(60);
-/// How long one attempt is given. Without it a connection that never
-/// answers would leave the retry marked "a job is out" for good, and the
-/// session would never be tried again.
-const RECONNECT_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(20);
 
-/// `fw` — how many far directions it proposes at once. Three, like the
-/// branches it replaces in the column: the numbers stay the numbers.
-const WANDER_BRANCHES: usize = 3;
 
 /// `A` — how many tracks of an album get promoted at once. Four: an album
 /// that carries the plays rarely has more that matter, and beyond that
@@ -723,58 +675,9 @@ impl Finder {
     }
 }
 
-/// What came of trying to load one stop.
-enum Load {
-    Playing,
-    /// Spotify has no such track: skip it, the walk goes on.
-    Missing,
-    /// The lookup never went through. The stop comes back untouched so the
-    /// caller can put it away instead of losing it.
-    Failed(crate::engine::Stop, String),
-}
 
-/// What came of trying to move forward.
-enum Advance {
-    Playing,
-    /// Nothing left ahead — time to take a branch.
-    Exhausted,
-    /// An outage, not an end: the walk holds where it is.
-    Blocked(String),
-}
 
 impl Live<'_> {
-    /// Start a segment: record it, make it the future, play its first track.
-    /// `opening` = the seed's own tops (already the first round, don't push).
-    /// A segment that **opens** — a seed, a whole album, the artist `fu`
-    /// backs up to. The queue is its own: these all start from nothing,
-    /// and each one cleared it just before calling. A branch does not come
-    /// through here; it has a `when` saying where it lands, and goes
-    /// through `take_branch` (2026-09-30).
-    async fn start_segment(
-        &mut self,
-        artists: Vec<String>,
-        stops: Vec<crate::engine::Stop>,
-        opening: bool,
-    ) {
-        if stops.is_empty() {
-            return;
-        }
-        let tracks = stops.iter().map(|s| s.title.clone()).collect();
-        if opening {
-            self.session.rounds[0].tracks = tracks;
-        } else {
-            self.session.rounds.push(Round { artists, tracks });
-        }
-        self.session.timeline.queue = stops.into();
-        if let Advance::Blocked(why) = self.advance().await {
-            self.blocked(&why);
-            return;
-        }
-        // branches for this segment are computed once, up front, so `1`-`3`
-        // and `p` work anytime; they are only *shown* on the last track
-        self.recompute();
-        self.render();
-    }
 
     /// Enqueue more of the current artist. `when` says where they land
     /// (0015): at the end of the branch, right after the current track, or
@@ -804,7 +707,7 @@ impl Live<'_> {
         let card = &self.session.catalog.cards[&current];
         let unplayed = card.tops.iter().filter(|t| !played.contains(*t)).count();
         let tail = if unplayed < count {
-            match self.harvest(&current, false) {
+            match self.session.harvest(&current, false) {
                 Ok(true) => None,
                 Ok(false) => Some("its tail is coming — redo e<n> in a moment".to_string()),
                 Err(why) => Some(why),
@@ -858,7 +761,7 @@ impl Live<'_> {
                 }
             }
         }
-        self.render();
+        self.session.render();
     }
 
     /// Start a journey from a seed — from the home, or at launch. It
@@ -918,7 +821,7 @@ impl Live<'_> {
         }
         self.screen = Screen::Session;
         self.tui.clear();
-        self.start_segment(vec![seed], opening, true).await;
+        self.session.start_segment(vec![seed], opening, true).await;
     }
 
     /// Play a whole album as a new seed (⏎ on an album line of the
@@ -962,14 +865,14 @@ impl Live<'_> {
         self.screen = Screen::Session;
         self.tui.clear();
         say!(self, "▶ {name} — the whole album");
-        self.start_segment(vec![slug.to_string()], opening, true).await;
+        self.session.start_segment(vec![slug.to_string()], opening, true).await;
     }
 
     /// A key at the home: the sound goes on underneath, `p` holds it, the
     /// rest is the home's grammar.
     async fn on_home_cmd(&mut self, cmd: Cmd) -> bool {
         if matches!(cmd, Cmd::PlayPause) {
-            self.play_pause().await;
+            self.session.play_pause().await;
             return true;
         }
         // the key helper, as when listening (Joel, 10/09/2026): space opens
@@ -1029,11 +932,11 @@ impl Live<'_> {
                 return true;
             }
             Cmd::Next if live => {
-                self.next().await;
+                self.session.next().await;
                 return true;
             }
             Cmd::Prev if live => {
-                self.back().await;
+                self.session.back().await;
                 return true;
             }
             Cmd::Next | Cmd::Prev => {
@@ -1074,7 +977,7 @@ impl Live<'_> {
             say!(self, "{said}");
         }
         if measured && live {
-            self.recompute();
+            self.session.recompute();
         }
         match outcome {
             Outcome::Stay => {}
@@ -1118,89 +1021,6 @@ impl Live<'_> {
             Outcome::Quit => return false,
         }
         true
-    }
-
-    /// Load a stop as the current track. If the cache knows its address it
-    /// plays now; otherwise it is **shown now and looked up behind** — the
-    /// screen never waits for Spotify (Joel, 08/09/2026). The answer comes
-    /// back through `Job::Resolved`.
-    async fn load_stop(&mut self, stop: crate::engine::Stop) -> Load {
-        // No session to Spotify, no track: the address may be in hand and
-        // librespot still has nothing to open it with. This is a fault of
-        // the connection, not of these tracks, so it holds the queue like
-        // any other — the whole list used to march by in silence instead
-        // (Joel, 2026-09-25, and the same wall that morning: eight
-        // connections to the access point fell to none while the playlist
-        // emptied). `alive()` was drawn in the header and read nowhere else.
-        if !self.session.sound.alive() {
-            self.session.web_ok = false;
-            return Load::Failed(stop, "the session to Spotify is gone".to_string());
-        }
-        let artist_id = self.session.artist_id_of(&stop.slug);
-        // the recording the gesture named first, then the artist's own
-        // discography: harvested by id, it cannot hand over a namesake's
-        // track, which the title search can
-        let known = match stop.uri.clone().or_else(|| self.session.tail_uri(&stop.slug, &stop.title)) {
-            Some(uri) => Some(Resolved::Track(uri)),
-            None => self
-                .session
-                .web
-                .try_lock()
-                .ok()
-                .and_then(|web| web.cached(&stop.title, &stop.artist, artist_id.as_deref())),
-        };
-        match known {
-            Some(Resolved::Track(uri)) => match SpotifyUri::from_uri(&uri) {
-                Ok(track) => {
-                    // nothing to say: the screen's footer already announces
-                    // what plays, saying it again made a duplicate (Joel,
-                    // 07/09/2026)
-                    self.session.sound.play(track);
-                    self.session.timeline.current = Some(stop);
-                    self.session.loading = false;
-                    Load::Playing
-                }
-                Err(_) => {
-                    self.session.tell(skipped(&stop, Skip::UnreadableUri));
-                    Load::Missing
-                }
-            },
-            Some(Resolved::Absent) => {
-                self.session.tell(skipped(&stop, Skip::NotOnSpotify));
-                Load::Missing
-            }
-            Some(Resolved::Failed(why)) => {
-                self.session.web_ok = false;
-                Load::Failed(stop, why)
-            }
-            None => {
-                // an identified card without its tail yet: the discography
-                // is fetched first, and the track resolved from it when it
-                // lands (`Job::Harvested`); the title search only if it
-                // cannot be — the search took "The Answer" by Boo to The
-                // Boo Radleys (Joel, 23/09/2026)
-                let harvesting = artist_id.is_some() && matches!(self.harvest(&stop.slug, true), Ok(false));
-                if !harvesting {
-                    self.spawn_resolve(&stop.title, &stop.artist, artist_id);
-                }
-                self.session.timeline.current = Some(stop);
-                self.session.loading = true;
-                Load::Playing
-            }
-        }
-    }
-
-    /// Ask Spotify for a track's address, off the loop. The cache inside
-    /// `WebApi` remembers the answer; the loop hears of it as a job.
-    fn spawn_resolve(&self, title: &str, artist: &str, artist_id: Option<String>) {
-        self.session.spotify_used.set(std::time::Instant::now());
-        let web = self.session.web.clone();
-        let tx = self.session.jobs_tx.clone();
-        let (title, artist) = (title.to_string(), artist.to_string());
-        tokio::task::spawn_local(async move {
-            let result = web.lock().await.resolve(&title, &artist, artist_id.as_deref()).await;
-            let _ = tx.send(Job::Resolved { title, artist, result });
-        });
     }
 
     /// A job came back: finish the gesture it was part of.
@@ -1249,19 +1069,19 @@ impl Live<'_> {
                         Err(_) => {
                             say!(self, "{heading} — unreadable uri, skipping");
                             self.session.timeline.current = None;
-                            self.next().await;
+                            self.session.next().await;
                         }
                     },
                     Resolved::Absent => {
                         say!(self, "{heading} — not found on Spotify, skipping");
                         self.session.timeline.current = None;
-                        self.next().await;
+                        self.session.next().await;
                     }
                     Resolved::Failed(why) => {
                         if let Some(stop) = self.session.timeline.current.take() {
                             self.session.timeline.queue.push_front(stop);
                         }
-                        self.blocked(&why);
+                        self.session.blocked(&why);
                     }
                 }
             }
@@ -1328,7 +1148,7 @@ impl Live<'_> {
                         }
                         None => {
                             let artist_id = self.session.artist_id_of(&slug);
-                            self.spawn_resolve(&title, &artist, artist_id);
+                            self.session.spawn_resolve(&title, &artist, artist_id);
                         }
                     }
                 }
@@ -1506,7 +1326,7 @@ impl Live<'_> {
                                 Ok(mut catalog) => {
                                     self.session.learned.weave_into(&mut catalog);
                                     self.session.catalog = catalog;
-                                    self.recompute();
+                                    self.session.recompute();
                                 }
                                 Err(why) => self.tell(format!("⏹ catalog not reloaded: {why} — relaunch")),
                             }
@@ -1538,7 +1358,7 @@ impl Live<'_> {
                     Ok(Some(n)) => {
                         say!(self, "✓ discography of {name} — {n} release(s) from MusicBrainz, committed");
                         // what plays it comes next: the Spotify match
-                        if let Err(why) = self.harvest(&slug, !watching) {
+                        if let Err(why) = self.session.harvest(&slug, !watching) {
                             say!(self, "⏹ {why}");
                         }
                     }
@@ -1774,8 +1594,8 @@ impl Live<'_> {
         };
         let artists = vec![slug.to_string()];
         match uri {
-            Some(uri) => self.play_uri(artists, stop, &uri).await,
-            None => self.play_stop_now(artists, stop).await,
+            Some(uri) => self.session.play_uri(artists, stop, &uri).await,
+            None => self.session.play_stop_now(artists, stop).await,
         }
     }
 
@@ -1787,8 +1607,8 @@ impl Live<'_> {
             say!(self, "(nothing to play from {})", self.session.catalog.cards[slug].name);
             return;
         };
-        self.take_branch(branch, when).await;
-        self.render();
+        self.session.take_branch(branch, when).await;
+        self.session.render();
     }
 
     /// The branch a fresh card leads, from where the playlist stands.
@@ -1800,220 +1620,19 @@ impl Live<'_> {
         )
     }
 
-    /// An outage stops the walk rather than turning every remaining track
-    /// into a "not found". Nothing is lost — the queue kept its head.
-    fn blocked(&self, why: &str) {
-        // a lost session opens again by itself now (Joel, 2026-09-29):
-        // what the reader needs is what is going on, not an order
-        self.session.tell(Notice::Interrupted { why: why.to_string(), sound_alive: self.session.sound.alive() });
-    }
-
-    /// Move to the next track (the current one falls into the past). No
-    /// recursion — the caller decides what to do with the outcome (keeps
-    /// the async futures sized).
-    async fn advance(&mut self) -> Advance {
-        if let Some(current) = self.session.timeline.current.take() {
-            // a track that never played does not enter the past
-            if !self.session.loading {
-                self.session.timeline.past.push(current);
-            }
-        }
-        self.session.loading = false;
-        while let Some(stop) = self.session.timeline.queue.pop_front() {
-            match self.load_stop(stop).await {
-                Load::Playing => return Advance::Playing,
-                Load::Missing => {}
-                Load::Failed(stop, why) => {
-                    // a fault that has nothing to do with these tracks must
-                    // not consume them: put the head back and hold
-                    self.session.timeline.queue.push_front(stop);
-                    return Advance::Blocked(why);
-                }
-            }
-        }
-        Advance::Exhausted
-    }
-
-    /// Step back to the previous track, like a player's "previous". The
-    /// current track goes back to the front of the queue so `j` returns to it.
-    async fn back(&mut self) {
-        // like any player: "previous" first restarts the current track,
-        // and only goes back to the previous one a second time — or when
-        // still at its start (Joel, 08/09/2026)
-        let position = self.session.progress.as_ref().map_or(0, |p| p.now().0);
-        if self.session.timeline.current.is_some() && !self.session.loading && position > RESTART_AFTER_MS {
-            self.session.sound.restart();
-            return;
-        }
-        let interrupted = self.session.timeline.current.take();
-        loop {
-            match self.session.timeline.past.pop() {
-                Some(previous) => match self.load_stop(previous).await {
-                    Load::Playing => {
-                        if let Some(current) = interrupted {
-                            self.session.timeline.queue.push_front(current);
-                        }
-                        return;
-                    }
-                    Load::Missing => {}
-                    Load::Failed(stop, why) => {
-                        // keep the past intact, stay where we were
-                        self.session.timeline.past.push(stop);
-                        self.session.timeline.current = interrupted;
-                        self.blocked(&why);
-                        return;
-                    }
-                },
-                None => {
-                    self.session.timeline.current = interrupted;
-                    self.session.tell(Notice::AtFirstTrack);
-                    return;
-                }
-            }
-        }
-    }
-
-    /// Move on from the current track: a branch chosen during it starts now
-    /// (this is where a deferred choice fires); otherwise the segment plays
-    /// its next track, and when it runs out the music auto-advances.
-    /// Since choosing a branch **adds** it to the queue, there is no
-    /// "pending" branch anymore: everything decided is in the queue.
-    async fn next(&mut self) {
-        match self.advance().await {
-            Advance::Playing => {}
-            // nothing ahead and nothing prepared: draw
-            Advance::Exhausted => self.auto_advance().await,
-            Advance::Blocked(why) => self.blocked(&why),
-        }
-    }
-
-    async fn on_track_over(&mut self, finished: bool, refused: bool) {
-        // read before clearing: what the track had played says whether it
-        // ended on its own or was cut short
-        let played_ms = self.session.progress.as_ref().map_or(0, |p| p.now().0);
-        self.session.progress = None;
-        // A track that ends without having played is not a skip we asked
-        // for, and it used to pass in silence — a whole morning of tracks
-        // marching by with nothing said (Joel, 2026-09-25). A stop we
-        // caused lands here too, but always with a position behind it.
-        if !finished {
-            if let Some(stop) = self.session.timeline.current.clone() {
-                if refused {
-                    self.session.tell(skipped(&stop, Skip::Refused));
-                } else if played_ms == 0 {
-                    self.session.tell(skipped(&stop, Skip::Silent));
-                }
-            }
-        }
-        // three in a row and it is not the tracks: the session is gone,
-        // or Spotify is refusing everything. Stop, keep what is left, and
-        // say it — the list used to empty in silence (Joel, 2026-09-25).
-        // A track we cut short ourselves has a position behind it, so only
-        // a silent one counts.
-        if !finished && played_ms == 0 {
-            self.session.dry_tracks += 1;
-            if self.session.dry_tracks >= MAX_DRY_TRACKS {
-                self.session.dry_tracks = 0;
-                if let Some(stop) = self.session.timeline.current.take() {
-                    self.session.timeline.queue.push_front(stop);
-                }
-                self.blocked(&format!("{MAX_DRY_TRACKS} tracks in a row came out silent"));
-                self.render();
-                return;
-            }
-        }
-        // a track played through is the only thing that counts as a listen
-        if finished {
-            if let Some(stop) = self.session.timeline.current.clone() {
-                if !stop.slug.is_empty() {
-                    self.session.learned.played(&stop.slug, &stop.title);
-                }
-            }
-        }
-        self.next().await;
-    }
-
-    /// Start a chosen branch (records it, plays its first track, shows it).
-    /// Show what plays now and what comes next; on the segment's last track,
-    /// show the branches instead of an empty "up next" (Joel, 04/09/2026).
-    /// The axis and the panel are drawn from the state: nothing is left to
-    /// print here. The method stays as an anchor for the existing calls.
-    fn render(&self) {}
-
-    /// Resolve the *next* track's uri ahead of time so the transition is
-    /// instant instead of waiting on `/v1/search` when the current track
-    /// ends. The next track is a pending branch's first stop if one is
-    /// waiting, otherwise the head of the queue; nothing to do at an
-    /// undecided last track (we don't guess the auto-pick — later, maybe).
-    /// resolve() caches, so this is a no-op once warmed.
-    async fn prefetch_next(&mut self) {
-        let Some(stop) = self.session.timeline.queue.front() else { return };
-        let (slug, title, artist) = (stop.slug.clone(), stop.title.clone(), stop.artist.clone());
-        if self.session.tail_uri(&slug, &title).is_some() {
-            return;
-        }
-        let artist_id = self.session.artist_id_of(&slug);
-        // an identified card: its discography is what the track will be
-        // resolved from, so that is what to fetch ahead
-        if artist_id.is_some() && !self.session.tail.has(&slug) {
-            let _ = self.harvest(&slug, true);
-            return;
-        }
-        // already known, or lock held by a call in flight: nothing to launch
-        let known = self
-            .session
-            .web
-            .try_lock()
-            .map(|web| web.cached(&title, &artist, artist_id.as_deref()).is_some())
-            .unwrap_or(true);
-        if !known {
-            self.spawn_resolve(&title, &artist, artist_id);
-        }
-    }
-
-    /// See the branches on demand, wherever we are in the segment (`p`).
-    /// A richer "preview then pick ahead" belongs to the future GUI.
-    /// `fp` — the panel no longer hides, it is always on the right. The key
-    /// stays to say so rather than do nothing.
-    fn preview(&self) {
-        say!(self, "the branches are always shown, on the right");
-    }
-
-    /// Play an exact Spotify uri now (from `/` search), as a fresh segment.
-    async fn play_uri(&mut self, round_artists: Vec<String>, stop: crate::engine::Stop, uri: &str) {
-        let Ok(track) = SpotifyUri::from_uri(uri) else {
-            say!(self, "unreadable uri, not playing");
-            return;
-        };
-        if let Some(current) = self.session.timeline.current.take() {
-            self.session.timeline.past.push(current);
-        }
-        let off_map = round_artists.is_empty();
-        self.session.rounds.push(Round { artists: round_artists, tracks: vec![stop.title.clone()] });
-        self.session.timeline.queue.clear();
-        say!(self, "\n▶ {} {} — {}", stop.source.mark(), stop.title, stop.artist);
-        self.session.sound.play(track);
-        self.session.timeline.current = Some(stop);
-        if off_map {
-            say!(self, "(off-catalog — the branches will start again from the last known artist)");
-        }
-        self.recompute();
-        self.render();
-    }
-
     /// A media-key / MPRIS control, mapped to the same actions as the keys.
     async fn on_control(&mut self, control: Control) {
         match control {
-            Control::Next => self.next().await,
+            Control::Next => self.session.next().await,
             Control::Previous => {
-                self.back().await;
-                self.render();
+                self.session.back().await;
+                self.session.render();
             }
-            Control::PlayPause => self.play_pause().await,
+            Control::PlayPause => self.session.play_pause().await,
             // `Play` and `Pause` are not the toggle: they say which one
             // they want, and repeating them changes nothing
-            Control::Play => self.set_paused(false).await,
-            Control::Pause => self.set_paused(true).await,
+            Control::Play => self.session.set_paused(false).await,
+            Control::Pause => self.session.set_paused(true).await,
             Control::Stop => {
                 self.session.paused = true;
                 self.session.sound.stop();
@@ -2023,100 +1642,6 @@ impl Live<'_> {
                 say!(self, "\n⏹ stopped");
             }
         }
-    }
-
-    fn recompute(&mut self) {
-        // no session: no branch to propose — the home recomputes only when
-        // one is live, and an edit made there must not ask for more
-        if self.session.rounds.is_empty() {
-            self.session.branches.clear();
-            self.session.missing.clear();
-            return;
-        }
-        let (context, _, universe, visited, played) = self.session.state();
-        match self.session.wandering.clone() {
-            // a `fw` stands: the column holds the far directions, track
-            // after track, until `f<n>` takes one or `fr` gives the
-            // playlist's own back (Joel, 28/09/2026)
-            Some(target) => {
-                self.session.branches = crate::engine::wander(
-                    &self.session.catalog, &context, &universe, target.as_deref(), &self.session.learned,
-                    &self.session.tail, self.session.comfort, &visited, &played, self.session.size, WANDER_BRANCHES,
-                    &mut self.session.rng,
-                );
-                // a wander leaves the universe on purpose: the gaps around
-                // the artist we are leaving have nothing to say about it
-                self.session.missing.clear();
-            }
-            None => {
-                self.session.branches = crate::engine::propose(
-                    &self.session.catalog, &context, &universe, &self.session.learned, &self.session.tail, self.session.comfort,
-                    &visited, &played, self.session.size, &mut self.session.rng,
-                );
-                // the links that lead nowhere: no longer thrown away, they
-                // are proposed (0016 — on-the-fly generation)
-                self.session.missing = crate::engine::missing_neighbors(&self.session.catalog, &context, &visited);
-                self.session.missing.truncate(3);
-            }
-        }
-        // "less often" / "more often" ride on the branches that
-        // start with the artist concerned (0014)
-        for branch in &mut self.session.branches {
-            if let Some(first) = branch.artists.first() {
-                branch.weight *= self.session.learned.weight(first);
-            }
-        }
-        self.session.mark_pending();
-        self.harvest_proposed();
-    }
-
-    /// The tails of the artists the proposed branches walk through, fetched
-    /// behind as soon as the dial opens (Joel, 11/09/2026: at comfort 3 the
-    /// tail never came up — a branch never went to get it, only `e<n>`,
-    /// `:warm` and `ad` did). One request per artist, cached for good;
-    /// a card without a Spotify id is simply skipped.
-    fn harvest_proposed(&mut self) {
-        if !self.session.comfort.wants_tail() {
-            return;
-        }
-        let slugs: Vec<String> = self
-            .session
-            .branches
-            .iter()
-            .flat_map(|branch| branch.artists.iter().cloned())
-            .filter(|slug| !self.session.tail.has(slug))
-            .collect();
-        for slug in slugs {
-            let _ = self.harvest(&slug, true);
-        }
-    }
-
-    /// Take a branch (by weight) and start playing it. The draw is over the
-    /// branches *on show*: proposing three then playing a fourth made
-    /// "enter" unreadable (Joel, 05/09/2026).
-    async fn auto_advance(&mut self) {
-        // a wall of unplayable tracks (region-locked, pulled from Spotify)
-        // must not spin the branches forever with nothing on air: after a
-        // few dry rounds, stop and hand it back (Joel, 11/09/2026)
-        if self.session.dry_advances >= MAX_DRY_ADVANCES {
-            self.session.dry_advances = 0;
-            self.session.tell(Notice::NothingWouldPlay { branches: MAX_DRY_ADVANCES });
-            return;
-        }
-        self.session.dry_advances += 1;
-        if self.session.branches.is_empty() {
-            // a gap is not a branch: it needs the network before it can
-            // play, and a random draw does not keep anyone waiting (0016)
-            match self.session.missing.len() {
-                0 => self.session.tell(Notice::DeadEnd),
-                count => self.session.tell(Notice::OnlyGaps { count }),
-            }
-            return;
-        }
-        let weights: Vec<f32> = self.session.branches.iter().map(|b| b.weight.max(0.1)).collect();
-        let index = WeightedIndex::new(&weights).unwrap().sample(&mut self.session.rng);
-        let branch = self.session.branches.swap_remove(index);
-        self.take_branch(branch, When::EndOfBranch).await;
     }
 
     /// Choosing a branch **adds it to what is already decided** instead of
@@ -2138,7 +1663,7 @@ impl Live<'_> {
             return;
         }
         let branch = self.session.branches.remove(n - 1);
-        self.take_branch(branch, when).await;
+        self.session.take_branch(branch, when).await;
     }
 
     /// `fg<n>` — the card of gap n, without taking it: the gap becomes a
@@ -2156,60 +1681,6 @@ impl Live<'_> {
         let missing = &self.session.missing[n - self.session.branches.len() - 1];
         let (slug, reason, proximity) = (missing.slug.clone(), missing.why.clone(), missing.proximity);
         self.generate(&slug, None, None, None, After::Gap { reason, proximity });
-    }
-
-    /// Put a branch in the queue, where the key asked for it. Separate from
-    /// `choose` because a generated card comes by the same path, several
-    /// seconds after the keystroke.
-    async fn take_branch(&mut self, branch: crate::engine::Branch, when: When) {
-        // a branch taken settles where we go: the wander, if one stood, has
-        // done its job and the next directions read the playlist again
-        self.session.wandering = None;
-        // nothing on air — the seed has not started, or a fault left the
-        // walk holding: the branch has to be *started*, not only queued.
-        // It used to go through `start_segment`, which **replaced the
-        // queue** for anything but `fn<n>`: a branch taken between two
-        // tracks, or after a block, threw away everything still to come
-        // (Joel, 2026-09-30 — `f1` ate the last Drake track). Where the
-        // branch lands is `when`'s business, here as anywhere.
-        let starting = self.session.timeline.current.is_none();
-        let mut stops = branch.stops;
-        if let Some(first) = stops.first_mut() {
-            // only the first track carries the name: it is the one that
-            // opens the branch on screen
-            first.head = Some(crate::engine::Head {
-                label: branch.label.clone(),
-                reason: branch.reason.clone(),
-            });
-        }
-        // nothing to say: the branch shows in the list with its reason
-        // (Joel, 07/09/2026 — the footer never grows)
-        self.session.rounds.push(Round {
-            artists: branch.artists,
-            tracks: stops.iter().map(|s| s.title.clone()).collect(),
-        });
-        match when {
-            When::EndOfBranch => {
-                self.session.timeline.queue.extend(stops);
-            }
-            When::Now => {
-                for stop in stops.into_iter().rev() {
-                    self.session.timeline.queue.push_front(stop);
-                }
-            }
-            When::NowForce => {
-                self.session.timeline.queue.clear();
-                self.session.timeline.queue.extend(stops);
-            }
-        }
-        if starting {
-            if let Advance::Blocked(why) = self.advance().await {
-                self.blocked(&why);
-            }
-        }
-        // the next directions start from where the queue ends
-        self.recompute();
-        self.render();
     }
 
     /// `x` — remove the track under the selection from the queue. It can
@@ -2422,8 +1893,8 @@ impl Live<'_> {
             // enter plays what is selected; without a selection it keeps
             // its usual meaning — "choose for me"
             Cmd::Auto => match self.selection.take() {
-                Some(index) => self.play_at(index).await,
-                None => self.auto_advance().await,
+                Some(index) => self.session.play_at(index).await,
+                None => self.session.auto_advance().await,
             },
             Cmd::Up => self.move_selection(-1),
             // both ends of the axis: the start of the evening, or the end
@@ -2452,18 +1923,18 @@ impl Live<'_> {
             Cmd::Digit(n) => self.choose(n, When::EndOfBranch).await,
             Cmd::Fork { branch, when } => self.choose(branch, when).await,
             Cmd::ForkGenerate(n) => self.generate_gap(n),
-            Cmd::Peek => self.preview(),
+            Cmd::Peek => self.session.preview(),
             Cmd::Reroll => {
                 // after a `fw`, `fr` is what puts the wander down and reads
                 // the playlist again (Joel, 28/09/2026)
                 let wandering = self.session.wandering.take().is_some();
-                self.recompute();
+                self.session.recompute();
                 if wandering {
                     say!(self, "\n\u{21bb} branches from the playlist again:");
                 } else {
                     say!(self, "\n\u{21bb} other branches:");
                 }
-                self.preview();
+                self.session.preview();
             }
             Cmd::ForkUndo => self.fork_undo().await,
 
@@ -2471,12 +1942,12 @@ impl Live<'_> {
             Cmd::Encore { count, when } => self.encore(count, when).await,
 
             // --- navigation ---
-            Cmd::Next => self.next().await,
+            Cmd::Next => self.session.next().await,
             Cmd::Prev => {
-                self.back().await;
-                self.render();
+                self.session.back().await;
+                self.session.render();
             }
-            Cmd::PlayPause => self.play_pause().await,
+            Cmd::PlayPause => self.session.play_pause().await,
             Cmd::Help(namespace) => {
                 // space opens the help, and closes it at the entry level;
                 // esc closes it from anywhere
@@ -2601,16 +2072,6 @@ impl Live<'_> {
         self.selection = Some(next);
     }
 
-    /// Play the selected line. What preceded it in the queue goes to the
-    /// past: we jump *to* a track, we do not pull it out of order.
-    async fn play_at(&mut self, index: usize) {
-        let Some(stop) = self.session.timeline.jump_to(index) else { return };
-        if let Load::Failed(stop, why) = self.load_stop(stop).await {
-            self.session.timeline.queue.push_front(stop);
-            self.blocked(&why);
-        }
-    }
-
     /// The `c` mode: the arrows move the gauge, enter confirms, esc gives
     /// the previous value back. Nothing is applied until confirmed.
     fn on_comfort_key(&mut self, cmd: Cmd) -> bool {
@@ -2624,7 +2085,7 @@ impl Live<'_> {
                 crate::config::remember_comfort(value);
                 // the dial changes which branches make sense — when there are any
                 if !self.session.rounds.is_empty() {
-                    self.recompute();
+                    self.session.recompute();
                 }
                 say!(self, "comfort zone: {} — {}", value, comfort_word(value));
                 return true;
@@ -2975,55 +2436,6 @@ impl Live<'_> {
             }
             Ok(None) => {}
             Err(why) => say!(self, "⏹ learned commit — {why}"),
-        }
-    }
-
-    /// Keep the needle in step with what librespot says: position at every
-    /// start, pause and seek, duration at every track change. Returns true
-    /// when the screen should follow. Events of a request that is not the
-    /// current one are ignored — a skipped track may still speak.
-    fn follow_needle(&mut self, event: &PlayerEvent) -> bool {
-        use PlayerEvent::*;
-        let mine = |id: &u64| Some(*id) == self.session.current_request_id;
-        let sampled = std::time::Instant::now();
-        let duration_ms = self.session.progress.as_ref().map_or(0, |p| p.duration_ms);
-        match event {
-            Playing { play_request_id, position_ms, .. } if mine(play_request_id) => {
-                // a track is truly on air: neither guard is counting
-                self.session.dry_advances = 0;
-                self.session.dry_tracks = 0;
-                self.session.progress =
-                    Some(Progress { position_ms: *position_ms, duration_ms, sampled, running: true });
-                true
-            }
-            Paused { play_request_id, position_ms, .. } if mine(play_request_id) => {
-                self.session.progress =
-                    Some(Progress { position_ms: *position_ms, duration_ms, sampled, running: false });
-                true
-            }
-            Seeked { play_request_id, position_ms, .. }
-            | PositionCorrection { play_request_id, position_ms, .. }
-            | PositionChanged { play_request_id, position_ms, .. }
-                if mine(play_request_id) =>
-            {
-                if let Some(p) = self.session.progress.as_mut() {
-                    p.position_ms = *position_ms;
-                    p.sampled = sampled;
-                }
-                true
-            }
-            TrackChanged { audio_item } => {
-                let running = self.session.progress.as_ref().is_some_and(|p| p.running);
-                let position_ms = self.session.progress.as_ref().map_or(0, |p| p.now().0);
-                self.session.progress = Some(Progress {
-                    position_ms,
-                    duration_ms: audio_item.duration_ms,
-                    sampled,
-                    running,
-                });
-                true
-            }
-            _ => false,
         }
     }
 
@@ -3583,21 +2995,6 @@ impl Live<'_> {
         }
     }
 
-    /// Play a catalogue stop now, as a fresh segment — its address is
-    /// looked up behind, like any other.
-    async fn play_stop_now(&mut self, round_artists: Vec<String>, stop: crate::engine::Stop) {
-        if let Some(current) = self.session.timeline.current.take() {
-            if !self.session.loading {
-                self.session.timeline.past.push(current);
-            }
-        }
-        self.session.loading = false;
-        self.session.rounds.push(Round { artists: round_artists, tracks: vec![stop.title.clone()] });
-        self.session.timeline.queue.clear();
-        let _ = self.load_stop(stop).await;
-        self.recompute();
-    }
-
     async fn on_track_key(&mut self, key: char) {
         // `ti` needs no track under the needle: it aims at a slot
         if key == 'i' {
@@ -3640,7 +3037,7 @@ impl Live<'_> {
                 self.session.learned.skip_track(&stop.slug, &stop.title);
                 if self.aims_at_playing() {
                     say!(self, "\n↷ {} — less often, skipped", stop.title);
-                    self.next().await;
+                    self.session.next().await;
                 } else if self.selection.is_some_and(|index| self.drop_line(index)) {
                     // "skipping" a track still to come takes it out of the
                     // queue
@@ -3655,7 +3052,7 @@ impl Live<'_> {
                 self.clamp_selection();
                 say!(self, "\n⊘ {} — never again", stop.title);
                 if self.aims_at_playing() {
-                    self.next().await;
+                    self.session.next().await;
                 }
             }
             'm' => match self.session.learned.mark(&stop.artist, &stop.title) {
@@ -3742,7 +3139,7 @@ impl Live<'_> {
                 proximity: Some(proximity),
             });
         }
-        self.recompute();
+        self.session.recompute();
     }
 
     /// `aS`, `:suggest <artist>` — what the agent proposes around one
@@ -3959,7 +3356,7 @@ impl Live<'_> {
                         proximity: written,
                     });
                 }
-                self.recompute();
+                self.session.recompute();
                 format!("✓ linked {from} → {to} ({kind}, {proximity} · committed)")
             }
             Err(why) => {
@@ -4026,7 +3423,7 @@ impl Live<'_> {
             card.links.retain(|l| !(l.to == to_slug && l.kind == crate::catalog::MINE));
         }
         say!(self, "✕ {from_name} → {to_name} — connection undrawn");
-        self.recompute();
+        self.session.recompute();
     }
 
     /// Search in the default browser: `ag` on an artist, `tg` on a track
@@ -4062,12 +3459,12 @@ impl Live<'_> {
             'l' => {
                 let weight = self.session.learned.like_artist(&stop.slug);
                 say!(self, "\n↑ {} — more often (weight {weight:.2})", stop.artist);
-                self.recompute();
+                self.session.recompute();
             }
             's' => {
                 let weight = self.session.learned.skip_artist(&stop.slug);
                 say!(self, "\n↓ {} — less often (weight {weight:.2})", stop.artist);
-                self.recompute();
+                self.session.recompute();
             }
             'b' => {
                 self.session.learned.ban_artist(&stop.slug);
@@ -4079,7 +3476,7 @@ impl Live<'_> {
                     stop.artist,
                     before - self.session.timeline.queue.len()
                 );
-                self.recompute();
+                self.session.recompute();
             }
             'e' => self.edit_card(&stop),
             // `aS` — what the agent proposes around this artist (2026-10-07)
@@ -4107,107 +3504,12 @@ impl Live<'_> {
         }
     }
 
-    /// The long tail of one artist: what `discography/` lists, matched with
-    /// Spotify on this machine (0027 §4, 0028 §5). Says nothing: the caller
-    /// decides what the listener needs to hear.
-    ///
-    /// `Ok(true)` when a tail is there to use — matched again behind if it
-    /// is past its month or incomplete —, `Ok(false)` when the match was
-    /// launched (it reports as `Job::Harvested`), `Err` when it cannot be:
-    /// no Spotify id, or no `discography/` file yet — then MusicBrainz is
-    /// asked for it (0029 §4), and the match follows when it is committed.
-    fn harvest(&mut self, slug: &str, quiet: bool) -> Result<bool, String> {
-        if self.session.tail.fresh(slug) {
-            return Ok(true);
-        }
-        let releases = crate::releases::read(&self.session.catalog_dir, slug);
-        let usable = self.session.tail.has(slug);
-        if self.session.harvesting.contains_key(slug) {
-            return Ok(usable);
-        }
-        // one match behind at a time: each is minutes on the shared client
-        // id, and a branch on show does not need it now — the next need
-        // asks again. What the listener asks for always goes.
-        if quiet && !self.session.harvesting.is_empty() {
-            return if usable { Ok(true) } else { Err("another discography is being matched".to_string()) };
-        }
-        let card = &self.session.catalog.cards[slug];
-        let Some(spotify_id) = card.spotify.clone() else {
-            return Err(format!("{} has no Spotify id in its card", card.name));
-        };
-        let Some(releases) = releases else {
-            let name = card.name.clone();
-            self.release(slug);
-            return if usable { Ok(true) } else { Err(format!("no discography of {name} yet — asking MusicBrainz")) };
-        };
-        // an old tail plays on while the new match runs: nobody waits on it
-        let quiet = quiet || usable;
-        if !quiet {
-            self.session.spotify_used.set(std::time::Instant::now());
-        }
-        self.session.harvesting.insert(slug.to_string(), quiet);
-        let web = self.session.web.clone();
-        let tx = self.session.jobs_tx.clone();
-        let slug = slug.to_string();
-        tokio::task::spawn_local(async move {
-            let result = crate::spotify::WebApi::discography(&web, &spotify_id, &releases)
-                .await
-                .map_err(|why| format!("unreachable ({why})"));
-            let _ = tx.send(Job::Harvested { slug, result, quiet });
-        });
-        Ok(usable)
-    }
-
-    /// The background warm-up, on the second's tick: one artist at a time,
-    /// `warm_pause_seconds` between two, never within a minute of the
-    /// player's own calls nor while another match runs — so a track to
-    /// play or an `ad` never queues behind it. Says nothing; `:catalog`
-    /// counts what is ready.
-    fn warm(&mut self) {
-        let now = std::time::Instant::now();
-        if now < self.session.warm_next || self.session.warming.is_some() || !self.session.harvesting.is_empty() {
-            return;
-        }
-        if now.duration_since(self.session.spotify_used.get()) < std::time::Duration::from_secs(60) {
-            return;
-        }
-        let Some(slug) = self.session.warm_order().into_iter().find(|slug| !self.session.tail.fresh(slug)) else {
-            // everything is ready: look again in a while
-            self.session.warm_next = now + std::time::Duration::from_secs(600);
-            return;
-        };
-        self.session.warm_next = now + std::time::Duration::from_secs_f32(crate::config::tuning().warm_pause_seconds);
-        if matches!(self.harvest(&slug, true), Ok(_)) && self.session.harvesting.contains_key(&slug) {
-            self.session.warming = Some(slug);
-        }
-    }
-
     /// What `ad` shows of an artist: what plays — the match, and nothing
     /// it has not found. Before an artist's first match the screen holds
     /// the tops and fills in; it never shows a release to take it back
     /// (Joel, 2026-10-21: "why show what will never play?").
     fn discography_view(&self, slug: &str) -> Vec<crate::discography::TailTrack> {
         self.session.tail.of(slug).to_vec()
-    }
-
-    /// A card with no `discography/` file: harvest it from MusicBrainz
-    /// behind, once (0029 §4). It reports as `Job::Released`.
-    fn release(&mut self, slug: &str) {
-        if crate::releases::path_of(&self.session.catalog_dir, slug).exists() || self.session.releasing.contains(slug) {
-            return;
-        }
-        let Some(mbid) = self.session.catalog.cards.get(slug).and_then(|c| c.mbid.clone()) else {
-            return;
-        };
-        self.session.releasing.insert(slug.to_string());
-        let tx = self.session.jobs_tx.clone();
-        let slug = slug.to_string();
-        tokio::task::spawn_local(async move {
-            let result = tokio::task::spawn_blocking(move || crate::releases::harvest(&mbid))
-                .await
-                .unwrap_or_else(|e| Err(format!("the harvest was interrupted ({e})")));
-            let _ = tx.send(Job::Released { slug, result });
-        });
     }
 
     // --- the discography modal (`ad`) ---------------------------------------
@@ -4314,7 +3616,7 @@ impl Live<'_> {
         }
         // the screen opens on what we have — the tops, the learned — and
         // the discography comes behind, saying so (Joel, 08/09/2026)
-        let loading = match self.harvest(&stop.slug, false) {
+        let loading = match self.session.harvest(&stop.slug, false) {
             Ok(known) => !known,
             // no file yet: MusicBrainz first, then the match (0029 §4)
             Err(_) if self.session.releasing.contains(&stop.slug) => true,
@@ -4675,7 +3977,7 @@ impl Live<'_> {
                     Ok(()) => say!(self, "✓ {name} — edited by hand, committed"),
                     Err(why) => say!(self, "⏹ {name} — edited, not committed: {why}"),
                 }
-                self.recompute();
+                self.session.recompute();
             }
             Err(why) => say!(self, "⏹ {name} — the card does not read: {} — ae again to fix it, nothing committed", why.message()),
         }
@@ -4731,7 +4033,7 @@ impl Live<'_> {
                     if let Ok(mut catalog) = Catalog::load(&self.session.catalog_dir) {
                         self.session.learned.weave_into(&mut catalog);
                         self.session.catalog = catalog;
-                        self.recompute();
+                        self.session.recompute();
                     }
                     self.tell(format!("⇅ {}", update.word));
                     return;
@@ -4854,8 +4156,8 @@ impl Live<'_> {
                     crate::config::remember_comfort(n);
                     say!(self, "Comfort zone: {n} — {}", comfort_word(n));
                     // the dial changes which branches make sense from here
-                    self.recompute();
-                    self.preview();
+                    self.session.recompute();
+                    self.session.preview();
                 }
                 _ => say!(self, "Comfort expected between 0 (exploration) and 5 (cocoon)."),
             },
@@ -4977,9 +4279,9 @@ impl Live<'_> {
         self.screen = Screen::Session;
         self.tui.clear();
         // replay the track that was on air; the queue and history are back
-        let _ = self.load_stop(current).await;
-        self.recompute();
-        self.render();
+        let _ = self.session.load_stop(current).await;
+        self.session.recompute();
+        self.session.render();
     }
 
     /// Say what an edit did, and commit it. An edit that leaves no
@@ -5025,12 +4327,12 @@ impl Live<'_> {
         };
         let named = slug.as_ref().map(|s| self.session.catalog.cards[s].name.clone());
         self.session.wandering = Some(slug);
-        self.recompute();
+        self.session.recompute();
         if self.session.branches.is_empty() {
             // nothing came of it: put the wander back down rather than
             // leave an empty column standing
             self.session.wandering = None;
-            self.recompute();
+            self.session.recompute();
             match named {
                 Some(name) => say!(self, "(nothing of {name} left to play — the branches stay as they were)"),
                 None => say!(self, "(nowhere far enough to wander — everything near is played)"),
@@ -5041,92 +4343,6 @@ impl Live<'_> {
             Some(name) => say!(self, "\n↝ wander to {name} — f<n> takes it, fr comes back"),
             None => say!(self, "\n↝ wander — f<n> takes one, fr comes back to the playlist"),
         }
-    }
-
-    /// The session to librespot is opened again by itself, and the walk
-    /// picks up at the track it was holding. It used to be "q then
-    /// relaunch" on screen, and the evening stopped there (Joel,
-    /// 2026-09-29).
-    ///
-    /// Called on the one-second tick, and it **does not wait**: opening a
-    /// session takes seconds, and a dead access point takes all of the
-    /// timeout. The work goes to a job, like a resolve or a harvest, so
-    /// the keyboard stays answering while it tries.
-    ///
-    /// Only `alive()` triggers it — the session saying it is gone. A run
-    /// of tracks that end in silence (`dry_tracks`) is a different
-    /// ailment, more often a region lock than a broken session, and
-    /// reopening on it would cut the sound for nothing.
-    fn watch_sound(&mut self) {
-        if self.session.sound.alive() {
-            self.session.sound_retry = None;
-            return;
-        }
-        let now = std::time::Instant::now();
-        let first = self.session.sound_retry.is_none();
-        let Some(wait) = next_attempt(self.session.sound_retry, now) else { return };
-        if first {
-            self.session.tell(Notice::SoundLost);
-        }
-        // a zero wait marks "a job is out"; the answer sets the real one
-        self.session.sound_retry = Some((now, std::time::Duration::ZERO));
-        self.session.sound_next_wait = wait;
-        let tx = self.session.jobs_tx.clone();
-        tokio::task::spawn_local(async move {
-            let result = match tokio::time::timeout(RECONNECT_TIMEOUT, crate::sound::Sound::connect()).await {
-                Ok(opened) => opened.map_err(|why| why.to_string()),
-                Err(_) => Err("no answer in time".to_string()),
-            };
-            let _ = tx.send(Job::Reconnected(Box::new(result)));
-        });
-    }
-
-    /// The reconnection came back. On success the old `Sound` is dropped
-    /// here — which stops the player that went with the dead session — and
-    /// the **new** event channel goes back to the loop: the one it holds
-    /// belongs to that player and closes with it, which the next `recv`
-    /// would read as the end of the session.
-    async fn reconnected(&mut self, result: Result<crate::sound::Sound, String>) -> Option<PlayerEventChannel> {
-        let fresh = match result {
-            Ok(sound) => sound,
-            Err(why) => {
-                let wait = self.session.sound_next_wait;
-                self.session.sound_retry = Some((std::time::Instant::now(), wait));
-                self.session.tell(Notice::SoundRetry { why: why.to_string(), wait_secs: wait.as_secs() });
-                return None;
-            }
-        };
-        // the old player lets go of the sound card before the new one ever
-        // asks for it; dropping it here takes its event channel with it
-        self.session.sound.stop();
-        self.session.sound = fresh;
-        self.session.sound_retry = None;
-        // the Web API was blamed for the same outage: let the next call
-        // say whether it is really down
-        self.session.web_ok = true;
-        let events = self.session.sound.events();
-        // a track shown as playing when the session went is not playing
-        // any more, and the fresh player holds nothing: put it back at the
-        // head so the walk resumes **on it** rather than skipping it. The
-        // one that failed to load is already there (`Advance::Blocked`).
-        if let Some(stop) = self.session.timeline.current.take() {
-            self.session.loading = false;
-            self.session.progress = None;
-            self.session.timeline.queue.push_front(stop);
-        }
-        // a session that went while paused stays paused: that is still
-        // what the listener asked for, and `p` picks the queue back up
-        if self.session.paused {
-            self.session.tell(Notice::SoundBack { paused: true });
-            return Some(events);
-        }
-        self.session.tell(Notice::SoundBack { paused: false });
-        if !self.session.timeline.queue.is_empty() {
-            if let Advance::Blocked(why) = self.advance().await {
-                self.blocked(&why);
-            }
-        }
-        Some(events)
     }
 
     /// A gesture the grammar accepts but the code does not serve yet. Saying
@@ -5157,7 +4373,7 @@ impl Live<'_> {
                     // harvest first, so an empty one no longer blocks the
                     // retry (Joel, 14/09/2026 — Jarvis Cocker stuck at 0)
                     self.session.tail.forget(&slug);
-                    match self.harvest(&slug, false) {
+                    match self.session.harvest(&slug, false) {
                         Ok(true) => say!(self, "✓ discography of {name} — {} tracks already cached", self.session.tail.of(&slug).len()),
                         Ok(false) => say!(self, "… discography of {name} being fetched"),
                         Err(why) => say!(self, "⏹ {why}"),
@@ -5403,51 +4619,6 @@ impl Live<'_> {
         self.overlay = Some((title.to_string(), lines));
     }
 
-    /// `p`, and the desktop's ⏯: hold or start again, whichever we are
-    /// not doing.
-    async fn play_pause(&mut self) {
-        self.set_paused(!self.session.paused).await;
-    }
-
-    /// Hold, or start again — said outright rather than toggled. MPRIS
-    /// has `Play` and `Pause` beside `PlayPause`, and they mean what they
-    /// say: asking a playing player to play changes nothing (Joel,
-    /// 2026-09-30).
-    async fn set_paused(&mut self, paused: bool) {
-        if self.session.paused == paused {
-            return;
-        }
-        self.session.paused = paused;
-        if paused {
-            self.session.sound.pause();
-            return;
-        }
-        // the track ended while we were holding: librespot has nothing
-        // left to resume and would answer nothing at all, which left the
-        // list stuck for good. Act on that end now (Joel, 2026-09-30).
-        if let Some((finished, refused)) = self.session.over_while_paused.take() {
-            self.on_track_over(finished, refused).await;
-            return;
-        }
-        // nothing loaded but a queue waiting: the player is a fresh one,
-        // opened after the session was lost, and `resume` has nothing to
-        // resume. Start the head instead (Joel, 2026-09-29).
-        if self.session.timeline.current.is_none() && !self.session.timeline.queue.is_empty() {
-            self.resume_queue().await;
-            return;
-        }
-        self.session.sound.resume();
-    }
-
-    /// Start the head of the queue when there is nothing on air — after a
-    /// session was opened again, or any other time the player holds
-    /// nothing while the walk still has somewhere to go.
-    async fn resume_queue(&mut self) {
-        if let Advance::Blocked(why) = self.advance().await {
-            self.blocked(&why);
-        }
-    }
-
     /// Back up one branch: drop the last round and replay the artist we were
     /// on before it. Distinct from `u`, which undoes a *gesture* (0015).
     async fn fork_undo(&mut self) {
@@ -5471,7 +4642,7 @@ impl Live<'_> {
             self.session.size,
             &mut self.session.rng,
         );
-        self.start_segment(vec![current], stops, false).await;
+        self.session.start_segment(vec![current], stops, false).await;
     }
 }
 

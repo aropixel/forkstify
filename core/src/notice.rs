@@ -26,6 +26,15 @@ pub enum Notice {
     SoundRetry { why: String, wait_secs: u64 },
     /// The session is back; `paused` if the music waits for a gesture.
     SoundBack { paused: bool },
+    /// The branches are on screen at all times: there is nothing to peek.
+    BranchesAlwaysShown,
+    /// An exact Spotify address asked for could not be read.
+    UnreadableUri,
+    /// A track starts that was asked for by name, outside the branches.
+    Playing { source: Source, title: String, artist: String },
+    /// What plays has no card: the branches start again from the last
+    /// artist the catalog knows.
+    OffCatalog,
 }
 
 /// Why a track was passed over.
@@ -39,4 +48,11 @@ pub enum Skip {
     Refused,
     /// It started and nothing came out.
     Silent,
+}
+
+impl Notice {
+    /// A track passed over.
+    pub fn skipped(stop: &crate::engine::Stop, why: Skip) -> Notice {
+        Notice::Skipped { source: stop.source, title: stop.title.clone(), artist: stop.artist.clone(), why }
+    }
 }
