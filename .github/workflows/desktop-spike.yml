@@ -22,12 +22,20 @@ jobs:
           - name: linux
             os: ubuntu-24.04
             bundles: deb,appimage
-          - name: macos (apple silicon)
+            targets: ""
+            target: ""
+          # One universal bundle, Intel and Apple Silicon: an arm64-only
+          # build is "not supported on this Mac" on an Intel one.
+          - name: macos (universal)
             os: macos-latest
             bundles: app,dmg
+            targets: aarch64-apple-darwin,x86_64-apple-darwin
+            target: --target universal-apple-darwin
           - name: windows
             os: windows-latest
             bundles: nsis
+            targets: ""
+            target: ""
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -44,6 +52,8 @@ jobs:
             libjavascriptcoregtk-4.1-dev librsvg2-dev libssl-dev patchelf file
 
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.targets }}
 
       - uses: Swatinem/rust-cache@v2
         with:
@@ -55,14 +65,14 @@ jobs:
           tool: tauri-cli@2
 
       - name: build and bundle
-        run: cargo tauri build --bundles ${{ matrix.bundles }}
+        run: cargo tauri build --bundles ${{ matrix.bundles }} ${{ matrix.target }}
 
       - uses: actions/upload-artifact@v4
         with:
           name: forkstify-spike-${{ runner.os }}
           path: |
-            spikes/desktop/src-tauri/target/release/bundle/**/*.deb
-            spikes/desktop/src-tauri/target/release/bundle/**/*.AppImage
-            spikes/desktop/src-tauri/target/release/bundle/**/*.dmg
-            spikes/desktop/src-tauri/target/release/bundle/**/*.exe
+            spikes/desktop/src-tauri/target/**/release/bundle/**/*.deb
+            spikes/desktop/src-tauri/target/**/release/bundle/**/*.AppImage
+            spikes/desktop/src-tauri/target/**/release/bundle/**/*.dmg
+            spikes/desktop/src-tauri/target/**/release/bundle/**/*.exe
           if-no-files-found: error
