@@ -116,6 +116,8 @@ terminal):
   browser), `ta` (the about overlay), `ti` (the search), `tA`/`ad` (the
   discography modal), `ae` (the editor), `aS` and `ac` (their screens).
   A skip at the home no longer takes a stale highlight out of the queue.
+  Tried by Joel and merged into `main`. **Next: slice 4, the catalog
+  edits.**
 
 ## The Spotify library stays on the machine (2026-11-29)
 
