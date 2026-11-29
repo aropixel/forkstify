@@ -2,6 +2,7 @@
 //! code and its parameters; here is how the terminal puts it, in English,
 //! one line per entry.
 use forkstify_core::notice::{Notice, Short, Skip, Skipped};
+use forkstify_core::frontier::CatalogGesture;
 use forkstify_core::reason::Reason;
 
 /// The words for a link type — the catalog keeps the type, the terminal
@@ -151,6 +152,24 @@ pub fn notice(notice: &Notice) -> Vec<String> {
             "  (the engine will take it into account next launch)".to_string(),
         ],
         Notice::NothingDone { why } => vec![format!("(nothing done: {why})")],
+        Notice::Connected { from, to, proximity } => vec![format!("✓ {from} → {to} — yours, closeness {proximity}")],
+        Notice::Disconnected { from, to } => vec![format!("✕ {from} → {to} — connection undrawn")],
+        Notice::CardEdited { name, not_committed: None } => vec![format!("✓ {name} — edited by hand, committed")],
+        Notice::CardEdited { name, not_committed: Some(why) } => vec![format!("⏹ {name} — edited, not committed: {why}")],
+        Notice::CardUnreadable { name, why } => {
+            vec![format!("⏹ {name} — the card does not read: {why} — ae again to fix it, nothing committed")]
+        }
+        Notice::CatalogBusy => vec!["(the catalog is busy — one gesture at a time)".to_string()],
+        Notice::CatalogWorking { gesture } => vec![match gesture {
+            CatalogGesture::Diff => "… C diff — fetch upstream, comparing to the reference",
+            CatalogGesture::Propose => "… C propose — fetch upstream, worktree proposal, commit, push",
+            CatalogGesture::Update => "… C update — learned committed, fetch upstream, merge, index",
+        }
+        .to_string()],
+        Notice::GenerateUsage => vec!["usage: :generate <artist name> [mbid] [spotify-id]".to_string()],
+        Notice::CardExistsRegenerate { name, asked } => {
+            vec![format!("({name} already has a card — :generate {asked} <mbid> [spotify-id] regenerates it)")]
+        }
         Notice::OffCatalog => {
             vec!["(off-catalog — the branches will start again from the last known artist)".to_string()]
         }

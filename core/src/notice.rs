@@ -103,6 +103,22 @@ pub enum Notice {
     Edited { summary: String, not_committed: Option<String> },
     /// An edit that did not happen.
     NothingDone { why: String },
+    /// A connection of one's own, drawn.
+    Connected { from: String, to: String, proximity: u8 },
+    /// A connection of one's own, taken back.
+    Disconnected { from: String, to: String },
+    /// A card edited by hand, committed — or not (`why`).
+    CardEdited { name: String, not_committed: Option<String> },
+    /// A card edited by hand that does not read; nothing committed.
+    CardUnreadable { name: String, why: String },
+    /// One catalog gesture at a time.
+    CatalogBusy,
+    /// A catalog gesture under way.
+    CatalogWorking { gesture: crate::frontier::CatalogGesture },
+    /// `:generate` without a name.
+    GenerateUsage,
+    /// `:generate` on an artist with a card, without an id to regenerate it.
+    CardExistsRegenerate { name: String, asked: String },
 }
 
 /// What a skipped track became.

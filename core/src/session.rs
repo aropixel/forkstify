@@ -276,6 +276,8 @@ pub struct Session {
     /// What the session has said since the interface last listened
     /// (0033 §4): structured, worded by the interface.
     pub notices: std::cell::RefCell<Vec<Notice>>,
+    /// A catalog gesture (`C`) is under way: one at a time.
+    pub catalog_busy: bool,
     /// How many branches a fork proposes.
     pub size: usize,
     /// Where the needle is in the current track, as librespot last said it
@@ -1642,9 +1644,28 @@ impl Session {
         }
     }
 
-    pub async fn track_gesture(&mut self, row: Option<usize>, gesture: crate::frontier::TrackGesture) {
-        use crate::frontier::TrackGesture;
-        let Some(stop) = self.under_needle(row) else { return };
+    pub async fn track_gesture(&mut self, aim: crate::frontier::TrackAim, gesture: crate::frontier::TrackGesture) {
+        use crate::frontier::{TrackAim, TrackGesture};
+        let (stop, row) = match aim {
+            TrackAim::Row(row) => {
+                let Some(stop) = self.under_needle(row) else { return };
+                (stop, row)
+            }
+            TrackAim::Named { slug, artist, title } => (
+                crate::engine::Stop {
+                    slug,
+                    artist,
+                    title,
+                    source: crate::engine::Source::Outside,
+                    head: None,
+                    encore: false,
+                    uri: None,
+                },
+                // a track named outright is no row of the axis: it never
+                // aims at what plays, and leaves no row to take out
+                Some(usize::MAX),
+            ),
+        };
         let title = stop.title.clone();
         let playing = self.timeline.aims_at_playing(row);
         match gesture {
@@ -1729,5 +1750,132 @@ impl Session {
             }
         }
         self.recompute();
+    }
+
+    /// A connection of one's own (Joel, 2026-09-23): in the learned layer,
+    /// never in the card — a card is knowledge one may propose, this is
+    /// one ear's taste. Drawn in the card in memory too, so the branches
+    /// see it now.
+    pub fn connect(&mut self, from: &str, to: &str, proximity: u8) {
+        self.learned.connect(from, to, proximity);
+        if let Some(card) = self.catalog.cards.get_mut(from) {
+            card.links.retain(|l| !(l.to == to && l.kind == crate::catalog::MINE));
+            card.links.push(crate::catalog::Link {
+                to: to.to_string(),
+                kind: crate::catalog::MINE.to_string(),
+                note: None,
+                proximity: Some(proximity),
+            });
+        }
+        let (from, to) = (self.name_of(from), self.name_of(to));
+        self.tell(Notice::Connected { from, to, proximity });
+        self.recompute();
+    }
+
+    pub fn disconnect(&mut self, from: &str, to: &str) {
+        self.learned.disconnect(from, to);
+        if let Some(card) = self.catalog.cards.get_mut(from) {
+            card.links.retain(|l| !(l.to == to && l.kind == crate::catalog::MINE));
+        }
+        let (from, to) = (self.name_of(from), self.name_of(to));
+        self.tell(Notice::Disconnected { from, to });
+        self.recompute();
+    }
+
+    /// An artist's name: the card's, else its slug spelled out.
+    pub fn name_of(&self, slug: &str) -> String {
+        self.catalog.cards.get(slug).map(|c| c.name.clone()).unwrap_or_else(|| crate::generate::pretty(slug))
+    }
+
+    /// Write a card's tops and commit them. False when nothing was written.
+    pub fn set_tops(&mut self, slug: &str, add: &[String], remove: &[String]) -> bool {
+        let name = self.name_of(slug);
+        let done = crate::edit::set_tops(&self.catalog_dir, slug, &name, add, remove);
+        let written = done.is_ok();
+        self.report(done);
+        written
+    }
+
+    /// A card edited by hand on disk: read it again, take it in, commit it.
+    /// False when it does not read — the file stays as it is, to be fixed.
+    pub fn card_edited(&mut self, slug: &str) -> bool {
+        let name = self.name_of(slug);
+        let path = crate::edit::card_path(&self.catalog_dir, slug);
+        let text = std::fs::read_to_string(&path).unwrap_or_default();
+        match toml::from_str::<crate::catalog::Card>(&text) {
+            Ok(card) => {
+                self.catalog.cards.insert(slug.to_string(), card);
+                let edit = crate::edit::edited_by_hand(&self.catalog_dir, slug, &name);
+                let not_committed = crate::edit::commit(&self.catalog_dir, &edit).err();
+                self.tell(Notice::CardEdited { name, not_committed });
+                self.recompute();
+                true
+            }
+            Err(why) => {
+                self.tell(Notice::CardUnreadable { name, why: why.message().to_string() });
+                false
+            }
+        }
+    }
+
+    /// Diff, propose, update — off the loop, one at a time; the answer
+    /// comes back as a job.
+    pub fn catalog_gesture(&mut self, gesture: crate::frontier::CatalogGesture) {
+        use crate::frontier::CatalogGesture;
+        if self.catalog_busy {
+            self.tell(Notice::CatalogBusy);
+            return;
+        }
+        self.tell(Notice::CatalogWorking { gesture });
+        self.catalog_busy = true;
+        let dir = self.catalog_dir.clone();
+        let tx = self.jobs_tx.clone();
+        tokio::task::spawn_local(async move {
+            let job = tokio::task::spawn_blocking(move || match gesture {
+                CatalogGesture::Diff => Job::Diffed(crate::fork::diff(&dir)),
+                CatalogGesture::Propose => Job::Proposed(crate::fork::propose(&dir)),
+                CatalogGesture::Update => Job::Updated(crate::fork::update(&dir)),
+            })
+            .await
+            .unwrap_or_else(|e| Job::Diffed(Err(format!("interrupted ({e})"))));
+            let _ = tx.send(job);
+        });
+    }
+
+    /// `:generate <name> [mbid] [spotify-id]`: what was meant for the
+    /// artist once the card exists — the gap's branch if it was one, the
+    /// seed offered over a running list, the journey otherwise.
+    pub fn generate_named(&mut self, name: &str, mbid: Option<String>, spotify: Option<String>) {
+        if name.is_empty() {
+            self.tell(Notice::GenerateUsage);
+            return;
+        }
+        let slug = crate::generate::slugify(name);
+        if let Some(card) = self.catalog.cards.get(&slug).filter(|_| mbid.is_none()) {
+            self.tell(Notice::CardExistsRegenerate { name: card.name.clone(), asked: name.to_string() });
+            return;
+        }
+        let after = match self.missing.iter().find(|m| m.slug == slug) {
+            Some(missing) => {
+                After::Branch { when: When::EndOfBranch, reason: missing.why.clone(), proximity: missing.proximity }
+            }
+            // with an mbid, over a running list, do not overwrite it: make
+            // the card and offer the seed instead (Joel, 11/09/2026)
+            None if mbid.is_some() && (self.timeline.current.is_some() || !self.timeline.queue.is_empty()) => After::Offer,
+            None => After::Play { title: None, uri: None },
+        };
+        self.generate(&slug, Some(name), mbid.as_deref(), spotify.as_deref(), after);
+    }
+
+    /// Tracks into the queue — at its end, or right after what plays.
+    pub fn queue(&mut self, stops: Vec<crate::engine::Stop>, place: crate::frontier::Place) {
+        match place {
+            crate::frontier::Place::End => self.timeline.queue.extend(stops),
+            crate::frontier::Place::Next => {
+                for stop in stops.into_iter().rev() {
+                    self.timeline.queue.push_front(stop);
+                }
+            }
+        }
     }
 }

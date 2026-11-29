@@ -61,7 +61,7 @@ impl Source {
     }
 }
 
-#[derive(Clone, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Stop {
     pub slug: String,
     pub artist: String,
@@ -85,7 +85,7 @@ pub struct Stop {
 }
 
 /// What opens a link of the playlist: the branch's label and its reason.
-#[derive(Clone, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Head {
     pub label: String,
     pub reason: Reason,

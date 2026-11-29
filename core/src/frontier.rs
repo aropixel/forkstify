@@ -1,7 +1,7 @@
 //! The core's frontier (0032, 0033): what an interface may ask of a
 //! session, and what it may read of it. Slice 1 — playback and the queue;
 //! slice 2 — the branches and the encore; slice 3 — what is said of a
-//! track or an artist.
+//! track or an artist; slice 4 — the catalog's edits.
 //!
 //! A command is an intention, never a key; its target is a row of the
 //! axis, which the interface highlights and the core resolves. What the
@@ -51,11 +51,57 @@ pub enum Command {
     /// `count` more tracks by the artist of `row` — what plays when `None`
     /// (0020); `Now` lands behind `row` when it is still to come.
     Encore { row: Option<usize>, count: usize, when: When },
-    /// A gesture on the track of `row` — what plays when `None` (0020).
-    Track { row: Option<usize>, gesture: TrackGesture },
+    /// A gesture on a track: of a row of the axis, or named outright (a
+    /// row of the discography).
+    Track { aim: TrackAim, gesture: TrackGesture },
     /// A gesture on an artist: of a row of the axis, or a card named
     /// outright (the home's collection).
     Artist { aim: Aim, gesture: ArtistGesture },
+    /// A connection of one's own, `from` → `to`, at this closeness: it
+    /// lives in the learned layer, never in the card.
+    Connect { from: String, to: String, proximity: u8 },
+    /// The connection taken back.
+    Disconnect { from: String, to: String },
+    /// The card's tops: these added, those removed — an edit, committed.
+    SetTops { slug: String, add: Vec<String>, remove: Vec<String> },
+    /// The card was edited by hand on disk: read it again and commit it.
+    CardEdited { slug: String },
+    /// A catalog gesture, run in the background.
+    Catalog(CatalogGesture),
+    /// Make the card of an artist by name, MusicBrainz id and Spotify id
+    /// optional — over an existing card only with an id.
+    Generate { name: String, mbid: Option<String>, spotify: Option<String> },
+    /// Put tracks in the queue.
+    Queue { stops: Vec<Stop>, place: Place },
+}
+
+/// Which track a gesture is about.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+pub enum TrackAim {
+    /// The track of this row — what plays when `None` (0020).
+    Row(Option<usize>),
+    /// A track of an artist's card, by title.
+    Named { slug: String, artist: String, title: String },
+}
+
+/// Where tracks join the queue.
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
+pub enum Place {
+    /// At the end of the queue.
+    End,
+    /// Right after what plays.
+    Next,
+}
+
+/// The catalog's own gestures (`C`).
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
+pub enum CatalogGesture {
+    /// What this catalog holds beyond the reference.
+    Diff,
+    /// Propose it to the reference, as one pull request (0025).
+    Propose,
+    /// Bring the reference's changes in.
+    Update,
 }
 
 /// Which artist a gesture is about.
@@ -170,8 +216,23 @@ impl Session {
             Command::ForkUndo => self.fork_undo().await,
             Command::Auto => self.auto_advance().await,
             Command::Encore { row, count, when } => self.encore(row, count, when).await,
-            Command::Track { row, gesture } => self.track_gesture(row, gesture).await,
+            Command::Track { aim, gesture } => self.track_gesture(aim, gesture).await,
             Command::Artist { aim, gesture } => self.artist_gesture(aim, gesture),
+            Command::Connect { from, to, proximity } => self.connect(&from, &to, proximity),
+            Command::Disconnect { from, to } => self.disconnect(&from, &to),
+            Command::SetTops { slug, add, remove } => {
+                if !self.set_tops(&slug, &add, &remove) {
+                    return Applied::Refused;
+                }
+            }
+            Command::CardEdited { slug } => {
+                if !self.card_edited(&slug) {
+                    return Applied::Refused;
+                }
+            }
+            Command::Catalog(gesture) => self.catalog_gesture(gesture),
+            Command::Generate { name, mbid, spotify } => self.generate_named(&name, mbid, spotify),
+            Command::Queue { stops, place } => self.queue(stops, place),
         }
         Applied::Done
     }
@@ -204,7 +265,7 @@ mod tests {
         assert_eq!(serde_json::from_str::<Command>(&wire).unwrap(), command);
         let fork = Command::Encore { row: None, count: 3, when: When::Now };
         assert_eq!(serde_json::from_str::<Command>(&serde_json::to_string(&fork).unwrap()).unwrap(), fork);
-        let ban = Command::Track { row: Some(2), gesture: TrackGesture::Ban };
+        let ban = Command::Track { aim: TrackAim::Row(Some(2)), gesture: TrackGesture::Ban };
         assert_eq!(serde_json::from_str::<Command>(&serde_json::to_string(&ban).unwrap()).unwrap(), ban);
         let applied = serde_json::to_string(&Applied::Moved { row: 3 }).unwrap();
         assert_eq!(serde_json::from_str::<Applied>(&applied).unwrap(), Applied::Moved { row: 3 });

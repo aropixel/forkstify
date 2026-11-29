@@ -118,6 +118,19 @@ terminal):
   A skip at the home no longer takes a stale highlight out of the queue.
   Tried by Joel and merged into `main`. **Next: slice 4, the catalog
   edits.**
+- **Slice 4 — the catalog's edits** (2026-11-29, on the branch):
+  `Connect`/`Disconnect` (`ac`, the connections of one's own, also from
+  the suggestion screen), `SetTops` (the discography's `T` and its
+  edits), `CardEdited` (after `ae`: the editor is the terminal's, reading
+  the card again and committing it the core's), `Catalog` (`Cd`, `Cp`,
+  `Cu`, `catalog_busy` with them), `Generate` (`:generate`, its words
+  parsed by the terminal), `Queue` (the discography's `e`, `a`, `ti` and
+  the search's enter). The discography's `tl`/`tb` reuse `Track`, aimed
+  at a track named outright (`TrackAim::Named`). `Stop` and `Head` derive
+  `Debug` and `PartialEq`. Modals keep their own line: the session's
+  words go there instead of the toast (`take_words`). Left in the
+  terminal: `:suggest`'s card link (`accept_link`, which needs Claude
+  Code), and the display of a catalog gesture's answer in `on_job`.
 
 ## The Spotify library stays on the machine (2026-11-29)
 
