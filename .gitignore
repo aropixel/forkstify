@@ -5,3 +5,7 @@
 # What must follow you between machines belongs in a private repository
 # instead — a gitignored folder dies with the clone.
 /scratch/
+
+# the desktop spike
+spikes/desktop/src-tauri/target/
+spikes/desktop/src-tauri/gen/

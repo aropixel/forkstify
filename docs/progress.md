@@ -3,6 +3,21 @@
 Updated on **2026-11-28**. This file is the entry point for picking the work
 back up: what is done, what is waiting on Joel, what comes next.
 
+## The desktop spike: Tauri and librespot (2026-11-29)
+
+Step 1 of the sequence in
+[design/desktop-app-and-website.md](design/desktop-app-and-website.md):
+[`spikes/desktop/`](../spikes/desktop/README.md), a Tauri 2 project apart
+from the application — one window that connects from the phone (zeroconf
+discovery), opens a session, plays a track, and prints the player's events.
+librespot runs on a thread of its own with its own tokio runtime, the page
+talks to it through a channel. The lockfile starts from the application's:
+a fresh resolution pulls two `vergen-lib` and breaks `librespot-core`'s
+build script. **Compiles on Linux** in its container (`spikes/desktop/build`,
+7 min); the workflow `desktop spike` builds and bundles it, unsigned, on
+Linux, macOS and Windows. To try: Joel on Linux and on his Mac; Windows has
+no tester yet.
+
 ## The Spotify library stays on the machine (2026-11-29)
 
 Step 0 of the sequence in

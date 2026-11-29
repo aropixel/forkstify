@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>forkstify — desktop spike</title>
+<style>
+  body { margin: 0; padding: 24px; background: #1a1b26; color: #c0caf5; font: 15px/1.5 system-ui, sans-serif; }
+  h1 { margin: 0 0 4px; font-size: 20px; color: #bb9af7; }
+  p { margin: 0 0 16px; color: #a9b1d6; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  button { min-height: 40px; padding: 0 16px; border: 1px solid #565f89; border-radius: 6px; background: #24283b; color: inherit; font: inherit; cursor: pointer; }
+  button:hover { background: #2f3549; }
+  input { flex: 1 1 320px; min-height: 40px; padding: 0 10px; border: 1px solid #565f89; border-radius: 6px; background: #16161e; color: inherit; font: 14px ui-monospace, monospace; }
+  label { display: block; margin-bottom: 4px; color: #a9b1d6; }
+  #log { height: 220px; overflow: auto; padding: 10px; border: 1px solid #3b4261; border-radius: 6px; background: #16161e; font: 13px/1.5 ui-monospace, monospace; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<h1>forkstify — desktop spike</h1>
+<p id="info">…</p>
+
+<div class="row">
+  <button id="phone">1 · connect from the phone</button>
+  <button id="open">2 · open the session</button>
+</div>
+
+<label for="uri">3 · a Spotify track</label>
+<div class="row">
+  <input id="uri" value="spotify:track:4iVTSRiJAA18d3QglhyJ6Q" aria-describedby="hint">
+  <button id="play">play</button>
+  <button id="pause">pause</button>
+  <button id="resume">resume</button>
+</div>
+<p id="hint">default: The Cure — A Forest. Spotify Premium required.</p>
+
+<div id="log" role="log" aria-live="polite"></div>
+
+<script src="main.js"></script>
+</body>
+</html>

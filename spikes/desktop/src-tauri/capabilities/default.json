@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "The spike's only window: core events, nothing else.",
+  "windows": ["main"],
+  "permissions": ["core:default"]
+}

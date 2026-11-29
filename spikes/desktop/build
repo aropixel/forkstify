@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Build the desktop spike in its container (see Dockerfile).
+#   spikes/desktop/build          → cargo build --release
+#   spikes/desktop/build <args…>  → cargo <args…>  (e.g. tauri icon ../app-icon.png)
+set -euo pipefail
+cd "$(dirname "$0")"
+docker image inspect forkstify-desktop-spike >/dev/null 2>&1 || docker build -q -t forkstify-desktop-spike .
+if [ $# -eq 0 ]; then set -- build --release; fi
+exec docker run --rm -t -v "$PWD":/app -w /app/src-tauri \
+  -v forkstify-cargo:/usr/local/cargo/registry forkstify-desktop-spike cargo "$@"

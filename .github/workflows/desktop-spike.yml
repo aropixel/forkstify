@@ -1,0 +1,68 @@
+# The desktop spike (spikes/desktop), built on the three systems: does
+# Tauri + librespot compile and bundle on Linux, macOS and Windows? The
+# bundles are unsigned and kept as the run's artifacts, to be tried by
+# hand. Step 1 of docs/design/desktop-app-and-website.md.
+name: desktop spike
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "spikes/desktop/**"
+      - ".github/workflows/desktop-spike.yml"
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: linux
+            os: ubuntu-24.04
+            bundles: deb,appimage
+          - name: macos (apple silicon)
+            os: macos-latest
+            bundles: app,dmg
+          - name: windows
+            os: windows-latest
+            bundles: nsis
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: spikes/desktop/src-tauri
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: linux build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            pkg-config libasound2-dev libwebkit2gtk-4.1-dev libsoup-3.0-dev \
+            libjavascriptcoregtk-4.1-dev librsvg2-dev libssl-dev patchelf file
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: spikes/desktop/src-tauri
+
+      - name: tauri cli
+        uses: taiki-e/install-action@v2
+        with:
+          tool: tauri-cli@2
+
+      - name: build and bundle
+        run: cargo tauri build --bundles ${{ matrix.bundles }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: forkstify-spike-${{ runner.os }}
+          path: |
+            spikes/desktop/src-tauri/target/release/bundle/**/*.deb
+            spikes/desktop/src-tauri/target/release/bundle/**/*.AppImage
+            spikes/desktop/src-tauri/target/release/bundle/**/*.dmg
+            spikes/desktop/src-tauri/target/release/bundle/**/*.exe
+          if-no-files-found: error

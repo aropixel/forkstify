@@ -1,0 +1,30 @@
+[package]
+name = "forkstify-desktop-spike"
+version = "0.0.1"
+edition = "2021"
+description = "Proof of concept: Tauri and librespot on Linux, macOS and Windows"
+publish = false
+
+# Its own project: the application's build does not see it.
+[workspace]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+tokio = { version = "1", features = ["rt", "macros", "sync", "time"] }
+futures-util = "0.3"
+librespot-core = { version = "0.8", default-features = false, features = ["rustls-tls-webpki-roots"] }
+librespot-discovery = { version = "0.8", default-features = false, features = ["with-libmdns", "rustls-tls-webpki-roots"] }
+librespot-playback = { version = "0.8", default-features = false, features = ["rodio-backend", "rustls-tls-webpki-roots"] }
+
+[features]
+# Serve the bundled ui/ folder: what `cargo tauri build` does, kept on for
+# a plain `cargo build` too — there is no dev server.
+default = ["custom-protocol"]
+custom-protocol = ["tauri/custom-protocol"]
+
+[profile.release]
+strip = true
