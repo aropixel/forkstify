@@ -131,6 +131,8 @@ terminal):
   words go there instead of the toast (`take_words`). Left in the
   terminal: `:suggest`'s card link (`accept_link`, which needs Claude
   Code), and the display of a catalog gesture's answer in `on_job`.
+  Tried by Joel and merged into `main`. **Next: slice 5, home and
+  setup.**
 
 ## The Spotify library stays on the machine (2026-11-29)
 
