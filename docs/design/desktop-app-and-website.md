@@ -383,6 +383,81 @@ At integration:
   fallback when the owner does not share what they play.
 - Still to mock up: my patches, privacy, account, join, about.
 
+## Before building: blind spots and a sequence
+
+A review on 2026-11-29 of what nothing above covers yet. Each item is **to
+settle**; the sequence at the end is a **direction**.
+
+**Blocking before anything goes public:**
+
+1. **The name.** The Developer Policy says an app's name "*should not begin
+   with "Spot" or be confusing in sound or spelling to Spotify*"
+   ([policy](https://developer.spotify.com/policy/)). *Forkstify* — already
+   provisional — sounds like a derivative of it. To settle before a domain
+   and a public website; the [Design & Branding
+   Guidelines](https://developer.spotify.com/documentation/design), which
+   are authoritative, were not read.
+2. **The catalog's licence.** The reference catalog has no `LICENSE`. The
+   service will receive everyone's cards, link notes and patches: under
+   which licence? Without one, "a free base you can take with you" has no
+   legal footing. To choose (CC0 like MusicBrainz, or CC BY-SA) and to
+   accept at sign-up.
+3. **A host's obligations.** Hosting what users publish, in France, means
+   legal notices (LCEN), a privacy policy and a record of processing
+   (GDPR), a way to report content (the EU's DSA, lighter for small
+   platforms but not nil), a data processing agreement with Clever Cloud.
+4. **Receiving donations**: which platform (Liberapay, Open Collective,
+   GitHub Sponsors), and in what frame.
+
+**Gaps in the design:**
+
+5. **The order of the work.** The desktop app can run **without the
+   service**, in the autonomous git mode, as the terminal does — usable at
+   home long before the service exists.
+6. **Authentication between the app and the service**: how the app signs
+   in, tokens and their renewal, email verification, a forgotten password.
+7. **Synchronization** — the largest technical unknown: working offline,
+   the same field edited on two computers, versions of the API.
+8. **Migrating existing forks** into layers: an import that computes the
+   difference with the reference.
+9. **Updating the app.** Without automatic updates, old versions break
+   against the service's API. Tauri's updater has its own signature, free,
+   with our own key.
+10. **Deleting an account whose patches others apply**: does the patch
+    disappear for them, become orphaned, or stay frozen?
+11. **Reviewing proposals to the reference**: who reads them, and from what
+    volume more reviewers are needed.
+
+**Risks to face:**
+
+12. **The borrowed client ids.** Sound goes through librespot, which
+    presents the official Spotify client's id; the Web API goes through
+    ncspot's. If Spotify changes its protocol (librespot has broken
+    before) or revokes that id, the whole product stops, for everyone. No
+    fallback is planned, even a minimal one: a clear message, the catalog
+    still readable.
+13. **The phone.** Most people listen on their phone; the product plays on
+    a computer only. `forkstify serve` makes a remote at home, not a
+    player on the move. A limit of the audience, to assume explicitly.
+14. **librespot was never tried on Windows or macOS.** A proof of concept
+    — Tauri, librespot, Spotify Connect discovery, on the three systems —
+    comes before extracting the core. The first technical risk.
+15. **The workload.** A core, two interfaces, a service, a website, three
+    systems, four languages — and a service, once open, is maintained
+    continuously (security, backups, moderation).
+
+**Direction — a sequence:**
+
+0. Fix the learned layer of today's product (it publishes the Spotify
+   library with the fork) and choose the catalog's licence.
+1. A proof of concept: Tauri and librespot on macOS and Windows, through
+   the CI.
+2. Extract the core: an API (commands and state), profiles, structured
+   reasons.
+3. The desktop app in autonomous mode, with git — for use at home.
+4. The name; then the service and the website, with authentication,
+   synchronization and the legal frame.
+
 ## To settle
 
 - Library or daemon: each interface embeds the core (direction, sober), or
