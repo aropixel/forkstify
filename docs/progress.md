@@ -168,7 +168,10 @@ terminal):
   harvests, the comfort and the coverage list were already the core's.
   `setup.rs` keeps its seven screens, its navigation and the progress
   loop: 1,300 → 1,160 lines. These are the autonomous mode's operations;
-  the hosted service will bring its own first step.
+  the hosted service will bring its own first step. Tried by Joel and
+  merged into `main`: **slice 5 is done.** **Next: `on_job`** — the jobs'
+  answers, still in the terminal — **then the profiles, then closing the
+  core** so the frontier is its only public surface.
 
 ## The Spotify library stays on the machine (2026-11-29)
 
