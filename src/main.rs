@@ -30,6 +30,7 @@ mod listen;
 mod mediakeys;
 use forkstify_core::reason;
 use forkstify_core::releases;
+mod profiles;
 mod setup;
 use forkstify_core::sound;
 use forkstify_core::search;
@@ -241,7 +242,7 @@ fn check(catalog: &Catalog, slug: &str) {
 /// Bare `forkstify`: home, then a session, then home again. The screen
 /// renders **before** any connection — catalog and learned are local — and
 /// the network only comes in when playing.
-fn accueil(path: Option<&String>) -> anyhow::Result<()> {
+fn accueil(path: Option<&String>, choose: bool) -> anyhow::Result<()> {
     let mut dir = catalog_path(path);
     let _raw = keys::RawMode::enable();
     let mut tui = tui::Tui::enter()?;
@@ -249,8 +250,22 @@ fn accueil(path: Option<&String>) -> anyhow::Result<()> {
     // the first launch is simply forkstify without a readable catalog:
     // the setup opens instead of failing (workstream A, 20/09/2026); and
     // `:setup` / `:library` bring it back from the session
-    let mut replay: Option<setup::Replay> = None;
+    let mut replay: Option<setup::Replay> = choose.then_some(setup::Replay::Profile(None));
     loop {
+    // 0034: another profile — asked by name, or chosen on screen. One with
+    // no catalog yet walks its setup below, as a first launch does
+    if let Some(setup::Replay::Profile(asked)) = &replay {
+        let name = match asked {
+            Some(name) => name.clone(),
+            None => match profiles::choose(&mut rx, &mut tui) {
+                Some(name) => name,
+                None => break,
+            },
+        };
+        profile::set_active(&name);
+        dir = catalog_path(None);
+        replay = None;
+    }
     if replay.is_some() || Catalog::load(&dir).is_err() {
         let known = Catalog::load(&dir).is_ok().then(|| dir.clone());
         match setup::run(&mut rx, &mut tui, replay.take(), known)? {
@@ -376,6 +391,8 @@ fn main() -> anyhow::Result<()> {
         }
         _ => None,
     };
+    // several profiles and none asked: the home asks who is listening
+    let choose = asked.is_none() && profile::list().len() > 1;
     if !matches!(args.first().map(String::as_str), Some("merge-learned" | "validate")) {
         if let Err(why) = profile::open(asked.as_deref()) {
             eprintln!("{why}");
@@ -386,7 +403,7 @@ fn main() -> anyhow::Result<()> {
     // with no argument, forkstify opens its home — the subcommands are
     // bound to disappear (Joel, 05/09/2026)
     let (command, target, path) = match args.as_slice() {
-        [] => return accueil(None),
+        [] => return accueil(None, choose),
         // git's merge driver for learned/ (0017): base, ours, theirs
         [command, base, ours, theirs] if command == "merge-learned" => {
             return match sync::merge_learned(Path::new(base), Path::new(ours), Path::new(theirs)) {

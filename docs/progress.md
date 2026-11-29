@@ -196,6 +196,16 @@ terminal):
   path in the config following (tried in a sandbox home); without
   `--profile` it says so and stops. The Spotify device is "forkstify ·
   <name>". Next, step 2: the choice screen, `:profile`, `:profile new`.
+- **Profiles, step 2 — choosing and switching** (2026-11-29, on the
+  branch): `src/profiles.rs`, "who is listening?" at launch when there
+  are several and none was asked, the active one highlighted. `:profile`
+  opens that screen, `:profile <name>` switches, `:profile new <name>`
+  creates one: the session closes as for `:setup` — sound stopped, the
+  journey kept, the learned committed — and `main` opens again on the
+  other profile; one without a catalog walks its setup, as a first
+  launch does. `setup::Replay::Profile` carries it. Not done yet: the bar
+  widget and MPRIS saying the active profile; the engine's `[tuning]` is
+  read once per process, so a switch keeps the first profile's.
 
 ## The Spotify library stays on the machine (2026-11-29)
 

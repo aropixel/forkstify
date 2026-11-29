@@ -3361,6 +3361,28 @@ impl Live<'_> {
             // back after (workstream A, `docs/design/before-release.md`)
             (Some("setup"), _) => self.leave = Some(crate::setup::Replay::All),
             (Some("library"), _) => self.leave = Some(crate::setup::Replay::Library),
+            // 0034: another profile — the session closes on it, the journey
+            // kept and the learned committed, and opens again on the other
+            (Some("profile"), None) => self.leave = Some(crate::setup::Replay::Profile(None)),
+            (Some("profile"), Some("new")) => match words.next() {
+                Some(name) if !forkstify_core::profile::valid_name(name) => {
+                    say!(self, "({name}: a profile's name is letters, digits, - and _)")
+                }
+                Some(name) if forkstify_core::profile::list().iter().any(|p| p == name) => {
+                    say!(self, "({name} exists — :profile {name} opens it)")
+                }
+                Some(name) => self.leave = Some(crate::setup::Replay::Profile(Some(name.to_string()))),
+                None => say!(self, "usage: :profile new <name>"),
+            },
+            (Some("profile"), Some(name)) => {
+                if name == forkstify_core::profile::active() {
+                    say!(self, "({name} is the profile listening)");
+                } else if forkstify_core::profile::list().iter().any(|p| p == name) {
+                    self.leave = Some(crate::setup::Replay::Profile(Some(name.to_string())));
+                } else {
+                    say!(self, "(no profile {name} — :profile new {name} creates it)");
+                }
+            }
             (Some("sync"), _) | (Some("push"), _) => self.resync(),
             // the catalog, as commands (workstream B): the state in one line,
             // the three gestures, and the way out of the local mode

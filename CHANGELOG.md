@@ -19,7 +19,9 @@ the version it cuts, so this file cannot fall behind.
   this version runs, launch it **once from a terminal with
   `forkstify --profile <your name>`**: what you had moves into that
   profile. After that, forkstify opens on it as before. The phone now
-  shows the device as "forkstify · <your name>".
+  shows the device as "forkstify · <your name>". With several profiles,
+  forkstify asks who is listening when it opens; `:profile` switches,
+  `:profile new <name>` creates one and walks its setup.
 
 ### Changed
 

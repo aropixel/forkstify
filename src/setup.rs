@@ -26,10 +26,13 @@ const TOAST_SECONDS: u64 = 5;
 
 /// What to replay: everything (`:setup`, a list to pick from), or the
 /// library alone (`:library` — steps 4, 5 and 7, one after the other).
-#[derive(Clone, Copy, PartialEq, Debug)]
+#[derive(Clone, PartialEq, Debug)]
 pub enum Replay {
     All,
     Library,
+    /// Leave for another profile (0034): this one, or the choice screen.
+    /// Handled before the setup, which never sees it.
+    Profile(Option<String>),
 }
 
 pub enum Outcome {
@@ -185,7 +188,7 @@ impl Setup<'_> {
                 };
             }
             Some(Replay::All) => return self.replay_list().await,
-            None => {}
+            Some(Replay::Profile(_)) | None => {}
         }
 
         // screen 0: the first launch
