@@ -1,7 +1,7 @@
 //! The terminal's words for what the core says (0033 §4): a notice is a
 //! code and its parameters; here is how the terminal puts it, in English,
 //! one line per entry.
-use forkstify_core::notice::{Notice, Short, Skip};
+use forkstify_core::notice::{Notice, Short, Skip, Skipped};
 use forkstify_core::reason::Reason;
 
 /// The words for a link type — the catalog keeps the type, the terminal
@@ -125,6 +125,32 @@ pub fn notice(notice: &Notice) -> Vec<String> {
             vec![format!("… card of {name} — regenerating (was {old}), musicbrainz then deezer")]
         }
         Notice::GeneratingCard { name, was: None } => vec![format!("… card of {name} — musicbrainz then deezer, a few seconds")],
+        Notice::NothingUnderNeedle => vec!["\n(nothing playing)".to_string()],
+        Notice::CardUnderwayRetry { artist } => vec![format!("\n({artist} — its card is underway, retry in a moment)")],
+        Notice::NothingToLearn { artist } => vec![format!("\n({artist} — off-catalog, nothing to learn)")],
+        Notice::TrackLiked { title } => vec![format!("\n♥ {title} — more often")],
+        Notice::TrackUnliked { title } => vec![format!("\n♡ {title} — like removed")],
+        Notice::TrackSkipped { title, then: Skipped::MovedOn } => vec![format!("\n↷ {title} — less often, skipped")],
+        Notice::TrackSkipped { title, then: Skipped::Dequeued } => {
+            vec![format!("\n↷ {title} — less often, removed from the queue")]
+        }
+        Notice::TrackSkipped { title, then: Skipped::Measured } => vec![format!("\n↷ {title} — less often")],
+        Notice::TrackBanned { title } => vec![format!("\n⊘ {title} — never again")],
+        Notice::TrackMarked { title } => vec![format!("\n⚑ {title} — set aside")],
+        Notice::MarkFailed { why } => vec![format!("\n(mark not written: {why})")],
+        Notice::ArtistMore { artist, weight } => vec![format!("\n↑ {artist} — more often (weight {weight:.2})")],
+        Notice::ArtistLess { artist, weight } => vec![format!("\n↓ {artist} — less often (weight {weight:.2})")],
+        Notice::ArtistBanned { artist, removed } => {
+            vec![format!("\n⊘ {artist} — never again ({removed} track(s) removed from the queue)")]
+        }
+        Notice::Edited { summary, not_committed } => vec![
+            match not_committed {
+                None => format!("✓ {summary} — committed"),
+                Some(why) => format!("✓ {summary} — written, but not committed ({why})"),
+            },
+            "  (the engine will take it into account next launch)".to_string(),
+        ],
+        Notice::NothingDone { why } => vec![format!("(nothing done: {why})")],
         Notice::OffCatalog => {
             vec!["(off-catalog — the branches will start again from the last known artist)".to_string()]
         }

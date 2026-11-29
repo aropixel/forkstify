@@ -106,6 +106,16 @@ terminal):
   saved journey from before does not load (its reasons were strings):
   `r` offers nothing until the next one is saved. Tried by Joel and
   merged into `main`. **Next: slice 3, the `t` and `a` gestures.**
+- **Slice 3 — the `t` and `a` measurements** (2026-11-29, on the branch):
+  `Command::Track { row, gesture }` (like ⇄ unlike, skip, ban, mark, door)
+  and `Command::Artist { aim, gesture }` (like, skip, ban), `Aim` being a
+  row of the axis or a card named outright — the home's collection.
+  `Session::under_needle` and `report` (an edit's commit) move to the
+  core, with fifteen notices. The interface gestures stay in the
+  terminal, the desktop app doing them its own way: `tg`/`ag` (the
+  browser), `ta` (the about overlay), `ti` (the search), `tA`/`ad` (the
+  discography modal), `ae` (the editor), `aS` and `ac` (their screens).
+  A skip at the home no longer takes a stale highlight out of the queue.
 
 ## The Spotify library stays on the machine (2026-11-29)
 

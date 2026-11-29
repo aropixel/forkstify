@@ -1,6 +1,7 @@
 //! The core's frontier (0032, 0033): what an interface may ask of a
 //! session, and what it may read of it. Slice 1 — playback and the queue;
-//! slice 2 — the branches and the encore.
+//! slice 2 — the branches and the encore; slice 3 — what is said of a
+//! track or an artist.
 //!
 //! A command is an intention, never a key; its target is a row of the
 //! axis, which the interface highlights and the core resolves. What the
@@ -50,6 +51,45 @@ pub enum Command {
     /// `count` more tracks by the artist of `row` — what plays when `None`
     /// (0020); `Now` lands behind `row` when it is still to come.
     Encore { row: Option<usize>, count: usize, when: When },
+    /// A gesture on the track of `row` — what plays when `None` (0020).
+    Track { row: Option<usize>, gesture: TrackGesture },
+    /// A gesture on an artist: of a row of the axis, or a card named
+    /// outright (the home's collection).
+    Artist { aim: Aim, gesture: ArtistGesture },
+}
+
+/// Which artist a gesture is about.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+pub enum Aim {
+    /// The artist of this row — what plays when `None` (0020).
+    Row(Option<usize>),
+    /// A card, by slug and name.
+    Card { slug: String, name: String },
+}
+
+/// What is said of a track (0013, 0018): a measurement, or an edit.
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
+pub enum TrackGesture {
+    /// More often — or the like taken back, with no penalty.
+    Like,
+    /// Less often: it moves the music on when it plays, and leaves the
+    /// queue when it is still to come.
+    Skip,
+    /// Never again: out of the queue, and the music moves on if it plays.
+    Ban,
+    /// Set aside, to come back to.
+    Mark,
+    /// A door (0011): the track as the way out towards where the journey
+    /// heads — an edit of the card, committed.
+    Door,
+}
+
+/// What is said of an artist: one scale, more often to never again.
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
+pub enum ArtistGesture {
+    Like,
+    Skip,
+    Ban,
 }
 
 /// What a command did, when the interface needs to follow it — a moved
@@ -130,6 +170,8 @@ impl Session {
             Command::ForkUndo => self.fork_undo().await,
             Command::Auto => self.auto_advance().await,
             Command::Encore { row, count, when } => self.encore(row, count, when).await,
+            Command::Track { row, gesture } => self.track_gesture(row, gesture).await,
+            Command::Artist { aim, gesture } => self.artist_gesture(aim, gesture),
         }
         Applied::Done
     }
@@ -162,6 +204,8 @@ mod tests {
         assert_eq!(serde_json::from_str::<Command>(&wire).unwrap(), command);
         let fork = Command::Encore { row: None, count: 3, when: When::Now };
         assert_eq!(serde_json::from_str::<Command>(&serde_json::to_string(&fork).unwrap()).unwrap(), fork);
+        let ban = Command::Track { row: Some(2), gesture: TrackGesture::Ban };
+        assert_eq!(serde_json::from_str::<Command>(&serde_json::to_string(&ban).unwrap()).unwrap(), ban);
         let applied = serde_json::to_string(&Applied::Moved { row: 3 }).unwrap();
         assert_eq!(serde_json::from_str::<Applied>(&applied).unwrap(), Applied::Moved { row: 3 });
     }

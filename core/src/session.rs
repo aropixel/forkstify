@@ -1605,4 +1605,129 @@ impl Session {
         );
         self.start_segment(vec![current], stops, false).await;
     }
+
+    /// The track a gesture works on — the row asked, what plays otherwise
+    /// (0020) — or a notice saying why there is none.
+    pub fn under_needle(&self, row: Option<usize>) -> Option<crate::engine::Stop> {
+        match self.timeline.target(row) {
+            None => {
+                self.tell(Notice::NothingUnderNeedle);
+                None
+            }
+            Some(stop) if stop.slug.is_empty() => {
+                let artist = stop.artist.clone();
+                if self.generating.contains(&crate::generate::slugify(&artist)) {
+                    self.tell(Notice::CardUnderwayRetry { artist });
+                } else {
+                    self.tell(Notice::NothingToLearn { artist });
+                }
+                None
+            }
+            Some(stop) => Some(stop.clone()),
+        }
+    }
+
+    /// Say what an edit did, and commit it. An edit that leaves no
+    /// readable trace is not one (0013).
+    pub fn report(&self, done: Result<crate::edit::Edit, String>) {
+        match done {
+            Ok(edit) => {
+                let summary = edit.summary.clone();
+                let not_committed = crate::edit::commit(&self.catalog_dir, &edit).err();
+                // the catalog in memory does not move: the edit counts at
+                // the next launch, and it is better said
+                self.tell(Notice::Edited { summary, not_committed });
+            }
+            Err(why) => self.tell(Notice::NothingDone { why }),
+        }
+    }
+
+    pub async fn track_gesture(&mut self, row: Option<usize>, gesture: crate::frontier::TrackGesture) {
+        use crate::frontier::TrackGesture;
+        let Some(stop) = self.under_needle(row) else { return };
+        let title = stop.title.clone();
+        let playing = self.timeline.aims_at_playing(row);
+        match gesture {
+            TrackGesture::Like => {
+                // a toggle: the like, or the like taken back — no penalty,
+                // unlike a skip (Joel, 14/09/2026)
+                if self.learned.track_liked(&stop.slug, &stop.title) {
+                    self.learned.unlike_track(&stop.slug, &stop.title);
+                    self.tell(Notice::TrackUnliked { title });
+                } else {
+                    self.learned.like_track(&stop.slug, &stop.title);
+                    self.tell(Notice::TrackLiked { title });
+                }
+                self.remark(&stop.slug, &stop.title);
+            }
+            TrackGesture::Skip => {
+                self.learned.skip_track(&stop.slug, &stop.title);
+                if playing {
+                    self.tell(Notice::TrackSkipped { title, then: crate::notice::Skipped::MovedOn });
+                    self.next().await;
+                } else if row.is_some_and(|row| self.timeline.remove_queued(row).is_ok()) {
+                    // skipping a track still to come takes it out of the queue
+                    self.tell(Notice::TrackSkipped { title, then: crate::notice::Skipped::Dequeued });
+                } else {
+                    self.tell(Notice::TrackSkipped { title, then: crate::notice::Skipped::Measured });
+                }
+            }
+            TrackGesture::Ban => {
+                self.learned.ban_track(&stop.slug, &stop.title);
+                self.timeline.queue.retain(|s| s.title != stop.title);
+                self.tell(Notice::TrackBanned { title });
+                if playing {
+                    self.next().await;
+                }
+            }
+            TrackGesture::Mark => match self.learned.mark(&stop.artist, &stop.title) {
+                Ok(()) => self.tell(Notice::TrackMarked { title }),
+                Err(why) => self.tell(Notice::MarkFailed { why: why.to_string() }),
+            },
+            TrackGesture::Door => {
+                // 0011: a door points to tags, the direction we are going —
+                // so the next artist's, else its own
+                let towards: Vec<String> = self
+                    .timeline
+                    .queue
+                    .iter()
+                    .find(|next| next.slug != stop.slug)
+                    .and_then(|next| self.catalog.cards.get(&next.slug))
+                    .or_else(|| self.catalog.cards.get(&stop.slug))
+                    .map(|card| card.tags.iter().take(2).cloned().collect())
+                    .unwrap_or_default();
+                let done = crate::edit::add_door(&self.catalog_dir, &stop.slug, &stop.artist, &stop.title, &towards);
+                self.report(done);
+            }
+        }
+    }
+
+    pub fn artist_gesture(&mut self, aim: crate::frontier::Aim, gesture: crate::frontier::ArtistGesture) {
+        use crate::frontier::{Aim, ArtistGesture};
+        let (slug, artist) = match aim {
+            Aim::Row(row) => {
+                let Some(stop) = self.under_needle(row) else { return };
+                (stop.slug, stop.artist)
+            }
+            Aim::Card { slug, name } => (slug, name),
+        };
+        match gesture {
+            ArtistGesture::Like => {
+                let weight = self.learned.like_artist(&slug);
+                self.tell(Notice::ArtistMore { artist, weight });
+            }
+            ArtistGesture::Skip => {
+                let weight = self.learned.skip_artist(&slug);
+                self.tell(Notice::ArtistLess { artist, weight });
+            }
+            ArtistGesture::Ban => {
+                self.learned.ban_artist(&slug);
+                let before = self.timeline.queue.len();
+                self.timeline.queue.retain(|s| s.slug != slug);
+                let removed = before - self.timeline.queue.len();
+                self.tell(Notice::ArtistBanned { artist, removed });
+            }
+        }
+        self.recompute();
+    }
 }

@@ -12,6 +12,16 @@ use crate::catalog::Catalog;
 use crate::keys::{self, Cmd, When};
 
 
+/// The artist gestures that are measurements, by key: one scale.
+fn artist_gesture(key: char) -> Option<ArtistGesture> {
+    match key {
+        'l' => Some(ArtistGesture::Like),
+        's' => Some(ArtistGesture::Skip),
+        'b' => Some(ArtistGesture::Ban),
+        _ => None,
+    }
+}
+
 /// What the agent answered about one artist (`:suggest`).
 struct SuggestAnswer {
     key: String,
@@ -34,7 +44,7 @@ use crate::learned::Learned;
 use crate::mediakeys::{self, Control, Shown};
 use std::rc::Rc;
 use crate::notice::Notice;
-use crate::frontier::{Applied, Command};
+use crate::frontier::{Aim, Applied, ArtistGesture, Command, TrackGesture};
 use crate::session::{After, Job, Session, RECONNECT_FIRST_WAIT};
 #[cfg(test)]
 use crate::session::{next_attempt, RECONNECT_MAX_WAIT};
@@ -926,6 +936,8 @@ impl Live<'_> {
                     self.session.generate(&slug, Some(&name), None, None, After::Explore);
                 } else if key != 'g' && !carded {
                     self.tell(format!("({name} has no card)"));
+                } else if let (Some(gesture), Some(slug)) = (artist_gesture(key), (!stop.slug.is_empty()).then(|| stop.slug.clone())) {
+                    self.session.handle(Command::Artist { aim: Aim::Card { slug, name }, gesture }).await;
                 } else {
                     // what it says already goes in a toast through `notice`
                     self.artist_action(key, stop);
@@ -1502,16 +1514,6 @@ impl Live<'_> {
         }
     }
 
-    /// Take line `index` of the axis out of the queue, quietly. False when
-    /// the line is not queued.
-    fn drop_line(&mut self, index: usize) -> bool {
-        if self.session.timeline.remove_queued(index).is_err() {
-            return false;
-        }
-        self.clamp_selection();
-        true
-    }
-
     /// One parsed command (0015). Returns false to quit.
     async fn on_cmd(&mut self, cmd: Cmd) -> bool {
         // the search modal takes the keyboard on both screens: it opens
@@ -1768,7 +1770,7 @@ impl Live<'_> {
 
             // --- decided (0015), not wired yet ---
             Cmd::Track(k) => self.on_track_key(k).await,
-            Cmd::Artist(k) => self.on_artist_key(k),
+            Cmd::Artist(k) => self.on_artist_key(k).await,
             // the reader turns `fw` into the `:wander ` line; a bare Wander
             // can only come from elsewhere — it wanders far
             Cmd::Wander => {
@@ -2321,34 +2323,6 @@ impl Live<'_> {
         parts.join(" · ")
     }
 
-    /// The track a gesture works on — the highlighted line if there is
-    /// one, what plays otherwise (0020) — or a word saying why there is
-    /// none.
-    fn under_needle(&self) -> Option<crate::engine::Stop> {
-        match self.target() {
-            None => {
-                say!(self, "\n(nothing playing)");
-                None
-            }
-            Some(stop) if stop.slug.is_empty() => {
-                if self.session.generating.contains(&crate::generate::slugify(&stop.artist)) {
-                    say!(self, "\n({} — its card is underway, retry in a moment)", stop.artist);
-                } else {
-                    say!(self, "\n({} — off-catalog, nothing to learn)", stop.artist);
-                }
-                None
-            }
-            Some(stop) => Some(stop),
-        }
-    }
-
-    /// Whether a gesture aims at what plays (no selection, or the
-    /// highlighted line is the current track): that is the only case where
-    /// "skip" and "ban" also move the music on.
-    fn aims_at_playing(&self) -> bool {
-        self.session.timeline.aims_at_playing(self.selection)
-    }
-
     /// The selection must still point at a line once the axis shrank.
     fn clamp_selection(&mut self) {
         self.selection = self.session.timeline.clamp(self.selection);
@@ -2802,85 +2776,45 @@ impl Live<'_> {
             );
             return;
         }
-        let Some(stop) = self.under_needle() else { return };
+        let row = self.selection.filter(|_| self.screen != Screen::Home);
+        let gesture = match key {
+            'l' => Some(TrackGesture::Like),
+            's' => Some(TrackGesture::Skip),
+            'b' => Some(TrackGesture::Ban),
+            'm' => Some(TrackGesture::Mark),
+            'd' => Some(TrackGesture::Door),
+            _ => None,
+        };
+        if let Some(gesture) = gesture {
+            self.session.handle(Command::Track { row, gesture }).await;
+            self.clamp_selection();
+            return;
+        }
+        let Some(stop) = self.session.under_needle(row) else { return };
         match key {
-            'l' => {
-                // toggle: like, or take the like back — no penalty, unlike
-                // ts (Joel, 14/09/2026)
-                if self.session.learned.track_liked(&stop.slug, &stop.title) {
-                    self.session.learned.unlike_track(&stop.slug, &stop.title);
-                    say!(self, "\n♡ {} — like removed", stop.title);
-                } else {
-                    self.session.learned.like_track(&stop.slug, &stop.title);
-                    say!(self, "\n♥ {} — more often", stop.title);
-                }
-                self.session.remark(&stop.slug, &stop.title);
-            }
             'a' => self.track_about(stop),
-            's' => {
-                self.session.learned.skip_track(&stop.slug, &stop.title);
-                if self.aims_at_playing() {
-                    say!(self, "\n↷ {} — less often, skipped", stop.title);
-                    self.session.next().await;
-                } else if self.selection.is_some_and(|index| self.drop_line(index)) {
-                    // "skipping" a track still to come takes it out of the
-                    // queue
-                    say!(self, "\n↷ {} — less often, removed from the queue", stop.title);
-                } else {
-                    say!(self, "\n↷ {} — less often", stop.title);
-                }
-            }
-            'b' => {
-                self.session.learned.ban_track(&stop.slug, &stop.title);
-                self.session.timeline.queue.retain(|s| s.title != stop.title);
-                self.clamp_selection();
-                say!(self, "\n⊘ {} — never again", stop.title);
-                if self.aims_at_playing() {
-                    self.session.next().await;
-                }
-            }
-            'm' => match self.session.learned.mark(&stop.artist, &stop.title) {
-                Ok(()) => say!(self, "\n⚑ {} — set aside", stop.title),
-                Err(e) => say!(self, "\n(mark not written: {e})"),
-            },
             // no `tt` / `tT` when listening: one gesture says the taste,
             // `tl`; tops are fixed in the discography (0018)
             't' | 'T' => say!(self, "(tops are fixed in the discography: ad — here, tl says more often)"),
-            'd' => {
-                // 0011: a door points to tags, the direction we are going
-                // — so the next artist's, else its own
-                let towards: Vec<String> = self
-                    .session
-                    .timeline
-                    .queue
-                    .iter()
-                    .find(|next| next.slug != stop.slug)
-                    .and_then(|next| self.session.catalog.cards.get(&next.slug))
-                    .or_else(|| self.session.catalog.cards.get(&stop.slug))
-                    .map(|card| card.tags.iter().take(2).cloned().collect())
-                    .unwrap_or_default();
-                let done = crate::edit::add_door(
-                    &self.session.catalog_dir,
-                    &stop.slug,
-                    &stop.artist,
-                    &stop.title,
-                    &towards,
-                );
-                self.report(done);
-            }
             _ => {}
         }
     }
 
     /// `a` — the artist under the needle. The three verbs are one scale:
     /// more often, less often, never again.
-    fn on_artist_key(&mut self, key: char) {
+    async fn on_artist_key(&mut self, key: char) {
         // `ad` aims at what is **highlighted**, else at what plays: the
         // selection is visible and plays nothing, and the modal names the
         // artist it opens — the doubt is cleared on screen, not in the
         // fingers
         if key == 'd' {
             self.explore_requested = true;
+            return;
+        }
+        if let Some(gesture) = artist_gesture(key) {
+            let row = self.selection.filter(|_| self.screen != Screen::Home);
+            self.session.handle(Command::Artist { aim: Aim::Row(row), gesture }).await;
+            self.clamp_selection();
             return;
         }
         // `ag` works off-catalog too: it only needs a name
@@ -2891,7 +2825,8 @@ impl Live<'_> {
             };
             stop
         } else {
-            let Some(stop) = self.under_needle() else { return };
+            let row = self.selection.filter(|_| self.screen != Screen::Home);
+            let Some(stop) = self.session.under_needle(row) else { return };
             stop
         };
         self.artist_action(key, stop);
@@ -3240,28 +3175,6 @@ impl Live<'_> {
             return;
         }
         match key {
-            'l' => {
-                let weight = self.session.learned.like_artist(&stop.slug);
-                say!(self, "\n↑ {} — more often (weight {weight:.2})", stop.artist);
-                self.session.recompute();
-            }
-            's' => {
-                let weight = self.session.learned.skip_artist(&stop.slug);
-                say!(self, "\n↓ {} — less often (weight {weight:.2})", stop.artist);
-                self.session.recompute();
-            }
-            'b' => {
-                self.session.learned.ban_artist(&stop.slug);
-                let before = self.session.timeline.queue.len();
-                self.session.timeline.queue.retain(|s| s.slug != stop.slug);
-                self.clamp_selection();
-                say!(self, 
-                    "\n⊘ {} — never again ({} track(s) removed from the queue)",
-                    stop.artist,
-                    before - self.session.timeline.queue.len()
-                );
-                self.session.recompute();
-            }
             'e' => self.edit_card(&stop),
             // `aS` — what the agent proposes around this artist (2026-10-07)
             'S' => {
@@ -4066,24 +3979,6 @@ impl Live<'_> {
         let _ = self.session.load_stop(current).await;
         self.session.recompute();
         self.session.render();
-    }
-
-    /// Say what an edit did, and commit it. An edit that leaves no
-    /// readable trace is not one (0013).
-    fn report(&self, done: Result<crate::edit::Edit, String>) {
-        match done {
-            Ok(edit) => {
-                let summary = edit.summary.clone();
-                match crate::edit::commit(&self.session.catalog_dir, &edit) {
-                    Ok(()) => say!(self, "✓ {summary} — committed"),
-                    Err(why) => say!(self, "✓ {summary} — written, but not committed ({why})"),
-                }
-                // the catalog in memory does not move: the edit counts at
-                // the next launch, and it is better said
-                say!(self, "  (the engine will take it into account next launch)");
-            }
-            Err(why) => say!(self, "(nothing done: {why})"),
-        }
     }
 
     /// A gesture the grammar accepts but the code does not serve yet. Saying

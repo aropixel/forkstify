@@ -74,6 +74,46 @@ pub enum Notice {
     CardUnderway { name: String },
     /// A card is being made — over an older one, `was`, when regenerated.
     GeneratingCard { name: String, was: Option<String> },
+    /// A gesture with nothing under the needle.
+    NothingUnderNeedle,
+    /// The artist's card is being made: the gesture waits for it.
+    CardUnderwayRetry { artist: String },
+    /// Off-catalog: nothing to learn about it.
+    NothingToLearn { artist: String },
+    /// More often.
+    TrackLiked { title: String },
+    /// The like taken back.
+    TrackUnliked { title: String },
+    /// Less often — and what became of the track.
+    TrackSkipped { title: String, then: Skipped },
+    /// Never again.
+    TrackBanned { title: String },
+    /// Set aside.
+    TrackMarked { title: String },
+    /// The mark could not be written.
+    MarkFailed { why: String },
+    /// The artist, more often, at its new weight.
+    ArtistMore { artist: String, weight: f32 },
+    /// The artist, less often, at its new weight.
+    ArtistLess { artist: String, weight: f32 },
+    /// The artist, never again, and how many queued tracks went with it.
+    ArtistBanned { artist: String, removed: usize },
+    /// An edit of the catalog: written, and committed or not (`why`). The
+    /// engine takes it into account at the next launch.
+    Edited { summary: String, not_committed: Option<String> },
+    /// An edit that did not happen.
+    NothingDone { why: String },
+}
+
+/// What a skipped track became.
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
+pub enum Skipped {
+    /// It was playing: the music moved on.
+    MovedOn,
+    /// It was still to come: out of the queue.
+    Dequeued,
+    /// Neither: only measured.
+    Measured,
 }
 
 /// Why an encore fell short.
