@@ -2,6 +2,7 @@
 //! code and its parameters; here is how the terminal puts it, in English,
 //! one line per entry.
 use forkstify_core::notice::{Notice, Short, Skip, Skipped};
+use forkstify_core::doors::{Block, Why};
 use forkstify_core::frontier::CatalogGesture;
 use forkstify_core::reason::Reason;
 
@@ -21,6 +22,25 @@ const LABELS: [(&str, &str); 8] = [
 /// A link type in words.
 pub fn label(kind: &str) -> &str {
     LABELS.iter().find(|(k, _)| *k == kind).map(|(_, l)| *l).unwrap_or(kind)
+}
+
+/// A block of the home, as its rule says it.
+pub fn block(block: Block) -> &'static str {
+    match block {
+        Block::Regulars => "your regulars",
+        Block::NeverPlayed => "never played",
+        Block::Neglected => "neglected",
+    }
+}
+
+/// Why a door of the home is there.
+pub fn door(why: &Why) -> String {
+    match why {
+        Why::Familiarity(f) => format!("familiarity {:.0}%", f * 100.0),
+        Why::TrackSeed { artist } => format!("a track, not an artist: it plays, then the branches fork from {artist}"),
+        Why::NeverPlayed => "in the catalog, never played".to_string(),
+        Why::Neglected { months } => format!("last played {months} months ago"),
+    }
 }
 
 /// A reason, in one sentence (the project's rule).

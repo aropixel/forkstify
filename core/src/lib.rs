@@ -14,6 +14,7 @@ pub mod frontier;
 pub mod import;
 pub mod journey;
 pub mod discography;
+pub mod doors;
 pub mod learned;
 pub mod library;
 pub mod notice;
