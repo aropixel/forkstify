@@ -3,6 +3,49 @@
 Updated on **2026-11-30**. This file is the entry point for picking the work
 back up: what is done, what is waiting on Joel, what comes next.
 
+## Pick up here (2026-11-30)
+
+**Where things stand.** Opening forkstify up to a non-geek audience is
+under way, along the sequence of
+[design/desktop-app-and-website.md](design/desktop-app-and-website.md)
+("Before building"): step 0 (the Spotify library off the fork, the catalog
+in CC0 — 0030, 0031), step 1 (the desktop spike: Tauri and librespot work
+on Linux and on an Intel Mac, Windows untested) and step 2 (the core's
+extraction: `core/` and its frontier, profiles — 0032, 0033, 0034) are
+done and on `main`. The sections below, newest first, say how.
+
+**Next: step 3 — the desktop app in autonomous mode**, on the frontier
+(`core/src/frontier.rs`), in the graphic direction B of Joel's mockups
+(home, artist card, listening — a Claude design canvas, private). To
+settle with Joel before coding:
+
+1. The interface's technology inside Tauri: plain HTML and JavaScript, as
+   the spike, or a framework.
+2. How the interface receives the state, the notices and the answers
+   (Tauri events from a thread owning the session, as the spike does with
+   librespot; 0032's frontier as the contract).
+3. Which screen first (listening, most likely) and what the app does at
+   first launch (the setup's operations are in `core/src/install.rs`).
+4. Where its code lives: `spikes/desktop/` grown up, or a new member of
+   the workspace beside `core/` and `src/`.
+
+**On another machine, once**, after `git pull` (both repositories):
+`forkstify --profile joel` from a terminal — the layout from before
+profiles moves into the profile `joel` (0034), and the Spotify device
+becomes "forkstify · joel"; `:library` if that machine never harvested the
+library since 0030. `bin/dev-install` makes the new version the one that
+runs. The build image is unchanged; the spike's is
+`spikes/desktop/Dockerfile`.
+
+**How the work goes** (Joel, 2026-11-29):
+
+- A long, multi-step piece of work goes on **a branch**; each slice is
+  committed and pushed there, and **merged into `main` only once the tests
+  pass and Joel has tried it**. Short, finished things go to `main`.
+- Joel is **the only user for now**: no transition layer, no
+  compatibility kept for other installations — a migration only when it
+  is Joel's own data (his profile, his two machines).
+
 ## The desktop spike: Tauri and librespot (2026-11-29)
 
 Step 1 of the sequence in
