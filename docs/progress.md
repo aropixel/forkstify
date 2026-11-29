@@ -25,8 +25,17 @@ phone's connection to librespot's random discovery port was dropped by
 Omarchy's ufw (seen in the kernel log). Fixed in the spike and in
 `src/sound.rs`: announce the outgoing interface's address, listen on **TCP
 port 57500**; the setup and the home say which port a firewall must let
-in. Joel allowed it from the local network. Next: the macOS bundle on
-Joel's Mac; Windows has no tester yet.
+in. Joel allowed it from the local network.
+
+**Works on macOS** (Joel, 2026-11-29, an Intel Mac on macOS 26.6.2): the
+first bundle was arm64 only — "not supported on this Mac" — so the
+workflow now builds a **universal** one (`universal-apple-darwin`, 11 MB).
+Gatekeeper, unsigned: **no "Open Anyway" button** in Privacy & Security;
+only `xattr -dr com.apple.quarantine` in a terminal let it open. A
+non-geek cannot get through that — the case for the Developer ID once Mac
+users come. **Windows has no tester yet**: it builds and bundles, nothing
+more is known. Step 1 is done but for Windows; next is step 2, extracting
+the core.
 
 ## The Spotify library stays on the machine (2026-11-29)
 

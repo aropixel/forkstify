@@ -74,7 +74,11 @@ even wired to Spotify only, provided it is accessible.
   warning ("More info", "Run anyway") and macOS' Gatekeeper blocks the
   first launch — since Sequoia the right-click "Open" no longer works; what
   remains is "Open Anyway" in Privacy & Security (reported missing for some
-  unsigned apps) or `xattr -dr com.apple.quarantine` in a terminal. Homebrew
+  unsigned apps) or `xattr -dr com.apple.quarantine` in a terminal.
+  **Measured with the desktop spike** (2026-11-29, macOS 26.6.2, Intel): no
+  "Open Anyway" button for the unsigned bundle — only the terminal command
+  opened it. The macOS bundle must be **universal**: an arm64-only one is
+  "not supported on this Mac" on an Intel machine. Homebrew
   casks that fail Gatekeeper are disabled since 2026-09-01. An app built on
   the Mac itself is not quarantined.
   - **Decided**: **Windows is signed through
