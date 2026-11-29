@@ -172,6 +172,17 @@ terminal):
   merged into `main`: **slice 5 is done.** **Next: `on_job`** — the jobs'
   answers, still in the terminal — **then the profiles, then closing the
   core** so the frontier is its only public surface.
+- **`on_job` in the session** (2026-11-29, on the branch):
+  `Session::on_job(job, watching)` handles every job — a resolved track,
+  a harvested discography, a generated then vectorized card and what was
+  meant for it (a branch, a gap), a catalog gesture's result (the
+  catalog reloaded after an update), MusicBrainz's releases — and says it
+  in 25 more notices. What only the screen can do comes back as an
+  `Answer`: the album modal, the search's Spotify results, a discography
+  to show again or stopped, a card ready to play, open or offer, the
+  diff, the proposal and its question, the conflicts. The terminal's
+  `on_job` is now six lines and `on_answer` draws. `watching` tells the
+  session which discography the screen has open.
 
 ## The Spotify library stays on the machine (2026-11-29)
 

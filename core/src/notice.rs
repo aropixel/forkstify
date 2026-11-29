@@ -121,6 +121,58 @@ pub enum Notice {
     CardExistsRegenerate { name: String, asked: String },
     /// A journey starts on a whole album.
     WholeAlbum { name: String },
+    /// The Spotify album of a track could not be read.
+    AlbumFailed { title: String, why: String },
+    /// The Spotify album of a track holds nothing playable.
+    AlbumEmpty { title: String },
+    /// An artist's discography matched on Spotify, this many tracks.
+    DiscographyMatched { name: String, count: usize },
+    /// Spotify answered with nothing: the card's Spotify id may be wrong.
+    DiscographyNoMatch { name: String },
+    /// An artist's discography could not be harvested.
+    DiscographyFailed { name: String, why: String },
+    /// A card could not be generated.
+    GenerationFailed { name: String, why: String },
+    /// The first vector: the model is downloading.
+    ModelDownloading { name: String },
+    /// A generated card could not be taken in.
+    AdoptFailed { name: String, why: String },
+    /// A card generated — over an older one when regenerated — with what it
+    /// holds, what it could not do, and whether it had a vector.
+    CardGenerated {
+        name: String,
+        was: Option<String>,
+        tops: usize,
+        links: usize,
+        releases: usize,
+        caveats: Vec<String>,
+        no_vector: Option<String>,
+        learned_dropped: bool,
+    },
+    /// A gap's card is ready: it is branch `n`.
+    CardReadyBranch { name: String, n: usize },
+    /// A gap's card is ready, but nothing of it plays yet.
+    CardReadyNothing { name: String },
+    /// A catalog gesture failed.
+    CatalogFailed { gesture: crate::frontier::CatalogGesture, why: String },
+    /// The open proposal was updated by the push.
+    ProposalUpdated { url: String },
+    /// Without `gh`, the comparison page opened in the browser.
+    ProposalInBrowser { count: usize, head: String, upstream: String },
+    PullRequestOpened { url: String },
+    PullRequestFailed { why: String },
+    /// The reference came in, in a word.
+    CatalogUpdated { word: String },
+    /// The catalog could not be read again after the update.
+    CatalogNotReloaded { why: String },
+    /// An artist's releases written from MusicBrainz, committed.
+    ReleasesCommitted { name: String, n: usize },
+    /// MusicBrainz keeps no release of the artist: tops only.
+    NoReleases { name: String },
+    /// MusicBrainz could not be read for the artist's releases.
+    ReleasesFailed { name: String, why: String },
+    /// Something failed, in its own words.
+    Failed { why: String },
 }
 
 /// What a skipped track became.

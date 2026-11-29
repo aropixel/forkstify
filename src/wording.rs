@@ -225,6 +225,60 @@ pub fn notice(notice: &Notice) -> Vec<String> {
             vec![format!("({name} already has a card — :generate {asked} <mbid> [spotify-id] regenerates it)")]
         }
         Notice::WholeAlbum { name } => vec![format!("▶ {name} — the whole album")],
+        Notice::AlbumFailed { title, why } => vec![format!("⏹ the album of {title} — {why}")],
+        Notice::AlbumEmpty { title } => vec![format!("(the album of {title} — nothing playable)")],
+        Notice::DiscographyMatched { name, count } => vec![format!("✓ discography of {name} — {count} tracks matched on Spotify")],
+        Notice::DiscographyNoMatch { name } => {
+            vec![format!("⚑ discography of {name} — nothing matched on Spotify: its Spotify id may be wrong in the card")]
+        }
+        Notice::DiscographyFailed { name, why } => vec![format!("⏹ discography of {name} — {why}")],
+        Notice::GenerationFailed { name, why } => vec![format!("⏹ {name} — {why}")],
+        Notice::ModelDownloading { name } => vec![format!("… vector of {name} — first run: the model is downloading (241 MB)")],
+        Notice::AdoptFailed { name, why } => vec![format!("⏹ card of {name} — {why}")],
+        Notice::CardGenerated { name, was, tops, links, releases, caveats, no_vector, learned_dropped } => {
+            let mut done = match was {
+                Some(old) => format!("✓ {name} — card regenerated (was {old}): {tops} top(s), {links} link(s)"),
+                None => format!("✓ {name} — generated card: {tops} top(s), {links} link(s)"),
+            };
+            if *releases > 0 {
+                done.push_str(&format!(", {releases} release(s)"));
+            }
+            if !caveats.is_empty() {
+                done.push_str(&format!(" ({})", caveats.join(" · ")));
+            }
+            match no_vector {
+                None => done.push_str(" · vector computed"),
+                Some(why) => done.push_str(&format!(" · no vector ({why}): navigating by the graph")),
+            }
+            if *learned_dropped {
+                done.push_str(" · learned of the old artist dropped");
+            }
+            vec![done]
+        }
+        Notice::CardReadyBranch { name, n } => vec![format!("✓ {name} — card ready · branch {n}")],
+        Notice::CardReadyNothing { name } => vec![format!("✓ {name} — card ready, but nothing of it plays yet")],
+        Notice::CatalogFailed { gesture, why } => vec![format!(
+            "⏹ {}: {why}",
+            match gesture {
+                CatalogGesture::Diff => "diff",
+                CatalogGesture::Propose => "propose",
+                CatalogGesture::Update => "update",
+            }
+        )],
+        Notice::ProposalUpdated { url } => vec![format!("↻ proposal updated — {url}")],
+        Notice::ProposalInBrowser { count, head, upstream } => vec![format!(
+            "→ gh not found or not logged in: the comparison page opened in the browser — {count} cards, {head} → {upstream}: read, then click"
+        )],
+        Notice::PullRequestOpened { url } => vec![format!("✓ pull request opened — {url}")],
+        Notice::PullRequestFailed { why } => vec![format!("⏹ pull request: {why}")],
+        Notice::CatalogUpdated { word } => vec![format!("⇅ {word}")],
+        Notice::CatalogNotReloaded { why } => vec![format!("⏹ catalog not reloaded: {why} — relaunch")],
+        Notice::ReleasesCommitted { name, n } => {
+            vec![format!("✓ discography of {name} — {n} release(s) from MusicBrainz, committed")]
+        }
+        Notice::NoReleases { name } => vec![format!("(discography of {name} — MusicBrainz keeps no release: tops only)")],
+        Notice::ReleasesFailed { name, why } => vec![format!("⏹ discography of {name} (MusicBrainz) — {why}")],
+        Notice::Failed { why } => vec![format!("⏹ {why}")],
         Notice::OffCatalog => {
             vec!["(off-catalog — the branches will start again from the last known artist)".to_string()]
         }

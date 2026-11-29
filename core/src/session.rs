@@ -218,6 +218,30 @@ impl Progress {
     }
 }
 
+/// What a background job leaves for the interface to show, once the
+/// session has done its part — a modal to open, a list to refresh, a
+/// question to put (0033: the session answers, the interface shows).
+pub enum Answer {
+    /// `tA` outside the discography: the Spotify album of a recording.
+    Album { stop: crate::engine::Stop, uri: String, tracks: Vec<crate::discography::TailTrack> },
+    /// Spotify's answer to a search, for this query.
+    Searched { query: String, found: Result<Vec<crate::search::Found>, String> },
+    /// An artist's discography moved: a modal open on it shows it again —
+    /// still loading while the match is incomplete.
+    Discography { slug: String, loading: bool },
+    /// An artist's discography could not be harvested, or holds nothing.
+    DiscographyStopped { slug: String, why: Option<String> },
+    /// The card is there; what was meant for it is the interface's: play
+    /// it, open its discography, offer it as a seed, or only show it.
+    CardReady { slug: String, name: String, after: After },
+    /// `Cd`: what the catalog holds beyond the reference.
+    Diffed(crate::fork::Diff),
+    /// `Cp`: the proposal pushed, its pull request to confirm.
+    Proposed(crate::fork::Proposal),
+    /// `Cu` stopped on conflicting cards.
+    Conflicts(Vec<(String, String)>),
+}
+
 pub struct Session {
     /// **The session owns its catalog** since 09/09/2026: a generated card
     /// must exist for the engine at once, not at the next launch
@@ -1985,5 +2009,294 @@ impl Session {
             let result = web.lock().await.search_tracks(&query, 6).await;
             let _ = tx.send(Job::Searched { query, result });
         });
+    }
+
+    /// A background job's answer. `watching`: the artist whose discography
+    /// the interface has open — what it shows, it need not be told.
+    pub async fn on_job(&mut self, job: Job, watching: Option<String>) -> Option<Answer> {
+        match job {
+            // answered by the loop, which alone can swap the event channel
+            Job::Reconnected(_) => None,
+            Job::Album { stop, uri, result } => {
+                let album = match result {
+                    Ok(album) => album,
+                    Err(why) => {
+                        self.tell(Notice::AlbumFailed { title: stop.title.clone(), why });
+                        return None;
+                    }
+                };
+                let tracks = crate::discography::tail_of_album(&album);
+                if tracks.is_empty() {
+                    self.tell(Notice::AlbumEmpty { title: stop.title.clone() });
+                    return None;
+                }
+                Some(Answer::Album { stop, uri, tracks })
+            }
+            Job::Resolved { title, artist, result } => {
+                let is_current =
+                    self.loading && self.timeline.current.as_ref().is_some_and(|s| s.title == title && s.artist == artist);
+                if !is_current {
+                    // a prefetch, or a track already skipped: the cache is
+                    // warm, that was the point
+                    return None;
+                }
+                self.loading = false;
+                // the api answered, whatever it answered — only a failure to
+                // reach it says otherwise
+                self.web_ok = !matches!(result, Resolved::Failed(_));
+                match result {
+                    Resolved::Track(uri) => match SpotifyUri::from_uri(&uri) {
+                        Ok(track) => self.sound.play(track),
+                        Err(_) => {
+                            if let Some(stop) = self.timeline.current.take() {
+                                self.tell(Notice::skipped(&stop, Skip::UnreadableUri));
+                            }
+                            self.next().await;
+                        }
+                    },
+                    Resolved::Absent => {
+                        if let Some(stop) = self.timeline.current.take() {
+                            self.tell(Notice::skipped(&stop, Skip::NotOnSpotify));
+                        }
+                        self.next().await;
+                    }
+                    Resolved::Failed(why) => {
+                        if let Some(stop) = self.timeline.current.take() {
+                            self.timeline.queue.push_front(stop);
+                        }
+                        self.blocked(&why);
+                    }
+                }
+                None
+            }
+            Job::Searched { query, result } => {
+                let found = result.map(|hits| crate::search::spotify(&self.catalog, hits));
+                Some(Answer::Searched { query, found })
+            }
+            Job::Harvested { slug, result, quiet } => {
+                self.harvesting.remove(&slug);
+                if self.warming.as_deref() == Some(slug.as_str()) {
+                    self.warming = None;
+                    // a match that failed or came back short is most often
+                    // the rate limit: the warm-up steps back ten minutes
+                    if !matches!(&result, Ok((_, true))) {
+                        self.warm_next = std::time::Instant::now() + std::time::Duration::from_secs(600);
+                    }
+                }
+                let name = self.name_of(&slug);
+                let result = result.map(|(tracks, complete)| {
+                    // the branches on the table keep their tracks: a list
+                    // that changes under the eyes is not wanted (Joel,
+                    // 11/09/2026) — the tail serves the next draws
+                    let count = tracks.len();
+                    self.tail.keep(&slug, tracks, complete);
+                    count
+                });
+                // a track shown and waiting on this very harvest: from the
+                // tail now, or the title search as a last resort
+                if self.loading && self.timeline.current.as_ref().is_some_and(|s| s.slug == slug) {
+                    let (title, artist) =
+                        self.timeline.current.as_ref().map(|s| (s.title.clone(), s.artist.clone())).unwrap_or_default();
+                    match self.tail_uri(&slug, &title).and_then(|uri| SpotifyUri::from_uri(&uri).ok()) {
+                        Some(track) => {
+                            self.loading = false;
+                            self.sound.play(track);
+                        }
+                        None => {
+                            let artist_id = self.artist_id_of(&slug);
+                            self.spawn_resolve(&title, &artist, artist_id);
+                        }
+                    }
+                }
+                let watched = watching.as_deref() == Some(slug.as_str());
+                match result {
+                    Ok(_) if watched => {
+                        // an incomplete match: the rest is still coming
+                        let loading = !self.tail.fresh(&slug);
+                        return Some(Answer::Discography { slug, loading });
+                    }
+                    Ok(_) if quiet => {}
+                    // 0 tracks is not a success: Spotify answered but gave
+                    // nothing — usually the card's spotify id is off (Joel,
+                    // 14/09/2026)
+                    Ok(0) => self.tell(Notice::DiscographyNoMatch { name }),
+                    Ok(count) => self.tell(Notice::DiscographyMatched { name, count }),
+                    Err(why) if watched => return Some(Answer::DiscographyStopped { slug, why: Some(why) }),
+                    Err(_) if quiet => {}
+                    Err(why) => self.tell(Notice::DiscographyFailed { name, why }),
+                }
+                None
+            }
+            Job::Generated { slug, after, result } => {
+                let draft = match result {
+                    Ok(draft) => draft,
+                    Err(why) => {
+                        self.generating.remove(&slug);
+                        self.mark_pending();
+                        self.tell(Notice::GenerationFailed { name: crate::generate::pretty(&slug), why });
+                        return None;
+                    }
+                };
+                // the vector, behind (0019): the text is composed now, from
+                // the catalog as it is, the model runs off the loop
+                let text = match toml::from_str::<crate::catalog::Card>(&draft.toml) {
+                    Ok(card) => crate::embed::text_of(&slug, &card, &self.catalog.cards),
+                    Err(_) => String::new(),
+                };
+                if !crate::embed::model_cached() {
+                    self.tell(Notice::ModelDownloading { name: draft.name.clone() });
+                }
+                let tx = self.jobs_tx.clone();
+                tokio::task::spawn_local(async move {
+                    let vector = tokio::task::spawn_blocking(move || crate::embed::embed(&[text]).map(|mut v| v.remove(0)))
+                        .await
+                        .unwrap_or_else(|e| Err(format!("vectorization was interrupted ({e})")));
+                    let _ = tx.send(Job::Vectorized { slug, after, draft, vector });
+                });
+                None
+            }
+            Job::Vectorized { slug, after, draft, vector } => {
+                self.generating.remove(&slug);
+                let (name, tops, links) = (draft.name.clone(), draft.tops, draft.links);
+                let releases = draft.discography.as_ref().map_or(0, |d| d.releases.len());
+                let caveats = draft.caveats.clone();
+                let (vector, no_vector) = match vector {
+                    Ok(v) => (Some(v), None),
+                    Err(why) => (None, Some(why)),
+                };
+                let was = self.catalog.cards.get(&slug).map(|c| c.name.clone());
+                let learned_dropped = match self.adopt(draft, vector) {
+                    Ok(dropped) => dropped,
+                    Err(why) => {
+                        self.mark_pending();
+                        self.tell(Notice::AdoptFailed { name, why });
+                        return None;
+                    }
+                };
+                // the card now exists for the engine: the link that asked
+                // for it is no longer a gap
+                self.missing.retain(|m| m.slug != slug);
+                self.tell(Notice::CardGenerated {
+                    name: name.clone(),
+                    was,
+                    tops,
+                    links,
+                    releases,
+                    caveats,
+                    no_vector,
+                    learned_dropped,
+                });
+                // what is already on the axis for this artist — a track
+                // inserted off-catalog, maybe playing right now — joins its
+                // card: the measures finally have somewhere to write
+                self.attach_stops(&slug);
+                self.after_card(&slug, &name, after).await
+            }
+            Job::Existing { slug, after } => {
+                let name = self.name_of(&slug);
+                self.after_card(&slug, &name, after).await
+            }
+            Job::Diffed(result) => {
+                self.catalog_busy = false;
+                match result {
+                    Ok(diff) => return Some(Answer::Diffed(diff)),
+                    Err(why) => self.tell(Notice::CatalogFailed { gesture: crate::frontier::CatalogGesture::Diff, why }),
+                }
+                None
+            }
+            Job::Proposed(result) => {
+                self.catalog_busy = false;
+                match result {
+                    // one proposal open at a time: the push updated it
+                    Ok(proposal) if proposal.existing.is_some() => {
+                        self.tell(Notice::ProposalUpdated { url: proposal.existing.clone().unwrap_or_default() })
+                    }
+                    Ok(proposal) if !proposal.through_gh => self.tell(Notice::ProposalInBrowser {
+                        count: proposal.count,
+                        head: proposal.head.clone(),
+                        upstream: proposal.upstream.clone(),
+                    }),
+                    Ok(proposal) => return Some(Answer::Proposed(proposal)),
+                    Err(why) => self.tell(Notice::CatalogFailed { gesture: crate::frontier::CatalogGesture::Propose, why }),
+                }
+                None
+            }
+            Job::PullRequest(result) => {
+                match result {
+                    Ok(url) => self.tell(Notice::PullRequestOpened { url }),
+                    Err(why) => self.tell(Notice::PullRequestFailed { why }),
+                }
+                None
+            }
+            Job::Updated(result) => {
+                self.catalog_busy = false;
+                match result {
+                    Ok(update) if update.conflicts.is_empty() => {
+                        // the session owns its catalog: a card that arrived
+                        // from the reference may fill a gap on show
+                        if update.cards > 0 {
+                            match crate::catalog::Catalog::load(&self.catalog_dir) {
+                                Ok(mut catalog) => {
+                                    self.learned.weave_into(&mut catalog);
+                                    self.catalog = catalog;
+                                    self.recompute();
+                                }
+                                Err(why) => self.tell(Notice::CatalogNotReloaded { why: why.to_string() }),
+                            }
+                        }
+                        self.tell(Notice::CatalogUpdated { word: update.word });
+                        Some(Answer::Conflicts(Vec::new()))
+                    }
+                    Ok(update) => Some(Answer::Conflicts(update.conflicts)),
+                    Err(why) => {
+                        self.tell(Notice::CatalogFailed { gesture: crate::frontier::CatalogGesture::Update, why });
+                        None
+                    }
+                }
+            }
+            Job::Released { slug, result } => {
+                self.releasing.remove(&slug);
+                let name = self.name_of(&slug);
+                let watched = watching.as_deref() == Some(slug.as_str());
+                match result.and_then(|d| crate::releases::commit_one(&self.catalog_dir, &slug, &d)) {
+                    Ok(Some(n)) => {
+                        self.tell(Notice::ReleasesCommitted { name, n });
+                        // what plays it comes next: the Spotify match
+                        if let Err(why) = self.harvest(&slug, !watched) {
+                            self.tell(Notice::Failed { why });
+                        }
+                        None
+                    }
+                    Ok(None) => {
+                        self.tell(Notice::NoReleases { name });
+                        watched.then_some(Answer::DiscographyStopped { slug, why: None })
+                    }
+                    Err(why) => {
+                        self.tell(Notice::ReleasesFailed { name, why });
+                        watched.then_some(Answer::DiscographyStopped { slug, why: None })
+                    }
+                }
+            }
+        }
+    }
+
+    /// What was meant for the artist, now that the card is there: a branch
+    /// is the session's to take; the rest the interface does.
+    async fn after_card(&mut self, slug: &str, name: &str, after: After) -> Option<Answer> {
+        match after {
+            After::Branch { when, reason, proximity } => self.branch_to(slug, when, reason, proximity).await,
+            After::Gap { reason, proximity } => {
+                match self.branch_of(slug, reason, proximity) {
+                    Some(branch) => {
+                        self.branches.push(branch);
+                        self.tell(Notice::CardReadyBranch { name: name.to_string(), n: self.branches.len() });
+                    }
+                    None => self.tell(Notice::CardReadyNothing { name: name.to_string() }),
+                }
+                self.refresh_gaps(slug);
+            }
+            after => return Some(Answer::CardReady { slug: slug.to_string(), name: name.to_string(), after }),
+        }
+        None
     }
 }

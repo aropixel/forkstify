@@ -45,7 +45,7 @@ use crate::mediakeys::{self, Control, Shown};
 use std::rc::Rc;
 use crate::notice::Notice;
 use crate::frontier::{Aim, Applied, ArtistGesture, CatalogGesture, Command, Place, TrackAim, TrackGesture};
-use crate::session::{After, Job, Session, RECONNECT_FIRST_WAIT};
+use crate::session::{After, Answer, Job, Session, RECONNECT_FIRST_WAIT};
 #[cfg(test)]
 use crate::session::{next_attempt, RECONNECT_MAX_WAIT};
 use crate::timeline::Timeline;
@@ -54,7 +54,6 @@ use crate::spotify::{Resolved, WebApi};
 use std::sync::Arc;
 use tokio::sync::Mutex;
 use crate::session::state_of;
-use librespot_core::SpotifyUri;
 use rand::prelude::*;
 use std::collections::{HashMap, HashSet};
 
@@ -842,364 +841,110 @@ impl Live<'_> {
 
     /// A job came back: finish the gesture it was part of.
     async fn on_job(&mut self, job: Job) {
-        match job {
-            // answered by the loop, which alone can swap the event channel
-            Job::Reconnected(_) => {}
-            Job::Album { stop, uri, result } => {
-                let album = match result {
-                    Ok(album) => album,
-                    Err(why) => {
-                        say!(self, "⏹ the album of {} — {why}", stop.title);
-                        return;
-                    }
-                };
-                let tracks = crate::discography::tail_of_album(&album);
-                if tracks.is_empty() {
-                    say!(self, "(the album of {} — nothing playable)", stop.title);
-                    return;
-                }
+        // the session does its part; what is left is the screen's
+        let watching = self.explore.as_ref().map(|s| s.slug.clone());
+        if let Some(answer) = self.session.on_job(job, watching).await {
+            self.on_answer(answer).await;
+        }
+    }
+
+    /// What a job left for the screen (0033).
+    async fn on_answer(&mut self, answer: Answer) {
+        match answer {
+            Answer::Album { stop, uri, tracks } => {
                 let card = self.session.catalog.cards.get(&stop.slug);
                 let name = card.map_or(stop.artist.clone(), |c| c.name.clone());
                 let tops = card.map(|c| c.tops.clone()).unwrap_or_default();
                 let playing = self.session.timeline.current.as_ref().map(|s| s.title.clone());
-                let mut screen = crate::explore::Explore::alone(&stop.slug, &name, &tops, &tracks, &self.session.learned, playing.as_deref());
+                let mut screen =
+                    crate::explore::Explore::alone(&stop.slug, &name, &tops, &tracks, &self.session.learned, playing.as_deref());
                 screen.aim(Some(&uri), &stop.title);
                 crate::keys::set_modal(true);
                 self.explore = Some(screen);
             }
-            Job::Resolved { title, artist, result } => {
-                let is_current = self.session.loading
-                    && self.session.timeline.current.as_ref().is_some_and(|s| s.title == title && s.artist == artist);
-                if !is_current {
-                    // a prefetch, or a track we already skipped: the cache
-                    // is warm, that was the point
-                    return;
-                }
-                self.session.loading = false;
-                // the api answered, whatever it answered — only a failure
-                // to reach it says otherwise
-                self.session.web_ok = !matches!(result, Resolved::Failed(_));
-                let heading = format!("▶ {title} — {artist}");
-                match result {
-                    Resolved::Track(uri) => match SpotifyUri::from_uri(&uri) {
-                        Ok(track) => self.session.sound.play(track),
-                        Err(_) => {
-                            say!(self, "{heading} — unreadable uri, skipping");
-                            self.session.timeline.current = None;
-                            self.session.next().await;
-                        }
-                    },
-                    Resolved::Absent => {
-                        say!(self, "{heading} — not found on Spotify, skipping");
-                        self.session.timeline.current = None;
-                        self.session.next().await;
-                    }
-                    Resolved::Failed(why) => {
-                        if let Some(stop) = self.session.timeline.current.take() {
-                            self.session.timeline.queue.push_front(stop);
-                        }
-                        self.session.blocked(&why);
-                    }
-                }
-            }
-            Job::Searched { query, result } => {
+            Answer::Searched { query, found } => {
                 let Some(finder) = self.finder.as_mut() else { return };
                 if finder.asked != query {
                     return;
                 }
-                let catalog = &self.session.catalog;
-                finder.spotify =
-                    Some(result.map(|hits| crate::search::spotify(catalog, hits).into_iter().map(shown).collect()));
+                finder.spotify = Some(found.map(|found| found.into_iter().map(shown).collect()));
             }
-            Job::Harvested { slug, result, quiet } => {
-                self.session.harvesting.remove(&slug);
-                if self.session.warming.as_deref() == Some(slug.as_str()) {
-                    self.session.warming = None;
-                    // a match that failed or came back short is most often
-                    // the rate limit: the warm-up steps back ten minutes
-                    if !matches!(&result, Ok((_, true))) {
-                        self.session.warm_next = std::time::Instant::now() + std::time::Duration::from_secs(600);
-                    }
-                }
-                let name = self.session.catalog.cards.get(&slug).map(|c| c.name.clone()).unwrap_or(slug.clone());
-                let result = result.map(|(tracks, complete)| {
-                    // the branches on the table keep their tracks: a list
-                    // that changes under the eyes is not wanted (Joel,
-                    // 11/09/2026) — the tail serves the next draws
-                    self.session.tail.keep(&slug, tracks.clone(), complete);
-                    tracks
-                });
-                // a track shown and waiting on this very harvest: from the
-                // tail now, or the title search as a last resort
-                if self.session.loading && self.session.timeline.current.as_ref().is_some_and(|s| s.slug == slug) {
-                    let (title, artist) = self.session.timeline.current.as_ref().map(|s| (s.title.clone(), s.artist.clone())).unwrap();
-                    match self.session.tail_uri(&slug, &title).and_then(|uri| SpotifyUri::from_uri(&uri).ok()) {
-                        Some(track) => {
-                            self.session.loading = false;
-                            self.session.sound.play(track);
-                        }
-                        None => {
-                            let artist_id = self.session.artist_id_of(&slug);
-                            self.session.spawn_resolve(&title, &artist, artist_id);
-                        }
-                    }
-                }
-                match result {
-                    Ok(tracks) => {
-                        let count = tracks.len();
-                        match self.explore.as_mut().filter(|s| s.slug == slug && !s.lone) {
-                            Some(_) => {
-                                let shown = self.discography_view(&slug);
-                                if let Some(screen) = self.explore.as_mut().filter(|s| s.slug == slug && !s.lone) {
-                                    screen.reload(&shown, &self.session.learned);
-                                    // an incomplete match: the rest is still coming
-                                    screen.loading = !self.session.tail.fresh(&slug);
-                                }
-                            }
-                            None if quiet => {}
-                            // 0 tracks is not a success: Spotify answered but
-                            // gave nothing — usually the card's spotify id is
-                            // off (Joel, 14/09/2026)
-                            None if count == 0 => say!(self, "⚑ discography of {name} — nothing matched on Spotify: its Spotify id may be wrong in the card"),
-                            None => say!(self, "✓ discography of {name} — {count} tracks matched on Spotify"),
-                        }
-                    }
-                    Err(why) => match self.explore.as_mut().filter(|s| s.slug == slug) {
-                        Some(screen) => {
-                            screen.loading = false;
-                            screen.notice = format!("⏹ discography — {why}");
-                        }
-                        None if quiet => {}
-                        None => say!(self, "⏹ discography of {name} — {why}"),
-                    },
+            Answer::Discography { slug, loading } => {
+                let shown = self.discography_view(&slug);
+                if let Some(screen) = self.explore.as_mut().filter(|s| s.slug == slug && !s.lone) {
+                    screen.reload(&shown, &self.session.learned);
+                    // an incomplete match: the rest is still coming
+                    screen.loading = loading;
                 }
             }
-            Job::Generated { slug, after, result } => {
-                let draft = match result {
-                    Ok(draft) => draft,
-                    Err(why) => {
-                        self.session.generating.remove(&slug);
-                        self.session.mark_pending();
-                        return self.tell(format!(
-                            "⏹ {} — {why}",
-                            crate::generate::pretty(&slug)
-                        ));
+            Answer::DiscographyStopped { slug, why } => {
+                if let Some(screen) = self.explore.as_mut().filter(|s| s.slug == slug) {
+                    screen.loading = false;
+                    if let Some(why) = why {
+                        screen.notice = format!("⏹ discography — {why}");
                     }
-                };
-                // the vector, behind (0019): the text is composed now, from
-                // the catalog as it is, the model runs off the loop
-                let text = match toml::from_str::<crate::catalog::Card>(&draft.toml) {
-                    Ok(card) => crate::embed::text_of(&slug, &card, &self.session.catalog.cards),
-                    Err(_) => String::new(),
-                };
-                if !crate::embed::model_cached() {
-                    self.tell(format!("… vector of {} — first run: the model is downloading (241 MB)", draft.name));
-                }
-                let tx = self.session.jobs_tx.clone();
-                let reported = slug.clone();
-                tokio::task::spawn_local(async move {
-                    let vector = tokio::task::spawn_blocking(move || {
-                        crate::embed::embed(&[text]).map(|mut v| v.remove(0))
-                    })
-                    .await
-                    .unwrap_or_else(|e| Err(format!("vectorization was interrupted ({e})")));
-                    let _ = tx.send(Job::Vectorized { slug: reported, after, draft, vector });
-                });
-            }
-            Job::Vectorized { slug, after, draft, vector } => {
-                self.session.generating.remove(&slug);
-                let (name, tops, links) = (draft.name.clone(), draft.tops, draft.links);
-                let releases = draft.discography.as_ref().map_or(0, |d| d.releases.len());
-                let caveats = draft.caveats.join(" · ");
-                let (vector, no_vector) = match vector {
-                    Ok(v) => (Some(v), None),
-                    Err(why) => (None, Some(why)),
-                };
-                let replaced = self.session.catalog.cards.get(&slug).map(|c| c.name.clone());
-                let learned_dropped = match self.session.adopt(draft, vector) {
-                    Ok(dropped) => dropped,
-                    Err(why) => {
-                        self.session.mark_pending();
-                        return self.tell(format!("⏹ card of {name} — {why}"));
-                    }
-                };
-                // the card now exists for the engine: the link that asked
-                // for it is no longer a gap
-                self.session.missing.retain(|m| m.slug != slug);
-                let mut done = match replaced {
-                    Some(old) => format!("✓ {name} — card regenerated (was {old}): {tops} top(s), {links} link(s)"),
-                    None => format!("✓ {name} — generated card: {tops} top(s), {links} link(s)"),
-                };
-                if releases > 0 {
-                    done.push_str(&format!(", {releases} release(s)"));
-                }
-                if !caveats.is_empty() {
-                    done.push_str(&format!(" ({caveats})"));
-                }
-                match no_vector {
-                    None => done.push_str(" · vector computed"),
-                    Some(why) => done.push_str(&format!(" · no vector ({why}): navigating by the graph")),
-                }
-                if learned_dropped {
-                    done.push_str(" · learned of the old artist dropped");
-                }
-                self.tell(done);
-                // what is already on the axis for this artist — a track
-                // inserted off-catalog, maybe playing right now — joins its
-                // card: the measures finally have somewhere to write
-                self.session.attach_stops(&slug);
-                self.after_card(&slug, &name, after).await;
-            }
-            Job::Diffed(result) => {
-                self.session.catalog_busy = false;
-                match result {
-                    Ok(diff) => {
-                        let title = format!("C diff — {}", if diff.is_empty() { "nothing beyond the reference".to_string() } else { format!("{} card(s) beyond the reference", diff.new.len() + diff.edited.len()) });
-                        self.overlay = Some((title, diff.lines(usize::MAX)));
-                    }
-                    Err(why) => self.tell(format!("⏹ diff: {why}")),
                 }
             }
-            Job::Proposed(result) => {
-                self.session.catalog_busy = false;
-                match result {
-                    Ok(proposal) => {
-                        if let Some(url) = &proposal.existing {
-                            // one proposal open at a time: the push updated it
-                            self.tell(format!("↻ proposal updated — {url}"));
-                            return;
-                        }
-                        if !proposal.through_gh {
-                            self.tell(format!("→ gh not found or not logged in: the comparison page opened in the browser — {} cards, {} → {}: read, then click", proposal.count, proposal.head, proposal.upstream));
-                            return;
-                        }
-                        // the question first, in sight — the body was
-                        // pushing it under the fold (Joel, 20/09/2026);
-                        // the new cards are abridged as on the mockup, Cd
-                        // has them all
-                        let mut lines = vec![
-                            "✓ fetch upstream · worktree proposal, from upstream/main".to_string(),
-                            format!("✓ commit {} · push --force", proposal.title),
-                            "  the learned goes on committing on main meanwhile".to_string(),
-                            String::new(),
-                            format!("from   {}  →  {}:main", proposal.head, proposal.upstream),
-                            format!("title  {}", proposal.title),
-                            String::new(),
-                            format!(
-                                "↻ open the pull request?  y — any other key sends nothing, the pushed branch stays  (gh logged in{})",
-                                proposal.account.as_ref().map(|a| format!(" — {a}")).unwrap_or_default()
-                            ),
-                            format!("gh pr create --head {}", proposal.head),
-                            String::new(),
-                        ];
-                        lines.extend(abridged_body(&proposal.body).into_iter().map(|l| format!("  {l}")));
-                        lines.push(String::new());
-                        lines.push("  the reference's action checks the toml, the unique mbids, the slugs and the link targets;".to_string());
-                        lines.push("  new cards only: it merges on its own once green — an edited card waits for a reader".to_string());
-                        self.overlay = Some(("C propose — the pull request, as it will leave".into(), lines));
-                        self.pending_proposal = Some(proposal);
-                    }
-                    Err(why) => self.tell(format!("⏹ propose: {why}")),
+            Answer::CardReady { slug, name, after } => match after {
+                After::Play { title, uri } => self.play_fresh(&slug, title, uri).await,
+                After::Explore => self.open_explore_of(&slug, &name).await,
+                After::Offer => {
+                    self.pending_seed = Some((slug, name.clone(), std::time::Instant::now()));
+                    self.linger(
+                        format!("✓ {name} — card ready. ⏎ starts from them (replaces what plays); any other key keeps the current list"),
+                        SEED_OFFER_SECONDS,
+                    );
                 }
-            }
-            Job::PullRequest(result) => match result {
-                Ok(url) => self.tell(format!("✓ pull request opened — {url}")),
-                Err(why) => self.tell(format!("⏹ pull request: {why}")),
+                _ => self.paint(),
             },
-            Job::Updated(result) => {
-                self.session.catalog_busy = false;
-                match result {
-                    Ok(update) if update.conflicts.is_empty() => {
-                        self.conflicts.clear();
-                        // the session owns its catalog: a card that arrived
-                        // from the reference may fill a gap on show
-                        if update.cards > 0 {
-                            match Catalog::load(&self.session.catalog_dir) {
-                                Ok(mut catalog) => {
-                                    self.session.learned.weave_into(&mut catalog);
-                                    self.session.catalog = catalog;
-                                    self.session.recompute();
-                                }
-                                Err(why) => self.tell(format!("⏹ catalog not reloaded: {why} — relaunch")),
-                            }
-                        }
-                        self.tell(format!("⇅ {}", update.word));
+            Answer::Diffed(diff) => {
+                let title = format!(
+                    "C diff — {}",
+                    if diff.is_empty() {
+                        "nothing beyond the reference".to_string()
+                    } else {
+                        format!("{} card(s) beyond the reference", diff.new.len() + diff.edited.len())
                     }
-                    Ok(update) => {
-                        let mut lines = vec!["conflict on cards/ — the merge is stopped, the hand is yours".to_string(), String::new()];
-                        for (slug, why) in &update.conflicts {
-                            lines.push(format!("  ⊘ {slug} — {why}"));
-                        }
-                        lines.push(String::new());
-                        lines.push("the other cards are merged and wait in the index. nothing lost, nothing overwritten — the learned is not concerned.".to_string());
-                        lines.push(String::new());
-                        lines.push("  o         open the first card in $EDITOR — added once resolved".to_string());
-                        lines.push("  :catalog  resume — the merge completes, the index regenerates".to_string());
-                        lines.push("  git merge --abort, by hand, to give it up".to_string());
-                        self.conflicts = update.conflicts.iter().map(|(slug, _)| slug.clone()).collect();
-                        self.overlay = Some(("C update — stopped on cards".into(), lines));
-                    }
-                    Err(why) => self.tell(format!("⏹ update: {why}")),
-                }
-            }
-            Job::Released { slug, result } => {
-                self.session.releasing.remove(&slug);
-                let name = self.session.catalog.cards.get(&slug).map(|c| c.name.clone()).unwrap_or_else(|| crate::generate::pretty(&slug));
-                let watching = self.explore.as_ref().is_some_and(|s| s.slug == slug);
-                match result.and_then(|d| crate::releases::commit_one(&self.session.catalog_dir, &slug, &d)) {
-                    Ok(Some(n)) => {
-                        say!(self, "✓ discography of {name} — {n} release(s) from MusicBrainz, committed");
-                        // what plays it comes next: the Spotify match
-                        if let Err(why) = self.session.harvest(&slug, !watching) {
-                            say!(self, "⏹ {why}");
-                        }
-                    }
-                    Ok(None) => {
-                        say!(self, "(discography of {name} — MusicBrainz keeps no release: tops only)");
-                        if let Some(screen) = self.explore.as_mut().filter(|s| s.slug == slug) {
-                            screen.loading = false;
-                        }
-                    }
-                    Err(why) => {
-                        say!(self, "⏹ discography of {name} (MusicBrainz) — {why}");
-                        if let Some(screen) = self.explore.as_mut().filter(|s| s.slug == slug) {
-                            screen.loading = false;
-                        }
-                    }
-                }
-            }
-            Job::Existing { slug, after } => {
-                let name = self.session.catalog.cards.get(&slug).map(|c| c.name.clone()).unwrap_or(slug.clone());
-                self.after_card(&slug, &name, after).await;
-            }
-        }
-    }
-
-    /// What was meant for the artist, now that the card is there — fresh
-    /// from the generator or found in the catalogue.
-    async fn after_card(&mut self, slug: &str, name: &str, after: After) {
-        match after {
-            After::Play { title, uri } => self.play_fresh(slug, title, uri).await,
-            After::Branch { when, reason, proximity } => self.session.branch_to(slug, when, reason, proximity).await,
-            After::Gap { reason, proximity } => {
-                match self.session.branch_of(slug, reason, proximity) {
-                    Some(branch) => {
-                        self.session.branches.push(branch);
-                        let n = self.session.branches.len();
-                        self.tell(format!("✓ {name} — card ready · branch {n}"));
-                    }
-                    None => self.tell(format!("✓ {name} — card ready, but nothing of it plays yet")),
-                }
-                self.session.refresh_gaps(slug);
-            }
-            After::Card => self.paint(),
-            After::Explore => self.open_explore_of(slug, name).await,
-            After::Offer => {
-                self.pending_seed = Some((slug.to_string(), name.to_string(), std::time::Instant::now()));
-                self.linger(
-                    format!("✓ {name} — card ready. ⏎ starts from them (replaces what plays); any other key keeps the current list"),
-                    SEED_OFFER_SECONDS,
                 );
+                self.overlay = Some((title, diff.lines(usize::MAX)));
+            }
+            Answer::Proposed(proposal) => {
+                let mut lines = vec![
+                    "✓ fetch upstream · worktree proposal, from upstream/main".to_string(),
+                    format!("✓ commit {} · push --force", proposal.title),
+                    "  the learned goes on committing on main meanwhile".to_string(),
+                    String::new(),
+                    format!("from   {}  →  {}:main", proposal.head, proposal.upstream),
+                    format!("title  {}", proposal.title),
+                    String::new(),
+                    format!(
+                        "↻ open the pull request?  y — any other key sends nothing, the pushed branch stays  (gh logged in{})",
+                        proposal.account.as_ref().map(|a| format!(" — {a}")).unwrap_or_default()
+                    ),
+                    format!("gh pr create --head {}", proposal.head),
+                    String::new(),
+                ];
+                lines.extend(abridged_body(&proposal.body).into_iter().map(|l| format!("  {l}")));
+                lines.push(String::new());
+                lines.push("  the reference's action checks the toml, the unique mbids, the slugs and the link targets;".to_string());
+                lines.push("  new cards only: it merges on its own once green — an edited card waits for a reader".to_string());
+                self.overlay = Some(("C propose — the pull request, as it will leave".into(), lines));
+                self.pending_proposal = Some(proposal);
+            }
+            Answer::Conflicts(conflicts) if conflicts.is_empty() => self.conflicts.clear(),
+            Answer::Conflicts(conflicts) => {
+                let mut lines = vec!["conflict on cards/ — the merge is stopped, the hand is yours".to_string(), String::new()];
+                for (slug, why) in &conflicts {
+                    lines.push(format!("  ⊘ {slug} — {why}"));
+                }
+                lines.push(String::new());
+                lines.push("the other cards are merged and wait in the index. nothing lost, nothing overwritten — the learned is not concerned.".to_string());
+                lines.push(String::new());
+                lines.push("  o         open the first card in $EDITOR — added once resolved".to_string());
+                lines.push("  :catalog  resume — the merge completes, the index regenerates".to_string());
+                lines.push("  git merge --abort, by hand, to give it up".to_string());
+                self.conflicts = conflicts.iter().map(|(slug, _)| slug.clone()).collect();
+                self.overlay = Some(("C update — stopped on cards".into(), lines));
             }
         }
     }
