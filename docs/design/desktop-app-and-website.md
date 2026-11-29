@@ -484,6 +484,12 @@ settle**; the sequence at the end is a **direction**.
   the fork — so a public fork publishes it. Against "what you listen to is
   private" and likely against the Terms' IV.2 and IV.3: to fix in the
   current product, independently of the service.
+- **Connecting the sound behind a firewall.** The phone's discovery needs
+  an incoming TCP connection (port 57500 since 2026-11-29): Windows asks at
+  first launch, a Linux with ufw needs a `sudo` command. For a non-geek
+  audience: a ufw profile shipped with the package, or connecting the
+  sound through the browser (librespot's OAuth, as Omarchy-Spotify does)
+  instead of the phone.
 - The words on screen for a non-geek audience: are *fork*, *branch*, *card*
   kept as they are — and their translation in each language's glossary.
 - Multilingual catalog content (link notes, descriptions): not now.

@@ -14,6 +14,13 @@ the version it cuts, so this file cannot fall behind.
 
 ### Fixed
 
+- **The phone finds forkstify behind a firewall, and on a machine with
+  Docker.** The device was announced with every interface's address,
+  a Docker bridge's included, and listened on a random port no firewall
+  could open. It now announces the address the phone can reach and
+  listens on **TCP port 57500**. With ufw (Omarchy's default), allow it
+  once: `sudo ufw allow from 192.168.0.0/16 to any port 57500 proto tcp`.
+
 - **Your Spotify library is no longer published with your fork.** The
   harvest of the setup — liked tracks and albums, followed artists, the
   playlists you ticked — lived in `learned/library.toml`, pushed with a

@@ -15,8 +15,18 @@ talks to it through a channel. The lockfile starts from the application's:
 a fresh resolution pulls two `vergen-lib` and breaks `librespot-core`'s
 build script. **Compiles on Linux** in its container (`spikes/desktop/build`,
 7 min); the workflow `desktop spike` builds and bundles it, unsigned, on
-Linux, macOS and Windows. To try: Joel on Linux and on his Mac; Windows has
-no tester yet.
+Linux, macOS and Windows — all three green.
+
+**Works on Linux** (Joel, 2026-11-29): the phone finds it, the session
+opens, the track plays. Two obstacles first, both in the application too:
+libmdns announced every interface's address on every interface, a Docker
+bridge's 172.18.0.1 included, which the phone could not reach; and the
+phone's connection to librespot's random discovery port was dropped by
+Omarchy's ufw (seen in the kernel log). Fixed in the spike and in
+`src/sound.rs`: announce the outgoing interface's address, listen on **TCP
+port 57500**; the setup and the home say which port a firewall must let
+in. Joel allowed it from the local network. Next: the macOS bundle on
+Joel's Mac; Windows has no tester yet.
 
 ## The Spotify library stays on the machine (2026-11-29)
 

@@ -294,6 +294,10 @@ pub fn disconnected_rows(status: &Status, catalog: &Catalog) -> Vec<Row> {
             "     open spotify on the phone, \"available devices\",\n     then pick \"{}\" from the list.",
             crate::sound::DEVICE_NAME
         )));
+        rows.push(Row::Dim(format!(
+            "     not in the list? a firewall may drop the phone: allow tcp port {} from the local network.",
+            crate::sound::DISCOVERY_PORT
+        )));
         rows.push(Row::Text(String::new()));
         rows.push(Row::Text("  2 the web api — tracks".into()));
         rows.push(Row::Dim(

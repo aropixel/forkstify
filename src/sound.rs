@@ -31,6 +31,24 @@ fn credentials_cache() -> std::path::PathBuf {
 /// came from.
 pub const DEVICE_NAME: &str = "forkstify";
 
+/// The discovery's HTTP endpoint, the one the phone connects to once it
+/// has found the device. librespot picks a random port by default, which
+/// no firewall rule can let through — Omarchy's ufw denies incoming
+/// connections, and the phone's were dropped (found with the desktop
+/// spike, 2026-11-29). A fixed port can be allowed once.
+pub const DISCOVERY_PORT: u16 = 57500;
+
+/// The address this machine reaches the network with — the one the phone
+/// can reach back. Connecting a UDP socket sends nothing; it only makes the
+/// system pick the outgoing interface. Without it, libmdns announces every
+/// interface's address on every interface, a Docker bridge's included,
+/// and the phone tries one it cannot reach (2026-11-29).
+fn lan_ip() -> Option<std::net::IpAddr> {
+    let socket = std::net::UdpSocket::bind("0.0.0.0:0").ok()?;
+    socket.connect("8.8.8.8:80").ok()?;
+    Some(socket.local_addr().ok()?.ip())
+}
+
 /// Are there credentials on disk? Asked before anything is opened, so the
 /// home screen can say what is connected without connecting.
 pub fn has_credentials() -> bool {
@@ -47,10 +65,14 @@ pub fn has_credentials() -> bool {
 pub async fn discover() -> Result<String, Box<dyn std::error::Error>> {
     let config = SessionConfig::default();
     let cache = Cache::new(Some(credentials_cache()), None, None, None)?;
-    let mut discovery = Discovery::builder(config.device_id.clone(), config.client_id.clone())
+    let mut builder = Discovery::builder(config.device_id.clone(), config.client_id.clone())
         .name(DEVICE_NAME)
         .device_type(DeviceType::Computer)
-        .launch()?;
+        .port(DISCOVERY_PORT);
+    if let Some(ip) = lan_ip() {
+        builder = builder.zeroconf_ip(vec![ip]);
+    }
+    let mut discovery = builder.launch()?;
 
     let credentials = discovery
         .next()

@@ -532,6 +532,7 @@ impl Setup<'_> {
                 SetupRow::Blank,
                 SetupRow::Choice { n: 1, label: "librespot — the sound".into(), note: String::new(), selected: !status.librespot },
                 SetupRow::Dim(format!("the credentials come from the phone over zeroconf. open spotify on the phone, \"available devices\", then pick \"{}\".", crate::sound::DEVICE_NAME)),
+                SetupRow::Dim(format!("not in the list? a firewall may drop the phone: allow tcp port {} from the local network (ufw: sudo ufw allow from 192.168.0.0/16 to any port {} proto tcp).", crate::sound::DISCOVERY_PORT, crate::sound::DISCOVERY_PORT)),
                 SetupRow::Notice(if status.librespot { "✓ device announced".into() } else { "… waiting for the phone".into() }),
                 SetupRow::Blank,
                 SetupRow::Choice { n: 2, label: "the web api — the tracks, the library, the playlists".into(), note: String::new(), selected: !status.web || reauth },
