@@ -116,6 +116,9 @@ The detail is in `docs/decisions/`. In summary:
   cache in the state directory, never in the catalog — it is Spotify
   Content and a fork is public; the counters of `learned/artists/` stay in
   the fork ([0030](docs/decisions/0030-the-spotify-library-stays-on-the-machine.md)).
+- **The catalog is CC0**: the reference catalog is dedicated to the public
+  domain, like MusicBrainz's core data, and contributions with it; the
+  application stays MIT ([0031](docs/decisions/0031-the-catalog-is-cc0.md)).
 - **The engine's numbers are tunable in the configuration**: a `[tuning]`
   section in `config.toml`, one name per number, defaults = the previous
   code, read at launch

@@ -13,8 +13,13 @@ directory, `library::migrate` moving a copy left in the catalog on first
 read (two tests); `classement.json` and the five `artistes-*.json` leave
 Joel's fork; the history is not rewritten; `learned/artists/` stays in the
 fork, the README now saying a fork is public, its learned layer with it.
-Tests pass (150). Not yet tried in the real application. Still open in
-step 0: the catalog's licence.
+Tests pass (150). Not yet tried in the real application: Joel installs it
+and launches once, so the fork's `learned/library.toml` moves out; on the
+other machine, `:library`. Then the licence, the other half of step 0:
+**CC0** ([0031](decisions/0031-the-catalog-is-cc0.md)), a `LICENSE`, and a
+section in the catalog's `README` and `CONTRIBUTING`. **Step 0 is done;
+next is step 1, the proof of concept — Tauri and librespot on macOS and
+Windows.**
 
 ## Opening forkstify up: a desktop app and a website (2026-11-28)
 

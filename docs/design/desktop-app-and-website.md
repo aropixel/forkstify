@@ -397,7 +397,8 @@ settle**; the sequence at the end is a **direction**.
    and a public website; the [Design & Branding
    Guidelines](https://developer.spotify.com/documentation/design), which
    are authoritative, were not read.
-2. **The catalog's licence.** The reference catalog has no `LICENSE`. The
+2. ~~**The catalog's licence.**~~ Settled on 2026-11-29: **CC0**
+   ([0031](../decisions/0031-the-catalog-is-cc0.md)). Was: the reference catalog had no `LICENSE`. The
    service will receive everyone's cards, link notes and patches: under
    which licence? Without one, "a free base you can take with you" has no
    legal footing. To choose (CC0 like MusicBrainz, or CC BY-SA) and to
@@ -448,8 +449,10 @@ settle**; the sequence at the end is a **direction**.
 
 **Direction — a sequence:**
 
-0. Fix the learned layer of today's product (it publishes the Spotify
-   library with the fork) and choose the catalog's licence.
+0. ~~Fix the learned layer of today's product and choose the catalog's
+   licence~~ — done on 2026-11-29
+   ([0030](../decisions/0030-the-spotify-library-stays-on-the-machine.md),
+   [0031](../decisions/0031-the-catalog-is-cc0.md)).
 1. A proof of concept: Tauri and librespot on macOS and Windows, through
    the CI.
 2. Extract the core: an API (commands and state), profiles, structured
@@ -473,7 +476,8 @@ settle**; the sequence at the end is a **direction**.
 - The Developer Terms' exact definition of "Spotify Content" (the reasoning
   above assumes an id obtained through MusicBrainz is not), and where a
   generated card's artist id comes from (MusicBrainz or a Spotify search).
-- **The learned layer of today's product**: `learned/` also holds the
+- ~~**The learned layer of today's product**~~ — settled by
+  [0030](../decisions/0030-the-spotify-library-stays-on-the-machine.md). Was: `learned/` also holds the
   harvest of the Spotify library (`library.toml`, playlists and liked
   counts; the `artistes-*.json` files, still named in French against
   [0024](../decisions/0024-everything-in-english.md)) and is pushed with
