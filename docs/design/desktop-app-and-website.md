@@ -95,6 +95,63 @@ even wired to Spotify only, provided it is accessible.
 - The work: untangling `listen.rs` (5,000+ lines), one command at a time,
   the terminal version working at every step; its tests become the core's.
 
+## Several people on one computer
+
+Asked by Joel on 2026-11-29: two people of the same household, each with
+their own catalog and connections, on the same computer.
+
+- Separate system sessions already give separate accounts; a shared family
+  session needs **profiles in the app**, chosen at start and switchable.
+- **Direction** — per profile: the forkstify account (its token); my edits,
+  my patches, my learned layer; the comfort, the language, the interrupted
+  journey; **the Spotify account** (Premium Family gives each member their
+  own) — switching profile reopens that profile's librespot session, its
+  credentials kept apart in the system keyring.
+- Shared on the machine: the reference catalog, the discography, the
+  vectors (universal — the layers make it natural); the Spotify match,
+  which depends mostly on the account's country — to check, the market has
+  bitten before.
+- **One profile plays at a time** (one sound output): switching pauses and
+  keeps each one's journey. No lock between profiles, a trusted computer; a
+  PIN later if the need shows. The bar widget and MPRIS show the active
+  profile.
+- Every path of the core depends on the profile (configuration, caches,
+  learned): cheap while the core is extracted, painful afterwards.
+
+## Languages
+
+Asked by Joel on 2026-11-29.
+
+- **Decided**: **the terminal version stays in English only.**
+- **Decided**: the desktop app and the website are **translatable**,
+  **English by default**, French to switch to; adding languages if it costs
+  little — Spanish and Czech are wished for. This completes
+  [0022](../decisions/0022-english-interface.md) ("*one single language on
+  screen*"): English stays the source language, the decision to write.
+- **Direction**:
+  - The app reads the system language, falling back to English; the choice
+    is then kept **in the profile** and synced with the account, so each
+    person has theirs. The website follows the browser, with a selector.
+    Carrying a choice from the download page into the installer is not
+    worth it.
+  - The engine returns **structured reasons** (a type and its parameters)
+    instead of English sentences; each interface puts them into words —
+    the terminal in English, the app in the profile's language. The right
+    frontier between core and interface anyway.
+  - The translation lives in the app's front end (a library that handles
+    plurals the CLDR way: Czech has three forms); the website keeps
+    Symfony's translation component, its texts being different.
+  - A **glossary per language** fixes the product's words (*branch*,
+    *fork*, *card*, *comfort zone*).
+  - A check for missing keys and machine translation in the workflow keep
+    upkeep low; a human reads each language over.
+  - Staying in English: the format on disk, the configuration keys, the
+    command line, the application's commits. **Catalog content stays in its
+    author's language**: the reference's link notes and descriptions are in
+    English, so a French interface quotes English notes.
+- Once the tooling runs, a language is a generated file and a review.
+  Start with English and French, then Spanish and Czech.
+
 ## Storage: layers, not forks
 
 - **Decided**: Joel accepts being a **service operator** — hosting,
@@ -305,7 +362,8 @@ At integration:
   requires it.
 - The sync protocol between the app and the service: edits, counters,
   working offline.
-- The patch format, and the decisions superseding 0008, 0016, 0017, 0025.
+- The patch format, and the decisions superseding 0008, 0016, 0017, 0025
+  and completing 0022.
 - The Developer Terms' exact definition of "Spotify Content" (the reasoning
   above assumes an id obtained through MusicBrainz is not), and where a
   generated card's artist id comes from (MusicBrainz or a Spotify search).
@@ -317,7 +375,8 @@ At integration:
   private" and likely against the Terms' IV.2 and IV.3: to fix in the
   current product, independently of the service.
 - The words on screen for a non-geek audience: are *fork*, *branch*, *card*
-  kept as they are?
+  kept as they are — and their translation in each language's glossary.
+- Multilingual catalog content (link notes, descriptions): not now.
 - The hosting costs, checked against the prices of the moment, and the
   signing costs.
 
