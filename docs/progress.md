@@ -155,7 +155,8 @@ terminal):
   answer matched against the cards), `search::stop_of`;
   `Session::search_spotify` and `Command::Search`. The modal keeps the
   typing, the cursor, `ac`'s drawn connections and its own glyphs;
-  `wording::found` says a note as before.
+  `wording::found` says a note as before. Tried by Joel and merged into
+  `main`. **Next: the setup's operations.**
 
 ## The Spotify library stays on the machine (2026-11-29)
 
