@@ -133,6 +133,20 @@ terminal):
   Code), and the display of a catalog gesture's answer in `on_job`.
   Tried by Joel and merged into `main`. **Next: slice 5, home and
   setup.**
+- **Slice 5, steps 1–3** (2026-11-29): `core/src/journey.rs` — the seed
+  (`Seed`, the terminal's `Choice`) and the saved journey (`Saved`, its
+  `LastSession`); `Start`, `StartAlbum`, `Resume` are commands, the
+  session clearing and keeping the journey. `core/src/doors.rs` — the
+  home's doors (regulars drawn once per launch, never played or
+  neglected, the track seed, their order by comfort, the weighted draw),
+  blocks and reasons as values (`Block`, `Why`) worded by the terminal;
+  and the collection (`Artist`, `Order`), the terminal only saying the
+  age. Tried by Joel and merged into `main`. **Left in slice 5: the
+  search** (the Spotify query and the catalog's, answered as a reply)
+  **and the setup's operations** (clone or fork, git identity, the
+  authorizations, the library and playlist harvests, the coverage —
+  `setup.rs` mixes them with its screens). **Then `on_job`**, the jobs'
+  answers (360 lines, still in the terminal), before the profiles.
 
 ## The Spotify library stays on the machine (2026-11-29)
 
