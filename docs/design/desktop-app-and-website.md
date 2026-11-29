@@ -459,8 +459,11 @@ settle**; the sequence at the end is a **direction**.
    [0031](../decisions/0031-the-catalog-is-cc0.md)).
 1. A proof of concept: Tauri and librespot on macOS and Windows, through
    the CI.
-2. Extract the core: an API (commands and state), profiles, structured
-   reasons.
+2. ~~Extract the core: an API (commands and state), profiles, structured
+   reasons~~ — done on 2026-11-30
+   ([0032](../decisions/0032-the-core-is-a-library-behind-commands.md),
+   [0033](../decisions/0033-the-shape-of-the-core-frontier.md),
+   [0034](../decisions/0034-profiles.md)).
 3. The desktop app in autonomous mode, with git — for use at home.
 4. The name; then the service and the website, with authentication,
    synchronization and the legal frame.

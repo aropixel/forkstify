@@ -1,6 +1,6 @@
 # Progress
 
-Updated on **2026-11-28**. This file is the entry point for picking the work
+Updated on **2026-11-30**. This file is the entry point for picking the work
 back up: what is done, what is waiting on Joel, what comes next.
 
 ## The desktop spike: Tauri and librespot (2026-11-29)
@@ -225,7 +225,10 @@ terminal):
   compiler now refuses an interface that would change the core behind the
   frontier. Levels 2 (serializable views instead of references, for a
   daemon) and 3 (the discography modal's model out of the core) wait for
-  a need — noted in the design note.
+  a need — noted in the design note. Tried by Joel and merged into
+  `main`. **The core's extraction is done** — step 2 of the sequence in
+  the design note. Next in that sequence, step 3: the desktop app in
+  autonomous mode, on this frontier.
 
 ## The Spotify library stays on the machine (2026-11-29)
 
