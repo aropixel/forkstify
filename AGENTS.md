@@ -123,6 +123,11 @@ The detail is in `docs/decisions/`. In summary:
   interface, its only public surface serializable commands, state and
   events; a daemon (`forkstify serve`) comes later as a transport in front
   of that frontier ([0032](docs/decisions/0032-the-core-is-a-library-behind-commands.md)).
+- **The frontier's shape**: commands are intentions with an explicit
+  target (0020's rule written once, in the core); the core answers with its
+  whole state, events and replies; reasons and notices are structured codes
+  each interface words; MPRIS is a client; migration by slices
+  ([0033](docs/decisions/0033-the-shape-of-the-core-frontier.md)).
 - **The engine's numbers are tunable in the configuration**: a `[tuning]`
   section in `config.toml`, one name per number, defaults = the previous
   code, read at launch

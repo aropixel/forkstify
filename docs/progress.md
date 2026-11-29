@@ -39,8 +39,12 @@ the core.
 
 **Step 2, first call** (Joel, 2026-11-29): the core is a library driven
 only by commands and events, the daemon later as a transport
-([0032](decisions/0032-the-core-is-a-library-behind-commands.md)). Next:
-the shape of that frontier.
+([0032](decisions/0032-the-core-is-a-library-behind-commands.md)), and
+the frontier's shape — intentions with explicit targets; whole state,
+events, replies; structured reasons and notices, no English beside them;
+MPRIS a client; migration by slices
+([0033](decisions/0033-the-shape-of-the-core-frontier.md)). Next: the
+workspace split, then the first slice, playback and the queue.
 
 ## The Spotify library stays on the machine (2026-11-29)
 

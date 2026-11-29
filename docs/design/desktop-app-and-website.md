@@ -471,8 +471,8 @@ settle**; the sequence at the end is a **direction**.
   [0032](../decisions/0032-the-core-is-a-library-behind-commands.md): a
   library driven only by serializable commands and events; the daemon later,
   as a transport in front of that frontier.
-- The shape of the core's frontier: its commands (from the `:` commands of
-  0013), its state, its events.
+- ~~The shape of the core's frontier~~ — settled by
+  [0033](../decisions/0033-the-shape-of-the-core-frontier.md).
 - Does the terminal version leave Linux? ratatui runs everywhere; nothing
   requires it.
 - The sync protocol between the app and the service: edits, counters,
