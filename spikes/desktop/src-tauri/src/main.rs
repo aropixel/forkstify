@@ -31,6 +31,11 @@ use tauri::{AppHandle, Emitter, Manager, State};
 use tokio::sync::mpsc;
 
 const DEVICE_NAME: &str = "forkstify spike";
+/// A fixed port for the discovery's HTTP endpoint, the one the phone
+/// connects to after finding the device. librespot picks a random one by
+/// default, which no firewall rule can let through: on Omarchy, ufw denies
+/// incoming connections and the phone's were dropped (2026-11-29).
+const DISCOVERY_PORT: u16 = 57500;
 
 enum Command {
     ConnectPhone,
@@ -121,10 +126,11 @@ async fn discover(app: &AppHandle, cache: &Path) -> Result<String, Box<dyn std::
     let config = SessionConfig::default();
     let mut builder = Discovery::builder(config.device_id.clone(), config.client_id.clone())
         .name(DEVICE_NAME)
-        .device_type(DeviceType::Computer);
+        .device_type(DeviceType::Computer)
+        .port(DISCOVERY_PORT);
     match lan_ip() {
         Some(ip) => {
-            log(app, format!("announcing on {ip}"));
+            log(app, format!("announcing on {ip}, port {DISCOVERY_PORT} (tcp): a firewall must let it in"));
             builder = builder.zeroconf_ip(vec![ip]);
         }
         None => log(app, "no network address found: announcing on every interface"),

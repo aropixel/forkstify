@@ -11,7 +11,10 @@ One window, five things to prove on each system:
 1. **It builds and bundles** — Tauri 2 and librespot 0.8 (rodio backend).
 2. **The phone finds it** — zeroconf discovery: "forkstify spike" appears
    in Spotify's device list on a phone on the same network, and picking it
-   hands over the credentials. On Windows, the firewall may ask first.
+   hands over the credentials. The phone then connects to the app on
+   **TCP port 57500**, which a firewall must let in: on Windows it asks;
+   on a Linux with ufw (Omarchy's default), allow it from the local
+   network, e.g. `sudo ufw allow from 192.168.0.0/16 to any port 57500 proto tcp`.
 3. **A session opens** from the cached credentials.
 4. **Sound comes out** — CoreAudio, WASAPI, ALSA.
 5. **The bridge works** — commands from the page, player events back.
