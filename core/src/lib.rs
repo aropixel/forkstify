@@ -12,6 +12,7 @@ pub mod explore;
 pub mod fork;
 pub mod frontier;
 pub mod import;
+pub mod install;
 pub mod journey;
 pub mod discography;
 pub mod doors;

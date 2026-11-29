@@ -157,6 +157,18 @@ terminal):
   typing, the cursor, `ac`'s drawn connections and its own glyphs;
   `wording::found` says a note as before. Tried by Joel and merged into
   `main`. **Next: the setup's operations.**
+- **Slice 5, step 5 — the setup's operations** (2026-11-29, on the
+  branch): `core/src/install.rs` — `git`, `gh` and `gh_state`, the
+  remotes, the git identity read and written (`set_identity`, `--local`
+  only), `Cloner` and `clone_catalog` (clone or fork, then local mode,
+  `upstream`, the merge driver, the catalog's path), and for the
+  coverage `adopt_draft` (a generated card written, its `audience` links
+  checked, taken in) and `texts_of` + `vectorize_and_commit` (the batch's
+  vectors, one commit). The authorizations, the library and playlist
+  harvests, the comfort and the coverage list were already the core's.
+  `setup.rs` keeps its seven screens, its navigation and the progress
+  loop: 1,300 → 1,160 lines. These are the autonomous mode's operations;
+  the hosted service will bring its own first step.
 
 ## The Spotify library stays on the machine (2026-11-29)
 

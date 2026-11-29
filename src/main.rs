@@ -19,6 +19,7 @@ use forkstify_core::fork;
 use forkstify_core::frontier;
 mod home;
 use forkstify_core::import;
+use forkstify_core::install;
 mod keys;
 use forkstify_core::discography;
 use forkstify_core::learned;
