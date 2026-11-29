@@ -11,6 +11,11 @@
 use crate::catalog::Catalog;
 use crate::keys::{self, Cmd, When};
 
+/// A track passed over, as the session says it.
+fn skipped(stop: &crate::engine::Stop, why: Skip) -> Notice {
+    Notice::Skipped { source: stop.source, title: stop.title.clone(), artist: stop.artist.clone(), why }
+}
+
 /// What the agent answered about one artist (`:suggest`).
 struct SuggestAnswer {
     key: String,
@@ -32,6 +37,7 @@ use crate::home::{Choice, Home, LastSession, Outcome};
 use crate::learned::Learned;
 use crate::mediakeys::{self, Control, Shown};
 use std::rc::Rc;
+use crate::notice::{Notice, Skip};
 use crate::session::{After, Job, Progress, Session};
 use crate::timeline::{Refused, Timeline};
 use crate::sound::{request_started, track_finished, track_over, track_unavailable, Sound};
@@ -154,6 +160,7 @@ async fn async_run(
             harvesting: HashMap::new(),
             releasing: HashSet::new(),
             jobs_tx,
+            notices: std::cell::RefCell::new(Vec::new()),
             size: 3,
             progress: None,
             dry_advances: 0,
@@ -1129,7 +1136,6 @@ impl Live<'_> {
             self.session.web_ok = false;
             return Load::Failed(stop, "the session to Spotify is gone".to_string());
         }
-        let heading = format!("▶ {} {} — {}", stop.source.mark(), stop.title, stop.artist);
         let artist_id = self.session.artist_id_of(&stop.slug);
         // the recording the gesture named first, then the artist's own
         // discography: harvested by id, it cannot hand over a namesake's
@@ -1155,12 +1161,12 @@ impl Live<'_> {
                     Load::Playing
                 }
                 Err(_) => {
-                    say!(self, "{heading} — unreadable uri, skipping");
+                    self.session.tell(skipped(&stop, Skip::UnreadableUri));
                     Load::Missing
                 }
             },
             Some(Resolved::Absent) => {
-                say!(self, "{heading} — not found on Spotify, skipping");
+                self.session.tell(skipped(&stop, Skip::NotOnSpotify));
                 Load::Missing
             }
             Some(Resolved::Failed(why)) => {
@@ -1797,17 +1803,9 @@ impl Live<'_> {
     /// An outage stops the walk rather than turning every remaining track
     /// into a "not found". Nothing is lost — the queue kept its head.
     fn blocked(&self, why: &str) {
-        say!(self, "\n⏹ playback interrupted: {why}.");
-        say!(self, "   The track stays at the head of the queue — j to retry.");
-        if self.session.sound.alive() {
-            say!(self, "   If it persists: q then relaunch — the Spotify");
-            say!(self, "   authorization is asked again by itself if it expired.");
-        } else {
-            // it opens again by itself now (Joel, 2026-09-29): what the
-            // reader needs is what is going on, not an order
-            say!(self, "   The session opens again by itself and the walk");
-            say!(self, "   picks up here — nothing to relaunch.");
-        }
+        // a lost session opens again by itself now (Joel, 2026-09-29):
+        // what the reader needs is what is going on, not an order
+        self.session.tell(Notice::Interrupted { why: why.to_string(), sound_alive: self.session.sound.alive() });
     }
 
     /// Move to the next track (the current one falls into the past). No
@@ -1868,7 +1866,7 @@ impl Live<'_> {
                 },
                 None => {
                     self.session.timeline.current = interrupted;
-                    say!(self, "(already at the first track)");
+                    self.session.tell(Notice::AtFirstTrack);
                     return;
                 }
             }
@@ -1901,9 +1899,9 @@ impl Live<'_> {
         if !finished {
             if let Some(stop) = self.session.timeline.current.clone() {
                 if refused {
-                    say!(self, "\n⏹ {} — {}: Spotify would not play it here, skipped", stop.title, stop.artist);
+                    self.session.tell(skipped(&stop, Skip::Refused));
                 } else if played_ms == 0 {
-                    say!(self, "\n⏹ {} — {}: nothing came out, skipped", stop.title, stop.artist);
+                    self.session.tell(skipped(&stop, Skip::Silent));
                 }
             }
         }
@@ -2102,8 +2100,7 @@ impl Live<'_> {
         // few dry rounds, stop and hand it back (Joel, 11/09/2026)
         if self.session.dry_advances >= MAX_DRY_ADVANCES {
             self.session.dry_advances = 0;
-            say!(self, "\n(nothing would play — {MAX_DRY_ADVANCES} branches in a row went silent.");
-            say!(self, "   Tracks may be unavailable in your region. f<n> to pick, or q.)");
+            self.session.tell(Notice::NothingWouldPlay { branches: MAX_DRY_ADVANCES });
             return;
         }
         self.session.dry_advances += 1;
@@ -2111,11 +2108,8 @@ impl Live<'_> {
             // a gap is not a branch: it needs the network before it can
             // play, and a random draw does not keep anyone waiting (0016)
             match self.session.missing.len() {
-                0 => say!(self, "\n(dead end — u to go back, q to quit)"),
-                n => say!(
-                    self,
-                    "\n(nothing to play right away — {n} card(s) to generate, f1 to f{n})"
-                ),
+                0 => self.session.tell(Notice::DeadEnd),
+                count => self.session.tell(Notice::OnlyGaps { count }),
             }
             return;
         }
@@ -2651,7 +2645,24 @@ impl Live<'_> {
     }
 
     /// One more line in the screen's log.
+    /// A line said by the terminal itself — after whatever the session
+    /// said before it, so the order holds.
     fn notice(&self, line: String) {
+        self.hear();
+        self.notice_line(line);
+    }
+
+    /// Word what the session said (0033 §4) and show it.
+    fn hear(&self) {
+        let said: Vec<Notice> = self.session.notices.borrow_mut().drain(..).collect();
+        for notice in &said {
+            for line in crate::wording::notice(notice) {
+                self.notice_line(line);
+            }
+        }
+    }
+
+    fn notice_line(&self, line: String) {
         let mut notices = self.notices.borrow_mut();
         for part in line.split('\n') {
             notices.push(part.to_string());
@@ -2770,6 +2781,7 @@ impl Live<'_> {
     /// Repaint. Everything goes through here: the TUI only shows the state,
     /// it decides nothing.
     fn paint(&mut self) {
+        self.hear();
         self.mirror();
         if let Some(screen) = &self.suggest {
             let cards = &self.session.catalog.cards;
@@ -5054,7 +5066,7 @@ impl Live<'_> {
         let first = self.session.sound_retry.is_none();
         let Some(wait) = next_attempt(self.session.sound_retry, now) else { return };
         if first {
-            say!(self, "\n⟳ librespot — session lost, opening it again…");
+            self.session.tell(Notice::SoundLost);
         }
         // a zero wait marks "a job is out"; the answer sets the real one
         self.session.sound_retry = Some((now, std::time::Duration::ZERO));
@@ -5080,7 +5092,7 @@ impl Live<'_> {
             Err(why) => {
                 let wait = self.session.sound_next_wait;
                 self.session.sound_retry = Some((std::time::Instant::now(), wait));
-                say!(self, "⏹ librespot — {why}; trying again in {}s", wait.as_secs());
+                self.session.tell(Notice::SoundRetry { why: why.to_string(), wait_secs: wait.as_secs() });
                 return None;
             }
         };
@@ -5105,10 +5117,10 @@ impl Live<'_> {
         // a session that went while paused stays paused: that is still
         // what the listener asked for, and `p` picks the queue back up
         if self.session.paused {
-            say!(self, "✓ librespot — session back (paused: p starts again)");
+            self.session.tell(Notice::SoundBack { paused: true });
             return Some(events);
         }
-        say!(self, "✓ librespot — session back");
+        self.session.tell(Notice::SoundBack { paused: false });
         if !self.session.timeline.queue.is_empty() {
             if let Advance::Blocked(why) = self.advance().await {
                 self.blocked(&why);

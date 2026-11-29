@@ -13,6 +13,7 @@ use crate::engine::{Branch, Comfort, Missing};
 use crate::learned::Learned;
 use crate::sound::Sound;
 use crate::spotify::{Resolved, WebApi};
+use crate::notice::Notice;
 use crate::timeline::Timeline;
 use rand::rngs::ThreadRng;
 use std::collections::{HashMap, HashSet};
@@ -197,6 +198,9 @@ pub struct Session {
     /// Where background tasks hand their answers back; the loop that owns
     /// the session reads the other end.
     pub jobs_tx: tokio::sync::mpsc::UnboundedSender<Job>,
+    /// What the session has said since the interface last listened
+    /// (0033 §4): structured, worded by the interface.
+    pub notices: std::cell::RefCell<Vec<Notice>>,
     /// How many branches a fork proposes.
     pub size: usize,
     /// Where the needle is in the current track, as librespot last said it
@@ -491,5 +495,10 @@ impl Session {
             .collect();
         let ready = listened.iter().filter(|slug| self.tail.fresh(slug)).count();
         (ready, listened.len())
+    }
+
+    /// Say something to whoever drives the session.
+    pub fn tell(&self, notice: Notice) {
+        self.notices.borrow_mut().push(notice);
     }
 }
