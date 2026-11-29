@@ -1,3 +1,8 @@
+[workspace]
+members = ["core"]
+# `cargo build` and `cargo test` at the root cover the core too.
+default-members = [".", "core"]
+
 [package]
 name = "forkstify"
 version = "0.2.0"
@@ -5,6 +10,7 @@ edition = "2021"
 description = "Branch music player for Linux, wired to Spotify"
 
 [dependencies]
+forkstify-core = { path = "core" }
 anyhow = "1"
 fastembed = { version = "6", default-features = false, features = ["hf-hub-rustls-tls", "ort-download-binaries-rustls-tls"] }
 futures-util = "0.3"
@@ -21,3 +27,6 @@ serde_json = "1"
 tokio = { version = "1", features = ["rt", "macros", "time"] }
 toml = "0.8"
 ureq = { version = "2", features = ["json"] }
+
+[dev-dependencies]
+forkstify-core = { path = "core", features = ["test-support"] }

@@ -1001,6 +1001,7 @@ version = "0.2.0"
 dependencies = [
  "anyhow",
  "fastembed",
+ "forkstify-core",
  "futures-util",
  "libc",
  "librespot-core",
@@ -1010,6 +1011,26 @@ dependencies = [
  "mpris-server",
  "rand 0.8.8",
  "ratatui",
+ "serde",
+ "serde_json",
+ "tokio",
+ "toml",
+ "ureq 2.12.1",
+]
+
+[[package]]
+name = "forkstify-core"
+version = "0.2.0"
+dependencies = [
+ "anyhow",
+ "fastembed",
+ "futures-util",
+ "libc",
+ "librespot-core",
+ "librespot-discovery",
+ "librespot-oauth",
+ "librespot-playback",
+ "rand 0.8.8",
  "serde",
  "serde_json",
  "tokio",

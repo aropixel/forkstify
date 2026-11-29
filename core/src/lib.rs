@@ -1,0 +1,21 @@
+//! The core of forkstify: the catalog, the branch engine, the learned
+//! layer, the sound and the services — everything but an interface.
+//! Its modules stay public while the slices of 0033 move to the
+//! frontier; the frontier then becomes its only public surface (0032).
+pub mod catalog;
+pub mod config;
+pub mod edit;
+pub mod embed;
+pub mod engine;
+pub mod generate;
+pub mod explore;
+pub mod fork;
+pub mod import;
+pub mod discography;
+pub mod learned;
+pub mod library;
+pub mod releases;
+pub mod sound;
+pub mod sync;
+pub mod validate;
+pub mod spotify;

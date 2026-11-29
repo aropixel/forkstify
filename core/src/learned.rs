@@ -925,9 +925,10 @@ mod merge_tests {
     }
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 impl Learned {
-    /// A blank layer for tests. Its root is a temp dir: measures may write,
+    /// A blank layer for tests — the terminal's too, through the
+    /// `test-support` feature. Its root is a temp dir: measures may write,
     /// nobody reads it back.
     pub fn blank() -> Learned {
         Learned {

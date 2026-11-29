@@ -1,0 +1,27 @@
+[package]
+name = "forkstify-core"
+version = "0.2.0"
+edition = "2021"
+description = "The core of forkstify: catalog, branch engine, learned layer, sound"
+license = "MIT"
+publish = false
+
+[features]
+# Helpers for the tests of the crates that use the core.
+test-support = []
+
+[dependencies]
+anyhow = "1"
+fastembed = { version = "6", default-features = false, features = ["hf-hub-rustls-tls", "ort-download-binaries-rustls-tls"] }
+futures-util = "0.3"
+libc = "0.2"
+librespot-core = { version = "0.8", default-features = false, features = ["rustls-tls-webpki-roots"] }
+librespot-discovery = { version = "0.8", default-features = false, features = ["with-libmdns", "rustls-tls-webpki-roots"] }
+librespot-oauth = { version = "0.8", default-features = false, features = ["rustls-tls-webpki-roots"] }
+librespot-playback = { version = "0.8", default-features = false, features = ["rodio-backend", "rustls-tls-webpki-roots"] }
+rand = "0.8"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt", "macros", "time"] }
+toml = "0.8"
+ureq = { version = "2", features = ["json"] }

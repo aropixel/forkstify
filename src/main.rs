@@ -8,29 +8,29 @@
 //! `journey` prints segments without playing — fast, for iterating on the
 //! engine. `listen` plays them through the embedded librespot device.
 
-mod catalog;
-mod config;
-mod edit;
-mod embed;
-mod engine;
-mod generate;
-mod explore;
-mod fork;
+use forkstify_core::catalog;
+use forkstify_core::config;
+use forkstify_core::edit;
+use forkstify_core::embed;
+use forkstify_core::engine;
+use forkstify_core::generate;
+use forkstify_core::explore;
+use forkstify_core::fork;
 mod home;
-mod import;
+use forkstify_core::import;
 mod keys;
-mod discography;
-mod learned;
-mod library;
+use forkstify_core::discography;
+use forkstify_core::learned;
+use forkstify_core::library;
 mod listen;
 mod mediakeys;
-mod releases;
+use forkstify_core::releases;
 mod setup;
-mod sound;
-mod sync;
+use forkstify_core::sound;
+use forkstify_core::sync;
 mod tui;
-mod validate;
-mod spotify;
+use forkstify_core::validate;
+use forkstify_core::spotify;
 mod suggest;
 
 use catalog::Catalog;
