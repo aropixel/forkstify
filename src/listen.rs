@@ -860,7 +860,7 @@ impl Live<'_> {
             say!(self, "(nothing playing)");
             return;
         };
-        let Some(current) = self.card_of(&stop) else {
+        let Some(current) = self.session.card_of(&stop) else {
             say!(
                 self,
                 "({} has no card yet — its own is on its way, or :generate {})",
@@ -869,7 +869,7 @@ impl Live<'_> {
             );
             return;
         };
-        let (_, _, _, _, played) = self.state();
+        let (_, _, _, _, played) = self.session.state();
         // sanding is where depth is wanted: if the card's unplayed tops
         // cannot serve the whole request, go and get the tail first (0012 §1)
         let card = &self.session.catalog.cards[&current];
@@ -883,7 +883,7 @@ impl Live<'_> {
         } else {
             None
         };
-        let (_, _, _, _, played) = self.state();
+        let (_, _, _, _, played) = self.session.state();
         let mut stops = crate::engine::encore(
             &self.session.catalog,
             &current,
@@ -1208,11 +1208,11 @@ impl Live<'_> {
             return Load::Failed(stop, "the session to Spotify is gone".to_string());
         }
         let heading = format!("▶ {} {} — {}", stop.source.mark(), stop.title, stop.artist);
-        let artist_id = self.artist_id_of(&stop.slug);
+        let artist_id = self.session.artist_id_of(&stop.slug);
         // the recording the gesture named first, then the artist's own
         // discography: harvested by id, it cannot hand over a namesake's
         // track, which the title search can
-        let known = match stop.uri.clone().or_else(|| self.tail_uri(&stop.slug, &stop.title)) {
+        let known = match stop.uri.clone().or_else(|| self.session.tail_uri(&stop.slug, &stop.title)) {
             Some(uri) => Some(Resolved::Track(uri)),
             None => self
                 .session
@@ -1260,12 +1260,6 @@ impl Live<'_> {
                 Load::Playing
             }
         }
-    }
-
-    /// The Spotify id of the artist behind a stop, when its card carries
-    /// one: what the resolution holds the search's hits to (23/09/2026).
-    fn artist_id_of(&self, slug: &str) -> Option<String> {
-        self.session.catalog.cards.get(slug).and_then(|card| card.spotify.clone())
     }
 
     /// Ask Spotify for a track's address, off the loop. The cache inside
@@ -1399,13 +1393,13 @@ impl Live<'_> {
                 // tail now, or the title search as a last resort
                 if self.session.loading && self.session.timeline.current.as_ref().is_some_and(|s| s.slug == slug) {
                     let (title, artist) = self.session.timeline.current.as_ref().map(|s| (s.title.clone(), s.artist.clone())).unwrap();
-                    match self.tail_uri(&slug, &title).and_then(|uri| SpotifyUri::from_uri(&uri).ok()) {
+                    match self.session.tail_uri(&slug, &title).and_then(|uri| SpotifyUri::from_uri(&uri).ok()) {
                         Some(track) => {
                             self.session.loading = false;
                             self.session.sound.play(track);
                         }
                         None => {
-                            let artist_id = self.artist_id_of(&slug);
+                            let artist_id = self.session.artist_id_of(&slug);
                             self.spawn_resolve(&title, &artist, artist_id);
                         }
                     }
@@ -1445,7 +1439,7 @@ impl Live<'_> {
                     Ok(draft) => draft,
                     Err(why) => {
                         self.session.generating.remove(&slug);
-                        self.mark_pending();
+                        self.session.mark_pending();
                         return self.tell(format!(
                             "⏹ {} — {why}",
                             crate::generate::pretty(&slug)
@@ -1482,10 +1476,10 @@ impl Live<'_> {
                     Err(why) => (None, Some(why)),
                 };
                 let replaced = self.session.catalog.cards.get(&slug).map(|c| c.name.clone());
-                let learned_dropped = match self.adopt(draft, vector) {
+                let learned_dropped = match self.session.adopt(draft, vector) {
                     Ok(dropped) => dropped,
                     Err(why) => {
-                        self.mark_pending();
+                        self.session.mark_pending();
                         return self.tell(format!("⏹ card of {name} — {why}"));
                     }
                 };
@@ -1513,7 +1507,7 @@ impl Live<'_> {
                 // what is already on the axis for this artist — a track
                 // inserted off-catalog, maybe playing right now — joins its
                 // card: the measures finally have somewhere to write
-                self.attach_stops(&slug);
+                self.session.attach_stops(&slug);
                 self.after_card(&slug, &name, after).await;
             }
             Job::Diffed(result) => {
@@ -1657,7 +1651,7 @@ impl Live<'_> {
                     }
                     None => self.tell(format!("✓ {name} — card ready, but nothing of it plays yet")),
                 }
-                self.refresh_gaps(slug);
+                self.session.refresh_gaps(slug);
             }
             After::Card => self.paint(),
             After::Explore => self.open_explore_of(slug, name).await,
@@ -1705,88 +1699,6 @@ impl Live<'_> {
         say!(self, "{what}");
     }
 
-    /// Carry over to the shown gaps what the session is generating, so the
-    /// column says it instead of staying mute.
-    fn mark_pending(&mut self) {
-        for missing in &mut self.session.missing {
-            missing.pending = self.session.generating.contains(&missing.slug);
-        }
-    }
-
-    /// Bring a fresh card into the session: the disk, the commit — it is an
-    /// edit (0013) — then the catalog **in memory**, without which it would
-    /// only exist at the next launch. Over a card that exists, this is a
-    /// regeneration: the file is rewritten, the commit says who it was, and
-    /// when the artist behind the slug changed, what was learned about the
-    /// old one goes in the same commit (Joel, 23/09/2026). Returns whether
-    /// it did.
-    fn adopt(&mut self, draft: crate::generate::Draft, vector: Option<Vec<f32>>) -> Result<bool, String> {
-        let card: crate::catalog::Card = toml::from_str(&draft.toml)
-            .map_err(|e| format!("the composed card does not read back ({e})"))?;
-        // the text the vector came from, fingerprinted into the index so a
-        // later regeneration knows this line is current (2026-09-21)
-        let text = crate::embed::text_of(&draft.slug, &card, &self.session.catalog.cards);
-        let (mut edit, identity_changed) = match self.session.catalog.cards.get(&draft.slug) {
-            Some(old) => crate::edit::regenerate_card(
-                &self.session.catalog_dir,
-                &draft.slug,
-                &draft.name,
-                &draft.toml,
-                draft.tops,
-                draft.links,
-                &old.name,
-            )?,
-            None => (
-                crate::edit::create_card(
-                    &self.session.catalog_dir,
-                    &draft.slug,
-                    &draft.name,
-                    &draft.toml,
-                    draft.tops,
-                    draft.links,
-                )?,
-                false,
-            ),
-        };
-        // 0026: the `audience` links that waited for this card are checked
-        // now, after `text` — which is what the vector came from, so the
-        // index records it as it was and knows when to catch up
-        crate::edit::confirm_audience(&self.session.catalog_dir, &mut edit, &draft.slug, &card.tags, &mut self.session.catalog.cards)?;
-        let mut learned_dropped = false;
-        if identity_changed {
-            if let Some(path) = self.session.learned.forget(&draft.slug) {
-                edit.removed.push(path);
-                edit.body = Some(format!(
-                    "{}\nlearned/ of the old artist dropped.",
-                    edit.body.take().unwrap_or_default()
-                ));
-                learned_dropped = true;
-            }
-        }
-        // the discography too (0027, 0028 §3); a regeneration that found
-        // none keeps the old file — unless the artist changed
-        let discography = crate::releases::path_of(&self.session.catalog_dir, &draft.slug);
-        match &draft.discography {
-            Some(d) => edit.also.push(crate::releases::write_file(&self.session.catalog_dir, &draft.slug, d)?),
-            None if identity_changed && discography.exists() => {
-                std::fs::remove_file(&discography).map_err(|e| format!("old discography not removed ({e})"))?;
-                edit.removed.push(discography);
-            }
-            None => {}
-        }
-        // the vector goes in the same commit (0019): the index shipped with
-        // the fork never lags behind its cards
-        if let Some(vector) = &vector {
-            edit.also.push(crate::embed::write_vector(&self.session.catalog_dir, &draft.slug, &text, vector)?);
-        }
-        crate::edit::commit(&self.session.catalog_dir, &edit)?;
-        self.session.catalog.cards.insert(draft.slug.clone(), card);
-        if let Some(vector) = vector {
-            self.session.catalog.vectors.insert(draft.slug, vector);
-        }
-        Ok(learned_dropped)
-    }
-
     /// Ask for the card of an artist who has none. Four network calls and
     /// the one-second gap MusicBrainz demands: it runs in the background,
     /// like a discography harvest, and the screen does not wait for it.
@@ -1813,7 +1725,7 @@ impl Live<'_> {
             self.tell(format!("(the card of {name} is already underway)"));
             return;
         }
-        self.mark_pending();
+        self.session.mark_pending();
         let name = hint.map(String::from).unwrap_or_else(|| crate::generate::pretty(slug));
         match &existing {
             Some(old) => self.tell(format!("… card of {name} — regenerating (was {old}), musicbrainz then deezer")),
@@ -1890,30 +1802,6 @@ impl Live<'_> {
         self.generate(&slug, Some(&name), mbid.as_deref(), spotify.as_deref(), after);
     }
 
-    /// Give the stops of an artist who just got a card their slug: they
-    /// were inserted from a Spotify search, off the map, under the name the
-    /// card was asked for (Joel, 10/09/2026 — `tl` said "nothing to learn"
-    /// on a track that was playing).
-    fn attach_stops(&mut self, slug: &str) {
-        let Some(card) = self.session.catalog.cards.get(slug) else { return };
-        let tops = card.tops.clone();
-        let learned = &self.session.learned;
-        let stops = self.session.timeline.past.iter_mut().chain(self.session.timeline.current.iter_mut()).chain(self.session.timeline.queue.iter_mut());
-        for stop in stops {
-            if stop.slug.is_empty() && crate::generate::slugify(&stop.artist) == slug {
-                stop.slug = slug.to_string();
-                // the like first (0018), then the card
-                stop.source = if learned.track_liked(slug, &stop.title) {
-                    crate::engine::Source::Liked
-                } else if tops.contains(&stop.title) {
-                    crate::engine::Source::Top
-                } else {
-                    crate::engine::Source::Outside
-                };
-            }
-        }
-    }
-
     /// A card was just born and we wanted to hear it: from the home the
     /// journey starts there, in session it plays right away — which is what
     /// `:search` already does with a catalog artist.
@@ -1945,7 +1833,7 @@ impl Live<'_> {
                 uri: None,
             },
             None => {
-                let (_, _, _, _, played) = self.state();
+                let (_, _, _, _, played) = self.session.state();
                 let mut stops = crate::engine::encore(
                     &self.session.catalog, slug, &self.session.learned, &self.session.tail, self.session.comfort, &played, 1,
                     &mut self.session.rng,
@@ -1978,7 +1866,7 @@ impl Live<'_> {
 
     /// The branch a fresh card leads, from where the playlist stands.
     fn branch_of(&mut self, slug: &str, reason: String, proximity: u8) -> Option<crate::engine::Branch> {
-        let (context, _, _, visited, played) = self.state();
+        let (context, _, _, visited, played) = self.session.state();
         crate::engine::branch_from(
             &self.session.catalog, &context, slug, reason, proximity as f32, &self.session.learned, &self.session.tail,
             self.session.comfort, &visited, &played, self.size, &mut self.session.rng,
@@ -2126,40 +2014,6 @@ impl Live<'_> {
         self.next().await;
     }
 
-    /// The journey's state, with what the learned layer excludes folded in.
-    /// The engine already excludes by slug (`visited`) and by title
-    /// (`played`); a ban rides those channels rather than a new parameter
-    /// threaded through every call.
-    ///
-    /// The playlist as it stands comes first (Joel, 17/09/2026): what `ti`
-    /// inserted, what the discography's `e` queued, a line moved with
-    /// `J`/`K` — none of it enters a round, and `fr` proposed from the
-    /// last round instead of from the end of the list. So the context is
-    /// the list's last segment, its artists join the universe, and every
-    /// title on the axis — past, current, queue — counts as played. The
-    /// rounds remain the fallback (nothing known on the axis) and the
-    /// ledger `fu` pops.
-    fn state(&self) -> (Vec<String>, String, Vec<String>, HashSet<String>, HashSet<String>) {
-        let (mut context, mut current, mut universe, mut visited, mut played) =
-            state_of(&self.session.rounds);
-        visited.extend(self.session.learned.banned_artists().cloned());
-        played.extend(self.session.learned.banned_tracks().cloned());
-        let axis = || self.session.timeline.axis();
-        played.extend(axis().map(|stop| stop.title.clone()));
-        for stop in axis().filter(|stop| self.session.catalog.cards.contains_key(&stop.slug)) {
-            if !universe.contains(&stop.slug) {
-                universe.push(stop.slug.clone());
-            }
-            visited.insert(stop.slug.clone());
-        }
-        let segment = crate::engine::segment_of(axis(), |slug| self.session.catalog.cards.contains_key(slug));
-        if let Some(last) = segment.last() {
-            current = last.clone();
-            context = segment;
-        }
-        (context, current, universe, visited, played)
-    }
-
     /// Start a chosen branch (records it, plays its first track, shows it).
     /// Show what plays now and what comes next; on the segment's last track,
     /// show the branches instead of an empty "up next" (Joel, 04/09/2026).
@@ -2176,10 +2030,10 @@ impl Live<'_> {
     async fn prefetch_next(&mut self) {
         let Some(stop) = self.session.timeline.queue.front() else { return };
         let (slug, title, artist) = (stop.slug.clone(), stop.title.clone(), stop.artist.clone());
-        if self.tail_uri(&slug, &title).is_some() {
+        if self.session.tail_uri(&slug, &title).is_some() {
             return;
         }
-        let artist_id = self.artist_id_of(&slug);
+        let artist_id = self.session.artist_id_of(&slug);
         // an identified card: its discography is what the track will be
         // resolved from, so that is what to fetch ahead
         if artist_id.is_some() && !self.session.tail.has(&slug) {
@@ -2196,15 +2050,6 @@ impl Live<'_> {
         if !known {
             self.spawn_resolve(&title, &artist, artist_id);
         }
-    }
-
-    /// The address of a card's top in the artist's harvested discography,
-    /// when the tail is there and names it.
-    fn tail_uri(&self, slug: &str, title: &str) -> Option<String> {
-        if slug.is_empty() {
-            return None;
-        }
-        crate::discography::find(self.session.tail.of(slug), title).map(|t| t.uri.clone())
     }
 
     /// See the branches on demand, wherever we are in the segment (`p`).
@@ -2269,7 +2114,7 @@ impl Live<'_> {
             self.session.missing.clear();
             return;
         }
-        let (context, _, universe, visited, played) = self.state();
+        let (context, _, universe, visited, played) = self.session.state();
         match self.session.wandering.clone() {
             // a `fw` stands: the column holds the far directions, track
             // after track, until `f<n>` takes one or `fr` gives the
@@ -2302,7 +2147,7 @@ impl Live<'_> {
                 branch.weight *= self.session.learned.weight(first);
             }
         }
-        self.mark_pending();
+        self.session.mark_pending();
         self.harvest_proposed();
     }
 
@@ -2396,21 +2241,6 @@ impl Live<'_> {
         let missing = &self.session.missing[n - self.session.branches.len() - 1];
         let (slug, reason, proximity) = (missing.slug.clone(), missing.why.clone(), missing.proximity);
         self.generate(&slug, None, None, None, After::Gap { reason, proximity });
-    }
-
-    /// The gaps, computed again around the context **and** a fresh card:
-    /// its own links to the void show in turn — the catalog growing along
-    /// its links, one step further. The next recompute reads the playlist
-    /// as it stands, like `fr` (Joel, 20/09/2026).
-    fn refresh_gaps(&mut self, fresh: &str) {
-        let (mut context, _, _, visited, _) = self.state();
-        if !context.iter().any(|slug| slug == fresh) {
-            context.push(fresh.to_string());
-        }
-        self.session.missing = crate::engine::missing_neighbors(&self.session.catalog, &context, &visited);
-        self.session.missing.retain(|m| !self.session.branches.iter().any(|b| b.artists.first() == Some(&m.slug)));
-        self.session.missing.truncate(3);
-        self.mark_pending();
     }
 
     /// Put a branch in the queue, where the key asked for it. Separate from
@@ -2781,34 +2611,6 @@ impl Live<'_> {
         true
     }
 
-    /// A source is fixed when a track is drawn, so liking one afterwards
-    /// left the old glyph in the list (Joel, 2026-09-23). Put the right one
-    /// back on every line holding this track: played, playing, still to come.
-    fn remark(&mut self, slug: &str, title: &str) {
-        let marks: Vec<crate::engine::Source> = self
-            .session
-            .timeline
-            .past
-            .iter()
-            .chain(self.session.timeline.current.iter())
-            .chain(self.session.timeline.queue.iter())
-            .map(|stop| crate::engine::current_source(&self.session.catalog, &self.session.tail, &self.session.learned, stop))
-            .collect();
-        for (stop, mark) in self
-            .session
-            .timeline
-            .past
-            .iter_mut()
-            .chain(self.session.timeline.current.iter_mut())
-            .chain(self.session.timeline.queue.iter_mut())
-            .zip(marks)
-        {
-            if stop.slug == slug && stop.title == title {
-                stop.source = mark;
-            }
-        }
-    }
-
     /// `ta` — track about. What the catalogue and the listening know of it,
     /// plus its album, its featurings and its year when the discography has
     /// them (Joel, 14/09/2026 — replaces `?`, the reason folded in).
@@ -3139,7 +2941,7 @@ impl Live<'_> {
             .iter()
             .chain(self.session.timeline.current.iter())
             .chain(self.session.timeline.queue.iter())
-            .map(|stop| !self.liked_artist(stop))
+            .map(|stop| !self.session.liked_artist(stop))
             .collect();
         // and the same inside each proposal, on the artist of each track:
         // the mark belongs beside the name it speaks of (Joel, 2026-09-25)
@@ -3147,7 +2949,7 @@ impl Live<'_> {
             .session
             .branches
             .iter()
-            .map(|branch| branch.stops.iter().map(|stop| !self.liked_artist(stop)).collect())
+            .map(|branch| branch.stops.iter().map(|stop| !self.session.liked_artist(stop)).collect())
             .collect();
         // the seed block (maquette 2b): everything descends from it
         let seed_card = self.session.catalog.cards.get(&seed);
@@ -3409,31 +3211,6 @@ impl Live<'_> {
             }
             Some(stop) => Some(stop),
         }
-    }
-
-    /// Is this stop's artist one of **yours** — the ones the home lists
-    /// under "liked"? That is the question asked of the playlist at a
-    /// glance (Joel, 2026-09-25). The same reading as the home's filter,
-    /// so the two never disagree: a gesture here, a liked track of theirs,
-    /// or your Spotify library, minus anyone you set aside.
-    ///
-    /// It works off-catalog too: `liked` falls back on the artist's name
-    /// when the slug is empty, which is the case of a track just inserted.
-    fn liked_artist(&self, stop: &crate::engine::Stop) -> bool {
-        let slug = self.card_of(stop).unwrap_or_default();
-        self.session.learned.liked(&slug, &stop.artist)
-    }
-
-    /// The card this stop belongs to: its own slug, or the one its
-    /// artist's name resolves to. A track inserted from Spotify carries no
-    /// slug until its card lands (0016), and a card written under another
-    /// name — "Ye" for Kanye West — is still found by the slug.
-    ///
-    /// `None` means no card, and the gesture says so. It used to fall back
-    /// on the journey's last artist, which is **someone else**: an encore
-    /// on an inserted Kanye West track sanded Orelsan (Joel, 2026-09-25).
-    fn card_of(&self, stop: &crate::engine::Stop) -> Option<String> {
-        crate::engine::card_of(&self.session.catalog.cards, stop)
     }
 
     /// Whether a gesture aims at what plays (no selection, or the
@@ -3715,7 +3492,7 @@ impl Live<'_> {
     fn queue_found(&mut self, found: &Found) {
         let (stop, generate) = match &found.hit {
             Hit::Artist(slug) => {
-                let (_, _, _, _, played) = self.state();
+                let (_, _, _, _, played) = self.session.state();
                 let mut stops = crate::engine::encore(
                     &self.session.catalog, slug, &self.session.learned, &self.session.tail, self.session.comfort, &played, 1,
                     &mut self.session.rng,
@@ -3848,7 +3625,7 @@ impl Live<'_> {
             }
             // ti on an artist: their best unplayed track
             (Some(at), Hit::Artist(slug)) => {
-                let (_, _, _, _, played) = self.state();
+                let (_, _, _, _, played) = self.session.state();
                 let mut stops = crate::engine::encore(
                     &self.session.catalog, slug, &self.session.learned, &self.session.tail, self.session.comfort, &played, 1, &mut self.session.rng,
                 );
@@ -3923,7 +3700,7 @@ impl Live<'_> {
                     self.session.learned.like_track(&stop.slug, &stop.title);
                     say!(self, "\n♥ {} — more often", stop.title);
                 }
-                self.remark(&stop.slug, &stop.title);
+                self.session.remark(&stop.slug, &stop.title);
             }
             'a' => self.track_about(stop),
             's' => {
@@ -4448,42 +4225,6 @@ impl Live<'_> {
         Ok(usable)
     }
 
-    /// The artists the warm-up prepares, in its order (Joel, 2026-10-21):
-    /// what is about to play — the current artist, the queue, the branches
-    /// on show —, then the artists listened to, the most familiar first.
-    /// Banned artists, cards without a Spotify id or a `discography/`
-    /// file, and matches still fresh are left out.
-    fn warm_order(&self) -> Vec<String> {
-        let mut soon: Vec<String> = Vec::new();
-        let stops = self.session.timeline.current.iter().chain(self.session.timeline.queue.iter()).chain(self.session.branches.iter().flat_map(|b| b.stops.iter()));
-        for stop in stops {
-            if !stop.slug.is_empty() && !soon.contains(&stop.slug) {
-                soon.push(stop.slug.clone());
-            }
-        }
-        let mut listened: Vec<(f32, String)> = self
-            .session
-            .catalog
-            .cards
-            .iter()
-            .map(|(slug, card)| (self.session.learned.familiarity01(slug, &card.name), slug.clone()))
-            .filter(|(familiarity, slug)| *familiarity > 0.0 && !soon.contains(slug))
-            .collect();
-        listened.sort_by(|a, b| b.0.total_cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
-        soon.into_iter()
-            .chain(listened.into_iter().map(|(_, slug)| slug))
-            .filter(|slug| self.warmable(slug))
-            .collect()
-    }
-
-    /// One the warm-up may take: a card with a Spotify id and a
-    /// `discography/` file, not banned.
-    fn warmable(&self, slug: &str) -> bool {
-        self.session.catalog.cards.get(slug).is_some_and(|card| card.spotify.is_some())
-            && !self.session.learned.artist_is_banned(slug)
-            && crate::releases::path_of(&self.session.catalog_dir, slug).exists()
-    }
-
     /// The background warm-up, on the second's tick: one artist at a time,
     /// `warm_pause_seconds` between two, never within a minute of the
     /// player's own calls nor while another match runs — so a track to
@@ -4497,7 +4238,7 @@ impl Live<'_> {
         if now.duration_since(self.spotify_used.get()) < std::time::Duration::from_secs(60) {
             return;
         }
-        let Some(slug) = self.warm_order().into_iter().find(|slug| !self.session.tail.fresh(slug)) else {
+        let Some(slug) = self.session.warm_order().into_iter().find(|slug| !self.session.tail.fresh(slug)) else {
             // everything is ready: look again in a while
             self.warm_next = now + std::time::Duration::from_secs(600);
             return;
@@ -4506,22 +4247,6 @@ impl Live<'_> {
         if matches!(self.harvest(&slug, true), Ok(_)) && self.session.harvesting.contains_key(&slug) {
             self.warming = Some(slug);
         }
-    }
-
-    /// `:catalog`'s count: of the artists the warm-up prepares, how many
-    /// have a fresh match.
-    fn warm_count(&self) -> (usize, usize) {
-        let listened: Vec<&String> = self
-            .session
-            .catalog
-            .cards
-            .iter()
-            .filter(|(slug, card)| self.session.learned.familiarity01(slug, &card.name) > 0.0)
-            .map(|(slug, _)| slug)
-            .filter(|slug| self.warmable(slug))
-            .collect();
-        let ready = listened.iter().filter(|slug| self.session.tail.fresh(slug)).count();
-        (ready, listened.len())
     }
 
     /// What `ad` shows of an artist: what plays — the match, and nothing
@@ -4608,7 +4333,7 @@ impl Live<'_> {
                 return;
             }
         }
-        let artist_id = self.artist_id_of(&stop.slug);
+        let artist_id = self.session.artist_id_of(&stop.slug);
         let uri = stop.uri.clone().or_else(|| match self.session.web.try_lock().ok()?.cached(&stop.title, &stop.artist, artist_id.as_deref())? {
             Resolved::Track(uri) => Some(uri),
             _ => None,
@@ -4768,7 +4493,7 @@ impl Live<'_> {
             }
             // the same track may be sitting in the queue behind the modal
             let slug = screen.slug.clone();
-            self.remark(&slug, &title);
+            self.session.remark(&slug, &title);
         } else {
             self.session.learned.ban_track(&screen.slug, &title);
             self.session.timeline.queue.retain(|stop| stop.title != title);
@@ -5082,7 +4807,7 @@ impl Live<'_> {
             }
         }
         let mut lines = status.lines();
-        let (ready, all) = self.warm_count();
+        let (ready, all) = self.session.warm_count();
         let at = lines.len().saturating_sub(2);
         lines.insert(at, format!("  discographies ready  {ready} / {all} — matched with Spotify in the background, the most familiar first"));
         self.overlay = Some(("C — the catalog".into(), lines));
@@ -5542,7 +5267,7 @@ impl Live<'_> {
             return self.home.highlighted(&self.session.catalog, &self.session.learned);
         }
         let stop = self.target()?;
-        let slug = self.card_of(&stop);
+        let slug = self.session.card_of(&stop);
         let name = slug
             .as_ref()
             .map(|s| self.session.catalog.cards[s].name.clone())
@@ -5802,7 +5527,7 @@ impl Live<'_> {
         // the branch is out of it, says what was played
         let current = state_of(&self.session.rounds).1;
         self.session.timeline.queue.clear();
-        let (_, _, _, _, played) = self.state();
+        let (_, _, _, _, played) = self.session.state();
         let stops = crate::engine::encore(
             &self.session.catalog,
             &current,

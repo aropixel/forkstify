@@ -107,3 +107,277 @@ pub struct Session {
     /// MusicBrainz, so a second `ad` does not ask again.
     pub releasing: HashSet<String>,
 }
+
+impl Session {
+
+    /// The Spotify id of the artist behind a stop, when its card carries
+    /// one: what the resolution holds the search's hits to (23/09/2026).
+    pub fn artist_id_of(&self, slug: &str) -> Option<String> {
+        self.catalog.cards.get(slug).and_then(|card| card.spotify.clone())
+    }
+
+    /// Carry over to the shown gaps what the session is generating, so the
+    /// column says it instead of staying mute.
+    pub fn mark_pending(&mut self) {
+        for missing in &mut self.missing {
+            missing.pending = self.generating.contains(&missing.slug);
+        }
+    }
+
+    /// Bring a fresh card into the session: the disk, the commit — it is an
+    /// edit (0013) — then the catalog **in memory**, without which it would
+    /// only exist at the next launch. Over a card that exists, this is a
+    /// regeneration: the file is rewritten, the commit says who it was, and
+    /// when the artist behind the slug changed, what was learned about the
+    /// old one goes in the same commit (Joel, 23/09/2026). Returns whether
+    /// it did.
+    pub fn adopt(&mut self, draft: crate::generate::Draft, vector: Option<Vec<f32>>) -> Result<bool, String> {
+        let card: crate::catalog::Card = toml::from_str(&draft.toml)
+            .map_err(|e| format!("the composed card does not read back ({e})"))?;
+        // the text the vector came from, fingerprinted into the index so a
+        // later regeneration knows this line is current (2026-09-21)
+        let text = crate::embed::text_of(&draft.slug, &card, &self.catalog.cards);
+        let (mut edit, identity_changed) = match self.catalog.cards.get(&draft.slug) {
+            Some(old) => crate::edit::regenerate_card(
+                &self.catalog_dir,
+                &draft.slug,
+                &draft.name,
+                &draft.toml,
+                draft.tops,
+                draft.links,
+                &old.name,
+            )?,
+            None => (
+                crate::edit::create_card(
+                    &self.catalog_dir,
+                    &draft.slug,
+                    &draft.name,
+                    &draft.toml,
+                    draft.tops,
+                    draft.links,
+                )?,
+                false,
+            ),
+        };
+        // 0026: the `audience` links that waited for this card are checked
+        // now, after `text` — which is what the vector came from, so the
+        // index records it as it was and knows when to catch up
+        crate::edit::confirm_audience(&self.catalog_dir, &mut edit, &draft.slug, &card.tags, &mut self.catalog.cards)?;
+        let mut learned_dropped = false;
+        if identity_changed {
+            if let Some(path) = self.learned.forget(&draft.slug) {
+                edit.removed.push(path);
+                edit.body = Some(format!(
+                    "{}\nlearned/ of the old artist dropped.",
+                    edit.body.take().unwrap_or_default()
+                ));
+                learned_dropped = true;
+            }
+        }
+        // the discography too (0027, 0028 §3); a regeneration that found
+        // none keeps the old file — unless the artist changed
+        let discography = crate::releases::path_of(&self.catalog_dir, &draft.slug);
+        match &draft.discography {
+            Some(d) => edit.also.push(crate::releases::write_file(&self.catalog_dir, &draft.slug, d)?),
+            None if identity_changed && discography.exists() => {
+                std::fs::remove_file(&discography).map_err(|e| format!("old discography not removed ({e})"))?;
+                edit.removed.push(discography);
+            }
+            None => {}
+        }
+        // the vector goes in the same commit (0019): the index shipped with
+        // the fork never lags behind its cards
+        if let Some(vector) = &vector {
+            edit.also.push(crate::embed::write_vector(&self.catalog_dir, &draft.slug, &text, vector)?);
+        }
+        crate::edit::commit(&self.catalog_dir, &edit)?;
+        self.catalog.cards.insert(draft.slug.clone(), card);
+        if let Some(vector) = vector {
+            self.catalog.vectors.insert(draft.slug, vector);
+        }
+        Ok(learned_dropped)
+    }
+
+    /// Give the stops of an artist who just got a card their slug: they
+    /// were inserted from a Spotify search, off the map, under the name the
+    /// card was asked for (Joel, 10/09/2026 — `tl` said "nothing to learn"
+    /// on a track that was playing).
+    pub fn attach_stops(&mut self, slug: &str) {
+        let Some(card) = self.catalog.cards.get(slug) else { return };
+        let tops = card.tops.clone();
+        let learned = &self.learned;
+        let stops = self.timeline.past.iter_mut().chain(self.timeline.current.iter_mut()).chain(self.timeline.queue.iter_mut());
+        for stop in stops {
+            if stop.slug.is_empty() && crate::generate::slugify(&stop.artist) == slug {
+                stop.slug = slug.to_string();
+                // the like first (0018), then the card
+                stop.source = if learned.track_liked(slug, &stop.title) {
+                    crate::engine::Source::Liked
+                } else if tops.contains(&stop.title) {
+                    crate::engine::Source::Top
+                } else {
+                    crate::engine::Source::Outside
+                };
+            }
+        }
+    }
+
+    /// The journey's state, with what the learned layer excludes folded in.
+    /// The engine already excludes by slug (`visited`) and by title
+    /// (`played`); a ban rides those channels rather than a new parameter
+    /// threaded through every call.
+    ///
+    /// The playlist as it stands comes first (Joel, 17/09/2026): what `ti`
+    /// inserted, what the discography's `e` queued, a line moved with
+    /// `J`/`K` — none of it enters a round, and `fr` proposed from the
+    /// last round instead of from the end of the list. So the context is
+    /// the list's last segment, its artists join the universe, and every
+    /// title on the axis — past, current, queue — counts as played. The
+    /// rounds remain the fallback (nothing known on the axis) and the
+    /// ledger `fu` pops.
+    pub fn state(&self) -> (Vec<String>, String, Vec<String>, HashSet<String>, HashSet<String>) {
+        let (mut context, mut current, mut universe, mut visited, mut played) =
+            state_of(&self.rounds);
+        visited.extend(self.learned.banned_artists().cloned());
+        played.extend(self.learned.banned_tracks().cloned());
+        let axis = || self.timeline.axis();
+        played.extend(axis().map(|stop| stop.title.clone()));
+        for stop in axis().filter(|stop| self.catalog.cards.contains_key(&stop.slug)) {
+            if !universe.contains(&stop.slug) {
+                universe.push(stop.slug.clone());
+            }
+            visited.insert(stop.slug.clone());
+        }
+        let segment = crate::engine::segment_of(axis(), |slug| self.catalog.cards.contains_key(slug));
+        if let Some(last) = segment.last() {
+            current = last.clone();
+            context = segment;
+        }
+        (context, current, universe, visited, played)
+    }
+
+    /// The address of a card's top in the artist's harvested discography,
+    /// when the tail is there and names it.
+    pub fn tail_uri(&self, slug: &str, title: &str) -> Option<String> {
+        if slug.is_empty() {
+            return None;
+        }
+        crate::discography::find(self.tail.of(slug), title).map(|t| t.uri.clone())
+    }
+
+    /// The gaps, computed again around the context **and** a fresh card:
+    /// its own links to the void show in turn — the catalog growing along
+    /// its links, one step further. The next recompute reads the playlist
+    /// as it stands, like `fr` (Joel, 20/09/2026).
+    pub fn refresh_gaps(&mut self, fresh: &str) {
+        let (mut context, _, _, visited, _) = self.state();
+        if !context.iter().any(|slug| slug == fresh) {
+            context.push(fresh.to_string());
+        }
+        self.missing = crate::engine::missing_neighbors(&self.catalog, &context, &visited);
+        self.missing.retain(|m| !self.branches.iter().any(|b| b.artists.first() == Some(&m.slug)));
+        self.missing.truncate(3);
+        self.mark_pending();
+    }
+
+    /// A source is fixed when a track is drawn, so liking one afterwards
+    /// left the old glyph in the list (Joel, 2026-09-23). Put the right one
+    /// back on every line holding this track: played, playing, still to come.
+    pub fn remark(&mut self, slug: &str, title: &str) {
+        let marks: Vec<crate::engine::Source> = self
+            .timeline
+            .past
+            .iter()
+            .chain(self.timeline.current.iter())
+            .chain(self.timeline.queue.iter())
+            .map(|stop| crate::engine::current_source(&self.catalog, &self.tail, &self.learned, stop))
+            .collect();
+        for (stop, mark) in self
+            .timeline
+            .past
+            .iter_mut()
+            .chain(self.timeline.current.iter_mut())
+            .chain(self.timeline.queue.iter_mut())
+            .zip(marks)
+        {
+            if stop.slug == slug && stop.title == title {
+                stop.source = mark;
+            }
+        }
+    }
+
+    /// Is this stop's artist one of **yours** — the ones the home lists
+    /// under "liked"? That is the question asked of the playlist at a
+    /// glance (Joel, 2026-09-25). The same reading as the home's filter,
+    /// so the two never disagree: a gesture here, a liked track of theirs,
+    /// or your Spotify library, minus anyone you set aside.
+    ///
+    /// It works off-catalog too: `liked` falls back on the artist's name
+    /// when the slug is empty, which is the case of a track just inserted.
+    pub fn liked_artist(&self, stop: &crate::engine::Stop) -> bool {
+        let slug = self.card_of(stop).unwrap_or_default();
+        self.learned.liked(&slug, &stop.artist)
+    }
+
+    /// The card this stop belongs to: its own slug, or the one its
+    /// artist's name resolves to. A track inserted from Spotify carries no
+    /// slug until its card lands (0016), and a card written under another
+    /// name — "Ye" for Kanye West — is still found by the slug.
+    ///
+    /// `None` means no card, and the gesture says so. It used to fall back
+    /// on the journey's last artist, which is **someone else**: an encore
+    /// on an inserted Kanye West track sanded Orelsan (Joel, 2026-09-25).
+    pub fn card_of(&self, stop: &crate::engine::Stop) -> Option<String> {
+        crate::engine::card_of(&self.catalog.cards, stop)
+    }
+
+    /// The artists the warm-up prepares, in its order (Joel, 2026-10-21):
+    /// what is about to play — the current artist, the queue, the branches
+    /// on show —, then the artists listened to, the most familiar first.
+    /// Banned artists, cards without a Spotify id or a `discography/`
+    /// file, and matches still fresh are left out.
+    pub fn warm_order(&self) -> Vec<String> {
+        let mut soon: Vec<String> = Vec::new();
+        let stops = self.timeline.current.iter().chain(self.timeline.queue.iter()).chain(self.branches.iter().flat_map(|b| b.stops.iter()));
+        for stop in stops {
+            if !stop.slug.is_empty() && !soon.contains(&stop.slug) {
+                soon.push(stop.slug.clone());
+            }
+        }
+        let mut listened: Vec<(f32, String)> = self
+            .catalog
+            .cards
+            .iter()
+            .map(|(slug, card)| (self.learned.familiarity01(slug, &card.name), slug.clone()))
+            .filter(|(familiarity, slug)| *familiarity > 0.0 && !soon.contains(slug))
+            .collect();
+        listened.sort_by(|a, b| b.0.total_cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
+        soon.into_iter()
+            .chain(listened.into_iter().map(|(_, slug)| slug))
+            .filter(|slug| self.warmable(slug))
+            .collect()
+    }
+
+    /// One the warm-up may take: a card with a Spotify id and a
+    /// `discography/` file, not banned.
+    pub fn warmable(&self, slug: &str) -> bool {
+        self.catalog.cards.get(slug).is_some_and(|card| card.spotify.is_some())
+            && !self.learned.artist_is_banned(slug)
+            && crate::releases::path_of(&self.catalog_dir, slug).exists()
+    }
+
+    /// `:catalog`'s count: of the artists the warm-up prepares, how many
+    /// have a fresh match.
+    pub fn warm_count(&self) -> (usize, usize) {
+        let listened: Vec<&String> = self
+            .catalog
+            .cards
+            .iter()
+            .filter(|(slug, card)| self.learned.familiarity01(slug, &card.name) > 0.0)
+            .map(|(slug, _)| slug)
+            .filter(|slug| self.warmable(slug))
+            .collect();
+        let ready = listened.iter().filter(|slug| self.tail.fresh(slug)).count();
+        (ready, listened.len())
+    }
+}
