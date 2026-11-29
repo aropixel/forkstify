@@ -1,7 +1,9 @@
 //! The listener's Spotify library, harvested by the setup (workstream A of
 //! `docs/design/before-release.md`): liked tracks, liked albums, followed
-//! artists, and the playlists one ticks. Written to `learned/library.toml`
-//! — one file, English vocabulary (0014, 0022) — which replaces
+//! artists, and the playlists one ticks. Written to `library.toml` in the
+//! state directory — a cache of this machine, never in the catalog (0030):
+//! it is Spotify Content, and a fork is public. One file, English
+//! vocabulary (0014, 0022), which replaces
 //! `classement.json` and the five `artistes-*.json` the Python scripts of
 //! `tools/` produced. The ranking keeps the formula of `classement.py`:
 //! liked tracks ×1, liked albums ×3, followed +8, playlist tracks ×1.
@@ -83,23 +85,59 @@ impl Artist {
     }
 }
 
-pub fn path(catalog_dir: &Path) -> PathBuf {
+/// Where the harvest lives: this machine's state directory (0030).
+pub fn path() -> PathBuf {
+    crate::config::state_dir().join("library.toml")
+}
+
+/// Where it used to live, inside the catalog — moved out on first read.
+fn legacy_path(catalog_dir: &Path) -> PathBuf {
     catalog_dir.join("learned").join("library.toml")
 }
 
+/// Move a `learned/library.toml` left in the catalog to `file`, unless
+/// `file` already exists — then the catalog's copy is only removed. The
+/// learned layer's next commit records the removal (0030).
+fn migrate(catalog_dir: &Path, file: &Path) {
+    let legacy = legacy_path(catalog_dir);
+    if !legacy.exists() {
+        return;
+    }
+    if !file.exists() {
+        if let Some(parent) = file.parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
+        if std::fs::copy(&legacy, file).is_err() {
+            return;
+        }
+    }
+    let _ = std::fs::remove_file(&legacy);
+}
+
 impl Library {
+    /// The harvest of this machine, after moving one the catalog still
+    /// holds. `catalog_dir` only serves that move.
     pub fn load(catalog_dir: &Path) -> Option<Library> {
-        let text = std::fs::read_to_string(path(catalog_dir)).ok()?;
+        let file = path();
+        migrate(catalog_dir, &file);
+        Library::load_at(&file)
+    }
+
+    fn load_at(file: &Path) -> Option<Library> {
+        let text = std::fs::read_to_string(file).ok()?;
         toml::from_str(&text).ok()
     }
 
-    pub fn save(&self, catalog_dir: &Path) -> Result<(), String> {
-        let file = path(catalog_dir);
+    pub fn save(&self) -> Result<(), String> {
+        self.save_at(&path())
+    }
+
+    fn save_at(&self, file: &Path) -> Result<(), String> {
         if let Some(parent) = file.parent() {
-            std::fs::create_dir_all(parent).map_err(|e| format!("no learned/ folder ({e})"))?;
+            std::fs::create_dir_all(parent).map_err(|e| format!("no state folder ({e})"))?;
         }
         let text = toml::to_string(self).map_err(|e| format!("library not serialized ({e})"))?;
-        std::fs::write(&file, text).map_err(|e| format!("library.toml not written ({e})"))
+        std::fs::write(file, text).map_err(|e| format!("library.toml not written ({e})"))
     }
 
     /// Recompute every score and sort, best first.
@@ -403,6 +441,43 @@ mod tests {
         library.entry("3", "Odezenne").liked_albums = 10;
         library.rescore();
         library
+    }
+
+    fn scratch(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("forkstify-library-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    /// 0030: a harvest left in the catalog moves to the state directory,
+    /// and the catalog keeps no copy.
+    #[test]
+    fn a_library_in_the_catalog_moves_out() {
+        let dir = scratch("moves");
+        let catalog = dir.join("catalog");
+        let file = dir.join("state").join("library.toml");
+        library().save_at(&legacy_path(&catalog)).unwrap();
+        migrate(&catalog, &file);
+        assert!(!legacy_path(&catalog).exists(), "the catalog no longer holds it");
+        let back = Library::load_at(&file).expect("it reads from the state directory");
+        assert_eq!(back.artists[0].name, "Calexico");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The machine's own harvest wins over a stale copy in the catalog —
+    /// which goes all the same.
+    #[test]
+    fn the_machine_harvest_is_kept() {
+        let dir = scratch("kept");
+        let catalog = dir.join("catalog");
+        let file = dir.join("state").join("library.toml");
+        library().save_at(&file).unwrap();
+        Library { format: FORMAT, ..Library::default() }.save_at(&legacy_path(&catalog)).unwrap();
+        migrate(&catalog, &file);
+        assert!(!legacy_path(&catalog).exists());
+        assert_eq!(Library::load_at(&file).unwrap().artists.len(), 3);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// The formula of classement.py, unchanged: tracks ×1, albums ×3,

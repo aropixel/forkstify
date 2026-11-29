@@ -26,7 +26,9 @@ changeable in one commit.*
 - **A comfort dial**, 5 cocoon → 0 exploration: how far it strays from
   what you know when it chooses for you.
 - **It learns from what you play**, silently, into `learned/` — plays,
-  likes, skips, bans — and never pushes that upstream.
+  likes, skips, bans — and never pushes that upstream. It does sync it
+  through your fork, and a fork of the public catalog is public: so is
+  what you play. Your Spotify library itself stays on your machine.
 - **A catalog that grows.** Arrive at an artist without a card and one is
   generated on the spot (MusicBrainz, then Deezer), with its vector, in a
   commit. Fix a top, draw a link: a commit too, readable, revertible.

@@ -90,8 +90,8 @@ is said in a toast, and the keyboard grammar stays the modals' one (`j`/`k`,
 | 1 | **The catalog** | The URL of **their fork** of the reference (or nothing) | the clone in `~/.local/share/forkstify/catalog`, `origin` = the fork, `upstream` = the reference, `[catalog] path` in `config.toml` |
 | 2 | **The git identity** | `user.name` / `user.email` if they are missing | `git config --local` in the clone, never global |
 | 3 | **The connection** | nothing to type: the phone (zeroconf) and the browser (OAuth) | both tokens, where they already live (`~/.local/state/forkstify`) |
-| 4 | **The library** | a "yes" | `learned/library.toml`: liked tracks (main artist only), liked albums, followed artists |
-| 5 | **The playlists** | the ones to **tick** in their playlist list | their identifiers in `learned/library.toml`, so that replaying is a single gesture |
+| 4 | **The library** | a "yes" | `library.toml` in the state directory since [0030](../decisions/0030-the-spotify-library-stays-on-the-machine.md) (first `learned/library.toml`): liked tracks (main artist only), liked albums, followed artists |
+| 5 | **The playlists** | the ones to **tick** in their playlist list | their identifiers in the same `library.toml`, so that replaying is a single gesture |
 | 6 | **The comfort** | a digit 0–5, on the gauge (`cc` exists) — default 3 | the `comfort` state, as today |
 | 7 | **The coverage** | a "yes" to generate the missing cards at the top of their library | `generated = true` cards, their vectors, one commit |
 

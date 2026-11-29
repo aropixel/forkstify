@@ -112,6 +112,10 @@ The detail is in `docs/decisions/`. In summary:
   projects, proposed by the harvest), and `ad` harvests a card that has
   no file yet
   ([0029](docs/decisions/0029-soundtracks-and-several-artists-in-a-discography.md)).
+- **The Spotify library stays on the machine**: its harvest is a local
+  cache in the state directory, never in the catalog — it is Spotify
+  Content and a fork is public; the counters of `learned/artists/` stay in
+  the fork ([0030](docs/decisions/0030-the-spotify-library-stays-on-the-machine.md)).
 - **The engine's numbers are tunable in the configuration**: a `[tuning]`
   section in `config.toml`, one name per number, defaults = the previous
   code, read at launch

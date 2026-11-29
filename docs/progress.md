@@ -3,6 +3,19 @@
 Updated on **2026-11-28**. This file is the entry point for picking the work
 back up: what is done, what is waiting on Joel, what comes next.
 
+## The Spotify library stays on the machine (2026-11-29)
+
+Step 0 of the sequence in
+[design/desktop-app-and-website.md](design/desktop-app-and-website.md).
+Decision [0030](decisions/0030-the-spotify-library-stays-on-the-machine.md):
+the setup's harvest moves from `learned/library.toml` to the state
+directory, `library::migrate` moving a copy left in the catalog on first
+read (two tests); `classement.json` and the five `artistes-*.json` leave
+Joel's fork; the history is not rewritten; `learned/artists/` stays in the
+fork, the README now saying a fork is public, its learned layer with it.
+Tests pass (150). Not yet tried in the real application. Still open in
+step 0: the catalog's licence.
+
 ## Opening forkstify up: a desktop app and a website (2026-11-28)
 
 Design only, nothing coded. To reach people the terminal puts off — and

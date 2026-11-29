@@ -648,8 +648,8 @@ impl Setup<'_> {
             ];
             if let Some(library) = &done {
                 rows.push(SetupRow::Blank);
-                rows.push(SetupRow::Notice(format!("✓ learned/library.toml written — {} artists ranked", library.artists.len())));
-                rows.push(SetupRow::Dim("one file, english vocabulary (0022): name, spotify, liked_tracks, liked_albums, followed, playlist_tracks, score, sources. it replaces classement.json and the artistes-*.json — the old stays read as long as it is there.".into()));
+                rows.push(SetupRow::Notice(format!("✓ library.toml written, on this machine only — {} artists ranked", library.artists.len())));
+                rows.push(SetupRow::Dim("one file, english vocabulary (0022): name, spotify, liked_tracks, liked_albums, followed, playlist_tracks, score, sources. it replaces classement.json and the artistes-*.json; classement.json stays read where no library exists (0030).".into()));
             }
             let prompt = if done.is_some() { "[⏎ continue · q]" } else { "[harvesting… · esc cancel · q]" };
             self.draw(4, &rows, prompt);
@@ -676,7 +676,7 @@ impl Setup<'_> {
                             tracks = (library.liked_tracks() as usize, library.liked_tracks() as usize);
                             albums = (library.liked_albums() as usize, library.liked_albums() as usize);
                             followed = library.followed();
-                            match library.save(&dir) {
+                            match library.save() {
                                 Ok(()) => self.say("✓ library harvested"),
                                 Err(why) => self.say(format!("⏹ {why}")),
                             }
@@ -778,7 +778,7 @@ impl Setup<'_> {
                 ticked_tracks
             )));
             rows.push(SetupRow::Blank);
-            rows.push(SetupRow::Dim("remembered in learned/library.toml — :library harvests them again without asking.".into()));
+            rows.push(SetupRow::Dim("remembered in this machine's library.toml — :library harvests them again without asking.".into()));
             self.draw(5, &rows, "[space tick · j/k · /text filter · ⏎ harvest the ticked · esc skip]");
             match self.key().await {
                 Cmd::Help(None) => {
@@ -831,7 +831,7 @@ impl Setup<'_> {
                                 match result {
                                     Ok(()) => {
                                         library = harvested;
-                                        match library.save(&dir) {
+                                        match library.save() {
                                             Ok(()) => self.say(format!("✓ {} playlists counted, remembered", chosen.len())),
                                             Err(why) => self.say(format!("⏹ {why}")),
                                         }
@@ -1238,7 +1238,7 @@ impl Setup<'_> {
                 rows.push(SetupRow::Step { n: i + 1, done: Some(*done), label: label.clone(), note: String::new(), state: state.clone(), cursor: i == cursor });
             }
             rows.push(SetupRow::Blank);
-            rows.push(SetupRow::Dim("replaying step 4 reads the library again and rewrites learned/library.toml — the ranking changes, nothing else moves. the learned (plays, bans, likes) is never touched by the setup.".into()));
+            rows.push(SetupRow::Dim("replaying step 4 reads the library again and rewrites this machine's library.toml — the ranking changes, nothing else moves. the learned (plays, bans, likes) is never touched by the setup.".into()));
             self.draw(9, &rows, "[⏎ replay the step · j/k · 1-7 directly · esc leave]");
             match self.key().await {
                 Cmd::Down => cursor = (cursor + 1).min(STEPS - 1),

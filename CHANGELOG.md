@@ -14,6 +14,14 @@ the version it cuts, so this file cannot fall behind.
 
 ### Fixed
 
+- **Your Spotify library is no longer published with your fork.** The
+  harvest of the setup — liked tracks and albums, followed artists, the
+  playlists you ticked — lived in `learned/library.toml`, pushed with a
+  fork that is public. It now stays on your machine, in
+  `~/.local/state/forkstify/library.toml`, and moves there by itself the
+  first time. On another computer, `:library` harvests it again. What
+  you play (`learned/artists/`) still syncs through your fork, as before.
+
 - **An album Spotify credits with a "feat." plays again.** Spotify
   titles some albums with their guests — *Back To Earth (feat. Patrik
   Boman & Ronnie Gardiner)* — where MusicBrainz has *Back to Earth*;
