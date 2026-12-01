@@ -65,8 +65,8 @@ bottom. Not yet: the relevance gauge of the mockup (the engine's weight
 has no scale to show yet), "listen on Spotify" and the artist link (with
 the card, 3.3), the shortcuts dialog.
 
-**3.3 is cut in two.** 3.3a (2026-12-01, branch `desktop-app`, to be
-tried by Joel): the three screens in reading, with their simple gestures.
+**3.3 is cut in two.** 3.3a (2026-12-01, tried by Joel — "ça marche"
+— and merged into `main`): the three screens in reading, with their simple gestures.
 The core answers **questions** (`core/src/screens.rs`, 0033 §3: `Question`
 → `Reply`, read-only, answered at once): the home (the saved journey, the
 doors in the order comfort decides, the liked collection), the collection
