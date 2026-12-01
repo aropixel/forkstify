@@ -1,0 +1,107 @@
+/* forkstify's design system, as the mockups use it (Claude design canvas,
+   2026-11-27). The palette is the Omarchy theme in use, tokyo-night — the
+   terminal's colours: forkstify has none of its own, it borrows them. The
+   rule: never a hex in a component, always a role; a role points at an
+   ANSI colour, so changing the theme is enough to retheme everything. */
+:root {
+  --term-bg: #1a1b26;
+  --term-fg: #a9b1d6;
+  --term-accent: #7aa2f7;
+  --term-cursor: #c0caf5;
+  --term-selection-bg: #7aa2f7;
+  --term-selection-fg: #c0caf5;
+
+  --ansi-black: #32344a;
+  --ansi-red: #f7768e;
+  --ansi-green: #9ece6a;
+  --ansi-yellow: #e0af68;
+  --ansi-blue: #7aa2f7;
+  --ansi-magenta: #ad8ee6;
+  --ansi-cyan: #449dab;
+  --ansi-white: #787c99;
+  --ansi-bright-black: #444b6a;
+  --ansi-bright-red: #ff7a93;
+  --ansi-bright-green: #b9f27c;
+  --ansi-bright-yellow: #ff9e64;
+  --ansi-bright-blue: #7da6ff;
+  --ansi-bright-magenta: #bb9af7;
+  --ansi-bright-cyan: #0db9d7;
+  --ansi-bright-white: #acb0d0;
+
+  /* surfaces: derived from the background by mixing, never a new hue */
+  --surface-terminal: var(--term-bg);
+  --surface-panel: color-mix(in oklab, var(--term-bg) 88%, var(--term-fg));
+  --surface-raised: color-mix(in oklab, var(--term-bg) 78%, var(--term-fg));
+
+  --text-primary: var(--term-fg);
+  --text-bright: var(--ansi-bright-white);
+  --text-muted: var(--ansi-white);
+  --text-dim: var(--ansi-bright-black);
+  --text-rule: var(--ansi-black);
+  --text-on-accent: var(--term-bg);
+  --text-meta: color-mix(in oklab, var(--text-muted) 80%, var(--text-primary));
+
+  /* a role = an ANSI colour: the colour says the NATURE of a piece of
+     information, never its importance */
+  --role-branch: var(--ansi-bright-magenta);   /* branch, fork point */
+  --role-playing: var(--ansi-green);           /* what sounds, ready */
+  --role-catalog: var(--ansi-blue);            /* the catalog, a card, a link */
+  --role-vector: var(--ansi-bright-cyan);      /* vectors, cosines */
+  --role-edit: var(--ansi-yellow);             /* an edit = a commit */
+  --role-danger: var(--ansi-red);              /* ban, dead end, failure */
+  --role-comfort: var(--ansi-cyan);            /* the comfort zone: a distance
+     in the vector space — the vector's family, darker */
+
+  --border-idle: var(--ansi-black);
+  --border-active: var(--term-accent);
+  --border-panel: 1px solid var(--border-idle);
+  --border-focus: 2px solid var(--border-active);
+  --rule-color: var(--text-rule);
+
+  --font-mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+  --font-prose: "Inter", system-ui, sans-serif;
+
+  --text-term: 12px;
+  --text-cell: 14px;
+  --text-lg: 18px;
+  --text-xl: 24px;
+  --text-2xl: 34px;
+  --leading-cell: 1.5;
+  --leading-tight: 1.2;
+
+  --space-1: 2px;
+  --space-2: 5px;
+  --space-3: 6px;
+  --space-5: 8px;
+  --space-6: 12px;
+  --space-8: 16px;
+  --space-9: 24px;
+  --gap-cell: 1ch;
+  --gap-tokens: 2ch;
+
+  --dur-fast: 80ms;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  background: var(--surface-terminal);
+  color: var(--text-primary);
+  font-family: var(--font-prose);
+  font-size: var(--text-cell);
+  line-height: var(--leading-cell);
+}
+.mono { font-family: var(--font-mono); }
+.meta { color: var(--text-meta); }
+.small { font-size: var(--text-term); }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; cursor: pointer; }
+button:focus-visible, a:focus-visible { outline: var(--border-focus); outline-offset: 2px; }
+button { transition: background-color var(--dur-fast) linear, opacity var(--dur-fast) linear; }
+a { color: var(--role-catalog); }
+a:hover { opacity: .5; }
+.btn {
+  min-height: 44px; padding: 0 var(--space-6); border: 1px solid var(--text-dim);
+  border-radius: 6px; display: inline-flex; align-items: center; gap: var(--gap-cell); white-space: nowrap;
+}
+.btn:hover { background: var(--surface-raised); }
+.btn:active { opacity: .5; }

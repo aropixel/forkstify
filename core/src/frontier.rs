@@ -175,6 +175,35 @@ pub enum Applied {
     Refused,
 }
 
+/// What is known of a track beyond its stop: its album and cover, how
+/// often it played, whether it is liked, its Spotify address when known
+/// (Mix 5 shows all of it).
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub struct TrackInfo {
+    pub album: Option<String>,
+    pub cover: Option<String>,
+    /// Plays, decayed (0014), rounded.
+    pub plays: u32,
+    pub liked: bool,
+    /// `spotify:track:…`, when known without asking.
+    pub uri: Option<String>,
+}
+
+/// The journey as a whole: how far it went.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub struct Journey {
+    /// The seed's artist, by name.
+    pub seed: Option<String>,
+    /// Branches taken since the seed.
+    pub forks: usize,
+    /// Artists walked through.
+    pub artists: usize,
+    /// The comfort dial, 0 (exploration) to 5 (cocoon) — 0001.
+    pub comfort: u8,
+}
+
 /// What an interface draws of the playback: the axis, and the needle.
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
@@ -195,6 +224,12 @@ pub struct State {
     pub gaps: Vec<Missing>,
     /// A wander stands: the branches are far directions.
     pub wandering: bool,
+    /// What is known of each row of the axis — past, current, queue — in
+    /// the same order.
+    pub rows: Vec<TrackInfo>,
+    /// What is known of each track of each branch on offer.
+    pub branch_rows: Vec<Vec<TrackInfo>>,
+    pub journey: Journey,
 }
 
 impl State {
@@ -291,6 +326,14 @@ impl Session {
             branches: self.branches.clone(),
             gaps: self.missing.clone(),
             wandering: self.wandering.is_some(),
+            rows: self.timeline.axis().map(|stop| self.track_info(stop)).collect(),
+            branch_rows: self.branches.iter().map(|b| b.stops.iter().map(|s| self.track_info(s)).collect()).collect(),
+            journey: Journey {
+                seed: self.rounds.first().and_then(|r| r.artists.first()).map(|slug| self.name_of(slug)),
+                forks: self.rounds.len().saturating_sub(1),
+                artists: crate::session::state_of(&self.rounds).2.len(),
+                comfort: self.comfort.value(),
+            },
         }
     }
 }
@@ -326,6 +369,9 @@ mod tests {
             branches: vec![],
             gaps: vec![],
             wandering: false,
+            rows: vec![],
+            branch_rows: vec![],
+            journey: Journey { seed: None, forks: 0, artists: 0, comfort: 3 },
         };
         assert!(!state.playing());
         state.current = Some(Stop {

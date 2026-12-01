@@ -1,0 +1,83 @@
+<script lang="ts">
+  // What sounds: the cover, the track, why it is here, the needle, the
+  // controls and the gestures on it (0018, 0020: the target is what plays).
+  import { send } from "../lib/frontier";
+  import { reason } from "../lib/wording";
+  import type { State } from "../lib/bindings/State";
+  import Cover from "./Cover.svelte";
+  import Icon from "./Icon.svelte";
+
+  let { view }: { view: State } = $props();
+
+  const at = $derived(view.past.length);
+  const info = $derived(view.rows[at] ?? null);
+  const current = $derived(view.current!);
+  const time = (ms: number) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`;
+  const why = $derived(current.head ? `${current.head.label}: ${reason(current.head.reason)}`
+    : at === 0 ? "seed: this journey starts here" : current.encore ? `encore: more of ${current.artist}` : "");
+  const share = $derived(view.needle && view.needle[1] > 0 ? Math.min(100, (view.needle[0] / view.needle[1]) * 100) : 0);
+</script>
+
+<section aria-label="now playing">
+  <Cover url={info?.cover ?? null} size={212} alt={info?.album ? `cover of ${info.album}` : ""} />
+  <div class="body">
+    <div class="titles">
+      <span class="where">▶︎ now · track {at + 1} of {view.rows.length}{view.loading ? " · looking it up" : ""}{view.paused ? " · paused" : ""}</span>
+      <h1 class="mono">{current.title}</h1>
+      <span class="mono artist">{current.artist}{#if info?.album}<span class="meta album"> · {info.album}</span>{/if}</span>
+    </div>
+    {#if why}<p class="mono why">{why}</p>{/if}
+    <div class="needle">
+      <span class="mono meta">{view.needle ? time(view.needle[0]) : "–:––"}</span>
+      <div class="track" role="img" aria-label="progress"><div style="width:{share}%"></div></div>
+      <span class="mono meta">{view.needle ? time(view.needle[1]) : "–:––"}</span>
+    </div>
+    <div class="controls">
+      <div class="group">
+        <button class="ico plain" aria-label="previous track" title="previous" onclick={() => send("Previous")}><Icon name="previous" /></button>
+        <button class="ico main" aria-label={view.paused ? "play" : "pause"} title={view.paused ? "play" : "pause"} onclick={() => send("TogglePause")}>
+          <Icon name={view.paused ? "play" : "pause"} />
+        </button>
+        <button class="ico plain" aria-label="next track" title="next" onclick={() => send("Next")}><Icon name="next" /></button>
+      </div>
+      <div class="group">
+        <button class="ico plain heart" class:liked={info?.liked} aria-pressed={info?.liked ?? false}
+          aria-label={info?.liked ? "liked: remove the like" : "like: more often"} title={info?.liked ? "liked" : "more often"}
+          onclick={() => send({ Track: { aim: { Row: null }, gesture: "Like" } })}><Icon name="heart" /></button>
+        <button class="ico plain" aria-label="less often: play this track less" title="less often"
+          onclick={() => send({ Track: { aim: { Row: null }, gesture: "Skip" } })}><Icon name="less" /></button>
+        <button class="ico plain danger" aria-label="never again: never play this track" title="never again"
+          onclick={() => send({ Track: { aim: { Row: null }, gesture: "Ban" } })}><Icon name="never" /></button>
+        <button class="ico plain apart mono" aria-label="encore: one more track by this artist, right after this one"
+          title="encore: one more by this artist, right after this track"
+          onclick={() => send({ Encore: { row: null, count: 1, when: "Now" } })}>+1</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+  section { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-9); padding: var(--space-9); }
+  .body { flex: 999 1 420px; min-width: 0; display: flex; flex-direction: column; gap: var(--space-6); }
+  .titles { display: flex; flex-direction: column; }
+  .where { color: var(--role-playing); }
+  h1 { margin: 0; font-size: var(--text-2xl); line-height: var(--leading-tight); color: var(--text-bright); }
+  .artist { font-size: var(--text-lg); }
+  .album { font-size: var(--text-cell); }
+  .why { margin: 0; }
+  .needle { display: flex; align-items: center; gap: var(--space-6); }
+  .track { flex-grow: 1; height: 4px; border-radius: 2px; overflow: hidden; background: var(--text-dim); }
+  .track div { height: 4px; background: var(--role-playing); }
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-6) var(--space-9); }
+  .group { display: flex; align-items: center; gap: var(--space-3); }
+  .ico { width: 44px; height: 44px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; }
+  .ico:hover { background: var(--surface-raised); }
+  .ico:active { opacity: .5; }
+  .plain { color: var(--text-bright); }
+  .main { width: 52px; height: 52px; border-radius: 50%; background: var(--role-playing); color: var(--text-on-accent); }
+  .main:hover { background: var(--role-playing); opacity: .5; }
+  .heart { color: var(--role-playing); }
+  .heart.liked :global(svg path) { fill: currentColor; }
+  .danger { color: var(--role-danger); }
+  .apart { margin-left: var(--space-8); font-size: var(--text-lg); font-weight: 700; }
+</style>

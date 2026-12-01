@@ -44,8 +44,26 @@ branches, the notices as JSON. `app/build` builds the types, type-checks
 the page (`svelte-check`), builds it, then the binary. Not yet: the
 learned layer's commits (the terminal's autosave commits what the app
 wrote — do not run both on one profile at once), the answers (3.3),
-MPRIS. Tried by Joel ("ça marche") and merged into `main`. **Next: 3.2,
-listening as the mockup "Mix 5".**
+MPRIS. Tried by Joel ("ça marche") and merged into `main`.
+
+**3.2, listening as "Mix 5"** (2026-12-01, branch `desktop-app`, to be
+tried by Joel): the state gains `rows` and `branch_rows` (`TrackInfo`:
+album, cover, plays, liked, Spotify address — from the harvested tail and
+the learned layer) and `journey` (seed, forks, artists traversed,
+comfort). The tail keeps each album's cover (about 300 px) in the
+machine's cache, and the match rule moves to 3, so the caches refill as
+they are met. The page: the design system's tokens (`app/ui/src/styles`,
+tokyo-night), the app's own wording of reasons and notices
+(`app/ui/src/lib/wording.ts`), and four components — the header with the
+comfort dial, what plays (cover, reason, needle, previous / pause / next,
+like, less often, never again, +1 encore), the journey as a playlist
+(click goes back or ahead, × removes a queued row, the horizon), the next
+fork (branches as cover mosaics with their chain, reason and tracks,
+other branches, let forkstify choose, the artists without a card with
+"make its card"). Space plays and pauses; the last notices show at the
+bottom. Not yet: the relevance gauge of the mockup (the engine's weight
+has no scale to show yet), "listen on Spotify" and the artist link (with
+the card, 3.3), the shortcuts dialog.
 
 **On another machine, once**, after `git pull` (both repositories):
 `forkstify --profile joel` from a terminal — the layout from before

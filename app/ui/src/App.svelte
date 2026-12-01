@@ -1,14 +1,17 @@
 <script lang="ts">
-  // The skeleton (step 3.1 of 0035): the state as it comes, the playback
-  // commands, a way to start. Listening as the mockup "Mix 5" is step 3.2.
+  // Listening, as the mockup "Mix 5" (0035, step 3.2): the header with the
+  // comfort dial, what plays, the journey as a playlist, the next fork.
   import { onMount } from "svelte";
   import { send, profileName, onState, onNotice, onFailure } from "./lib/frontier";
+  import { notice as word } from "./lib/wording";
   import type { State } from "./lib/bindings/State";
-  import type { Notice } from "./lib/bindings/Notice";
-  import type { Stop } from "./lib/bindings/Stop";
+  import Header from "./components/Header.svelte";
+  import NowPlaying from "./components/NowPlaying.svelte";
+  import Journey from "./components/Journey.svelte";
+  import Branches from "./components/Branches.svelte";
 
   let view = $state<State | null>(null);
-  let notices = $state<Notice[]>([]);
+  let said = $state<string[]>([]);
   let failure = $state<string | null>(null);
   let profile = $state("");
   let seed = $state("");
@@ -17,109 +20,66 @@
     profileName().then((name) => (profile = name));
     const off = [
       onState((s) => (view = s)),
-      onNotice((n) => (notices = [n, ...notices].slice(0, 30))),
+      onNotice((n) => (said = [word(n), ...said].slice(0, 3))),
       onFailure((why) => (failure = why)),
     ];
-    return () => off.forEach((p) => p.then((unlisten) => unlisten()));
+    // space plays and pauses, as in the terminal — not while typing
+    const keys = (e: KeyboardEvent) => {
+      if (e.key === " " && !(e.target instanceof HTMLInputElement)) {
+        e.preventDefault();
+        send("TogglePause");
+      }
+    };
+    window.addEventListener("keydown", keys);
+    return () => {
+      off.forEach((p) => p.then((unlisten) => unlisten()));
+      window.removeEventListener("keydown", keys);
+    };
   });
-
-  const time = (ms: number) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`;
-  const line = (stop: Stop) => `${stop.title} — ${stop.artist}`;
 </script>
 
-<main>
-  <header>
-    <strong>forkstify</strong>
-    <span class="dim">profile {profile}</span>
-  </header>
-
+<div class="app">
+  <Header comfort={view?.journey.comfort ?? 3} {profile} />
   {#if failure}
     <p class="failure">{failure}</p>
   {:else if !view}
-    <p class="dim">opening the session…</p>
-  {:else}
-    <section class="now">
-      {#if view.current}
-        <h1>{view.current.title}</h1>
-        <p>{view.current.artist}</p>
-        {#if view.needle}
-          <p class="dim">{time(view.needle[0])} / {time(view.needle[1])}{view.paused ? " · paused" : ""}{view.loading ? " · looking it up" : ""}</p>
-        {/if}
-      {:else}
-        <p class="dim">nothing plays</p>
-      {/if}
-      <div class="row">
-        <button onclick={() => send("Previous")}>previous</button>
-        <button onclick={() => send("TogglePause")}>{view.paused ? "play" : "pause"}</button>
-        <button onclick={() => send("Next")}>next</button>
-        <button onclick={() => send("Resume")}>resume the saved journey</button>
-      </div>
-      <form class="row" onsubmit={(e) => { e.preventDefault(); if (seed.trim()) send({ Start: { seed: { Artist: seed.trim() } } }); }}>
-        <input bind:value={seed} placeholder="an artist's slug, e.g. the-cure" />
-        <button type="submit">start a journey</button>
+    <p class="meta pad">opening the session…</p>
+  {:else if !view.current && view.queue.length === 0}
+    <section class="pad start">
+      <p class="mono big">nothing plays yet</p>
+      <button class="btn" onclick={() => send("Resume")}>resume the last journey</button>
+      <form onsubmit={(e) => { e.preventDefault(); if (seed.trim()) send({ Start: { seed: { Artist: seed.trim() } } }); }}>
+        <input class="mono" bind:value={seed} placeholder="an artist's slug, e.g. the-cure" />
+        <button class="btn" type="submit">start a journey</button>
       </form>
+      <p class="meta small">the home, to start from what you like, comes with the next step</p>
     </section>
-
-    <section class="columns">
-      <div>
-        <h2>the journey</h2>
-        <ol>
-          {#each view.past as stop}<li class="dim">{line(stop)}</li>{/each}
-          {#if view.current}<li class="current">▶ {line(view.current)}</li>{/if}
-          {#each view.queue as stop, i}
-            <li>
-              {line(stop)}
-              <button class="small" onclick={() => send({ RemoveQueued: { row: view!.past.length + (view!.current ? 1 : 0) + i } })}>✕</button>
-            </li>
-          {/each}
-        </ol>
+  {:else}
+    <main>
+      {#if view.current}<NowPlaying {view} />{/if}
+      <div class="panel">
+        <Journey {view} />
+        <Branches {view} />
       </div>
-      <div>
-        <h2>branches{view.wandering ? " — wander" : ""}</h2>
-        {#each view.branches as branch, i}
-          <div class="branch">
-            <button onclick={() => send({ Fork: { branch: i + 1, when: "EndOfBranch" } })}>{i + 1}</button>
-            <span>{branch.label}</span>
-            <pre class="dim">{JSON.stringify(branch.reason)}</pre>
-          </div>
-        {/each}
-        {#each view.gaps as gap, i}
-          <div class="branch dim">
-            <button onclick={() => send({ GenerateGap: { n: view!.branches.length + i + 1 } })}>{view.branches.length + i + 1}</button>
-            <span>○ {gap.name} — no card yet</span>
-          </div>
-        {/each}
-        <div class="row">
-          <button onclick={() => send("Auto")}>let forkstify choose</button>
-          <button onclick={() => send("Reroll")}>other branches</button>
-        </div>
-      </div>
-    </section>
-
-    <section>
-      <h2>what the session said</h2>
-      {#each notices as notice}<pre class="dim">{JSON.stringify(notice)}</pre>{/each}
-    </section>
+    </main>
   {/if}
-</main>
+  <footer class="mono small">
+    {#each said as line, i}<span class:old={i > 0}>{line}</span>{/each}
+  </footer>
+</div>
 
 <style>
-  :global(body) { margin: 0; background: #1a1b26; color: #c0caf5; font: 15px/1.5 system-ui, sans-serif; }
-  main { padding: 20px 28px; display: flex; flex-direction: column; gap: 18px; }
-  header { display: flex; gap: 16px; align-items: baseline; }
-  h1 { margin: 0; font-size: 26px; color: #e0e6ff; }
-  h2 { margin: 0 0 8px; font-size: 14px; color: #bb9af7; text-transform: lowercase; }
-  p { margin: 0; }
-  .dim { color: #7a82a6; }
-  .failure { color: #f7768e; }
-  .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-  .columns { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
-  ol { margin: 0; padding-left: 22px; }
-  .current { color: #9ece6a; font-weight: 600; }
-  .branch { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; margin-bottom: 6px; }
-  pre { margin: 2px 0; white-space: pre-wrap; font-size: 12px; }
-  button { min-height: 34px; padding: 0 12px; border: 1px solid #565f89; border-radius: 6px; background: #24283b; color: inherit; font: inherit; cursor: pointer; }
-  button:hover { background: #2f3549; }
-  .small { min-height: 22px; padding: 0 6px; font-size: 12px; }
-  input { min-height: 34px; padding: 0 10px; border: 1px solid #565f89; border-radius: 6px; background: #16161e; color: inherit; font: inherit; min-width: 280px; }
+  .app { min-height: 100vh; display: flex; flex-direction: column; }
+  main { flex-grow: 1; display: flex; flex-direction: column; }
+  .panel { flex-grow: 1; display: flex; flex-wrap: wrap; align-items: stretch; border-top: var(--border-panel); background: var(--surface-panel); }
+  .pad { padding: var(--space-9); }
+  .failure { padding: var(--space-9); color: var(--role-danger); }
+  .start { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-6); }
+  .big { font-size: var(--text-xl); color: var(--text-bright); margin: 0; }
+  form { display: flex; gap: var(--space-6); }
+  input { min-height: 44px; min-width: 320px; padding: 0 var(--space-6); border: 1px solid var(--text-dim); border-radius: 6px;
+    background: var(--surface-terminal); color: inherit; font: inherit; }
+  footer { position: sticky; bottom: 0; display: flex; flex-direction: column-reverse; gap: 2px; padding: var(--space-5) var(--space-9);
+    border-top: var(--border-panel); background: var(--surface-terminal); min-height: 32px; }
+  footer .old { color: var(--text-dim); }
 </style>

@@ -40,6 +40,12 @@ pub struct TailTrack {
     /// The disc, on a release of several: the number restarts on each.
     #[serde(default = "first_disc")]
     pub disc: u32,
+    /// The album's cover, as Spotify serves it (about 300 px). Kept in
+    /// this machine's cache with the rest of the match, never in the
+    /// catalog (0027); shown wherever the track plays — Spotify asks for
+    /// it (Developer Policy II.5).
+    #[serde(default)]
+    pub cover: Option<String>,
 }
 
 fn first_disc() -> u32 {
@@ -49,7 +55,7 @@ fn first_disc() -> u32 {
 /// The version of the matching rule. A match cached under an older one is
 /// due again, like a month-old one: it plays meanwhile. 2 = credits
 /// dropped from the titles (2026-11-17).
-const MATCH_RULE: u32 = 2;
+const MATCH_RULE: u32 = 3;
 
 /// One artist's match, as the cache keeps it. `complete` is false when a
 /// call failed on the way: what came is used, and the next need resumes.
@@ -314,7 +320,19 @@ pub fn tail_of_album(album: &serde_json::Value) -> Vec<TailTrack> {
     )
 }
 
+/// The album's cover: the image nearest 300 px wide, the one a row or a
+/// mosaic cell needs.
+fn cover_of(album: &serde_json::Value) -> Option<String> {
+    album["images"]
+        .as_array()?
+        .iter()
+        .min_by_key(|image| (image["width"].as_i64().unwrap_or(0) - 300).abs())
+        .and_then(|image| image["url"].as_str())
+        .map(String::from)
+}
+
 fn tracks_of(album: &serde_json::Value, title: &str, date: &str, single: bool) -> Vec<TailTrack> {
+    let cover = cover_of(album);
     album["tracks"]["items"]
         .as_array()
         .map(Vec::as_slice)
@@ -333,6 +351,7 @@ fn tracks_of(album: &serde_json::Value, title: &str, date: &str, single: bool) -
                 duration_ms: t["duration_ms"].as_u64().unwrap_or(0) as u32,
                 single,
                 disc: t["disc_number"].as_u64().unwrap_or(1) as u32,
+                cover: cover.clone(),
             })
         })
         .collect()
@@ -406,6 +425,7 @@ mod tests {
             duration_ms: 0,
             single,
             disc: 1,
+            cover: None,
         }
     }
 
