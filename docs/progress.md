@@ -44,7 +44,8 @@ branches, the notices as JSON. `app/build` builds the types, type-checks
 the page (`svelte-check`), builds it, then the binary. Not yet: the
 learned layer's commits (the terminal's autosave commits what the app
 wrote — do not run both on one profile at once), the answers (3.3),
-MPRIS.
+MPRIS. Tried by Joel ("ça marche") and merged into `main`. **Next: 3.2,
+listening as the mockup "Mix 5".**
 
 **On another machine, once**, after `git pull` (both repositories):
 `forkstify --profile joel` from a terminal — the layout from before
