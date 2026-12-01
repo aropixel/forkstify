@@ -22,6 +22,7 @@ pub mod notice;
 pub mod profile;
 pub mod reason;
 pub mod releases;
+pub mod screens;
 pub mod search;
 pub mod session;
 pub mod sound;

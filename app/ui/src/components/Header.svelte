@@ -2,15 +2,18 @@
   // The wordmark, the screens, the comfort dial (0001) — Mix 5's header.
   import { send } from "../lib/frontier";
   import { COMFORT } from "../lib/wording";
+  import { go, route } from "../lib/route.svelte";
   let { comfort, profile }: { comfort: number; profile: string } = $props();
 </script>
 
 <header>
   <span class="mono wordmark">forkstify</span>
   <nav aria-label="screens">
-    <a href="#listening" aria-current="page">listening</a>
-    <span class="later" title="comes with the next step">home</span>
-    <span class="later" title="comes with the next step">my catalog</span>
+    <button class:on={route.screen.name === "listening"} aria-current={route.screen.name === "listening" ? "page" : undefined}
+      onclick={() => go({ name: "listening" })}>listening</button>
+    <button class:on={route.screen.name === "home"} aria-current={route.screen.name === "home" ? "page" : undefined}
+      onclick={() => go({ name: "home" })}>home</button>
+    <span class="later" title="comes later">my catalog</span>
     <span class="meta small">profile {profile}</span>
   </nav>
   <div class="dial" role="group" aria-label="comfort zone">
@@ -35,7 +38,9 @@
     padding: var(--space-6) var(--space-9); border-bottom: var(--border-panel); }
   .wordmark { font-weight: 700; color: var(--text-bright); }
   nav { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-8); flex-grow: 1; }
-  nav a { color: var(--text-bright); font-weight: 700; text-decoration: none; }
+  nav button { color: var(--text-meta); }
+  nav button:hover { opacity: .5; }
+  nav button.on { color: var(--text-bright); font-weight: 700; }
   .later { color: var(--text-dim); cursor: default; }
   .dial { display: flex; align-items: center; gap: var(--space-9); }
   .words { display: flex; flex-direction: column; line-height: 1.3; }

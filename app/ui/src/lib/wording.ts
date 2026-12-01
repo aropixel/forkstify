@@ -4,6 +4,8 @@
 import type { Notice } from "./bindings/Notice";
 import type { Reason } from "./bindings/Reason";
 import type { Source } from "./bindings/Source";
+import type { Why } from "./bindings/Why";
+import type { Block } from "./bindings/Block";
 
 const LABELS: Record<string, string> = {
   mine: "yours",
@@ -140,4 +142,31 @@ export function notice(n: Notice): string {
     case "Failed": return v.why;
     default: return kind;
   }
+}
+
+
+/** A home block's title and what it means. */
+export function block(b: Block): [string, string] {
+  return {
+    Regulars: ["your regulars", "what you play most"],
+    NeverPlayed: ["never played", "cards in the catalog you have not heard here yet"],
+    Neglected: ["neglected", "you played them a lot, a while ago"],
+  }[b] as [string, string];
+}
+
+/** Why a door is on the home. */
+export function door(why: Why): string {
+  if (why === "NeverPlayed") return "in the catalog, never played";
+  if ("Familiarity" in why) return `familiarity ${Math.round(why.Familiarity * 100)}%`;
+  if ("TrackSeed" in why) return `a track: it plays, then the branches fork from ${why.TrackSeed.artist}`;
+  return `last played ${why.Neglected.months} months ago`;
+}
+
+/** Familiarity 0–5 as a bar. */
+export function bar(n: number): [string, string] {
+  return ["▮".repeat(n), "▯".repeat(5 - n)];
+}
+
+export function plays(n: number): string {
+  return n === 0 ? "never played" : `${n} play${n > 1 ? "s" : ""}`;
 }
