@@ -385,10 +385,12 @@ card "C"**, and an album card.
   everything**, from a dedicated screen — the app's counterpart of `Cd`
   then `Cp`, the website's "my catalog" — **to design**. The card only
   shows what is personal.
-- **To settle**: "guessed for you" rests on `aS`, which calls Claude Code
-  on the machine — absent for a non-geek. The app needs either another
-  source of guesses (the vector neighbours not yet linked, which the
-  engine already computes), or `aS` kept for those who have the agent.
+- **Decided** (Joel, 2026-12-01): "guessed for you" has **two sources**.
+  For everyone, the vector neighbours not yet linked, which the engine
+  already computes; **for those who have an AI, it can be plugged in**, as
+  `aS` calls Claude Code today. **To settle**: which AIs (an agent on the
+  machine, an API key the user brings…) and how the app finds out one is
+  there.
 - At integration: a `Link` command (a link written in a card, as `aS`'s
   "card link" does), and a query for the guesses.
 
