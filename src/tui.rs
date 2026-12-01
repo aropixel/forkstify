@@ -1991,6 +1991,7 @@ mod tests {
                 duration_ms: 218_000,
                 single: false,
                 disc: 1,
+                cover: None,
             }
         };
         let tail = vec![

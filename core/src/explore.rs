@@ -812,6 +812,7 @@ mod tests {
             duration_ms: 200_000,
             single,
             disc: 1,
+            cover: None,
         };
         vec![
             track("Cross Bones Style", "Moon Pix", "1998-09-22", 1, false),

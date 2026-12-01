@@ -2557,4 +2557,23 @@ impl Session {
     pub fn forget_tail(&mut self, slug: &str) {
         self.tail.forget(slug);
     }
+
+    /// What is known of a track beyond its stop (the state's rows): from
+    /// the harvested tail — album, cover, address — and the learned layer.
+    pub fn track_info(&self, stop: &crate::engine::Stop) -> crate::frontier::TrackInfo {
+        let tail = (!stop.slug.is_empty())
+            .then(|| crate::discography::find(self.tail.of(&stop.slug), &stop.title))
+            .flatten();
+        let plays = self
+            .learned
+            .track_stats(&stop.slug, &stop.title)
+            .map_or(0, |(plays, _, _)| plays.round().max(0.0) as u32);
+        crate::frontier::TrackInfo {
+            album: tail.map(|t| t.album.clone()).filter(|a| !a.is_empty()),
+            cover: tail.and_then(|t| t.cover.clone()),
+            plays,
+            liked: self.learned.track_liked(&stop.slug, &stop.title),
+            uri: stop.uri.clone().or_else(|| tail.map(|t| t.uri.clone())),
+        }
+    }
 }
