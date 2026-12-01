@@ -1,0 +1,87 @@
+<script lang="ts">
+  // The journey as one playlist: what played, what plays, what is queued,
+  // then the horizon. A row goes back or ahead in time; a queued one can go.
+  import { send } from "../lib/frontier";
+  import { mark, reason } from "../lib/wording";
+  import type { State } from "../lib/bindings/State";
+  import type { Stop } from "../lib/bindings/Stop";
+  import Cover from "./Cover.svelte";
+
+  let { view }: { view: State } = $props();
+
+  const rows = $derived([...view.past, ...(view.current ? [view.current] : []), ...view.queue] as Stop[]);
+  const at = $derived(view.past.length);
+  const plays = (n: number) => (n === 0 ? "never played" : `${n} play${n > 1 ? "s" : ""}`);
+  const why = (stop: Stop, i: number) =>
+    stop.head ? `${stop.head.label}: ${reason(stop.head.reason)}` : i === 0 ? "seed" : stop.encore ? `encore: more of ${stop.artist}` : "";
+</script>
+
+<section aria-label="the journey">
+  <div class="head">
+    <span class="title">the journey</span>
+    <span class="meta">{rows.length} tracks · you are at {at + 1} · {view.queue.length} still to play · {view.journey.forks}
+      fork{view.journey.forks === 1 ? "" : "s"} so far, {view.journey.artists} artist{view.journey.artists === 1 ? "" : "s"} traversed</span>
+  </div>
+  {#each rows as stop, i}
+    {@const info = view.rows[i]}
+    <div class="row" class:played={i < at} class:now={i === at && view.current}>
+      <button class="jump" aria-label="play {stop.title} now" title={i < at ? "go back to it" : i === at ? "" : "jump to it"}
+        onclick={() => i !== at && send({ JumpTo: { row: i } })}>
+        <span class="mono n">{i === at && view.current ? "▶︎" : i + 1}</span>
+        <Cover url={info?.cover ?? null} size={40} alt={info?.album ? `cover of ${info.album}` : ""} />
+        <span class="mono what">
+          <span class="t">{stop.title}</span>
+          <span>{stop.artist}</span>
+          {#if why(stop, i)}<span class="small meta">{why(stop, i)}</span>{/if}
+        </span>
+        <span class="mono small album">{info?.album ?? ""}</span>
+      </button>
+      <span class="mono small meta end">
+        <span class="src {stop.source}" aria-hidden="true">{mark(stop.source)}</span>
+        {stop.encore ? "encore" : plays(info?.plays ?? 0)}{#if info?.liked}<span class="heart"> ♥</span>{/if}
+        {#if i > at}
+          <button class="x" aria-label="remove {stop.title} from the journey" title="remove" onclick={() => send({ RemoveQueued: { row: i } })}>×</button>
+        {/if}
+      </span>
+    </div>
+  {/each}
+  <div class="horizon">
+    <span class="mono n">{rows.length + 1}</span>
+    <span class="mono label">→ horizon</span>
+    <span class="mono small">nothing drawn beyond: choose a branch to go on</span>
+    <span class="line" aria-hidden="true"></span>
+  </div>
+</section>
+
+<style>
+  section { flex: 999 1 560px; min-width: 0; padding: var(--space-9); display: flex; flex-direction: column; }
+  .head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-8); margin-bottom: var(--space-5); }
+  .title { font-weight: 700; color: var(--text-bright); }
+  .row { display: flex; align-items: flex-start; border-bottom: 1px solid var(--rule-color); }
+  .jump { flex-grow: 1; min-width: 0; display: grid; grid-template-columns: 3ch 40px minmax(0, 1.4fr) minmax(0, 1fr);
+    align-items: start; gap: 0 var(--space-6); padding: 10px 0; text-align: left; }
+  .jump:hover { background: var(--surface-raised); }
+  .now { background: var(--surface-raised); }
+  .n { text-align: right; color: var(--text-meta); line-height: 40px; }
+  .now .n { color: var(--role-playing); }
+  .what { min-width: 0; display: flex; flex-direction: column; }
+  .t { font-weight: 700; color: var(--text-bright); }
+  .played .t { font-weight: 400; color: var(--text-primary); }
+  .played :global(.cover) { opacity: .5; }
+  .now :global(.cover) { outline: 2px solid var(--role-playing); outline-offset: 2px; }
+  .album { min-width: 0; padding-top: 10px; }
+  .end { white-space: nowrap; line-height: 40px; padding: 10px var(--space-6) 0 var(--space-6); }
+  .src.Top, .src.Liked { color: var(--role-playing); }
+  .src.Tail { color: var(--role-vector); }
+  .heart { color: var(--role-playing); }
+  .x { width: 32px; height: 32px; border-radius: 6px; color: var(--text-bright); font-size: var(--text-lg); line-height: 1; }
+  .x:hover { background: var(--surface-raised); }
+  .horizon { display: flex; align-items: center; gap: var(--space-6); min-height: 44px; margin-right: calc(-1 * var(--space-9)); }
+  .horizon .n { width: 3ch; flex: none; line-height: normal; }
+  .horizon .label { margin-left: calc(40px + var(--space-6)); font-weight: 700; color: var(--role-branch); }
+  .line { flex-grow: 1; min-width: var(--space-9); border-top: 2px solid var(--role-branch); }
+  @media (max-width: 1100px) {
+    .jump { grid-template-columns: 3ch 40px minmax(0, 1fr); }
+    .album { display: none; }
+  }
+</style>
