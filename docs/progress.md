@@ -46,8 +46,8 @@ learned layer's commits (the terminal's autosave commits what the app
 wrote — do not run both on one profile at once), the answers (3.3),
 MPRIS. Tried by Joel ("ça marche") and merged into `main`.
 
-**3.2, listening as "Mix 5"** (2026-12-01, branch `desktop-app`, to be
-tried by Joel): the state gains `rows` and `branch_rows` (`TrackInfo`:
+**3.2, listening as "Mix 5"** (2026-12-01, tried by Joel — "ça marche"
+— and merged into `main`): the state gains `rows` and `branch_rows` (`TrackInfo`:
 album, cover, plays, liked, Spotify address — from the harvested tail and
 the learned layer) and `journey` (seed, forks, artists traversed,
 comfort). The tail keeps each album's cover (about 300 px) in the
@@ -63,7 +63,8 @@ other branches, let forkstify choose, the artists without a card with
 "make its card"). Space plays and pauses; the last notices show at the
 bottom. Not yet: the relevance gauge of the mockup (the engine's weight
 has no scale to show yet), "listen on Spotify" and the artist link (with
-the card, 3.3), the shortcuts dialog.
+the card, 3.3), the shortcuts dialog. **Next: 3.3, the home, the artist
+card "C" and the album card.**
 
 **On another machine, once**, after `git pull` (both repositories):
 `forkstify --profile joel` from a terminal — the layout from before
