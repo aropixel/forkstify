@@ -63,8 +63,31 @@ other branches, let forkstify choose, the artists without a card with
 "make its card"). Space plays and pauses; the last notices show at the
 bottom. Not yet: the relevance gauge of the mockup (the engine's weight
 has no scale to show yet), "listen on Spotify" and the artist link (with
-the card, 3.3), the shortcuts dialog. **Next: 3.3, the home, the artist
-card "C" and the album card.**
+the card, 3.3), the shortcuts dialog.
+
+**3.3 is cut in two.** 3.3a (2026-12-01, branch `desktop-app`, to be
+tried by Joel): the three screens in reading, with their simple gestures.
+The core answers **questions** (`core/src/screens.rs`, 0033 §3: `Question`
+→ `Reply`, read-only, answered at once): the home (the saved journey, the
+doors in the order comfort decides, the liked collection), the collection
+filtered by name, an artist's card (tags, description, tops with their
+album, links and connections with their closeness, releases with covers
+and what the engine draws from them — the discography harvested behind
+when missing), an album (tracks in order, top / liked / tail, the other
+releases). The regulars are drawn once per launch by the session
+(`doors::regulars_of`, shared with the terminal). A command joins:
+`StartDrawn`, "start at random", a door drawn as comfort weighs them. The
+app gains `ask` beside `send`, and tells the page `discography` when a
+watched artist's discography arrives, so the card asks again. The page
+gains a route (listening, home, artist, album): artist and album names
+open their card everywhere; a card starts a journey from the artist, a
+top, an album or a track, likes or bans the artist, and on an album
+toggles a top (`SetTops`), likes or bans a track. The home's search looks
+in the catalog only — Spotify's search waits for its answer to be
+serializable. **3.3b, next**: editing the card — add an artist (link or
+connection, closeness, one-sentence reason: the `Link` command), guessed
+links from the vectors (the neighbours not yet linked), edit and undo,
+the marks of what is yours and proposable.
 
 **On another machine, once**, after `git pull` (both repositories):
 `forkstify --profile joel` from a terminal — the layout from before

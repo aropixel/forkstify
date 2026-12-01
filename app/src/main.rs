@@ -14,23 +14,38 @@ use forkstify_core::engine::Comfort;
 use forkstify_core::frontier::{Applied, Command};
 use forkstify_core::learned::Learned;
 use forkstify_core::profile;
-use forkstify_core::session::{Job, Session};
+use forkstify_core::screens::{Question, Reply};
+use forkstify_core::session::{Answer, Job, Session};
 use forkstify_core::sound::Sound;
 use forkstify_core::spotify::WebApi;
 use std::path::PathBuf;
 use tauri::{AppHandle, Emitter, Manager};
 use tokio::sync::{mpsc, oneshot};
 
-/// What the page holds of the session: a way to send it commands.
+/// What the page asks of the session: to do something, or to know.
+enum Request {
+    Command(Command, oneshot::Sender<Applied>),
+    Question(Question, oneshot::Sender<Reply>),
+}
+
+/// What the page holds of the session: a way to reach it.
 struct Bridge {
-    commands: mpsc::UnboundedSender<(Command, oneshot::Sender<Applied>)>,
+    requests: mpsc::UnboundedSender<Request>,
 }
 
 /// One command to the session, and what it did.
 #[tauri::command]
 async fn send(bridge: tauri::State<'_, Bridge>, command: Command) -> Result<Applied, String> {
     let (reply, answer) = oneshot::channel();
-    bridge.commands.send((command, reply)).map_err(|_| "the session is gone".to_string())?;
+    bridge.requests.send(Request::Command(command, reply)).map_err(|_| "the session is gone".to_string())?;
+    answer.await.map_err(|_| "the session did not answer".to_string())
+}
+
+/// One question to the session, and its reply (0033 §3).
+#[tauri::command]
+async fn ask(bridge: tauri::State<'_, Bridge>, question: Question) -> Result<Reply, String> {
+    let (reply, answer) = oneshot::channel();
+    bridge.requests.send(Request::Question(question, reply)).map_err(|_| "the session is gone".to_string())?;
     answer.await.map_err(|_| "the session did not answer".to_string())
 }
 
@@ -68,7 +83,7 @@ fn publish(app: &AppHandle, session: &Session) {
     }
 }
 
-fn session_thread(app: AppHandle, mut commands: mpsc::UnboundedReceiver<(Command, oneshot::Sender<Applied>)>) {
+fn session_thread(app: AppHandle, mut requests: mpsc::UnboundedReceiver<Request>) {
     let runtime = match tokio::runtime::Builder::new_current_thread().enable_all().build() {
         Ok(runtime) => runtime,
         Err(e) => {
@@ -90,13 +105,24 @@ fn session_thread(app: AppHandle, mut commands: mpsc::UnboundedReceiver<(Command
         // the needle moves, the warm-up and the reconnection have their turn
         let mut tick = tokio::time::interval(std::time::Duration::from_secs(1));
         publish(&app, &session);
+        // the artist whose card is on screen: its discography's arrival is
+        // told to the page, which asks again
+        let mut watching: Option<String> = None;
         loop {
             tokio::select! {
-                Some((command, reply)) = commands.recv() => {
-                    let applied = session.handle(command).await;
-                    let _ = reply.send(applied);
-                    session.prefetch_next().await;
-                }
+                Some(request) = requests.recv() => match request {
+                    Request::Command(command, reply) => {
+                        let applied = session.handle(command).await;
+                        let _ = reply.send(applied);
+                        session.prefetch_next().await;
+                    }
+                    Request::Question(question, reply) => {
+                        if let Question::Artist { slug } | Question::Album { slug, .. } = &question {
+                            watching = Some(slug.clone());
+                        }
+                        let _ = reply.send(session.ask(question));
+                    }
+                },
                 Some(job) = jobs.recv() => match job {
                     // a new librespot session hands back a new event channel
                     Job::Reconnected(result) => {
@@ -105,8 +131,13 @@ fn session_thread(app: AppHandle, mut commands: mpsc::UnboundedReceiver<(Command
                         }
                     }
                     job => {
-                        // the answers meant for a screen come with 3.3
-                        let _ = session.on_job(job, None).await;
+                        match session.on_job(job, watching.clone()).await {
+                            Some(Answer::Discography { slug, .. } | Answer::DiscographyStopped { slug, .. }) => {
+                                let _ = app.emit("discography", slug);
+                            }
+                            // the other answers' screens are not in the app yet
+                            _ => {}
+                        }
                         session.prefetch_next().await;
                     }
                 },
@@ -133,13 +164,13 @@ fn main() {
     }
     tauri::Builder::default()
         .setup(|app| {
-            let (commands, receiver) = mpsc::unbounded_channel();
+            let (requests, receiver) = mpsc::unbounded_channel();
             let handle = app.handle().clone();
             std::thread::spawn(move || session_thread(handle, receiver));
-            app.manage(Bridge { commands });
+            app.manage(Bridge { requests });
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![send, profile_name])
+        .invoke_handler(tauri::generate_handler![send, ask, profile_name])
         .run(tauri::generate_context!())
         .expect("the window did not start");
 }

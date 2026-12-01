@@ -3,6 +3,7 @@
   // controls and the gestures on it (0018, 0020: the target is what plays).
   import { send } from "../lib/frontier";
   import { reason } from "../lib/wording";
+  import { go } from "../lib/route.svelte";
   import type { State } from "../lib/bindings/State";
   import Cover from "./Cover.svelte";
   import Icon from "./Icon.svelte";
@@ -24,7 +25,7 @@
     <div class="titles">
       <span class="where">▶︎ now · track {at + 1} of {view.rows.length}{view.loading ? " · looking it up" : ""}{view.paused ? " · paused" : ""}</span>
       <h1 class="mono">{current.title}</h1>
-      <span class="mono artist">{current.artist}{#if info?.album}<span class="meta album"> · {info.album}</span>{/if}</span>
+      <span class="mono artist">{#if current.slug}<button class="link" title="open the card" onclick={() => go({ name: "artist", slug: current.slug })}>{current.artist}</button>{:else}{current.artist}{/if}{#if info?.album}<span class="meta album"> · {#if current.slug}<button class="link meta" title="open the album" onclick={() => go({ name: "album", slug: current.slug, title: info.album! })}>{info.album}</button>{:else}{info.album}{/if}</span>{/if}</span>
     </div>
     {#if why}<p class="mono why">{why}</p>{/if}
     <div class="needle">
@@ -64,6 +65,9 @@
   h1 { margin: 0; font-size: var(--text-2xl); line-height: var(--leading-tight); color: var(--text-bright); }
   .artist { font-size: var(--text-lg); }
   .album { font-size: var(--text-cell); }
+  .link { text-align: left; }
+  .link:hover { opacity: .5; }
+  .meta { color: var(--text-meta); }
   .why { margin: 0; }
   .needle { display: flex; align-items: center; gap: var(--space-6); }
   .track { flex-grow: 1; height: 4px; border-radius: 2px; overflow: hidden; background: var(--text-dim); }

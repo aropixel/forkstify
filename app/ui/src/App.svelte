@@ -9,17 +9,24 @@
   import NowPlaying from "./components/NowPlaying.svelte";
   import Journey from "./components/Journey.svelte";
   import Branches from "./components/Branches.svelte";
+  import Home from "./components/Home.svelte";
+  import ArtistCard from "./components/ArtistCard.svelte";
+  import AlbumCard from "./components/AlbumCard.svelte";
+  import { go, route } from "./lib/route.svelte";
 
   let view = $state<State | null>(null);
   let said = $state<string[]>([]);
   let failure = $state<string | null>(null);
   let profile = $state("");
-  let seed = $state("");
 
   onMount(() => {
     profileName().then((name) => (profile = name));
     const off = [
-      onState((s) => (view = s)),
+      onState((s) => {
+        // the first state decides where the app opens: on what plays, or home
+        if (!view && (s.current || s.queue.length)) go({ name: "listening" });
+        view = s;
+      }),
       onNotice((n) => (said = [word(n), ...said].slice(0, 3))),
       onFailure((why) => (failure = why)),
     ];
@@ -44,15 +51,16 @@
     <p class="failure">{failure}</p>
   {:else if !view}
     <p class="meta pad">opening the session…</p>
+  {:else if route.screen.name === "home"}
+    <Home comfort={view.journey.comfort} />
+  {:else if route.screen.name === "artist"}
+    {#key route.screen.slug}<ArtistCard slug={route.screen.slug} />{/key}
+  {:else if route.screen.name === "album"}
+    {#key route.screen.slug + route.screen.title}<AlbumCard slug={route.screen.slug} title={route.screen.title} />{/key}
   {:else if !view.current && view.queue.length === 0}
     <section class="pad start">
       <p class="mono big">nothing plays yet</p>
-      <button class="btn" onclick={() => send("Resume")}>resume the last journey</button>
-      <form onsubmit={(e) => { e.preventDefault(); if (seed.trim()) send({ Start: { seed: { Artist: seed.trim() } } }); }}>
-        <input class="mono" bind:value={seed} placeholder="an artist's slug, e.g. the-cure" />
-        <button class="btn" type="submit">start a journey</button>
-      </form>
-      <p class="meta small">the home, to start from what you like, comes with the next step</p>
+      <button class="btn" onclick={() => go({ name: "home" })}>start from the home</button>
     </section>
   {:else}
     <main>
@@ -76,9 +84,6 @@
   .failure { padding: var(--space-9); color: var(--role-danger); }
   .start { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-6); }
   .big { font-size: var(--text-xl); color: var(--text-bright); margin: 0; }
-  form { display: flex; gap: var(--space-6); }
-  input { min-height: 44px; min-width: 320px; padding: 0 var(--space-6); border: 1px solid var(--text-dim); border-radius: 6px;
-    background: var(--surface-terminal); color: inherit; font: inherit; }
   footer { position: sticky; bottom: 0; display: flex; flex-direction: column-reverse; gap: 2px; padding: var(--space-5) var(--space-9);
     border-top: var(--border-panel); background: var(--surface-terminal); min-height: 32px; }
   footer .old { color: var(--text-dim); }

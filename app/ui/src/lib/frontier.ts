@@ -7,6 +7,8 @@ import type { Applied } from "./bindings/Applied";
 import type { Command } from "./bindings/Command";
 import type { Notice } from "./bindings/Notice";
 import type { State } from "./bindings/State";
+import type { Question } from "./bindings/Question";
+import type { Reply } from "./bindings/Reply";
 
 export function send(command: Command): Promise<Applied> {
   return invoke<Applied>("send", { command });
@@ -26,4 +28,13 @@ export function onNotice(handler: (notice: Notice) => void): Promise<UnlistenFn>
 
 export function onFailure(handler: (why: string) => void): Promise<UnlistenFn> {
   return listen<string>("failure", (event) => handler(event.payload));
+}
+
+export function ask(question: Question): Promise<Reply> {
+  return invoke<Reply>("ask", { question });
+}
+
+/** An artist's discography arrived or stopped: a card on it asks again. */
+export function onDiscography(handler: (slug: string) => void): Promise<UnlistenFn> {
+  return listen<string>("discography", (event) => handler(event.payload));
 }

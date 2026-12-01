@@ -344,16 +344,7 @@ impl Home {
     /// What this launch drew for "your regulars" — the same answer every
     /// time it is asked, so what is on screen is what a digit picks.
     fn regulars(&self, catalog: &Catalog, learned: &Learned) -> &Regulars {
-        self.regulars.get_or_init(|| {
-            let mut familiar: Vec<(&String, f32)> = catalog
-                .cards
-                .iter()
-                .filter(|(slug, _)| !learned.artist_is_banned(slug))
-                .map(|(slug, card)| (slug, learned.familiarity01(slug, &card.name)))
-                .collect();
-            familiar.sort_by(|a, b| b.1.total_cmp(&a.1));
-            doors::draw_regulars(catalog, learned, &familiar)
-        })
+        self.regulars.get_or_init(|| doors::regulars_of(catalog, learned))
     }
 
     /// The highlighted artist of the collection — for a gesture the session

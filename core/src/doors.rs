@@ -11,6 +11,7 @@ use rand::prelude::*;
 
 /// A block of doors on the home.
 #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub enum Block {
     /// The most familiar, drawn once per launch.
     Regulars,
@@ -23,6 +24,7 @@ pub enum Block {
 
 /// Why a door is there.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub enum Why {
     /// A regular, at this familiarity (0–1).
     Familiarity(f32),
@@ -32,10 +34,15 @@ pub enum Why {
     /// In the catalog, never played.
     NeverPlayed,
     /// Last played this many months ago.
-    Neglected { months: i64 },
+    Neglected {
+        #[cfg_attr(feature = "ts", ts(type = "number"))]
+        months: i64,
+    },
 }
 
 /// A door in: a seed, and why it is there.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub struct Door {
     pub seed: Seed,
     pub label: String,
@@ -84,6 +91,18 @@ pub fn draw<'a>(
 pub struct Regulars {
     pub artists: Vec<String>,
     pub track: Option<(String, String)>,
+}
+
+/// The regulars of this launch, drawn over the catalog as it stands.
+pub fn regulars_of(catalog: &Catalog, learned: &Learned) -> Regulars {
+    let mut familiar: Vec<(&String, f32)> = catalog
+        .cards
+        .iter()
+        .filter(|(slug, _)| !learned.artist_is_banned(slug))
+        .map(|(slug, card)| (slug, learned.familiarity01(slug, &card.name)))
+        .collect();
+    familiar.sort_by(|a, b| b.1.total_cmp(&a.1));
+    draw_regulars(catalog, learned, &familiar)
 }
 
 pub fn draw_regulars(catalog: &Catalog, learned: &Learned, familiar: &[(&String, f32)]) -> Regulars {
@@ -242,6 +261,7 @@ pub enum Order {
 
 /// An artist of the collection.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub struct Artist {
     /// `None` without a card: listed, but no seed — branches come from the
     /// card, and saying so beats hiding it.
@@ -250,6 +270,7 @@ pub struct Artist {
     /// Familiarity on the 0–5 scale.
     pub familiarity: u8,
     /// Days since it last played, if it ever did.
+    #[cfg_attr(feature = "ts", ts(type = "number | null"))]
     pub days: Option<i64>,
 }
 

@@ -308,6 +308,9 @@ pub struct Session {
     /// Where the needle is in the current track, as librespot last said it
     /// — extrapolated by the clock while it plays (mockup 2b).
     pub(crate) progress: Option<Progress>,
+    /// What this launch drew for the home's regulars, held so the home
+    /// does not reshuffle under the fingers (`doors::Regulars`).
+    pub(crate) regulars: Option<crate::doors::Regulars>,
     /// Branches auto-chosen in a row without a single track reaching the
     /// speakers. A track that is region-locked ends the instant it starts,
     /// so a run of unplayable tracks would cycle branches forever without a
@@ -424,6 +427,7 @@ impl Session {
             catalog_busy: false,
             size: 3,
             progress: None,
+            regulars: None,
             dry_advances: 0,
             dry_tracks: 0,
             warming: None,
