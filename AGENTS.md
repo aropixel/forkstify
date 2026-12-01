@@ -135,6 +135,11 @@ The detail is in `docs/decisions/`. In summary:
   and the resolution cache shared; a choice screen when there are several,
   `--profile`, `:profile`; the Spotify device named after the profile
   ([0034](docs/decisions/0034-profiles.md)).
+- **The desktop app**: Svelte 5 and TypeScript in Tauri, the frontier's
+  types generated from the core's Rust, one thread owning the session and
+  emitting `state`, `notice` and `answer`; in `app/`, a member of the
+  workspace; listening (Mix 5) first
+  ([0035](docs/decisions/0035-the-desktop-app-svelte-on-the-frontier.md)).
 - **The engine's numbers are tunable in the configuration**: a `[tuning]`
   section in `config.toml`, one name per number, defaults = the previous
   code, read at launch

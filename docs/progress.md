@@ -14,20 +14,16 @@ on Linux and on an Intel Mac, Windows untested) and step 2 (the core's
 extraction: `core/` and its frontier, profiles — 0032, 0033, 0034) are
 done and on `main`. The sections below, newest first, say how.
 
-**Next: step 3 — the desktop app in autonomous mode**, on the frontier
-(`core/src/frontier.rs`), in the graphic direction B of Joel's mockups
-(home, artist card, listening — a Claude design canvas, private). To
-settle with Joel before coding:
-
-1. The interface's technology inside Tauri: plain HTML and JavaScript, as
-   the spike, or a framework.
-2. How the interface receives the state, the notices and the answers
-   (Tauri events from a thread owning the session, as the spike does with
-   librespot; 0032's frontier as the contract).
-3. Which screen first (listening, most likely) and what the app does at
-   first launch (the setup's operations are in `core/src/install.rs`).
-4. Where its code lives: `spikes/desktop/` grown up, or a new member of
-   the workspace beside `core/` and `src/`.
+**Next: step 3 — the desktop app in autonomous mode**, settled on
+2026-12-01 ([0035](decisions/0035-the-desktop-app-svelte-on-the-frontier.md)):
+Svelte 5 and TypeScript in Tauri, the frontier's types generated from
+Rust, a thread owning the session, `app/` in the workspace, listening
+("Mix 5") first. The mockups' second round chose listening "Mix 5" and
+artist card "C" (design note, "Second round"). The sub-steps: 3.1 the
+skeleton (the app opens the profile, the session, shows the raw state,
+playback commands); 3.2 listening; 3.3 home, card C, album card; 3.4 the
+first launch; 3.5 languages; 3.6 packaging and SignPath. On a branch,
+merged once Joel has tried each.
 
 **On another machine, once**, after `git pull` (both repositories):
 `forkstify --profile joel` from a terminal — the layout from before
