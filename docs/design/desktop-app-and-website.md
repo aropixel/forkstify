@@ -354,6 +354,44 @@ card marks every piece with its origin: `[reference]`, `[me]`, `[patch]`,
   ([0018](../decisions/0018-one-gesture-for-taste.md)); `ae` is wired; `e`
   takes a count.
 
+**Second round, 2026-12-01 — decided (Joel): listening "Mix 5", artist
+card "C"**, and an album card.
+
+- **Listening — Mix 5, the classic playlist.** The journey as a numbered
+  list, as in any player: each row its reason, its album, its plays, a ✕
+  to take it out (`RemoveQueued`); a header with the track count, where
+  one is, what is still to play, the forks so far and the artists
+  traversed; the **horizon** — "nothing drawn beyond: choose a branch to go
+  on" — and the branches **added at the end of the journey**, never
+  cutting a track (`Fork`, `EndOfBranch`); the gaps with "write its card"
+  (`GenerateGap`). It says "*choose one, or forkstify will when the fork
+  comes*", naming no branch.
+- **Artist card — C, side by side with a wall of covers.** Tags,
+  description, "start a journey from here", the top tracks with their
+  album; the discography as a wall of covers, newest first, each saying
+  what the engine draws from it. Its links in **three groups**:
+  - **"guessed for you"** — kept as a link (in the card) or as a
+    connection (only yours), or dismissed. This is **`aS`** today, the
+    agent's suggestions, which already offer exactly those two ways out;
+  - **"links"** — the card's, shared with everyone; one's own changes are
+    **marked as personal, hence proposable** — and nothing is proposed
+    from here;
+  - **"my connections"** — only yours, in the learned layer (`ac`).
+- **Album card.** What the engine draws from it (tops, liked, the long
+  tail as comfort opens), the tracks in album order with their state and
+  plays, "more from" the artist, "start a journey from this album"
+  (`StartAlbum`).
+- **Decided**: proposing to the reference stays **one gesture for
+  everything**, from a dedicated screen — the app's counterpart of `Cd`
+  then `Cp`, the website's "my catalog" — **to design**. The card only
+  shows what is personal.
+- **To settle**: "guessed for you" rests on `aS`, which calls Claude Code
+  on the machine — absent for a non-geek. The app needs either another
+  source of guesses (the vector neighbours not yet linked, which the
+  engine already computes), or `aS` kept for those who have the agent.
+- At integration: a `Link` command (a link written in a card, as `aS`'s
+  "card link" does), and a query for the guesses.
+
 **The website — direction**: landing, profile (person and label, desktop
 and phone), artist page, patch page, explore, download, dashboard, my
 catalog. Notable:
