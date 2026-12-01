@@ -4,6 +4,7 @@
 //! terminal in English, the desktop app in the profile's language.
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub enum Reason {
     /// A link written in the catalog: its type (`member`, `scene`… or
     /// `mine`), its note, and the tags the two cards share.

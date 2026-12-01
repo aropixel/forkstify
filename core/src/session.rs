@@ -132,6 +132,7 @@ pub fn state_of(rounds: &[Round]) -> (Vec<String>, String, Vec<String>, HashSet<
 
 /// When a chosen branch or an encore should start.
 #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub enum When {
     /// Once the current branch has played out (the default).
     EndOfBranch,

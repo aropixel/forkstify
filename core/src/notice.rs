@@ -5,6 +5,7 @@
 use crate::engine::Source;
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub enum Notice {
     /// A track was passed over, and why.
     Skipped { source: Source, title: String, artist: String, why: Skip },
@@ -23,7 +24,11 @@ pub enum Notice {
     /// librespot lost its session; it is being opened again.
     SoundLost,
     /// Opening the session again failed; another try comes after a wait.
-    SoundRetry { why: String, wait_secs: u64 },
+    SoundRetry {
+        why: String,
+        #[cfg_attr(feature = "ts", ts(type = "number"))]
+        wait_secs: u64,
+    },
     /// The session is back; `paused` if the music waits for a gesture.
     SoundBack { paused: bool },
     /// The branches are on screen at all times: there is nothing to peek.
@@ -179,6 +184,7 @@ pub enum Notice {
 
 /// What a skipped track became.
 #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub enum Skipped {
     /// It was playing: the music moved on.
     MovedOn,
@@ -190,6 +196,7 @@ pub enum Skipped {
 
 /// Why an encore fell short.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub enum Short {
     /// The artist's tail is being harvested: asking again in a moment
     /// serves more.
@@ -204,6 +211,7 @@ pub enum Short {
 
 /// Why a track was passed over.
 #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub enum Skip {
     /// Its Spotify address could not be read.
     UnreadableUri,

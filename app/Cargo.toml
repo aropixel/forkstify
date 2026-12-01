@@ -1,0 +1,22 @@
+[package]
+name = "forkstify-app"
+version = "0.2.0"
+edition = "2021"
+description = "forkstify's desktop app: the core's frontier in a Tauri window (0035)"
+license = "MIT"
+publish = false
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+forkstify-core = { path = "../core" }
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+tokio = { version = "1", features = ["rt", "macros", "sync", "time"] }
+
+[features]
+# Serve the built ui/dist: what `cargo tauri build` does, on for a plain
+# `cargo build` too — there is no dev server.
+default = ["custom-protocol"]
+custom-protocol = ["tauri/custom-protocol"]

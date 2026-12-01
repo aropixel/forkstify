@@ -1,0 +1,29 @@
+// The core's frontier, seen from the page (0032, 0035): commands sent,
+// state and notices received. The types are generated from the core's
+// Rust (`bindings/`, ts-rs): they cannot drift from it.
+import { invoke } from "@tauri-apps/api/core";
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import type { Applied } from "./bindings/Applied";
+import type { Command } from "./bindings/Command";
+import type { Notice } from "./bindings/Notice";
+import type { State } from "./bindings/State";
+
+export function send(command: Command): Promise<Applied> {
+  return invoke<Applied>("send", { command });
+}
+
+export function profileName(): Promise<string> {
+  return invoke<string>("profile_name");
+}
+
+export function onState(handler: (state: State) => void): Promise<UnlistenFn> {
+  return listen<State>("state", (event) => handler(event.payload));
+}
+
+export function onNotice(handler: (notice: Notice) => void): Promise<UnlistenFn> {
+  return listen<Notice>("notice", (event) => handler(event.payload));
+}
+
+export function onFailure(handler: (why: string) => void): Promise<UnlistenFn> {
+  return listen<string>("failure", (event) => handler(event.payload));
+}

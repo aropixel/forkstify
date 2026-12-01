@@ -9,3 +9,8 @@
 # the desktop spike
 spikes/desktop/src-tauri/target/
 spikes/desktop/src-tauri/gen/
+
+# the desktop app
+app/ui/node_modules/
+app/ui/dist/
+app/gen/

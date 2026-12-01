@@ -31,6 +31,7 @@ here; `~/Work/chorizo/AGENTS.md` is authoritative on the machine.
 | `manifest.json`, `omarchy/` | The repository is also an Omarchy plugin ([0021](docs/decisions/0021-the-repository-is-the-omarchy-plugin.md)): the bar widget, and the script that builds and installs the binary. |
 | `bin/dev-install`, `bin/release`, `bin/release-aur` | The maintainer's three: make this clone the forkstify that runs; cut a release (version, tag, push — the workflow does the rest); refresh the Arch package from a published archive and optionally push it to the AUR. |
 | `core/`           | The core library (`forkstify-core`): catalog, engine, learned layer, sound, services — everything but an interface ([0032](docs/decisions/0032-the-core-is-a-library-behind-commands.md)). `src/` keeps the terminal interface. |
+| `app/`            | The desktop app ([0035](docs/decisions/0035-the-desktop-app-svelte-on-the-frontier.md)): Tauri in `app/src`, the Svelte page in `app/ui`, the frontier's TypeScript types generated into `app/ui/src/lib/bindings`. `app/build` builds it in its own container (`app/Dockerfile`); the binary is `target/app/release/forkstify-app`. |
 | `spikes/desktop/`  | The desktop spike: Tauri and librespot on Linux, macOS and Windows. Its own project. |
 | `bin/build`, `bin/test` | Build and test in the `forkstify-build` container (mise puts `bin/` on the `PATH`: `build`, `test`). The binary lands in `target/release/forkstify` and runs on the host. The image has had `git` since 2026-09-20 (`fork.rs`'s tests): `docker build -t forkstify-build .` if it is older. |
 

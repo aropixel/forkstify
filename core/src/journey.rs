@@ -7,6 +7,7 @@ use std::path::PathBuf;
 /// What a journey starts from. Either (Joel's call, 05/09/2026): an artist
 /// starts a segment on itself, a track plays then branches from its artist.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub enum Seed {
     Artist(String),
     /// `uri`: the exact recording, when the search showed which one.

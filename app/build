@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Build the desktop app in its container (see app/Dockerfile).
+#   app/build           → the frontier's types, the page, then the binary
+#   app/build bindings  → the frontier's TypeScript types only
+# The binary lands in target/app/release/forkstify-app and runs on the host
+# (it needs webkit2gtk-4.1).
+set -euo pipefail
+cd "$(dirname "$0")/.."
+docker image inspect forkstify-app-build >/dev/null 2>&1 || docker build -q -t forkstify-app-build app
+run() {
+  docker run --rm -t -v "$PWD":/work -w /work \
+    -v forkstify-cargo:/usr/local/cargo/registry \
+    -e CARGO_TARGET_DIR=/work/target/app \
+    -e TS_RS_EXPORT_DIR=/work/app/ui/src/lib/bindings \
+    forkstify-app-build sh -c "$1"
+}
+bindings='cargo test --release -q -p forkstify-core --features ts export_bindings >/dev/null'
+case "${1:-}" in
+  bindings) run "$bindings" ;;
+  "") run "$bindings && cd app/ui && (npm ci || npm install) && npm run check && npm run build && cd /work && cargo build --release -j 4 -p forkstify-app" ;;
+  *) echo "usage: app/build [bindings]" >&2; exit 2 ;;
+esac

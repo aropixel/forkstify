@@ -21,6 +21,7 @@ use std::collections::{HashMap, HashSet};
 /// list". The reservoir of an artist cumulates several sources, and the
 /// display says which one won, so a journey stays explainable.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub enum Source {
     Top,
     /// Liked by this listener at this artist (`learned/`).
@@ -62,6 +63,7 @@ impl Source {
 }
 
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub struct Stop {
     pub slug: String,
     pub artist: String,
@@ -86,12 +88,14 @@ pub struct Stop {
 
 /// What opens a link of the playlist: the branch's label and its reason.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub struct Head {
     pub label: String,
     pub reason: Reason,
 }
 
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub struct Branch {
     pub label: String,
     pub reason: Reason,
@@ -181,6 +185,7 @@ pub fn graph_neighbors(
 /// `graph_neighbors` on purpose — every walk indexes `catalog.cards`, and a
 /// neighbor without a card would be a panic waiting to happen.
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub struct Missing {
     pub slug: String,
     /// The name to show, and the one to ask MusicBrainz for: a slug spelled

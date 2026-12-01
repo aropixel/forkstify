@@ -12,6 +12,7 @@ use crate::session::Session;
 use crate::timeline::Refused;
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub enum Command {
     /// Pause if it plays, play if it is paused.
     TogglePause,
@@ -91,6 +92,7 @@ pub enum Command {
 
 /// Which track a gesture is about.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub enum TrackAim {
     /// The track of this row — what plays when `None` (0020).
     Row(Option<usize>),
@@ -100,6 +102,7 @@ pub enum TrackAim {
 
 /// Where tracks join the queue.
 #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub enum Place {
     /// At the end of the queue.
     End,
@@ -111,6 +114,7 @@ pub enum Place {
 
 /// The catalog's own gestures (`C`).
 #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub enum CatalogGesture {
     /// What this catalog holds beyond the reference.
     Diff,
@@ -122,6 +126,7 @@ pub enum CatalogGesture {
 
 /// Which artist a gesture is about.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub enum Aim {
     /// The artist of this row — what plays when `None` (0020).
     Row(Option<usize>),
@@ -131,6 +136,7 @@ pub enum Aim {
 
 /// What is said of a track (0013, 0018): a measurement, or an edit.
 #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub enum TrackGesture {
     /// More often — or the like taken back, with no penalty.
     Like,
@@ -148,6 +154,7 @@ pub enum TrackGesture {
 
 /// What is said of an artist: one scale, more often to never again.
 #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub enum ArtistGesture {
     Like,
     Skip,
@@ -160,6 +167,7 @@ pub enum ArtistGesture {
 /// What a command did, when the interface needs to follow it — a moved
 /// row takes the highlight with it.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub enum Applied {
     Done,
     Moved { row: usize },
@@ -169,6 +177,7 @@ pub enum Applied {
 
 /// What an interface draws of the playback: the axis, and the needle.
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub struct State {
     pub past: Vec<Stop>,
     pub current: Option<Stop>,

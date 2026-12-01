@@ -1,6 +1,7 @@
 [workspace]
-members = ["core"]
-# `cargo build` and `cargo test` at the root cover the core too.
+members = ["core", "app"]
+# `cargo build` and `cargo test` at the root cover the core too; the
+# desktop app (`app/`, 0035) builds in its own container (`app/build`).
 default-members = [".", "core"]
 
 [package]
