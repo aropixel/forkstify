@@ -1,13 +1,16 @@
 //! MPRIS D-Bus interface, so the desktop's media keys (⏮ ⏭ ⏯) and tools
 //! like playerctl drive forkstify. The keys are captured by the desktop and
 //! forwarded to the active MPRIS player; here we register as one and turn
-//! each call into a Control the listen loop already knows how to handle.
+//! each call into a Control, which `command` makes a frontier command —
+//! MPRIS is a client like the others (0033 §6). Shared by the terminal and
+//! the desktop app: `Mirror` tells the desktop what plays, from the state.
 //!
 //! The mpris-server Player keeps its callbacks in a RefCell (single-thread),
 //! so this runs on the current-thread runtime via spawn_local; the callbacks
 //! only forward a Control over a channel, keeping D-Bus off the audio path.
 
-use mpris_server::{Metadata, PlaybackStatus, Player, Time, TrackId};
+pub use mpris_server::Player;
+use mpris_server::{Metadata, PlaybackStatus, Time, TrackId};
 use std::rc::Rc;
 use tokio::sync::mpsc::UnboundedSender;
 
@@ -110,6 +113,60 @@ pub fn publish(player: &Rc<Player>, shown: &Shown, track_changed: bool, position
         player.set_position(position);
         let _ = player.seeked(position).await;
     });
+}
+
+/// What a control asks of the session. `Play` and `Pause` are not the
+/// toggle: they say which one they want, and repeating them changes
+/// nothing.
+pub fn command(control: Control) -> crate::frontier::Command {
+    use crate::frontier::Command;
+    match control {
+        Control::Next => Command::Next,
+        Control::Previous => Command::Previous,
+        Control::PlayPause => Command::TogglePause,
+        Control::Play => Command::Play,
+        Control::Pause => Command::Pause,
+        Control::Stop => Command::Stop,
+    }
+}
+
+/// What the desktop was last told, so it is told only what changed.
+#[derive(Default)]
+pub struct Mirror {
+    shown: Shown,
+    sampled: Option<std::time::Instant>,
+}
+
+impl Mirror {
+    /// Tell the desktop what plays (0021). Derived from the state, pushed
+    /// only when it changed; the needle at every call, it is one stored
+    /// value. `sampled`: when the session last sampled the needle — a new
+    /// sample with nothing else changed is a jump to say (`Seeked`).
+    pub fn update(&mut self, player: &Rc<Player>, state: &crate::frontier::State, sampled: Option<std::time::Instant>) {
+        let (position_ms, length_ms) = state.needle.unwrap_or((0, 0));
+        let mut shown = Shown {
+            title: state.current.as_ref().map(|s| s.title.clone()).unwrap_or_default(),
+            artist: state.current.as_ref().map(|s| s.artist.clone()).unwrap_or_default(),
+            next: state.queue.first().map(|s| format!("{} — {}", s.title, s.artist)).unwrap_or_default(),
+            length_ms,
+            playing: state.current.as_ref().map(|_| state.playing()),
+            serial: self.shown.serial,
+        };
+        let same_track = shown.title == self.shown.title && shown.artist == self.shown.artist;
+        if !same_track {
+            shown.serial += 1;
+        }
+        position(player, position_ms);
+        if shown != self.shown {
+            let track_changed =
+                !same_track || shown.next != self.shown.next || shown.length_ms != self.shown.length_ms;
+            publish(player, &shown, track_changed, position_ms);
+            self.shown = shown;
+        } else if sampled != self.sampled {
+            seeked(player, position_ms);
+        }
+        self.sampled = sampled;
+    }
 }
 
 /// The needle, for the desktop's progress bar. Cheap: a stored value the

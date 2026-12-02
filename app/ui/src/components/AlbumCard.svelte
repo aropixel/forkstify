@@ -1,7 +1,7 @@
 <script lang="ts">
   // An album (mockup "album card"): its tracks in order, what the engine
   // draws from it, the gestures on each track, the artist's other records.
-  import { ask, onDiscography, send } from "../lib/frontier";
+  import { ask, onDiscography, onSpotifyAlbum, queueTrack, send, type SpotifyAlbum } from "../lib/frontier";
   import { go } from "../lib/route.svelte";
   import { plays } from "../lib/wording";
   import type { AlbumCard } from "../lib/bindings/AlbumCard";
@@ -10,20 +10,37 @@
   import Icon from "./Icon.svelte";
   import ReleaseTile from "./ReleaseTile.svelte";
 
-  let { slug, title }: { slug: string; title: string } = $props();
+  let { slug, title, row = null }: { slug: string; title: string; row?: number | null } = $props();
   let album = $state<AlbumCard | null>(null);
   let missing = $state(false);
+  /** Not in the discography, opened from a journey's row: the album as
+   * Spotify has it, alone (`tA`) — nothing of it written to the catalog. */
+  let lone = $state<SpotifyAlbum | null>(null);
+  let fetching = $state(false);
 
   function load() {
+    if (!slug) return lonely();
     ask({ Album: { slug, title } }).then((r) => {
-      if (typeof r === "object" && "Album" in r) { album = r.Album; missing = false; } else missing = true;
+      if (typeof r === "object" && "Album" in r) { album = r.Album; missing = false; } else lonely();
     });
+  }
+  function lonely() {
+    missing = true;
+    if (row === null || fetching || lone) return;
+    fetching = true;
+    send({ SpotifyAlbum: { row } }).then((a) => { if (a === "Refused") fetching = false; });
   }
   $effect(() => {
     load();
     const off = onDiscography((s) => s === slug && load());
-    return () => { off.then((u) => u()); };
+    const offAlbum = onSpotifyAlbum((a) => { lone = a; fetching = false; });
+    return () => { off.then((u) => u()); offAlbum.then((u) => u()); };
   });
+  const head = $derived(lone?.tracks[0] ?? null);
+  async function startLone(t: { title: string; uri: string }) {
+    await send({ Start: { seed: { Track: { slug: lone!.slug, title: t.title, uri: t.uri } } } });
+    go({ name: "listening" });
+  }
 
   const named = (t: AlbumTrack) => ({ Named: { slug, artist: album!.artist, title: t.title } });
   async function track(t: AlbumTrack, gesture: "Like" | "Ban") {
@@ -48,10 +65,47 @@
   const nTail = $derived(album ? album.tracks.filter((t) => !t.card_top && !t.liked && !t.banned).length : 0);
 </script>
 
-{#if missing}
-  <p class="pad meta">{title} — not in the discography (yet)</p>
+{#if missing && lone && head}
+  <main>
+    {#if lone.carded}<nav class="back"><button class="btn" onclick={() => go({ name: "artist", slug: lone!.slug })}><span class="accent">←</span> back to {lone.artist}</button></nav>{/if}
+    <section class="album">
+      <div class="who">
+        <Cover url={head.cover ?? null} size={212} alt="cover of {head.album}" />
+        <div class="titles">
+          <span class="meta">{head.single ? "single / EP" : "album"} · {head.released.slice(0, 4) || "—"} · as Spotify has it, not in the discography</span>
+          <h1 class="mono">{head.album}</h1>
+          {#if lone.carded}<button class="mono artist" onclick={() => go({ name: "artist", slug: lone!.slug })}>{lone.artist}</button>
+          {:else}<span class="mono artist plain">{lone.artist}</span>{/if}
+        </div>
+      </div>
+    </section>
+    <section class="rest">
+      <div class="tracks">
+        <div class="head"><h2>tracks</h2><span class="small meta">{lone.tracks.length} tracks, in album order{lone.carded ? "" : " · its artist has no card: these can be queued, not started from"}</span></div>
+        {#each lone.tracks as t}
+          <div class="row" class:asked={t.uri === lone.uri}>
+            <span class="mono n">{t.number || ""}</span>
+            <div class="mono what"><span class="t">{t.title}</span>
+              <span class="small meta">{t.uri === lone.uri ? "the track you opened it from · " : ""}{time(t.duration_ms)}</span></div>
+            <div class="acts">
+              <button class="ico" title="play it next" aria-label="play {t.title} next"
+                onclick={() => queueTrack({ slug: lone!.slug, artist: lone!.artist, title: t.title, uri: t.uri }, true)}><Icon name="next_up" size={20} /></button>
+              <button class="ico" title="add it to the queue" aria-label="add {t.title} to the queue"
+                onclick={() => queueTrack({ slug: lone!.slug, artist: lone!.artist, title: t.title, uri: t.uri }, false)}><Icon name="queue" size={20} /></button>
+              {#if lone.carded}<button class="ico go" title="start a journey from this track" onclick={() => startLone(t)}>→</button>{/if}
+            </div>
+          </div>
+        {/each}
+      </div>
+    </section>
+  </main>
+{:else if missing}
+  <p class="pad meta">{title || "this album"} — {fetching ? "not in the discography: asking Spotify for it…" : "not in the discography (yet)"}</p>
 {:else if album}
   <main>
+    <!-- the artist's name below is a link too, but not one you think of
+         clicking (Joel, 2026-12-02): the way back says so -->
+    <nav class="back"><button class="btn" onclick={() => go({ name: "artist", slug })}><span class="accent">←</span> back to {album.artist}</button></nav>
     <section class="album">
       <div class="who">
         <Cover url={album.release.cover} size={212} alt="cover of {album.release.title}" />
@@ -84,6 +138,10 @@
               <button class="ico mono" class:on={t.card_top} aria-pressed={!!t.card_top} title={t.card_top ? "a top track — click to remove" : "make it a top track"} onclick={() => toggleTop(t)}>♪</button>
               <button class="ico heart" class:liked={t.liked} aria-pressed={t.liked} title={t.liked ? "liked — click to remove" : "more often"} onclick={() => track(t, "Like")}><Icon name="heart" size={20} /></button>
               <button class="ico danger" title="never again" aria-label="never again: never play this track" onclick={() => track(t, "Ban")}><Icon name="never" size={20} /></button>
+              <button class="ico" title="play it next" aria-label="play {t.title} next"
+                onclick={() => queueTrack({ slug, artist: album!.artist, title: t.title, uri: t.uri }, true)}><Icon name="next_up" size={20} /></button>
+              <button class="ico" title="add it to the queue" aria-label="add {t.title} to the queue"
+                onclick={() => queueTrack({ slug, artist: album!.artist, title: t.title, uri: t.uri }, false)}><Icon name="queue" size={20} /></button>
               <button class="ico go" title="start a journey from this track" onclick={() => startTrack(t)}>→</button>
             </div>
           </div>
@@ -101,6 +159,7 @@
 
 <style>
   .pad { padding: var(--space-9); }
+  .back { padding: var(--space-9) var(--space-9) 0; }
   .album { display: flex; flex-wrap: wrap; gap: var(--space-9) 48px; padding: var(--space-9); align-items: flex-end; }
   .who { flex: 2 1 520px; display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-9); }
   .titles { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
@@ -117,6 +176,8 @@
   .head { display: flex; flex-direction: column; margin-bottom: var(--space-5); }
   .row { display: flex; align-items: center; gap: var(--space-6); padding: var(--space-2) 0; border-bottom: 1px solid var(--rule-color); }
   .row.banned .t { text-decoration: line-through; color: var(--text-meta); }
+  .row.asked .t { color: var(--role-playing); }
+  .plain { color: var(--text-bright); }
   .n { width: 3ch; text-align: right; color: var(--text-meta); }
   .what { flex-grow: 1; min-width: 0; display: flex; flex-direction: column; }
   .t { color: var(--text-bright); font-weight: 700; }

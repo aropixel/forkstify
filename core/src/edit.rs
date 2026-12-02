@@ -294,6 +294,60 @@ pub fn add_link(
     Ok(Edit { summary, body: Some(body), path, also: Vec::new(), removed: Vec::new(), kind: "edit" })
 }
 
+/// A card's link to `to` changed in place — its type, closeness or note
+/// (the app's card, 3.3b): the line rewritten, nothing else moves. An
+/// `audience` line is a service's word, promoted by `add_link`, not
+/// edited here.
+pub fn replace_link(
+    dir: &Path,
+    slug: &str,
+    to: &str,
+    kind: &str,
+    proximity: Option<u8>,
+    note: &str,
+    summary: String,
+) -> Result<Edit, String> {
+    let path = card_path(dir, slug);
+    let text = read(&path)?;
+    let head = format!("{{ to = {},", quoted(to));
+    let line = link_line(to, kind, proximity, note);
+    let mut found = false;
+    let lines: Vec<String> = text
+        .lines()
+        .map(|l| {
+            if !found && l.trim_start().starts_with(&head) {
+                found = true;
+                let indent = &l[..l.len() - l.trim_start().len()];
+                format!("{indent}{line}")
+            } else {
+                l.to_string()
+            }
+        })
+        .collect();
+    if !found {
+        return Err(format!("the card has no one-line link to {to}"));
+    }
+    let updated = lines.join("\n") + "\n";
+    if updated == text {
+        return Err("the card already said so".into());
+    }
+    write(&path, &updated)?;
+    Ok(Edit { summary, body: None, path, also: Vec::new(), removed: Vec::new(), kind: "edit" })
+}
+
+/// A card's link to `to` taken out (the app's card, 3.3b).
+pub fn remove_link(dir: &Path, slug: &str, to: &str, summary: String) -> Result<Edit, String> {
+    let path = card_path(dir, slug);
+    let text = read(&path)?;
+    let head = format!("{{ to = {},", quoted(to));
+    let kept: Vec<&str> = text.lines().filter(|l| !l.trim_start().starts_with(&head)).collect();
+    if kept.len() == text.lines().count() {
+        return Err(format!("the card has no one-line link to {to}"));
+    }
+    write(&path, &(kept.join("\n") + "\n"))?;
+    Ok(Edit { summary, body: None, path, also: Vec::new(), removed: Vec::new(), kind: "edit" })
+}
+
 /// **0026, at a card's birth**: the `audience` links pointing at it had no
 /// card to be compared with; now they do. Those whose card shares a genre
 /// tag with the newborn become `similar`, patched line by line into their
@@ -571,6 +625,26 @@ mod tests {
         let text = std::fs::read_to_string(card_path(&dir, "the-cure")).expect("card");
         assert_eq!(text.matches("joy-division").count(), 1, "{text}");
         assert!(text.contains("  { to = \"joy-division\", type = \"scene\", proximity = 4, note = \"Same Manchester gloom.\" },"), "{text}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The app's card edits a link in place, or takes it out: one line
+    /// each time, the card still reads.
+    #[test]
+    fn a_link_is_edited_or_removed_in_place() {
+        let dir = std::env::temp_dir().join(format!("forkstify-edit-link-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("cards")).expect("temp dir");
+        std::fs::write(card_path(&dir, "the-cure"), CARD).expect("card");
+        replace_link(&dir, "the-cure", "joy-division", "influence", Some(4), "Same gloom.", "s".into()).expect("edited");
+        let text = std::fs::read_to_string(card_path(&dir, "the-cure")).expect("card");
+        assert!(text.contains("  { to = \"joy-division\", type = \"influence\", proximity = 4, note = \"Same gloom.\" },"), "{text}");
+        assert!(toml::from_str::<crate::catalog::Card>(&text).is_ok(), "{text}");
+        remove_link(&dir, "the-cure", "joy-division", "s".into()).expect("removed");
+        let text = std::fs::read_to_string(card_path(&dir, "the-cure")).expect("card");
+        assert!(!text.contains("joy-division"), "{text}");
+        assert!(toml::from_str::<crate::catalog::Card>(&text).is_ok(), "{text}");
+        assert!(remove_link(&dir, "the-cure", "joy-division", "s".into()).is_err());
         let _ = std::fs::remove_dir_all(&dir);
     }
 

@@ -41,7 +41,7 @@ use crate::engine::Comfort;
 use crate::discography::Tail;
 use crate::home::{Choice, Home, LastSession, Outcome};
 use crate::learned::Learned;
-use crate::mediakeys::{self, Control, Shown};
+use crate::mediakeys::{self, Control};
 use std::rc::Rc;
 use crate::notice::Notice;
 use crate::frontier::{Aim, Applied, ArtistGesture, CatalogGesture, Command, Place, TrackAim, TrackGesture};
@@ -149,7 +149,6 @@ async fn async_run(
         wander_requested: None,
         link_pending: None,
         suggest: None,
-        suggestions: crate::suggest::Store::load(),
         suggesting: HashMap::new(),
         start_requested: None,
         album_requested: None,
@@ -171,8 +170,7 @@ async fn async_run(
         toast: std::cell::RefCell::new(None),
         pending_seed: None,
         mpris,
-        mpris_shown: Shown::default(),
-        mpris_sampled: None,
+        mirror: mediakeys::Mirror::default(),
     };
     let mut events = live.session.sound_events();
     // one tick per second moves the progress bar; it only repaints when
@@ -318,11 +316,8 @@ struct Live<'a> {
     tui: &'a mut Tui,
     /// The desktop's view of the player (MPRIS), and what it was last told
     /// — pushed from `paint`, like the screen (0021).
-    mpris: Option<Rc<mpris_server::Player>>,
-    mpris_shown: Shown,
-    /// When the needle was last sampled by librespot, as last told: a new
-    /// sample is a jump the desktop must hear about (`Seeked`).
-    mpris_sampled: Option<std::time::Instant>,
+    mpris: Option<Rc<mediakeys::Player>>,
+    mirror: mediakeys::Mirror,
     /// The axis is shown vertically: the arrows move a selection along it,
     /// and nothing changes until confirmed (Joel, 06/09/2026).
     /// Index in the axis: past, then the current track, then the queue.
@@ -350,8 +345,6 @@ struct Live<'a> {
     /// `:suggest` — the screen of what the agent proposed, while open
     /// (2026-10-07). It takes the keyboard, like the `ac` question.
     suggest: Option<crate::suggest::Screen>,
-    /// The waiting list, which is also the cache (local state).
-    suggestions: crate::suggest::Store,
     /// The calls to the agent under way — by artist, or `*` for the
     /// orphans — with what they are about and since when: a second `aS`
     /// does not launch the same call again, and the toast stays up while
@@ -874,6 +867,8 @@ impl Live<'_> {
                 self.overlay = Some(("C propose — the pull request, as it will leave".into(), lines));
                 self.pending_proposal = Some(proposal);
             }
+            // the terminal draws no covers: it never asks for them
+            Answer::Covers { .. } | Answer::Suggested { .. } => {}
             Answer::Conflicts(conflicts) if conflicts.is_empty() => self.conflicts.clear(),
             Answer::Conflicts(conflicts) => {
                 let mut lines = vec!["conflict on cards/ — the merge is stopped, the hand is yours".to_string(), String::new()];
@@ -1004,15 +999,7 @@ impl Live<'_> {
         // MPRIS is a client of the frontier like the keys (0033 §6). `Play`
         // and `Pause` are not the toggle: they say which one they want, and
         // repeating them changes nothing
-        let command = match control {
-            Control::Next => Command::Next,
-            Control::Previous => Command::Previous,
-            Control::PlayPause => Command::TogglePause,
-            Control::Play => Command::Play,
-            Control::Pause => Command::Pause,
-            Control::Stop => Command::Stop,
-        };
-        self.session.handle(command).await;
+        self.session.handle(mediakeys::command(control)).await;
     }
 
     /// `x` — remove the track under the selection from the queue. It can
@@ -1540,31 +1527,8 @@ impl Live<'_> {
     fn mirror(&mut self) {
         let Some(player) = self.mpris.as_ref() else { return };
         let state = self.session.state();
-        let (position_ms, length_ms) = state.needle.unwrap_or((0, 0));
-        let mut shown = Shown {
-            title: state.current.as_ref().map(|s| s.title.clone()).unwrap_or_default(),
-            artist: state.current.as_ref().map(|s| s.artist.clone()).unwrap_or_default(),
-            next: state.queue.first().map(|s| format!("{} — {}", s.title, s.artist)).unwrap_or_default(),
-            length_ms,
-            playing: state.current.as_ref().map(|_| state.playing()),
-            serial: self.mpris_shown.serial,
-        };
-        let same_track = shown.title == self.mpris_shown.title && shown.artist == self.mpris_shown.artist;
-        if !same_track {
-            shown.serial += 1;
-        }
-        mediakeys::position(player, position_ms);
         let sampled = self.session.progress().as_ref().map(|p| p.sampled);
-        if shown != self.mpris_shown {
-            let track_changed = !same_track
-                || shown.next != self.mpris_shown.next
-                || shown.length_ms != self.mpris_shown.length_ms;
-            mediakeys::publish(player, &shown, track_changed, position_ms);
-            self.mpris_shown = shown;
-        } else if sampled != self.mpris_sampled {
-            mediakeys::seeked(player, position_ms);
-        }
-        self.mpris_sampled = sampled;
+        self.mirror.update(player, &state, sampled);
     }
 
     /// Repaint. Everything goes through here: the TUI only shows the state,
@@ -2326,7 +2290,7 @@ impl Live<'_> {
             Ok(ask) => ask,
             Err(why) => return say!(self, "⏹ {why}"),
         };
-        if !again && self.suggestions.fresh(&ask.targets[0]) {
+        if !again && self.session.suggestions().fresh(&ask.targets[0]) {
             return self.open_suggest(Some(slug));
         }
         if ask.candidates.is_empty() {
@@ -2341,15 +2305,15 @@ impl Live<'_> {
     /// one call. Joel found the first version called Claude Code at every
     /// `:suggest`, ten orphans further each time.
     fn suggest_all(&mut self, more: bool) {
-        if !more && !self.suggestions.waiting(None).is_empty() {
+        if !more && !self.session.suggestions().waiting(None).is_empty() {
             return self.open_suggest(None);
         }
-        match crate::suggest::ask_orphans(&self.session.catalog(), &self.session.learned(), &self.suggestions, 10) {
+        match crate::suggest::ask_orphans(&self.session.catalog(), &self.session.learned(), self.session.suggestions(), 10) {
             Some(ask) => {
                 let count = ask.targets.len();
                 self.ask_agent("*".to_string(), format!("about {count} artist(s) nothing ties to the ones you like"), ask);
             }
-            None if self.suggestions.waiting(None).is_empty() => {
+            None if self.session.suggestions().waiting(None).is_empty() => {
                 say!(self, "(no orphan left to ask about, nothing waiting — aS on an artist)")
             }
             None => self.open_suggest(None),
@@ -2387,9 +2351,9 @@ impl Live<'_> {
             Err(why) => return self.tell(format!("⏹ suggest — {about}: {why}")),
         };
         let count = proposals.len();
-        self.suggestions.put(&ask, proposals);
+        self.session.suggestions_mut().put(&ask, proposals);
         let only = (!general).then_some(key.as_str());
-        if self.suggestions.waiting(only).is_empty() {
+        if self.session.suggestions().waiting(only).is_empty() {
             return self.tell(format!("(nothing close enough for {about} among your artists, says Claude Code)"));
         }
         let busy = self.finder.is_some() || self.explore.is_some() || self.link_pending.is_some() || self.comfort_before.is_some();
@@ -2405,12 +2369,13 @@ impl Live<'_> {
         // what was settled another way — `ac`, `ae`, or a write that went
         // through just before a crash — no longer waits
         let (rows, settled): (Vec<_>, Vec<_>) = self
-            .suggestions
+            .session
+            .suggestions()
             .waiting(only)
             .into_iter()
             .partition(|p| self.session.catalog().cards.contains_key(&p.artist) && !crate::suggest::tied(&self.session.catalog(), &p.artist).contains(&p.anchor));
         for p in &settled {
-            self.suggestions.settle(&p.artist, &p.anchor);
+            self.session.suggestions_mut().settle(&p.artist, &p.anchor);
         }
         if rows.is_empty() {
             return say!(self, "(nothing waiting — :suggest more asks about the orphans, aS about one artist)");
@@ -2483,7 +2448,7 @@ impl Live<'_> {
     /// The proposal is settled: out of the screen and out of the list; the
     /// screen closes when nothing is left.
     fn settle_suggestion(&mut self, proposal: &crate::suggest::Proposal, said: String) {
-        self.suggestions.settle(&proposal.artist, &proposal.anchor);
+        self.session.suggestions_mut().settle(&proposal.artist, &proposal.anchor);
         let Some(screen) = self.suggest.as_mut() else { return };
         screen.drop_current();
         screen.notice = said.clone();

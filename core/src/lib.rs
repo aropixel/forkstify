@@ -18,6 +18,8 @@ pub mod discography;
 pub mod doors;
 pub mod learned;
 pub mod library;
+#[cfg(target_os = "linux")]
+pub mod mediakeys;
 pub mod notice;
 pub mod profile;
 pub mod reason;
@@ -26,6 +28,7 @@ pub mod screens;
 pub mod search;
 pub mod session;
 pub mod sound;
+pub mod suggest;
 pub mod sync;
 pub mod timeline;
 pub mod validate;

@@ -7,6 +7,7 @@ use crate::learned::Learned;
 /// What a search found: a catalog artist to branch from, or a track to
 /// play (with its artist's slug when that artist has a card).
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub enum Hit {
     Artist(String),
     /// `spotify`: the artist's id when the hit came from Spotify — what a
@@ -16,19 +17,31 @@ pub enum Hit {
 
 /// What is known of a result.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub enum Note {
     /// A card: how many links, how many tops.
     Card { links: usize, tops: usize },
     /// A title a card knows — a top, or a liked one — and how often it
     /// played (`None`: never).
-    Known { liked: bool, plays: Option<u64> },
+    Known {
+        liked: bool,
+        #[cfg_attr(feature = "ts", ts(type = "number | null"))]
+        plays: Option<u64>,
+    },
     /// A Spotify track: album, year and length first — what tells a live
     /// take from the studio one — and whether its artist has a card (the
     /// branches follow) or not (enter makes it).
-    Spotify { album: String, year: String, duration_ms: u64, carded: bool },
+    Spotify {
+        album: String,
+        year: String,
+        #[cfg_attr(feature = "ts", ts(type = "number"))]
+        duration_ms: u64,
+        carded: bool,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub struct Found {
     pub hit: Hit,
     pub note: Note,

@@ -18,6 +18,8 @@ pub enum Command {
     TogglePause,
     /// Play — repeating it changes nothing.
     Play,
+    /// To that point of what plays, in milliseconds (the app's needle).
+    Seek { position_ms: u32 },
     /// Pause — repeating it changes nothing.
     Pause,
     /// Stop the sound; the timeline stays.
@@ -63,12 +65,29 @@ pub enum Command {
     Connect { from: String, to: String, proximity: u8 },
     /// The connection taken back.
     Disconnect { from: String, to: String },
+    /// A link written in `from`'s card — added, or the one there changed
+    /// in place — and committed.
+    Link { from: String, to: String, kind: String, proximity: u8, note: String },
+    /// The card's link to `to` taken out, committed.
+    Unlink { from: String, to: String },
+    /// A guessed link dismissed: remembered, it does not come back.
+    Decline { from: String, to: String },
+    /// Ask the agent what to tie this artist to — on demand only, in the
+    /// background; its proposals join the card's "guessed for you".
+    Suggest { slug: String },
     /// The card's tops: these added, those removed — an edit, committed.
     SetTops { slug: String, add: Vec<String>, remove: Vec<String> },
     /// The card was edited by hand on disk: read it again and commit it.
     CardEdited { slug: String },
     /// A catalog gesture, run in the background.
     Catalog(CatalogGesture),
+    /// The album of the track on this row — what plays when `None` — as
+    /// Spotify has it, fetched behind (`tA` outside the discography); the
+    /// answer comes back as `Answer::Album`.
+    SpotifyAlbum { row: Option<usize> },
+    /// Make the card of an artist with none (0016) — then play this track
+    /// of theirs (`play`: title and Spotify address), or open the card.
+    MakeCard { name: String, spotify: Option<String>, play: Option<(String, String)> },
     /// Make the card of an artist by name, MusicBrainz id and Spotify id
     /// optional — over an existing card only with an id.
     Generate { name: String, mbid: Option<String>, spotify: Option<String> },
@@ -85,7 +104,7 @@ pub enum Command {
     StartDrawn,
     /// The comfort dial, 0 to 5 (0001): remembered, the branches follow.
     Comfort { value: u8 },
-    /// How many branches a fork proposes, 1 to 9.
+    /// How many tracks a branch holds, 1 to 9 (`:size`).
     Size { n: usize },
     /// Ask Spotify for tracks; the answer comes back for this query. What
     /// the catalog knows is asked directly (`search::catalog`), at every
@@ -233,6 +252,9 @@ pub struct State {
     /// What is known of each track of each branch on offer.
     pub branch_rows: Vec<Vec<TrackInfo>>,
     pub journey: Journey,
+    /// How many tracks a branch holds, 1 to 9 (`:size`).
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
+    pub size: usize,
 }
 
 impl State {
@@ -247,6 +269,11 @@ impl Session {
         match command {
             Command::TogglePause => self.play_pause().await,
             Command::Play => self.set_paused(false).await,
+            Command::Seek { position_ms } => {
+                if !self.seek(position_ms) {
+                    return Applied::Refused;
+                }
+            }
             Command::Pause => self.set_paused(true).await,
             Command::Stop => {
                 self.paused = true;
@@ -286,6 +313,18 @@ impl Session {
             Command::Artist { aim, gesture } => self.artist_gesture(aim, gesture),
             Command::Connect { from, to, proximity } => self.connect(&from, &to, proximity),
             Command::Disconnect { from, to } => self.disconnect(&from, &to),
+            Command::Link { from, to, kind, proximity, note } => {
+                if !self.write_link(&from, &to, &kind, proximity, &note) {
+                    return Applied::Refused;
+                }
+            }
+            Command::Unlink { from, to } => {
+                if !self.unlink(&from, &to) {
+                    return Applied::Refused;
+                }
+            }
+            Command::Decline { from, to } => self.decline(&from, &to),
+            Command::Suggest { slug } => self.suggest(&slug),
             Command::SetTops { slug, add, remove } => {
                 if !self.set_tops(&slug, &add, &remove) {
                     return Applied::Refused;
@@ -298,7 +337,25 @@ impl Session {
             }
             Command::Catalog(gesture) => self.catalog_gesture(gesture),
             Command::Generate { name, mbid, spotify } => self.generate_named(&name, mbid, spotify),
-            Command::Queue { stops, place } => self.queue(stops, place),
+            Command::SpotifyAlbum { row } => {
+                if !self.spotify_album(row) {
+                    return Applied::Refused;
+                }
+            }
+            Command::MakeCard { name, spotify, play } => {
+                let after = match play {
+                    Some((title, uri)) => crate::session::After::Play { title: Some(title), uri: Some(uri) },
+                    None => crate::session::After::Explore,
+                };
+                self.generate(&crate::generate::slugify(&name), Some(&name), None, spotify.as_deref(), after);
+            }
+            Command::Queue { stops, place } => {
+                let next = matches!(place, Place::Next);
+                let title = stops.first().map(|s| s.title.clone()).unwrap_or_default();
+                let count = stops.len();
+                self.queue(stops, place);
+                self.tell(crate::notice::Notice::Queued { title, count, next });
+            }
             Command::Start { seed } => self.start(seed).await,
             Command::StartAlbum { slug, name, tracks } => self.start_album(&slug, &name, tracks).await,
             Command::Search { query } => self.search_spotify(query),
@@ -309,7 +366,11 @@ impl Session {
                     self.recompute();
                 }
             }
-            Command::Size { n } => self.set_size(n),
+            Command::Size { n } => {
+                // drawn again at once, so the column shows the new length
+                self.set_size(n);
+                self.recompute();
+            }
             Command::StartDrawn => {
                 let blocks = self.home_doors();
                 let flat: Vec<&crate::doors::Door> = blocks.iter().flat_map(|(_, doors)| doors.iter()).collect();
@@ -347,6 +408,7 @@ impl Session {
                 artists: crate::session::state_of(&self.rounds).2.len(),
                 comfort: self.comfort.value(),
             },
+            size: self.size,
         }
     }
 }
@@ -385,6 +447,7 @@ mod tests {
             rows: vec![],
             branch_rows: vec![],
             journey: Journey { seed: None, forks: 0, artists: 0, comfort: 3 },
+            size: 3,
         };
         assert!(!state.playing());
         state.current = Some(Stop {

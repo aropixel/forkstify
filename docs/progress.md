@@ -3,7 +3,7 @@
 Updated on **2026-11-30**. This file is the entry point for picking the work
 back up: what is done, what is waiting on Joel, what comes next.
 
-## Pick up here (2026-11-30)
+## Pick up here (2026-12-02)
 
 **Where things stand.** Opening forkstify up to a non-geek audience is
 under way, along the sequence of
@@ -24,6 +24,24 @@ skeleton (the app opens the profile, the session, shows the raw state,
 playback commands); 3.2 listening; 3.3 home, card C, album card; 3.4 the
 first launch; 3.5 languages; 3.6 packaging and SignPath. On a branch,
 merged once Joel has tried each.
+
+**Where step 3 stands (2026-12-02).** 3.1, 3.2 and 3.3 are done and on
+`main`: 3.3b and everything after it — covers everywhere, editing the
+card's links (in a modal), Claude's suggestions on demand, the sticky
+header and one-line player, seeking, the learned synced as the terminal
+does (0017), and the terminal's gestures — were tried by Joel on branch
+`covers` ("les covers sont ok") and merged on 2026-12-02. The app can
+replace the terminal for daily listening. **Next**, in this order:
+
+1. What is left of the terminal's gestures: `ta` (why this track), `ti`
+   (insert a searched track at a place in the queue), `ae` (the card in an
+   editor), `:suggest` over the orphans, switching profile from the app.
+2. The catalog's `C` gestures (diff, propose, update) — **waiting on
+   Joel's screens** ("my catalog").
+3. AI suggestions beyond Claude Code: copy and paste, Codex or Gemini —
+   to settle (design note, "AI suggestions: the ways in").
+4. 3.4 the first launch (Spotify through the phone without the terminal,
+   the profile and the fork), then 3.5 languages, 3.6 packaging.
 
 **3.1, the skeleton** (2026-12-01, branch `desktop-app`): `app/` joins
 the workspace (not its default members: the terminal's build and tests
@@ -84,10 +102,120 @@ open their card everywhere; a card starts a journey from the artist, a
 top, an album or a track, likes or bans the artist, and on an album
 toggles a top (`SetTops`), likes or bans a track. The home's search looks
 in the catalog only — Spotify's search waits for its answer to be
-serializable. **3.3b, next**: editing the card — add an artist (link or
-connection, closeness, one-sentence reason: the `Link` command), guessed
-links from the vectors (the neighbours not yet linked), edit and undo,
-the marks of what is yours and proposable.
+serializable. 3.3b follows below.
+
+**Covers everywhere, and the journey's columns** (2026-12-02, branch
+`covers`, merged into `main` the same day; Joel's first remarks on 3.3a). A row's cover came only from the
+artist's harvested discography — slow, one artist at a time — so most
+queued and branch rows had a disc. The session now fills the gap by track
+address: `fetch_art` (after each turn of the app's loop) and the artist
+card's tops ask `GET /v1/tracks?ids=` fifty at a time for the rows whose
+tail has no cover; a row with no address yet is resolved first (the
+resolution cache keeps it, it would be at play anyway). Album and cover go
+to `art-cache.json` in the shared cache — this machine only, Spotify
+Content (0030). A failed call is not asked again before the next launch;
+the card on show hears `discography` and asks again when covers arrive
+(`Answer::Covers`). The journey's right-hand block (source, plays, heart,
+×) has fixed columns on every row, × or not, so the album column lines up;
+the header reads home, then listening. To try: the batch tracks endpoint
+was not checked against the shared client id beyond `albums?ids=`, which
+works.
+
+**3.3b, editing the card** (2026-12-02, branch `covers`, after Joel's
+"enchaîne sur la suite"). Three commands join the frontier: `Link` (a link
+written in a card — added, or the one there changed in place, an
+`audience` line promoted as 0026 says — committed, the card in memory
+following: `edit::replace_link` beside `add_link`), `Unlink`
+(`edit::remove_link`), `Decline` (a guess dismissed, `learned`'s
+`declined`, as `aS`'s `x`). The artist card's reply gains `guessed` — the
+five nearest cards in the vectors that no link joins either way, not
+dismissed nor banned, with their cosine and shared genre tags — `kinds`
+(the link types and their default closeness, `mine` and `audience` left
+out), and on each link `personal`: not in the reference's copy of the
+card as is (`fork::reference_card`, a `git show` of `upstream/main`, no
+network), hence proposable. The page shows the three groups of the
+design note — guessed for you (keep → the link editor, as a card link or
+a connection; dismiss), links (edit, confirm an `audience` line, ×, the
+mark "yours"), my connections (edit the closeness, ×) — and "add an
+artist" under them. **Undo** is the last change on the card, taken back by
+the inverse command (`Unlink` for a new link, `Link` with the old values,
+`Connect`/`Disconnect`), itself committed — the history keeps both; a
+dismissal and an `audience` line confirmed are not undone. The album card
+gains "← back to" its artist (Joel: he had not thought of clicking the
+name). **Left for later**: proposing from the app (its own screen, to
+design), the reference's links removed here (only additions and changes
+are marked). The guesses moved under the links and the connections (Joel).
+
+**Claude's suggestions on the card** (2026-12-02, branch `covers`, Joel:
+"ok pour la 1", on demand as `aS`, never when a card is shown — tokens).
+`aS`'s logic — the prompt, `claude -p` with no tool and the JSON schema,
+the filter, the waiting list `suggestions.json` — moves from
+`src/suggest.rs` to `core/src/suggest.rs`; the terminal keeps its screen
+and now files in the session's list (`Session::suggestions`), the same as
+the app's. A `Suggest { slug }` command calls Claude Code in the
+background (`Job::Suggested`, `Answer::Suggested` reloads the card,
+notices `Suggested`, `NothingToSuggest`, `SuggestFailed`); writing a link
+or a connection, or dismissing, settles the proposal. The card's reply
+gains `proposed` (what waits for this artist, still untied, not dismissed
+nor banned), `asking`, and `agent` — `claude` found on the `PATH`, no
+setting yet while it is the only agent. The page: "ask Claude" (or "ask
+Claude again") at the head of "guessed for you", the proposals first
+with their type, reason and lean, keep → the link editor seeded with
+them, dismiss; the vector guesses follow, an artist already proposed not
+repeated. To try: the app launched from the menu may not have
+`~/.local/bin` on its `PATH`. Next for this: Codex CLI, then copy and
+paste (design note).
+
+**The header and the player stay in sight** (2026-12-02, branch
+`covers`): the header sticks; a one-line player (cover, title, artist,
+previous / pause / next, like, the needle as a thin line) sits under it on
+every screen but listening, with "↩ listening", and on listening takes
+the full player's place once it has scrolled away (design note, "The
+player while scrolling").
+The branches' column sticks too, under the bar, from "fork in n tracks"
+down — scrolling on its own when taller than the window (Joel).
+A journey row's album opens its album card, as on what plays (Joel).
+The needle of what plays is a slider: a click goes there, ← → five
+seconds (`Seek`, librespot's `seek`); a top on the artist card has its
+heart (`Track` `Named`, `Like`).
+
+**The app syncs the learned as the terminal does** (2026-12-02, Joel —
+0017 applied): `sync::pull` before the catalog is read (said in a
+`Synced` / `SyncFailed` notice), every ten minutes the learned committed
+if it moved and pushed in a thread, a refused push followed by
+`sync::resync`; closing the window keeps the journey, stops the sound,
+commits and pushes, then exits. The journey is saved after every command
+and sound event, so "resume" brings back the app's. Running the terminal
+and the app on one profile at once stays unwise (two writers of the same
+files).
+
+**The link editor is a modal, and the app catches up with the terminal**
+(2026-12-02, branch `covers`, Joel — covers confirmed fine). Writing a
+link, editing one, keeping a guess or a proposal opens one modal, as the
+mockup "Artist card C · add an artist" draws it: which artist, keep it as
+a connection or a link, the type, the closeness, the reason, how it will
+read at a fork. Then the terminal's gestures, the catalog's `C` aside
+(their screens are Joel's to prepare): `fw` wander, `fu` back a branch
+and `:size` (tracks per branch — the frontier's comments said "branches",
+corrected) in the fork's column; play next / add to the queue on tops and
+album tracks (`Queue`, notice `Queued`), ▴ ▾ on queued rows
+(`MoveQueued`); the home searches Spotify too (`Search`, the app emits
+`searched`; `Found` exported to TypeScript), a track whose artist has no
+card makes it first then starts (`MakeCard`, `CardReady` handled by the
+app: the journey starts, or the card opens), "make its card" on a
+collection artist without one; the media keys (MPRIS moved into the core,
+Linux only, `Mirror` shared with the terminal); the keyboard grammar and
+its table (`?`, `lib/keys.ts`, `docs/keybindings.md` "In the desktop
+app"). Then `tg`/`ag` — a `search_web` command opening the system's
+browser as the terminal does (`xdg-open`, `open`, `start`: no plugin for
+one call), on the keys and a "web" button on the card — and `tA`'s Spotify
+side: an album link of the journey or of what plays carries its row; when
+the discography does not hold the album, the album card sends
+`SpotifyAlbum { row }` (`Session::spotify_album`, `fetch_album`) and shows
+the `spotify-album` the app emits — "as Spotify has it, not in the
+discography", play next / queue, start when the artist has a card.
+Not yet: `ta`, `ti`, `ae`, `:suggest` over the orphans, switching profile
+from the app.
 
 **On another machine, once**, after `git pull` (both repositories):
 `forkstify --profile joel` from a terminal — the layout from before

@@ -9,4 +9,7 @@ export const ICONS = {
   never: '<circle cx="12" cy="12" r="8"/><path d="M6.5 6.5l11 11"/>',
   reroll: '<path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3"/><path d="M18 3v4h-4M6 21v-4h4"/>',
   disc: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2"/>',
+  next_up: '<path d="M4 6h16M4 12h9M15 14l5 3.5-5 3.5z"/>',
+  queue: '<path d="M4 6h16M4 12h16M4 18h9M18 15v6M15 18h6"/>',
+  close: '<path d="M6 6l12 12M18 6 6 18"/>',
 };

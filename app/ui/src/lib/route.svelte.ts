@@ -4,7 +4,9 @@ export type Screen =
   | { name: "listening" }
   | { name: "home" }
   | { name: "artist"; slug: string }
-  | { name: "album"; slug: string; title: string };
+  /** `row`: the journey's row it was opened from — when the discography
+   * does not hold the album, Spotify's is fetched from that track. */
+  | { name: "album"; slug: string; title: string; row?: number | null };
 
 export const route = $state<{ screen: Screen }>({ screen: { name: "home" } });
 

@@ -388,11 +388,72 @@ card "C"**, and an album card.
 - **Decided** (Joel, 2026-12-01): "guessed for you" has **two sources**.
   For everyone, the vector neighbours not yet linked, which the engine
   already computes; **for those who have an AI, it can be plugged in**, as
-  `aS` calls Claude Code today. **To settle**: which AIs (an agent on the
-  machine, an API key the user brings…) and how the app finds out one is
-  there.
+  `aS` calls Claude Code today. **Decided** (Joel, 2026-12-02): in the app
+  too, as `aS` does, **when an AI account is linked** — Claude Code on the
+  machine first. **Decided** (Joel, 2026-12-02): **on demand only**, as
+  `aS` — a button on the card, never a call when a card is shown, so as
+  not to spend the listener's tokens. **Done** the same day for Claude
+  Code: found on the `PATH`, no setting while it is the only agent.
+- **Decided** (Joel, 2026-12-02): on the card, "guessed for you" comes
+  **after** the links and the connections.
 - At integration: a `Link` command (a link written in a card, as `aS`'s
-  "card link" does), and a query for the guesses.
+  "card link" does), and a query for the guesses. **Done in 3.3b**
+  (2026-12-02): `Link`, `Unlink`, `Decline`; the guesses come with the
+  artist card's reply (five at most).
+- **Direction** (3.3b, uncontradicted): **undo on the card is the inverse
+  command** of the last change — written and committed like any edit, the
+  history keeping both — rather than a reverted commit; one level, the
+  last change only. A dismissal is not undone (a guess dismissed is a
+  choice, and `learned` has no "undecline" yet); an `audience` line
+  confirmed is not either (the app never writes `audience`).
+
+### The player while scrolling, and on the other screens
+
+Joel, 2026-12-02: the header sticks (**done**); the player should stay in
+sight too — reduced when listening scrolls — and be there on the other
+screens, with a way back to listening; top or bottom, his question.
+
+**Recommendation: on top, glued under the header**, one sticky block.
+On listening the full player sits there already: scrolling, it shrinks
+in place into a one-line bar (small cover, title · artist, needle as a
+thin line, previous / pause / next, like); on home, the cards and the
+album, that same bar is there from the start, the title a link back to
+listening. One object in one place: it never jumps from top to bottom
+between screens. And the bottom is taken by the notices' footer — two
+bars would stack there. Against it: the convention of streaming players
+(Spotify, Apple Music) is a bar at the bottom, and a top block eats more
+height on a small window — the bar is one line, about 56 px.
+
+**Decided** (Joel, 2026-12-02: "ok allons-y"): on top. **Done** the same
+day: `MiniPlayer` in the sticky block with the header; on listening it
+lies over the page once less than a third of the full player shows under
+the header (an `IntersectionObserver`), its title scrolling back up; on
+the other screens it is in the flow, with "↩ listening".
+
+### AI suggestions: the ways in
+
+Checked on 2026-12-02 in the vendors' documentation. Three ways, the same
+contract for each — the prompt in, a JSON schema, the answer out, no tool:
+
+1. **An agent on the command line, signed in with the subscription.**
+   Claude Code (`claude -p --json-schema`, what `aS` calls); OpenAI's
+   Codex CLI, which signs in with a ChatGPT account and then draws on the
+   plan's included credits, `codex exec --output-schema`; Gemini CLI,
+   free with a personal Google account (its plain JSON output is only
+   documented in forks — to check against `gemini --help`). The app looks
+   for them on the `PATH`; the user picks one; the app holds no credential.
+2. **Copy and paste, for any chat** (ChatGPT, Le Chat, Claude on the
+   web…): the app shows the prompt to copy, the user pastes the answer
+   back, the app reads the JSON. No install, no key, any subscription —
+   one more gesture.
+3. **An API key brought by the user**: billed per call, apart from the
+   subscription — a ChatGPT plan gives no API access. Later, if asked.
+
+Recommendation: 1 then 2 — 1 is `aS` with a choice of command, 2 covers
+everyone else at the cost of a copy and a paste.
+**Decided** (Joel, 2026-12-02): way 1 first, Claude Code to begin with
+(done). **To settle**: whether 2 follows, and Codex or Gemini besides
+Claude — a setting saying which agent is linked comes with the second.
 
 **The website — direction**: landing, profile (person and label, desktop
 and phone), artist page, patch page, explore, download, dashboard, my

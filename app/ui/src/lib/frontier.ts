@@ -9,6 +9,8 @@ import type { Notice } from "./bindings/Notice";
 import type { State } from "./bindings/State";
 import type { Question } from "./bindings/Question";
 import type { Reply } from "./bindings/Reply";
+import type { Found } from "./bindings/Found";
+import type { TailTrack } from "./bindings/TailTrack";
 
 export function send(command: Command): Promise<Applied> {
   return invoke<Applied>("send", { command });
@@ -37,4 +39,40 @@ export function ask(question: Question): Promise<Reply> {
 /** An artist's discography arrived or stopped: a card on it asks again. */
 export function onDiscography(handler: (slug: string) => void): Promise<UnlistenFn> {
   return listen<string>("discography", (event) => handler(event.payload));
+}
+
+/** A track put in the queue from a card: at its end, or right after what
+ * plays — marked "inserted by you", as the terminal's `ti` does. */
+export function queueTrack(t: { slug: string; artist: string; title: string; uri: string | null }, next: boolean): Promise<Applied> {
+  return send({
+    Queue: {
+      stops: [{
+        slug: t.slug, artist: t.artist, title: t.title, source: "Outside", encore: !next, uri: t.uri,
+        head: next ? { label: t.title, reason: "Inserted" } : null,
+      }],
+      place: next ? "Next" : "End",
+    },
+  });
+}
+
+export type Searched = { query: string; found: Found[] | null; why: string | null };
+/** Spotify's answer to a `Search`, for its query. */
+export function onSearched(handler: (s: Searched) => void): Promise<UnlistenFn> {
+  return listen<Searched>("searched", (event) => handler(event.payload));
+}
+
+/** A card made: where to go — the journey it started, or the card itself. */
+export function onCardReady(handler: (c: { slug: string; go: "listening" | "artist" | null }) => void): Promise<UnlistenFn> {
+  return listen<{ slug: string; go: "listening" | "artist" | null }>("card-ready", (event) => handler(event.payload));
+}
+
+/** Search the web for this, in the default browser (`tg`, `ag`). */
+export function searchWeb(query: string): Promise<void> {
+  return invoke<void>("search_web", { query });
+}
+
+export type SpotifyAlbum = { slug: string; carded: boolean; artist: string; title: string; uri: string; tracks: TailTrack[] };
+/** An album as Spotify has it, outside the discography (`tA`). */
+export function onSpotifyAlbum(handler: (a: SpotifyAlbum) => void): Promise<UnlistenFn> {
+  return listen<SpotifyAlbum>("spotify-album", (event) => handler(event.payload));
 }
