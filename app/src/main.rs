@@ -5,6 +5,11 @@
 //! The page sends a `Command` (`send`); the thread answers with `Applied`,
 //! and publishes the whole `State` and each `Notice` as Tauri events at
 //! every change (0032, 0033). Nothing of the session is reached otherwise.
+//!
+//! The learned syncs itself as in the terminal (0017): pulled before the
+//! catalog is read, committed every ten minutes if it moved and pushed in
+//! the background, committed and pushed when the window closes. The
+//! journey is kept at every change, for "resume".
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use forkstify_core::catalog::Catalog;
@@ -18,6 +23,8 @@ use forkstify_core::screens::{Question, Reply};
 use forkstify_core::session::{Answer, Job, Session};
 use forkstify_core::sound::Sound;
 use forkstify_core::spotify::WebApi;
+use forkstify_core::sync;
+use forkstify_core::notice::Notice;
 use std::path::PathBuf;
 use tauri::{AppHandle, Emitter, Manager};
 use tokio::sync::{mpsc, oneshot};
@@ -26,6 +33,9 @@ use tokio::sync::{mpsc, oneshot};
 enum Request {
     Command(Command, oneshot::Sender<Applied>),
     Question(Question, oneshot::Sender<Reply>),
+    /// The window is closing: keep the journey, stop the sound, sync;
+    /// answered once done, then the app exits.
+    Close(oneshot::Sender<()>),
 }
 
 /// What the page holds of the session: a way to reach it.
@@ -57,12 +67,15 @@ fn profile_name() -> String {
 
 /// Open the session as the terminal does: the catalog the profile points
 /// at, its learned layer woven in, the tail, the sound, the web API.
-async fn open(jobs: mpsc::UnboundedSender<Job>) -> Result<Session, String> {
+async fn open(jobs: mpsc::UnboundedSender<Job>) -> Result<(Session, Result<String, String>), String> {
     let config = config::Config::load();
     let dir = match config.catalog.path.trim() {
         "" => config::default_catalog_dir(),
         path => PathBuf::from(path),
     };
+    // 0017: what the other machine learned arrives before anything is read
+    sync::ensure_merge_driver(&dir);
+    let synced = sync::pull(&dir);
     let mut catalog = Catalog::load(&dir)
         .map_err(|e| format!("no catalog at {} ({e}) — run the setup in the terminal first", dir.display()))?;
     let learned = Learned::load(&dir);
@@ -72,7 +85,7 @@ async fn open(jobs: mpsc::UnboundedSender<Job>) -> Result<Session, String> {
         .await
         .map_err(|e| format!("no sound ({e}) — connect from the phone in the terminal first"))?;
     let web = WebApi::new(config.playback.prefer_studio).await.map_err(|e| format!("web api: {e}"))?;
-    Ok(Session::new(catalog, dir, learned, tail, sound, web, Comfort::new(config::comfort_at_start()), jobs))
+    Ok((Session::new(catalog, dir, learned, tail, sound, web, Comfort::new(config::comfort_at_start()), jobs), synced))
 }
 
 /// The whole state and what the session said, to the page.
@@ -95,7 +108,13 @@ fn session_thread(app: AppHandle, mut requests: mpsc::UnboundedReceiver<Request>
     local.block_on(&runtime, async move {
         let (jobs_tx, mut jobs) = mpsc::unbounded_channel::<Job>();
         let mut session = match open(jobs_tx).await {
-            Ok(session) => session,
+            Ok((session, synced)) => {
+                session.tell(match synced {
+                    Ok(word) => Notice::Synced { word },
+                    Err(why) => Notice::SyncFailed { why },
+                });
+                session
+            }
             Err(why) => {
                 let _ = app.emit("failure", why);
                 return;
@@ -108,12 +127,44 @@ fn session_thread(app: AppHandle, mut requests: mpsc::UnboundedReceiver<Request>
         // the artist whose card is on screen: its discography's arrival is
         // told to the page, which asks again
         let mut watching: Option<String> = None;
+        // 0017: every ten minutes, the learned committed if it moved, the
+        // push behind; a refused push (the fork moved) brings it in first
+        let mut autosave = tokio::time::interval(std::time::Duration::from_secs(600));
+        autosave.tick().await;
+        let (pushed_tx, mut pushed) = mpsc::unbounded_channel::<Result<String, String>>();
         loop {
             tokio::select! {
+                _ = autosave.tick() => {
+                    let dir = session.catalog_dir().to_path_buf();
+                    if sync::dirty(&dir) {
+                        match sync::commit_learned(&dir) {
+                            Ok(Some(subject)) => {
+                                let tx = pushed_tx.clone();
+                                std::thread::spawn(move || {
+                                    let _ = tx.send(sync::push(&dir).map(|()| format!("learned pushed — {subject}")));
+                                });
+                            }
+                            Ok(None) => {}
+                            Err(why) => session.tell(Notice::SyncFailed { why }),
+                        }
+                    }
+                }
+                Some(report) = pushed.recv() => {
+                    let report = match report {
+                        Ok(word) => Ok(word),
+                        Err(_) => sync::resync(session.catalog_dir()),
+                    };
+                    session.tell(match report {
+                        Ok(word) => Notice::Synced { word },
+                        Err(why) => Notice::SyncFailed { why },
+                    });
+                }
                 Some(request) = requests.recv() => match request {
                     Request::Command(command, reply) => {
                         let applied = session.handle(command).await;
                         let _ = reply.send(applied);
+                        // kept at every change: "resume" brings back this one
+                        session.save_journey();
                         session.prefetch_next().await;
                     }
                     Request::Question(question, reply) => {
@@ -121,6 +172,15 @@ fn session_thread(app: AppHandle, mut requests: mpsc::UnboundedReceiver<Request>
                             watching = Some(slug.clone());
                         }
                         let _ = reply.send(session.ask(question));
+                    }
+                    Request::Close(done) => {
+                        session.save_journey();
+                        session.close();
+                        if let Err(why) = sync::sync(session.catalog_dir()) {
+                            eprintln!("learned not pushed — {why} (next launch)");
+                        }
+                        let _ = done.send(());
+                        return;
                     }
                 },
                 Some(job) = jobs.recv() => match job {
@@ -148,6 +208,7 @@ fn session_thread(app: AppHandle, mut requests: mpsc::UnboundedReceiver<Request>
                 },
                 Some(event) = events.recv() => {
                     session.on_sound_event(&event).await;
+                    session.save_journey();
                 }
                 _ = tick.tick() => {
                     session.watch_sound();
@@ -175,6 +236,21 @@ fn main() {
             std::thread::spawn(move || session_thread(handle, receiver));
             app.manage(Bridge { requests });
             Ok(())
+        })
+        .on_window_event(|window, event| {
+            // closing waits for the sync (0017), then the app exits
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                api.prevent_close();
+                let app = window.app_handle().clone();
+                let (done, closed) = oneshot::channel();
+                if app.state::<Bridge>().requests.send(Request::Close(done)).is_err() {
+                    return app.exit(0);
+                }
+                std::thread::spawn(move || {
+                    let _ = closed.blocking_recv();
+                    app.exit(0);
+                });
+            }
         })
         .invoke_handler(tauri::generate_handler![send, ask, profile_name])
         .run(tauri::generate_context!())

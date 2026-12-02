@@ -157,6 +157,19 @@ player while scrolling").
 The branches' column sticks too, under the bar, from "fork in n tracks"
 down — scrolling on its own when taller than the window (Joel).
 A journey row's album opens its album card, as on what plays (Joel).
+The needle of what plays is a slider: a click goes there, ← → five
+seconds (`Seek`, librespot's `seek`); a top on the artist card has its
+heart (`Track` `Named`, `Like`).
+
+**The app syncs the learned as the terminal does** (2026-12-02, Joel —
+0017 applied): `sync::pull` before the catalog is read (said in a
+`Synced` / `SyncFailed` notice), every ten minutes the learned committed
+if it moved and pushed in a thread, a refused push followed by
+`sync::resync`; closing the window keeps the journey, stops the sound,
+commits and pushes, then exits. The journey is saved after every command
+and sound event, so "resume" brings back the app's. Running the terminal
+and the app on one profile at once stays unwise (two writers of the same
+files).
 
 **On another machine, once**, after `git pull` (both repositories):
 `forkstify --profile joel` from a terminal — the layout from before

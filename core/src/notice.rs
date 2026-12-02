@@ -115,6 +115,10 @@ pub enum Notice {
     Suggested { name: String, count: usize },
     /// The agent could not be asked, or its answer does not read.
     SuggestFailed { name: String, why: String },
+    /// The learned synced (0017): pulled at start, pushed since — in words.
+    Synced { word: String },
+    /// A sync that did not go through; it is tried again later.
+    SyncFailed { why: String },
     /// A connection of one's own, drawn.
     Connected { from: String, to: String, proximity: u8 },
     /// A connection of one's own, taken back.

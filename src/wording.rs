@@ -206,6 +206,8 @@ pub fn notice(notice: &Notice) -> Vec<String> {
             "  (the engine will take it into account next launch)".to_string(),
         ],
         Notice::NothingDone { why } => vec![format!("(nothing done: {why})")],
+        Notice::Synced { word } => vec![format!("⇅ {word}")],
+        Notice::SyncFailed { why } => vec![crate::sync::failed(why)],
         Notice::NothingToSuggest { name } => vec![format!("({name}: every artist you like is already tied to it, or declined)")],
         Notice::Suggested { name, count: 0 } => vec![format!("(nothing close enough for {name} among your artists, says Claude Code)")],
         Notice::Suggested { name, count } => vec![format!("✓ {count} suggestion(s) for {name} — :suggest to see them")],
