@@ -27,7 +27,7 @@ use forkstify_core::learned;
 use forkstify_core::library;
 use forkstify_core::notice;
 mod listen;
-mod mediakeys;
+use forkstify_core::mediakeys;
 use forkstify_core::reason;
 use forkstify_core::releases;
 mod profiles;

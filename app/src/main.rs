@@ -105,13 +105,27 @@ async fn open(jobs: mpsc::UnboundedSender<Job>) -> Result<(Session, Result<Strin
     Ok((Session::new(catalog, dir, learned, tail, sound, web, Comfort::new(config::comfort_at_start()), jobs), synced))
 }
 
-/// The whole state and what the session said, to the page.
-fn publish(app: &AppHandle, session: &Session) {
-    let _ = app.emit("state", session.state());
+/// The whole state and what the session said, to the page — and what
+/// plays, to the desktop (MPRIS, Linux).
+fn publish(app: &AppHandle, session: &Session, desktop: &mut Desktop) {
+    let state = session.state();
+    #[cfg(target_os = "linux")]
+    if let Some((player, mirror)) = desktop.as_mut() {
+        mirror.update(player, &state, session.progress().map(|p| p.sampled));
+    }
+    #[cfg(not(target_os = "linux"))]
+    let _ = desktop;
+    let _ = app.emit("state", state);
     for notice in session.take_notices() {
         let _ = app.emit("notice", notice);
     }
 }
+
+/// The desktop's media keys and what they are told (MPRIS): Linux only.
+#[cfg(target_os = "linux")]
+type Desktop = Option<(std::rc::Rc<forkstify_core::mediakeys::Player>, forkstify_core::mediakeys::Mirror)>;
+#[cfg(not(target_os = "linux"))]
+type Desktop = ();
 
 fn session_thread(app: AppHandle, mut requests: mpsc::UnboundedReceiver<Request>) {
     let runtime = match tokio::runtime::Builder::new_current_thread().enable_all().build() {
@@ -138,9 +152,21 @@ fn session_thread(app: AppHandle, mut requests: mpsc::UnboundedReceiver<Request>
             }
         };
         let mut events = session.sound_events();
+        // the media keys (MPRIS): a client of the frontier like the page
+        let (controls_tx, mut controls) = mpsc::unbounded_channel();
+        #[cfg(target_os = "linux")]
+        let mut desktop: Desktop = match forkstify_core::mediakeys::start(controls_tx).await {
+            Ok(player) => Some((std::rc::Rc::new(player), Default::default())),
+            Err(why) => {
+                eprintln!("mpris unavailable ({why}) — media keys inactive");
+                None
+            }
+        };
+        #[cfg(not(target_os = "linux"))]
+        let mut desktop: Desktop = drop(controls_tx);
         // the needle moves, the warm-up and the reconnection have their turn
         let mut tick = tokio::time::interval(std::time::Duration::from_secs(1));
-        publish(&app, &session);
+        publish(&app, &session, &mut desktop);
         // the artist whose card is on screen: its discography's arrival is
         // told to the page, which asks again
         let mut watching: Option<String> = None;
@@ -248,6 +274,13 @@ fn session_thread(app: AppHandle, mut requests: mpsc::UnboundedReceiver<Request>
                         session.prefetch_next().await;
                     }
                 },
+                Some(control) = controls.recv() => {
+                    #[cfg(target_os = "linux")]
+                    session.handle(forkstify_core::mediakeys::command(control)).await;
+                    #[cfg(not(target_os = "linux"))]
+                    let _: () = control;
+                    session.save_journey();
+                }
                 Some(event) = events.recv() => {
                     session.on_sound_event(&event).await;
                     session.save_journey();
@@ -258,7 +291,7 @@ fn session_thread(app: AppHandle, mut requests: mpsc::UnboundedReceiver<Request>
                 }
             }
             session.fetch_art();
-            publish(&app, &session);
+            publish(&app, &session, &mut desktop);
         }
     });
 }

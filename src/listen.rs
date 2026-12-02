@@ -41,7 +41,7 @@ use crate::engine::Comfort;
 use crate::discography::Tail;
 use crate::home::{Choice, Home, LastSession, Outcome};
 use crate::learned::Learned;
-use crate::mediakeys::{self, Control, Shown};
+use crate::mediakeys::{self, Control};
 use std::rc::Rc;
 use crate::notice::Notice;
 use crate::frontier::{Aim, Applied, ArtistGesture, CatalogGesture, Command, Place, TrackAim, TrackGesture};
@@ -170,8 +170,7 @@ async fn async_run(
         toast: std::cell::RefCell::new(None),
         pending_seed: None,
         mpris,
-        mpris_shown: Shown::default(),
-        mpris_sampled: None,
+        mirror: mediakeys::Mirror::default(),
     };
     let mut events = live.session.sound_events();
     // one tick per second moves the progress bar; it only repaints when
@@ -317,11 +316,8 @@ struct Live<'a> {
     tui: &'a mut Tui,
     /// The desktop's view of the player (MPRIS), and what it was last told
     /// — pushed from `paint`, like the screen (0021).
-    mpris: Option<Rc<mpris_server::Player>>,
-    mpris_shown: Shown,
-    /// When the needle was last sampled by librespot, as last told: a new
-    /// sample is a jump the desktop must hear about (`Seeked`).
-    mpris_sampled: Option<std::time::Instant>,
+    mpris: Option<Rc<mediakeys::Player>>,
+    mirror: mediakeys::Mirror,
     /// The axis is shown vertically: the arrows move a selection along it,
     /// and nothing changes until confirmed (Joel, 06/09/2026).
     /// Index in the axis: past, then the current track, then the queue.
@@ -1003,15 +999,7 @@ impl Live<'_> {
         // MPRIS is a client of the frontier like the keys (0033 §6). `Play`
         // and `Pause` are not the toggle: they say which one they want, and
         // repeating them changes nothing
-        let command = match control {
-            Control::Next => Command::Next,
-            Control::Previous => Command::Previous,
-            Control::PlayPause => Command::TogglePause,
-            Control::Play => Command::Play,
-            Control::Pause => Command::Pause,
-            Control::Stop => Command::Stop,
-        };
-        self.session.handle(command).await;
+        self.session.handle(mediakeys::command(control)).await;
     }
 
     /// `x` — remove the track under the selection from the queue. It can
@@ -1539,31 +1527,8 @@ impl Live<'_> {
     fn mirror(&mut self) {
         let Some(player) = self.mpris.as_ref() else { return };
         let state = self.session.state();
-        let (position_ms, length_ms) = state.needle.unwrap_or((0, 0));
-        let mut shown = Shown {
-            title: state.current.as_ref().map(|s| s.title.clone()).unwrap_or_default(),
-            artist: state.current.as_ref().map(|s| s.artist.clone()).unwrap_or_default(),
-            next: state.queue.first().map(|s| format!("{} — {}", s.title, s.artist)).unwrap_or_default(),
-            length_ms,
-            playing: state.current.as_ref().map(|_| state.playing()),
-            serial: self.mpris_shown.serial,
-        };
-        let same_track = shown.title == self.mpris_shown.title && shown.artist == self.mpris_shown.artist;
-        if !same_track {
-            shown.serial += 1;
-        }
-        mediakeys::position(player, position_ms);
         let sampled = self.session.progress().as_ref().map(|p| p.sampled);
-        if shown != self.mpris_shown {
-            let track_changed = !same_track
-                || shown.next != self.mpris_shown.next
-                || shown.length_ms != self.mpris_shown.length_ms;
-            mediakeys::publish(player, &shown, track_changed, position_ms);
-            self.mpris_shown = shown;
-        } else if sampled != self.mpris_sampled {
-            mediakeys::seeked(player, position_ms);
-        }
-        self.mpris_sampled = sampled;
+        self.mirror.update(player, &state, sampled);
     }
 
     /// Repaint. Everything goes through here: the TUI only shows the state,

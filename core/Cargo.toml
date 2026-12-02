@@ -29,3 +29,7 @@ tokio = { version = "1", features = ["rt", "macros", "time"] }
 toml = "0.8"
 ureq = { version = "2", features = ["json"] }
 ts-rs = { version = "12", optional = true }
+
+# The desktop's media keys go through MPRIS, a D-Bus interface: Linux only.
+[target.'cfg(target_os = "linux")'.dependencies]
+mpris-server = { version = "0.10", features = ["tokio"] }
