@@ -68,7 +68,10 @@
 
 <style>
   aside { flex: 1 1 520px; min-width: 0; padding: var(--space-9) var(--space-9) calc(var(--space-9) + 21px) 0;
-    display: flex; flex-direction: column; gap: var(--space-8); }
+    display: flex; flex-direction: column; gap: var(--space-8);
+    /* a long journey scrolls; the next fork stays in sight under the bar */
+    position: sticky; top: var(--stick, 0px); align-self: flex-start; box-sizing: border-box;
+    max-height: calc(100vh - var(--stick, 0px)); overflow-y: auto; }
   .intro, .actions { padding-left: var(--space-9); }
   .intro { display: flex; flex-direction: column; }
   .fork { font-size: var(--text-xl); font-weight: 700; line-height: var(--leading-tight); color: var(--role-branch); }

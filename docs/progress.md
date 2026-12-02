@@ -154,6 +154,8 @@ previous / pause / next, like, the needle as a thin line) sits under it on
 every screen but listening, with "↩ listening", and on listening takes
 the full player's place once it has scrolled away (design note, "The
 player while scrolling").
+The branches' column sticks too, under the bar, from "fork in n tracks"
+down — scrolling on its own when taller than the window (Joel).
 
 **On another machine, once**, after `git pull` (both repositories):
 `forkstify --profile joel` from a terminal — the layout from before

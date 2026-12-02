@@ -58,7 +58,8 @@
   });
 </script>
 
-<div class="app">
+<!-- --stick: where what sticks below the top block stops — the header and the bar -->
+<div class="app" style="--stick: {headerHeight + 56}px">
   <div class="top" bind:clientHeight={headerHeight}>
     <Header comfort={view?.journey.comfort ?? 3} {profile} />
     {#if view?.current && !failure}
