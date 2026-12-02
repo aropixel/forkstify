@@ -3,7 +3,7 @@
 Updated on **2026-11-30**. This file is the entry point for picking the work
 back up: what is done, what is waiting on Joel, what comes next.
 
-## Pick up here (2026-11-30)
+## Pick up here (2026-12-02)
 
 **Where things stand.** Opening forkstify up to a non-geek audience is
 under way, along the sequence of
@@ -24,6 +24,24 @@ skeleton (the app opens the profile, the session, shows the raw state,
 playback commands); 3.2 listening; 3.3 home, card C, album card; 3.4 the
 first launch; 3.5 languages; 3.6 packaging and SignPath. On a branch,
 merged once Joel has tried each.
+
+**Where step 3 stands (2026-12-02).** 3.1, 3.2 and 3.3 are done and on
+`main`: 3.3b and everything after it — covers everywhere, editing the
+card's links (in a modal), Claude's suggestions on demand, the sticky
+header and one-line player, seeking, the learned synced as the terminal
+does (0017), and the terminal's gestures — were tried by Joel on branch
+`covers` ("les covers sont ok") and merged on 2026-12-02. The app can
+replace the terminal for daily listening. **Next**, in this order:
+
+1. What is left of the terminal's gestures: `ta` (why this track), `ti`
+   (insert a searched track at a place in the queue), `ae` (the card in an
+   editor), `:suggest` over the orphans, switching profile from the app.
+2. The catalog's `C` gestures (diff, propose, update) — **waiting on
+   Joel's screens** ("my catalog").
+3. AI suggestions beyond Claude Code: copy and paste, Codex or Gemini —
+   to settle (design note, "AI suggestions: the ways in").
+4. 3.4 the first launch (Spotify through the phone without the terminal,
+   the profile and the fork), then 3.5 languages, 3.6 packaging.
 
 **3.1, the skeleton** (2026-12-01, branch `desktop-app`): `app/` joins
 the workspace (not its default members: the terminal's build and tests
@@ -87,7 +105,7 @@ in the catalog only — Spotify's search waits for its answer to be
 serializable. 3.3b follows below.
 
 **Covers everywhere, and the journey's columns** (2026-12-02, branch
-`covers`, Joel's first remarks on 3.3a). A row's cover came only from the
+`covers`, merged into `main` the same day; Joel's first remarks on 3.3a). A row's cover came only from the
 artist's harvested discography — slow, one artist at a time — so most
 queued and branch rows had a disc. The session now fills the gap by track
 address: `fetch_art` (after each turn of the app's loop) and the artist
