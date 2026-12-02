@@ -160,11 +160,6 @@
               <button class="x" aria-label="remove the link to {link.name}" title="remove" onclick={() => removeLink(link)}>×</button>
             </div>
             {#if link.note}<span class="mono small note">{link.note}</span>{/if}
-            {#if open?.what === "link" && open.link.to === link.to}
-              <LinkEditor from={slug} kinds={card.kinds} target={{ slug: link.to, name: link.name }} ways="link"
-                initial={link.kind === "audience" ? null : { kind: link.kind, proximity: link.proximity, note: link.note ?? "" }}
-                onsubmit={written} oncancel={() => (open = null)} />
-            {/if}
           </article>
         {:else}
           <span class="small meta">no link yet</span>
@@ -182,11 +177,6 @@
               <button class="link small" onclick={() => (open = { what: "mine", link })}>edit</button>
               <button class="x" aria-label="remove the connection to {link.name}" title="remove" onclick={() => removeMine(link)}>×</button>
             </div>
-            {#if open?.what === "mine" && open.link.to === link.to}
-              <LinkEditor from={slug} kinds={card.kinds} target={{ slug: link.to, name: link.name }} ways="mine"
-                initial={{ kind: "similar", proximity: link.proximity, note: "" }}
-                onsubmit={written} oncancel={() => (open = null)} />
-            {/if}
           </article>
         {:else}
           <span class="small meta">none yet</span>
@@ -207,11 +197,6 @@
               <button class="link small" title="it will not be proposed again" onclick={() => dismiss(p.slug)}>dismiss</button>
             </div>
             <span class="mono small note">{label(p.kind)} — {p.reason} · {p.lean === "card" ? "a card link, Claude thinks" : "a connection of yours, Claude thinks"}</span>
-            {#if open?.what === "proposed" && open.p.slug === p.slug}
-              <LinkEditor from={slug} kinds={card.kinds} target={{ slug: p.slug, name: p.name }}
-                initial={{ kind: p.kind, proximity: p.proximity, note: p.reason }}
-                onsubmit={written} oncancel={() => (open = null)} />
-            {/if}
           </article>
         {/each}
         {#each card.guessed as guess}
@@ -224,19 +209,32 @@
               <button class="link small" title="it will not be guessed again" onclick={() => dismiss(guess.slug)}>dismiss</button>
             </div>
             <span class="mono small note">{why(guess)}</span>
-            {#if open?.what === "guess" && open.guess.slug === guess.slug}
-              <LinkEditor from={slug} kinds={card.kinds} target={{ slug: guess.slug, name: guess.name }}
-                onsubmit={written} oncancel={() => (open = null)} />
-            {/if}
           </article>
         {:else}
           {#if !card.proposed.length}<span class="small meta">nothing near that is not linked already</span>{/if}
         {/each}
 
-        {#if open?.what === "add"}
-          <LinkEditor from={slug} kinds={card.kinds} onsubmit={written} oncancel={() => (open = null)} />
-        {:else}
-          <div><button class="btn" onclick={() => (open = { what: "add" })}><span class="accent">+</span> add an artist</button></div>
+        <div><button class="btn" aria-haspopup="dialog" onclick={() => (open = { what: "add" })}><span class="accent">+</span> add an artist</button></div>
+        {#if open}
+          {@const o = open}
+          {#if o.what === "add"}
+            <LinkEditor from={slug} fromName={card.name} kinds={card.kinds} onsubmit={written} oncancel={() => (open = null)} />
+          {:else if o.what === "link"}
+            <LinkEditor from={slug} fromName={card.name} kinds={card.kinds} target={{ slug: o.link.to, name: o.link.name }} ways="link"
+              title={o.link.kind === "audience" ? `confirm ${card.name} → ${o.link.name}` : null}
+              initial={o.link.kind === "audience" ? null : { kind: o.link.kind, proximity: o.link.proximity, note: o.link.note ?? "" }}
+              onsubmit={written} oncancel={() => (open = null)} />
+          {:else if o.what === "mine"}
+            <LinkEditor from={slug} fromName={card.name} kinds={card.kinds} target={{ slug: o.link.to, name: o.link.name }} ways="mine"
+              initial={{ kind: "similar", proximity: o.link.proximity, note: "" }} onsubmit={written} oncancel={() => (open = null)} />
+          {:else if o.what === "proposed"}
+            <LinkEditor from={slug} fromName={card.name} kinds={card.kinds} target={{ slug: o.p.slug, name: o.p.name }}
+              lean={o.p.lean === "card" ? "link" : "mine"} initial={{ kind: o.p.kind, proximity: o.p.proximity, note: o.p.reason }}
+              onsubmit={written} oncancel={() => (open = null)} />
+          {:else if o.what === "guess"}
+            <LinkEditor from={slug} fromName={card.name} kinds={card.kinds} target={{ slug: o.guess.slug, name: o.guess.name }}
+              onsubmit={written} oncancel={() => (open = null)} />
+          {/if}
         {/if}
       </div>
       <div class="disco">

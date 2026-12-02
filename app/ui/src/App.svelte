@@ -45,7 +45,8 @@
     ];
     // space plays and pauses, as in the terminal — not while typing
     const keys = (e: KeyboardEvent) => {
-      if (e.key === " " && !(e.target instanceof HTMLInputElement)) {
+      // not while typing, nor on a focused button, which space presses
+      if (e.key === " " && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLButtonElement)) {
         e.preventDefault();
         send("TogglePause");
       }
