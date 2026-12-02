@@ -156,6 +156,7 @@ the full player's place once it has scrolled away (design note, "The
 player while scrolling").
 The branches' column sticks too, under the bar, from "fork in n tracks"
 down — scrolling on its own when taller than the window (Joel).
+A journey row's album opens its album card, as on what plays (Joel).
 
 **On another machine, once**, after `git pull` (both repositories):
 `forkstify --profile joel` from a terminal — the layout from before

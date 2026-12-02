@@ -2,6 +2,7 @@
   // The journey as one playlist: what played, what plays, what is queued,
   // then the horizon. A row goes back or ahead in time; a queued one can go.
   import { send } from "../lib/frontier";
+  import { go } from "../lib/route.svelte";
   import { mark, reason } from "../lib/wording";
   import type { State } from "../lib/bindings/State";
   import type { Stop } from "../lib/bindings/Stop";
@@ -34,8 +35,14 @@
           <span>{stop.artist}</span>
           {#if why(stop, i)}<span class="small meta">{why(stop, i)}</span>{/if}
         </span>
-        <span class="mono small album">{info?.album ?? ""}</span>
       </button>
+      <!-- outside the row's button: a button holds no other -->
+      {#if info?.album && stop.slug}
+        <button class="mono small album link" title="open the album"
+          onclick={() => go({ name: "album", slug: stop.slug, title: info.album! })}>{info.album}</button>
+      {:else}
+        <span class="mono small album">{info?.album ?? ""}</span>
+      {/if}
       <span class="mono small meta end">
         <span class="src {stop.source}" aria-hidden="true">{mark(stop.source)}</span>
         <span>{stop.encore ? "encore" : plays(info?.plays ?? 0)}</span>
@@ -61,7 +68,7 @@
   .head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-8); margin-bottom: var(--space-5); }
   .title { font-weight: 700; color: var(--text-bright); }
   .row { display: flex; align-items: flex-start; border-bottom: 1px solid var(--rule-color); }
-  .jump { flex-grow: 1; min-width: 0; display: grid; grid-template-columns: 3ch 40px minmax(0, 1.4fr) minmax(0, 1fr);
+  .jump { flex: 1.4 1 0; min-width: 0; display: grid; grid-template-columns: 3ch 40px minmax(0, 1fr);
     align-items: start; gap: 0 var(--space-6); padding: 10px 0; text-align: left; }
   .jump:hover { background: var(--surface-raised); }
   .now { background: var(--surface-raised); }
@@ -72,7 +79,9 @@
   .played .t { font-weight: 400; color: var(--text-primary); }
   .played :global(.cover) { opacity: .5; }
   .now :global(.cover) { outline: 2px solid var(--role-playing); outline-offset: 2px; }
-  .album { min-width: 0; padding-top: 10px; }
+  .album { flex: 1 1 0; min-width: 0; padding: 20px 0 0 var(--space-6); text-align: left; align-self: stretch;
+    display: block; overflow: hidden; text-overflow: ellipsis; }
+  button.album:hover { text-decoration: underline; color: var(--text-bright); }
   /* every row keeps the same columns, × or not: the album column above
      lines up only if this block is as wide on each row */
   .end { flex: none; display: grid; grid-template-columns: 1ch 12ch 1ch 32px; gap: 0 var(--space-3); align-items: center;
@@ -87,7 +96,6 @@
   .horizon .label { margin-left: calc(40px + var(--space-6)); font-weight: 700; color: var(--role-branch); }
   .line { flex-grow: 1; min-width: var(--space-9); border-top: 2px solid var(--role-branch); }
   @media (max-width: 1100px) {
-    .jump { grid-template-columns: 3ch 40px minmax(0, 1fr); }
     .album { display: none; }
   }
 </style>
