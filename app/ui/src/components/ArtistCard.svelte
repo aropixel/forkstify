@@ -10,6 +10,7 @@
   import type { LinkRow } from "../lib/bindings/LinkRow";
   import type { Command } from "../lib/bindings/Command";
   import type { Guess } from "../lib/bindings/Guess";
+  import type { Proposed } from "../lib/bindings/Proposed";
   import LinkEditor, { type Written } from "./LinkEditor.svelte";
   import Gauge from "./Gauge.svelte";
   import Icon from "./Icon.svelte";
@@ -20,7 +21,7 @@
   let card = $state<ArtistCard | null>(null);
   let missing = $state(false);
   /** Which editor is open: a new link, a guess kept, a link or connection edited. */
-  type Open = { what: "add" } | { what: "guess"; guess: Guess } | { what: "link" | "mine"; link: LinkRow };
+  type Open = { what: "add" } | { what: "guess"; guess: Guess } | { what: "proposed"; p: Proposed } | { what: "link" | "mine"; link: LinkRow };
   let open = $state<Open | null>(null);
   /** The last change, and the command that takes it back. */
   let undo = $state<{ what: string; command: Command } | null>(null);
@@ -83,7 +84,12 @@
   const removeLink = (l: LinkRow) => change({ Unlink: { from: slug, to: l.to } }, `link to ${l.name} removed`, restore(l));
   const removeMine = (l: LinkRow) =>
     change({ Disconnect: { from: slug, to: l.to } }, `connection to ${l.name} removed`, { Connect: { from: slug, to: l.to, proximity: l.proximity } });
-  const dismiss = (g: Guess) => change({ Decline: { from: slug, to: g.slug } }, "", null);
+  const dismiss = (to: string) => change({ Decline: { from: slug, to } }, "", null);
+  // on demand only: each call costs the listener's tokens (Joel, 2026-12-02)
+  async function askClaude() {
+    await send({ Suggest: { slug } });
+    load();
+  }
   const why = (g: Guess) =>
     `close in the vectors (${Math.round(g.closeness * 100)}%)${g.shared.length ? ` · shares ${g.shared.join(", ")}` : ""}`;
   const kindOf = (l: LinkRow) => (l.kind === "audience" ? "aud" : l.kind === "mine" ? "mine" : "cat");
@@ -178,7 +184,28 @@
           <span class="small meta">none yet</span>
         {/each}
 
-        <div class="head"><h2>guessed for you</h2><span class="small meta">near in the vectors, linked by nothing yet: keep or dismiss</span></div>
+        <div class="head"><h2>guessed for you</h2><span class="small meta">near in the vectors{card.agent ? ", or proposed by Claude" : ""}, linked by nothing yet: keep or dismiss</span>
+          {#if card.asking}<span class="small meta asking">asking Claude… the music goes on</span>
+          {:else if card.agent}<div><button class="link small" title="Claude Code reads your liked artists and proposes links — it uses your Claude account" onclick={askClaude}>{card.proposed.length ? "ask Claude again" : "ask Claude"}</button></div>{/if}
+        </div>
+        {#each card.proposed as p}
+          <article class="proposed">
+            <div class="mono line">
+              <span class="kind ai">claude</span><span class="accent">→</span>
+              <button class="to" onclick={() => go({ name: "artist", slug: p.slug })}>{p.name}</button>
+              <span class="grow"></span>
+              <Gauge value={p.proximity} kind="vec" />
+              <button class="link small" onclick={() => (open = { what: "proposed", p })}>keep</button>
+              <button class="link small" title="it will not be proposed again" onclick={() => dismiss(p.slug)}>dismiss</button>
+            </div>
+            <span class="mono small note">{label(p.kind)} — {p.reason} · {p.lean === "card" ? "a card link, Claude thinks" : "a connection of yours, Claude thinks"}</span>
+            {#if open?.what === "proposed" && open.p.slug === p.slug}
+              <LinkEditor from={slug} kinds={card.kinds} target={{ slug: p.slug, name: p.name }}
+                initial={{ kind: p.kind, proximity: p.proximity, note: p.reason }}
+                onsubmit={written} oncancel={() => (open = null)} />
+            {/if}
+          </article>
+        {/each}
         {#each card.guessed as guess}
           <article class="guess">
             <div class="mono line">
@@ -186,7 +213,7 @@
               <button class="to" onclick={() => go({ name: "artist", slug: guess.slug })}>{guess.name}</button>
               <span class="grow"></span>
               <button class="link small" onclick={() => (open = { what: "guess", guess })}>keep</button>
-              <button class="link small" title="it will not be guessed again" onclick={() => dismiss(guess)}>dismiss</button>
+              <button class="link small" title="it will not be guessed again" onclick={() => dismiss(guess.slug)}>dismiss</button>
             </div>
             <span class="mono small note">{why(guess)}</span>
             {#if open?.what === "guess" && open.guess.slug === guess.slug}
@@ -195,7 +222,7 @@
             {/if}
           </article>
         {:else}
-          <span class="small meta">nothing near that is not linked already</span>
+          {#if !card.proposed.length}<span class="small meta">nothing near that is not linked already</span>{/if}
         {/each}
 
         {#if open?.what === "add"}
@@ -254,7 +281,9 @@
   .kind.aud { color: var(--text-meta); }
   .kind.mine { color: var(--role-edit); }
   .kind.vec { color: var(--role-vector); }
-  article.guess { border-left-color: var(--role-vector); }
+  article.guess, article.proposed { border-left-color: var(--role-vector); }
+  .kind.ai { color: var(--role-vector); font-style: italic; }
+  .asking { font-style: italic; }
   article.mine-row { border-left-color: var(--role-edit); }
   .mark { padding: 0 var(--space-2); border: 1px solid var(--role-edit); border-radius: 4px; color: var(--role-edit); }
   .link { color: var(--role-edit); text-decoration: underline; }

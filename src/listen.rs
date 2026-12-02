@@ -149,7 +149,6 @@ async fn async_run(
         wander_requested: None,
         link_pending: None,
         suggest: None,
-        suggestions: crate::suggest::Store::load(),
         suggesting: HashMap::new(),
         start_requested: None,
         album_requested: None,
@@ -350,8 +349,6 @@ struct Live<'a> {
     /// `:suggest` — the screen of what the agent proposed, while open
     /// (2026-10-07). It takes the keyboard, like the `ac` question.
     suggest: Option<crate::suggest::Screen>,
-    /// The waiting list, which is also the cache (local state).
-    suggestions: crate::suggest::Store,
     /// The calls to the agent under way — by artist, or `*` for the
     /// orphans — with what they are about and since when: a second `aS`
     /// does not launch the same call again, and the toast stays up while
@@ -875,7 +872,7 @@ impl Live<'_> {
                 self.pending_proposal = Some(proposal);
             }
             // the terminal draws no covers: it never asks for them
-            Answer::Covers { .. } => {}
+            Answer::Covers { .. } | Answer::Suggested { .. } => {}
             Answer::Conflicts(conflicts) if conflicts.is_empty() => self.conflicts.clear(),
             Answer::Conflicts(conflicts) => {
                 let mut lines = vec!["conflict on cards/ — the merge is stopped, the hand is yours".to_string(), String::new()];
@@ -2328,7 +2325,7 @@ impl Live<'_> {
             Ok(ask) => ask,
             Err(why) => return say!(self, "⏹ {why}"),
         };
-        if !again && self.suggestions.fresh(&ask.targets[0]) {
+        if !again && self.session.suggestions().fresh(&ask.targets[0]) {
             return self.open_suggest(Some(slug));
         }
         if ask.candidates.is_empty() {
@@ -2343,15 +2340,15 @@ impl Live<'_> {
     /// one call. Joel found the first version called Claude Code at every
     /// `:suggest`, ten orphans further each time.
     fn suggest_all(&mut self, more: bool) {
-        if !more && !self.suggestions.waiting(None).is_empty() {
+        if !more && !self.session.suggestions().waiting(None).is_empty() {
             return self.open_suggest(None);
         }
-        match crate::suggest::ask_orphans(&self.session.catalog(), &self.session.learned(), &self.suggestions, 10) {
+        match crate::suggest::ask_orphans(&self.session.catalog(), &self.session.learned(), self.session.suggestions(), 10) {
             Some(ask) => {
                 let count = ask.targets.len();
                 self.ask_agent("*".to_string(), format!("about {count} artist(s) nothing ties to the ones you like"), ask);
             }
-            None if self.suggestions.waiting(None).is_empty() => {
+            None if self.session.suggestions().waiting(None).is_empty() => {
                 say!(self, "(no orphan left to ask about, nothing waiting — aS on an artist)")
             }
             None => self.open_suggest(None),
@@ -2389,9 +2386,9 @@ impl Live<'_> {
             Err(why) => return self.tell(format!("⏹ suggest — {about}: {why}")),
         };
         let count = proposals.len();
-        self.suggestions.put(&ask, proposals);
+        self.session.suggestions_mut().put(&ask, proposals);
         let only = (!general).then_some(key.as_str());
-        if self.suggestions.waiting(only).is_empty() {
+        if self.session.suggestions().waiting(only).is_empty() {
             return self.tell(format!("(nothing close enough for {about} among your artists, says Claude Code)"));
         }
         let busy = self.finder.is_some() || self.explore.is_some() || self.link_pending.is_some() || self.comfort_before.is_some();
@@ -2407,12 +2404,13 @@ impl Live<'_> {
         // what was settled another way — `ac`, `ae`, or a write that went
         // through just before a crash — no longer waits
         let (rows, settled): (Vec<_>, Vec<_>) = self
-            .suggestions
+            .session
+            .suggestions()
             .waiting(only)
             .into_iter()
             .partition(|p| self.session.catalog().cards.contains_key(&p.artist) && !crate::suggest::tied(&self.session.catalog(), &p.artist).contains(&p.anchor));
         for p in &settled {
-            self.suggestions.settle(&p.artist, &p.anchor);
+            self.session.suggestions_mut().settle(&p.artist, &p.anchor);
         }
         if rows.is_empty() {
             return say!(self, "(nothing waiting — :suggest more asks about the orphans, aS about one artist)");
@@ -2485,7 +2483,7 @@ impl Live<'_> {
     /// The proposal is settled: out of the screen and out of the list; the
     /// screen closes when nothing is left.
     fn settle_suggestion(&mut self, proposal: &crate::suggest::Proposal, said: String) {
-        self.suggestions.settle(&proposal.artist, &proposal.anchor);
+        self.session.suggestions_mut().settle(&proposal.artist, &proposal.anchor);
         let Some(screen) = self.suggest.as_mut() else { return };
         screen.drop_current();
         screen.notice = said.clone();

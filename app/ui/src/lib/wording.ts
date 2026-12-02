@@ -127,6 +127,9 @@ export function notice(n: Notice): string {
     case "ArtistUnliked": return `${v.artist} — out of the liked`;
     case "Edited": return v.not_committed ? `${v.summary} — written, not committed (${v.not_committed})` : `${v.summary} — saved`;
     case "NothingDone": return `nothing done: ${v.why}`;
+    case "NothingToSuggest": return `${v.name}: every artist you like is already tied to it, or dismissed`;
+    case "Suggested": return v.count ? `${v.count} suggestion(s) from Claude for ${v.name}` : `nothing close enough for ${v.name} among your artists, says Claude`;
+    case "SuggestFailed": return `Claude could not suggest for ${v.name}: ${v.why}`;
     case "Connected": return `${v.from} → ${v.to} — yours, closeness ${v.proximity}`;
     case "Disconnected": return `${v.from} → ${v.to} — connection removed`;
     case "WholeAlbum": return `${v.name} — the whole album`;

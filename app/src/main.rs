@@ -135,7 +135,8 @@ fn session_thread(app: AppHandle, mut requests: mpsc::UnboundedReceiver<Request>
                             Some(
                                 Answer::Discography { slug, .. }
                                 | Answer::DiscographyStopped { slug, .. }
-                                | Answer::Covers { slug },
+                                | Answer::Covers { slug }
+                                | Answer::Suggested { slug },
                             ) => {
                                 let _ = app.emit("discography", slug);
                             }

@@ -200,6 +200,8 @@ pub enum Job {
     PullRequest(Result<String, String>),
     /// Albums and covers of tracks by their address (`fetch_art`).
     Art(Result<Vec<(String, crate::spotify::Art)>, String>),
+    /// What the agent answered about one artist, asked from the app.
+    Suggested { slug: String, ask: crate::suggest::Ask, result: Result<Vec<crate::suggest::Proposal>, String> },
 }
 
 /// The needle: a position sampled at an instant, a duration, and whether
@@ -248,6 +250,9 @@ pub enum Answer {
     Conflicts(Vec<(String, String)>),
     /// Covers arrived: the card on show, if any, asks again for its tops'.
     Covers { slug: String },
+    /// The agent answered about this artist — or failed, said in a notice:
+    /// its card, if on show, asks again.
+    Suggested { slug: String },
 }
 
 pub struct Session {
@@ -313,6 +318,11 @@ pub struct Session {
     pub(crate) known: HashMap<(String, String), String>,
     /// The rows resolved only for their cover, launched once.
     pub(crate) resolving: HashSet<(String, String)>,
+    /// What the agent proposed and the listener has not settled — local
+    /// state, also the cache (`suggest::Store`); both interfaces file in it.
+    pub(crate) suggestions: crate::suggest::Store,
+    /// The artists the agent is being asked about from the app's card.
+    pub(crate) suggesting: HashSet<String>,
     /// Where background tasks hand their answers back; the loop that owns
     /// the session reads the other end.
     pub(crate) jobs_tx: tokio::sync::mpsc::UnboundedSender<Job>,
@@ -359,6 +369,14 @@ impl Session {
     }
     pub fn learned(&self) -> &Learned {
         &self.learned
+    }
+    /// What the agent proposed, waiting — the terminal's `:suggest` screen
+    /// files and settles in the same list as the app.
+    pub fn suggestions(&self) -> &crate::suggest::Store {
+        &self.suggestions
+    }
+    pub fn suggestions_mut(&mut self) -> &mut crate::suggest::Store {
+        &mut self.suggestions
     }
     pub fn tail(&self) -> &Tail {
         &self.tail
@@ -444,6 +462,8 @@ impl Session {
             art_asked: HashSet::new(),
             known: HashMap::new(),
             resolving: HashSet::new(),
+            suggestions: crate::suggest::Store::load(),
+            suggesting: HashSet::new(),
             jobs_tx,
             notices: std::cell::RefCell::new(Vec::new()),
             catalog_busy: false,
@@ -1918,6 +1938,7 @@ impl Session {
     /// see it now.
     pub fn connect(&mut self, from: &str, to: &str, proximity: u8) {
         self.learned.connect(from, to, proximity);
+        self.suggestions.settle(from, to);
         if let Some(card) = self.catalog.cards.get_mut(from) {
             card.links.retain(|l| !(l.to == to && l.kind == crate::catalog::MINE));
             card.links.push(crate::catalog::Link {
@@ -1981,6 +2002,7 @@ impl Session {
             card.links.push(crate::catalog::Link { to: to.to_string(), kind: kind.to_string(), note, proximity: written });
         }
         self.report(Ok(edit));
+        self.suggestions.settle(from, to);
         self.recompute();
         true
     }
@@ -2213,6 +2235,20 @@ impl Session {
         match job {
             // answered by the loop, which alone can swap the event channel
             Job::Reconnected(_) => None,
+            Job::Suggested { slug, ask, result } => {
+                self.suggesting.remove(&slug);
+                let name = self.name_of(&slug);
+                match result {
+                    Err(why) => self.tell(Notice::SuggestFailed { name, why }),
+                    Ok(proposals) => {
+                        let kept = crate::suggest::keep(&ask, proposals);
+                        let count = kept.len();
+                        self.suggestions.put(&ask, kept);
+                        self.tell(Notice::Suggested { name, count });
+                    }
+                }
+                Some(Answer::Suggested { slug })
+            }
             Job::Art(result) => {
                 // a failure stays asked: the next launch tries again
                 let found = result.ok()?;
@@ -2602,6 +2638,38 @@ impl Session {
     /// A suggestion declined: remembered, so it never comes back.
     pub fn decline(&mut self, from: &str, to: &str) {
         self.learned.decline(from, to);
+        self.suggestions.settle(from, to);
+    }
+
+    /// "Ask Claude" on an artist's card (2026-12-02): the agent is called
+    /// in the background, on demand only — showing a card never calls it,
+    /// each call costs the listener's tokens. One call per artist at a
+    /// time; what it proposes joins what still waits.
+    pub fn suggest(&mut self, slug: &str) {
+        let name = self.name_of(slug);
+        if self.suggesting.contains(slug) {
+            return;
+        }
+        if !crate::suggest::agent_on_path() {
+            return self.tell(Notice::NothingDone { why: "Claude Code (claude) is not on the PATH".to_string() });
+        }
+        let ask = match crate::suggest::ask(&self.catalog, &self.learned, slug) {
+            Ok(ask) => ask,
+            Err(why) => return self.tell(Notice::NothingDone { why }),
+        };
+        if ask.candidates.is_empty() {
+            return self.tell(Notice::NothingToSuggest { name });
+        }
+        self.suggesting.insert(slug.to_string());
+        let tx = self.jobs_tx.clone();
+        let slug = slug.to_string();
+        tokio::task::spawn_local(async move {
+            let prompt = ask.prompt.clone();
+            let result = tokio::task::spawn_blocking(move || crate::suggest::call(&prompt))
+                .await
+                .unwrap_or_else(|e| Err(format!("interrupted ({e})")));
+            let _ = tx.send(Job::Suggested { slug, ask, result });
+        });
     }
 
     /// The Spotify address of a stop, if known without asking.

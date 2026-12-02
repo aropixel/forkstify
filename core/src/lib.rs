@@ -26,6 +26,7 @@ pub mod screens;
 pub mod search;
 pub mod session;
 pub mod sound;
+pub mod suggest;
 pub mod sync;
 pub mod timeline;
 pub mod validate;

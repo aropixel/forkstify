@@ -2,6 +2,7 @@
 import type { Guess } from "./Guess";
 import type { Kind } from "./Kind";
 import type { LinkRow } from "./LinkRow";
+import type { Proposed } from "./Proposed";
 import type { Release } from "./Release";
 import type { Top } from "./Top";
 
@@ -38,4 +39,17 @@ guessed: Array<Guess>,
  * The link types a card is written with, and the closeness each
  * has by default (`catalog.toml`), closest first.
  */
-kinds: Array<Kind>, };
+kinds: Array<Kind>, 
+/**
+ * What the agent proposed for this artist and still waits — asked
+ * for on demand, never when the card is shown.
+ */
+proposed: Array<Proposed>, 
+/**
+ * The agent is being asked about this artist right now.
+ */
+asking: boolean, 
+/**
+ * An agent can be asked: Claude Code is on the `PATH`.
+ */
+agent: boolean, };

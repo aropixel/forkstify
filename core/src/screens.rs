@@ -92,6 +92,27 @@ pub struct ArtistCard {
     /// The link types a card is written with, and the closeness each
     /// has by default (`catalog.toml`), closest first.
     pub kinds: Vec<Kind>,
+    /// What the agent proposed for this artist and still waits — asked
+    /// for on demand, never when the card is shown.
+    pub proposed: Vec<Proposed>,
+    /// The agent is being asked about this artist right now.
+    pub asking: bool,
+    /// An agent can be asked: Claude Code is on the `PATH`.
+    pub agent: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub struct Proposed {
+    pub slug: String,
+    pub name: String,
+    /// `similar`, `scene` or `influence`: a reading, never a fact.
+    pub kind: String,
+    pub proximity: u8,
+    /// Where the agent would put it: `"card"` or `"connection"`.
+    pub lean: String,
+    /// Its one sentence on what the two share.
+    pub reason: String,
 }
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -313,6 +334,9 @@ impl Session {
             personal: personal(link),
         };
         let mine = |link: &&crate::catalog::Link| link.kind == crate::catalog::MINE;
+        let proposed = self.proposed(slug);
+        // what the agent proposed is not guessed a second time
+        let guessed = self.guesses(slug).into_iter().filter(|g| !proposed.iter().any(|p| p.slug == g.slug)).collect();
         Some(ArtistCard {
             slug: slug.to_string(),
             name: card.name.clone(),
@@ -328,9 +352,29 @@ impl Session {
             connections: card.links.iter().filter(mine).map(row).collect(),
             releases: self.releases_of(slug),
             loading,
-            guessed: self.guesses(slug),
+            guessed,
             kinds: self.kinds(),
+            proposed,
+            asking: self.suggesting.contains(slug),
+            agent: crate::suggest::agent_on_path(),
         })
+    }
+
+    /// What the agent proposed for `slug` and still holds: the anchor has
+    /// a card, is not tied to it since (a link either way, `audience`
+    /// aside), nor dismissed, nor banned.
+    fn proposed(&self, slug: &str) -> Vec<Proposed> {
+        let tied = crate::suggest::tied(&self.catalog, slug);
+        let declined = self.learned.declined(slug);
+        self.suggestions
+            .waiting(Some(slug))
+            .into_iter()
+            .filter(|p| !tied.contains(&p.anchor) && !declined.contains(&&p.anchor) && !self.learned.artist_is_banned(&p.anchor))
+            .filter_map(|p| {
+                let name = self.catalog.cards.get(&p.anchor)?.name.clone();
+                Some(Proposed { slug: p.anchor, name, kind: p.kind, proximity: p.proximity, lean: p.lean, reason: p.reason })
+            })
+            .collect()
     }
 
     /// The vector neighbours not linked yet, either way, nor dismissed —

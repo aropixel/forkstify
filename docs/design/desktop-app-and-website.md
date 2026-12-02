@@ -390,9 +390,10 @@ card "C"**, and an album card.
   already computes; **for those who have an AI, it can be plugged in**, as
   `aS` calls Claude Code today. **Decided** (Joel, 2026-12-02): in the app
   too, as `aS` does, **when an AI account is linked** — Claude Code on the
-  machine first. **To settle**: those with a subscription but no agent on
-  the command line (ChatGPT and the like) — see "AI suggestions: the
-  ways in" below — and how the app finds out one is there.
+  machine first. **Decided** (Joel, 2026-12-02): **on demand only**, as
+  `aS` — a button on the card, never a call when a card is shown, so as
+  not to spend the listener's tokens. **Done** the same day for Claude
+  Code: found on the `PATH`, no setting while it is the only agent.
 - **Decided** (Joel, 2026-12-02): on the card, "guessed for you" comes
   **after** the links and the connections.
 - At integration: a `Link` command (a link written in a card, as `aS`'s
@@ -406,7 +407,7 @@ card "C"**, and an album card.
   choice, and `learned` has no "undecline" yet); an `audience` line
   confirmed is not either (the app never writes `audience`).
 
-### AI suggestions: the ways in (to settle)
+### AI suggestions: the ways in
 
 Checked on 2026-12-02 in the vendors' documentation. Three ways, the same
 contract for each — the prompt in, a JSON schema, the answer out, no tool:
@@ -427,6 +428,9 @@ contract for each — the prompt in, a JSON schema, the answer out, no tool:
 
 Recommendation: 1 then 2 — 1 is `aS` with a choice of command, 2 covers
 everyone else at the cost of a copy and a paste.
+**Decided** (Joel, 2026-12-02): way 1 first, Claude Code to begin with
+(done). **To settle**: whether 2 follows, and Codex or Gemini besides
+Claude — a setting saying which agent is linked comes with the second.
 
 **The website — direction**: landing, profile (person and label, desktop
 and phone), artist page, patch page, explore, download, dashboard, my

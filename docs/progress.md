@@ -124,9 +124,29 @@ the inverse command (`Unlink` for a new link, `Link` with the old values,
 `Connect`/`Disconnect`), itself committed — the history keeps both; a
 dismissal and an `audience` line confirmed are not undone. The album card
 gains "← back to" its artist (Joel: he had not thought of clicking the
-name). **Left for later**: the AI source of the guesses (design note, "to
-settle"), proposing from the app (its own screen, to design), the
-reference's links removed here (only additions and changes are marked).
+name). **Left for later**: proposing from the app (its own screen, to
+design), the reference's links removed here (only additions and changes
+are marked). The guesses moved under the links and the connections (Joel).
+
+**Claude's suggestions on the card** (2026-12-02, branch `covers`, Joel:
+"ok pour la 1", on demand as `aS`, never when a card is shown — tokens).
+`aS`'s logic — the prompt, `claude -p` with no tool and the JSON schema,
+the filter, the waiting list `suggestions.json` — moves from
+`src/suggest.rs` to `core/src/suggest.rs`; the terminal keeps its screen
+and now files in the session's list (`Session::suggestions`), the same as
+the app's. A `Suggest { slug }` command calls Claude Code in the
+background (`Job::Suggested`, `Answer::Suggested` reloads the card,
+notices `Suggested`, `NothingToSuggest`, `SuggestFailed`); writing a link
+or a connection, or dismissing, settles the proposal. The card's reply
+gains `proposed` (what waits for this artist, still untied, not dismissed
+nor banned), `asking`, and `agent` — `claude` found on the `PATH`, no
+setting yet while it is the only agent. The page: "ask Claude" (or "ask
+Claude again") at the head of "guessed for you", the proposals first
+with their type, reason and lean, keep → the link editor seeded with
+them, dismiss; the vector guesses follow, an artist already proposed not
+repeated. To try: the app launched from the menu may not have
+`~/.local/bin` on its `PATH`. Next for this: Codex CLI, then copy and
+paste (design note).
 
 **On another machine, once**, after `git pull` (both repositories):
 `forkstify --profile joel` from a terminal — the layout from before
