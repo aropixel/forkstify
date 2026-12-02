@@ -2,7 +2,7 @@
   // Listening, as the mockup "Mix 5" (0035, step 3.2): the header with the
   // comfort dial, what plays, the journey as a playlist, the next fork.
   import { onMount } from "svelte";
-  import { send, profileName, onState, onNotice, onFailure } from "./lib/frontier";
+  import { send, profileName, onState, onNotice, onFailure, onCardReady } from "./lib/frontier";
   import { notice as word } from "./lib/wording";
   import type { State } from "./lib/bindings/State";
   import Header from "./components/Header.svelte";
@@ -42,6 +42,11 @@
       }),
       onNotice((n) => (said = [word(n), ...said].slice(0, 3))),
       onFailure((why) => (failure = why)),
+      // a card asked for is made: its journey, or the card itself
+      onCardReady((c) => {
+        if (c.go === "listening") go({ name: "listening" });
+        else if (c.go === "artist") go({ name: "artist", slug: c.slug });
+      }),
     ];
     // space plays and pauses, as in the terminal — not while typing
     const keys = (e: KeyboardEvent) => {

@@ -81,6 +81,9 @@ pub enum Command {
     CardEdited { slug: String },
     /// A catalog gesture, run in the background.
     Catalog(CatalogGesture),
+    /// Make the card of an artist with none (0016) — then play this track
+    /// of theirs (`play`: title and Spotify address), or open the card.
+    MakeCard { name: String, spotify: Option<String>, play: Option<(String, String)> },
     /// Make the card of an artist by name, MusicBrainz id and Spotify id
     /// optional — over an existing card only with an id.
     Generate { name: String, mbid: Option<String>, spotify: Option<String> },
@@ -330,6 +333,13 @@ impl Session {
             }
             Command::Catalog(gesture) => self.catalog_gesture(gesture),
             Command::Generate { name, mbid, spotify } => self.generate_named(&name, mbid, spotify),
+            Command::MakeCard { name, spotify, play } => {
+                let after = match play {
+                    Some((title, uri)) => crate::session::After::Play { title: Some(title), uri: Some(uri) },
+                    None => crate::session::After::Explore,
+                };
+                self.generate(&crate::generate::slugify(&name), Some(&name), None, spotify.as_deref(), after);
+            }
             Command::Queue { stops, place } => {
                 let next = matches!(place, Place::Next);
                 let title = stops.first().map(|s| s.title.clone()).unwrap_or_default();

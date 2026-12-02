@@ -20,7 +20,8 @@ use forkstify_core::frontier::{Applied, Command};
 use forkstify_core::learned::Learned;
 use forkstify_core::profile;
 use forkstify_core::screens::{Question, Reply};
-use forkstify_core::session::{Answer, Job, Session};
+use forkstify_core::journey::Seed;
+use forkstify_core::session::{After, Answer, Job, Session};
 use forkstify_core::sound::Sound;
 use forkstify_core::spotify::WebApi;
 use forkstify_core::sync;
@@ -36,6 +37,22 @@ enum Request {
     /// The window is closing: keep the journey, stop the sound, sync;
     /// answered once done, then the app exits.
     Close(oneshot::Sender<()>),
+}
+
+/// Spotify's answer to a search, as the page reads it.
+#[derive(Clone, serde::Serialize)]
+struct Searched {
+    query: String,
+    found: Option<Vec<forkstify_core::search::Found>>,
+    why: Option<String>,
+}
+
+/// A card made: its slug, and the screen to go to — `listening` when its
+/// journey started, `artist` to open it, none to only refresh.
+#[derive(Clone, serde::Serialize)]
+struct CardReady {
+    slug: String,
+    go: Option<&'static str>,
 }
 
 /// What the page holds of the session: a way to reach it.
@@ -200,7 +217,32 @@ fn session_thread(app: AppHandle, mut requests: mpsc::UnboundedReceiver<Request>
                             ) => {
                                 let _ = app.emit("discography", slug);
                             }
-                            // the other answers' screens are not in the app yet
+                            // Spotify's answer to the home's search
+                            Some(Answer::Searched { query, found }) => {
+                                let (found, why) = match found {
+                                    Ok(found) => (Some(found), None),
+                                    Err(why) => (None, Some(why)),
+                                };
+                                let _ = app.emit("searched", Searched { query, found, why });
+                            }
+                            // a card made (0016): what was meant for it —
+                            // play it, open it, or only show it
+                            Some(Answer::CardReady { slug, after, .. }) => {
+                                let go = match after {
+                                    After::Play { title, uri } => {
+                                        let seed = match title {
+                                            Some(title) => Seed::Track { slug: slug.clone(), title, uri },
+                                            None => Seed::Artist(slug.clone()),
+                                        };
+                                        session.handle(Command::Start { seed }).await;
+                                        Some("listening")
+                                    }
+                                    After::Explore => Some("artist"),
+                                    _ => None,
+                                };
+                                let _ = app.emit("card-ready", CardReady { slug, go });
+                            }
+                            // the catalog gestures' screens are not in the app yet
                             _ => {}
                         }
                         session.prefetch_next().await;

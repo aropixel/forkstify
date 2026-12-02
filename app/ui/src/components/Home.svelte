@@ -1,7 +1,9 @@
 <script lang="ts">
   // The home (mockup B): the journey to resume, a way to start, the doors
   // in, the collection.
-  import { ask, send } from "../lib/frontier";
+  import { onMount } from "svelte";
+  import { ask, onSearched, send } from "../lib/frontier";
+  import type { Found } from "../lib/bindings/Found";
   import { go } from "../lib/route.svelte";
   import { bar, block, door } from "../lib/wording";
   import type { Home } from "../lib/bindings/Home";
@@ -13,11 +15,42 @@
   let home = $state<Home | null>(null);
   let filter = $state("");
   let found = $state<Artist[]>([]);
+  /** What Spotify answered for the query, asked a moment after typing
+   * stops — tracks to play, their artist's card made when it has none. */
+  let spotify = $state<{ query: string; found: Found[]; why: string | null } | null>(null);
+  let making = $state<string | null>(null);
 
   $effect(() => {
     comfort; // the doors' order follows the dial
     ask("Home").then((r) => { if (typeof r === "object" && "Home" in r) home = r.Home; });
   });
+  onMount(() => {
+    const off = onSearched((s) => {
+      if (s.query === filter.trim()) spotify = { query: s.query, found: s.found ?? [], why: s.why };
+    });
+    return () => { off.then((u) => u()); };
+  });
+  $effect(() => {
+    const q = filter.trim();
+    spotify = null;
+    if (q.length < 3) return;
+    const wait = setTimeout(() => send({ Search: { query: q } }), 500);
+    return () => clearTimeout(wait);
+  });
+  /** A card for an artist that has none (0016), then: play this track,
+   * or open the card. The app moves on its own once it is made. */
+  async function makeCard(name: string, spotifyId: string | null, play: [string, string] | null) {
+    making = name;
+    await send({ MakeCard: { name, spotify: spotifyId, play } });
+  }
+  function playFound(f: Found) {
+    if (!("Track" in f.hit)) return;
+    const t = f.hit.Track;
+    if (t.slug) start({ Track: { slug: t.slug, title: t.title, uri: t.uri || null } });
+    else makeCard(t.artist, t.spotify, [t.title, t.uri]);
+  }
+  const spotifyNote = (f: Found) =>
+    "Spotify" in f.note ? `${f.note.Spotify.album}${f.note.Spotify.year ? ` · ${f.note.Spotify.year}` : ""}${f.note.Spotify.carded ? "" : " · no card yet: one will be made"}` : "";
   $effect(() => {
     const q = filter.trim();
     if (!q) { found = []; return; }
@@ -62,8 +95,8 @@
         </div>
       {/if}
       <div class="start">
-        <label for="q">start from an artist</label>
-        <input id="q" class="mono" type="search" placeholder="an artist in your catalog" bind:value={filter} />
+        <label for="q">start from an artist or a track</label>
+        <input id="q" class="mono" type="search" placeholder="an artist, a track" bind:value={filter} />
         {#if found.length}
           <div class="found">
             {#each found as artist}
@@ -72,13 +105,31 @@
                   <button class="mono name" onclick={() => card(artist.slug)}>{artist.name}</button>
                   <button class="go" title="start a journey from {artist.name}" onclick={() => start({ Artist: artist.slug! })}>→</button>
                 {:else}
-                  <span class="mono dim">{artist.name}</span><span class="small meta">no card yet</span>
+                  <span class="mono dim">{artist.name}</span>
+                  <button class="link small" disabled={making === artist.name} onclick={() => makeCard(artist.name, null, null)}>
+                    {making === artist.name ? "making its card…" : "make its card"}</button>
                 {/if}
               </div>
             {/each}
           </div>
         {:else if filter.trim()}
-          <span class="small meta">nothing in the catalog by that name — searching Spotify comes later</span>
+          <span class="small meta">nothing in the catalog by that name</span>
+        {/if}
+        {#if filter.trim().length >= 3}
+          <div class="found">
+            <span class="small meta">{spotify ? (spotify.why ? `Spotify: ${spotify.why}` : spotify.found.length ? "on Spotify" : "nothing on Spotify") : "asking Spotify…"}</span>
+            {#each spotify?.found ?? [] as f}
+              {#if "Track" in f.hit}
+                {@const t = f.hit.Track}
+                <div class="line">
+                  <span class="mono what"><span class="t">{t.title}</span> <span class="meta">— {t.artist}</span>
+                    <span class="small meta">{spotifyNote(f)}</span></span>
+                  <button class="go" disabled={making === t.artist} title={t.slug ? "start a journey from this track" : "make the artist's card, then start from this track"}
+                    onclick={() => playFound(f)}>{making === t.artist ? "…" : "→"}</button>
+                </div>
+              {/if}
+            {/each}
+          </div>
         {/if}
         <span class="meta">or let forkstify pick</span>
         <div class="pick">
@@ -114,7 +165,9 @@
             {#if artist.slug}
               <button class="mono name" onclick={() => card(artist.slug)}>{artist.name}</button>
             {:else}
-              <span class="mono dim">{artist.name}</span>
+              <span class="mono dim" title="no card yet">{artist.name}
+                <button class="link small" disabled={making === artist.name} onclick={() => makeCard(artist.name, null, null)}>
+                  {making === artist.name ? "making…" : "make its card"}</button></span>
             {/if}
             <span class="mono bar" role="img" aria-label="familiarity {artist.familiarity} of 5"><span class="full">{full}</span><span class="dim">{empty}</span></span>
           </div>
@@ -155,4 +208,8 @@
   .why { margin-top: -6px; margin-bottom: var(--space-3); }
   .bar .full { color: var(--role-comfort); }
   .dim { color: var(--text-dim); }
+  .what { display: flex; flex-direction: column; min-width: 0; }
+  .link { color: var(--role-edit); text-decoration: underline; margin-left: var(--space-3); }
+  .link:hover { opacity: .5; }
+  button:disabled { opacity: .5; cursor: default; }
 </style>

@@ -9,6 +9,7 @@ import type { Notice } from "./bindings/Notice";
 import type { State } from "./bindings/State";
 import type { Question } from "./bindings/Question";
 import type { Reply } from "./bindings/Reply";
+import type { Found } from "./bindings/Found";
 
 export function send(command: Command): Promise<Applied> {
   return invoke<Applied>("send", { command });
@@ -51,4 +52,15 @@ export function queueTrack(t: { slug: string; artist: string; title: string; uri
       place: next ? "Next" : "End",
     },
   });
+}
+
+export type Searched = { query: string; found: Found[] | null; why: string | null };
+/** Spotify's answer to a `Search`, for its query. */
+export function onSearched(handler: (s: Searched) => void): Promise<UnlistenFn> {
+  return listen<Searched>("searched", (event) => handler(event.payload));
+}
+
+/** A card made: where to go — the journey it started, or the card itself. */
+export function onCardReady(handler: (c: { slug: string; go: "listening" | "artist" | null }) => void): Promise<UnlistenFn> {
+  return listen<{ slug: string; go: "listening" | "artist" | null }>("card-ready", (event) => handler(event.payload));
 }
