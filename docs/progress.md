@@ -89,6 +89,23 @@ connection, closeness, one-sentence reason: the `Link` command), guessed
 links from the vectors (the neighbours not yet linked), edit and undo,
 the marks of what is yours and proposable.
 
+**Covers everywhere, and the journey's columns** (2026-12-02, branch
+`covers`, Joel's first remarks on 3.3a). A row's cover came only from the
+artist's harvested discography — slow, one artist at a time — so most
+queued and branch rows had a disc. The session now fills the gap by track
+address: `fetch_art` (after each turn of the app's loop) and the artist
+card's tops ask `GET /v1/tracks?ids=` fifty at a time for the rows whose
+tail has no cover; a row with no address yet is resolved first (the
+resolution cache keeps it, it would be at play anyway). Album and cover go
+to `art-cache.json` in the shared cache — this machine only, Spotify
+Content (0030). A failed call is not asked again before the next launch;
+the card on show hears `discography` and asks again when covers arrive
+(`Answer::Covers`). The journey's right-hand block (source, plays, heart,
+×) has fixed columns on every row, × or not, so the album column lines up;
+the header reads home, then listening. To try: the batch tracks endpoint
+was not checked against the shared client id beyond `albums?ids=`, which
+works.
+
 **On another machine, once**, after `git pull` (both repositories):
 `forkstify --profile joel` from a terminal — the layout from before
 profiles moves into the profile `joel` (0034), and the Spotify device

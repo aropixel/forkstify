@@ -34,6 +34,36 @@ fn resolve_cache() -> std::path::PathBuf {
     // shared by every profile: universal on one machine (0034)
     crate::profile::shared_cache().join("resolve-cache.json")
 }
+/// A track's album and cover, by its address (`art`): shared by every
+/// profile like the resolution cache (0034), on this machine only — it is
+/// Spotify Content (0030).
+fn art_cache() -> std::path::PathBuf {
+    crate::profile::shared_cache().join("art-cache.json")
+}
+
+/// What a row shows beside a track: its album and its cover (about
+/// 300 px) — Spotify asks for the cover wherever the track plays
+/// (Developer Policy II.5).
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Art {
+    pub album: String,
+    pub cover: Option<String>,
+}
+
+/// The art known on this machine, by track address.
+pub fn load_art() -> HashMap<String, Art> {
+    std::fs::read_to_string(art_cache())
+        .ok()
+        .and_then(|text| serde_json::from_str(&text).ok())
+        .unwrap_or_default()
+}
+
+pub fn save_art(art: &HashMap<String, Art>) {
+    if let Ok(text) = serde_json::to_string(art) {
+        let _ = std::fs::write(art_cache(), text);
+    }
+}
+
 /// The scopes the stored refresh token was granted with. A refresh token
 /// keeps its scopes for life: when the list grows (the setup's harvest),
 /// the browser has to be asked once more — and the product says so
@@ -407,6 +437,40 @@ impl WebApi {
             }
         }
         Ok((tracks, complete))
+    }
+
+    /// The album and cover of tracks by their address, fifty to a call:
+    /// what a row shows when the artist's discography is not harvested,
+    /// or holds another copy of the track. Spotify answers in the order
+    /// asked, a null for an address it no longer knows — left out. The
+    /// lock is held for the token only, as for `discography`.
+    pub async fn art(
+        web: &std::sync::Arc<tokio::sync::Mutex<WebApi>>,
+        uris: &[String],
+    ) -> Result<Vec<(String, Art)>, String> {
+        let mut found = Vec::new();
+        for chunk in uris.chunks(50) {
+            let token = {
+                let mut api = web.lock().await;
+                api.refresh_if_needed().await.map_err(|e| format!("Spotify token expired ({e})"))?;
+                api.token.clone()
+            };
+            let ids: Vec<&str> = chunk.iter().filter_map(|uri| uri.strip_prefix("spotify:track:")).collect();
+            if ids.is_empty() {
+                continue;
+            }
+            let url = format!("https://api.spotify.com/v1/tracks?ids={}&market=from_token", ids.join(","));
+            let Some(body) = get_with_token(token, &url).await else {
+                return Err("the Spotify API did not answer".to_string());
+            };
+            let tracks = body["tracks"].as_array().map(Vec::as_slice).unwrap_or(&[]);
+            for (id, track) in ids.iter().zip(tracks) {
+                let Some(album) = track["album"]["name"].as_str() else { continue };
+                let art = Art { album: album.to_string(), cover: crate::discography::cover_of(&track["album"]) };
+                found.push((format!("spotify:track:{id}"), art));
+            }
+        }
+        Ok(found)
     }
 
     /// GET honoring Retry-After on 429 (spotify.md: throttle is account/IP).

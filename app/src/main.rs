@@ -132,7 +132,11 @@ fn session_thread(app: AppHandle, mut requests: mpsc::UnboundedReceiver<Request>
                     }
                     job => {
                         match session.on_job(job, watching.clone()).await {
-                            Some(Answer::Discography { slug, .. } | Answer::DiscographyStopped { slug, .. }) => {
+                            Some(
+                                Answer::Discography { slug, .. }
+                                | Answer::DiscographyStopped { slug, .. }
+                                | Answer::Covers { slug },
+                            ) => {
                                 let _ = app.emit("discography", slug);
                             }
                             // the other answers' screens are not in the app yet
@@ -149,6 +153,7 @@ fn session_thread(app: AppHandle, mut requests: mpsc::UnboundedReceiver<Request>
                     session.warm();
                 }
             }
+            session.fetch_art();
             publish(&app, &session);
         }
     });

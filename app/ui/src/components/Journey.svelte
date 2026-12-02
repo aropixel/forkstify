@@ -38,9 +38,12 @@
       </button>
       <span class="mono small meta end">
         <span class="src {stop.source}" aria-hidden="true">{mark(stop.source)}</span>
-        {stop.encore ? "encore" : plays(info?.plays ?? 0)}{#if info?.liked}<span class="heart"> ♥</span>{/if}
+        <span>{stop.encore ? "encore" : plays(info?.plays ?? 0)}</span>
+        <span class="heart">{info?.liked ? "♥" : ""}</span>
         {#if i > at}
           <button class="x" aria-label="remove {stop.title} from the journey" title="remove" onclick={() => send({ RemoveQueued: { row: i } })}>×</button>
+        {:else}
+          <span aria-hidden="true"></span>
         {/if}
       </span>
     </div>
@@ -70,7 +73,10 @@
   .played :global(.cover) { opacity: .5; }
   .now :global(.cover) { outline: 2px solid var(--role-playing); outline-offset: 2px; }
   .album { min-width: 0; padding-top: 10px; }
-  .end { white-space: nowrap; line-height: 40px; padding: 10px var(--space-6) 0 var(--space-6); }
+  /* every row keeps the same columns, × or not: the album column above
+     lines up only if this block is as wide on each row */
+  .end { flex: none; display: grid; grid-template-columns: 1ch 12ch 1ch 32px; gap: 0 var(--space-3); align-items: center;
+    height: 40px; white-space: nowrap; padding: 10px var(--space-6) 0 var(--space-6); }
   .src.Top, .src.Liked { color: var(--role-playing); }
   .src.Tail { color: var(--role-vector); }
   .heart { color: var(--role-playing); }

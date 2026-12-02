@@ -874,6 +874,8 @@ impl Live<'_> {
                 self.overlay = Some(("C propose — the pull request, as it will leave".into(), lines));
                 self.pending_proposal = Some(proposal);
             }
+            // the terminal draws no covers: it never asks for them
+            Answer::Covers { .. } => {}
             Answer::Conflicts(conflicts) if conflicts.is_empty() => self.conflicts.clear(),
             Answer::Conflicts(conflicts) => {
                 let mut lines = vec!["conflict on cards/ — the merge is stopped, the hand is yours".to_string(), String::new()];

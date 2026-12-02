@@ -9,10 +9,10 @@
 <header>
   <span class="mono wordmark">forkstify</span>
   <nav aria-label="screens">
-    <button class:on={route.screen.name === "listening"} aria-current={route.screen.name === "listening" ? "page" : undefined}
-      onclick={() => go({ name: "listening" })}>listening</button>
     <button class:on={route.screen.name === "home"} aria-current={route.screen.name === "home" ? "page" : undefined}
       onclick={() => go({ name: "home" })}>home</button>
+    <button class:on={route.screen.name === "listening"} aria-current={route.screen.name === "listening" ? "page" : undefined}
+      onclick={() => go({ name: "listening" })}>listening</button>
     <span class="later" title="comes later">my catalog</span>
     <span class="meta small">profile {profile}</span>
   </nav>

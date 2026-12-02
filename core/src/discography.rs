@@ -322,7 +322,7 @@ pub fn tail_of_album(album: &serde_json::Value) -> Vec<TailTrack> {
 
 /// The album's cover: the image nearest 300 px wide, the one a row or a
 /// mosaic cell needs.
-fn cover_of(album: &serde_json::Value) -> Option<String> {
+pub fn cover_of(album: &serde_json::Value) -> Option<String> {
     album["images"]
         .as_array()?
         .iter()

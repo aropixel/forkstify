@@ -198,11 +198,16 @@ pub enum Job {
     Proposed(Result<crate::fork::Proposal, String>),
     Updated(Result<crate::fork::Update, String>),
     PullRequest(Result<String, String>),
+    /// Albums and covers of tracks by their address (`fetch_art`).
+    Art(Result<Vec<(String, crate::spotify::Art)>, String>),
 }
 
 /// The needle: a position sampled at an instant, a duration, and whether
 /// time is running. librespot only speaks at starts, pauses and seeks; the
 /// seconds in between are ours to count.
+/// A track as `want_art` takes it: slug, title, artist, address.
+pub(crate) type Track = (String, String, String, Option<String>);
+
 pub struct Progress {
     pub position_ms: u32,
     pub duration_ms: u32,
@@ -241,6 +246,8 @@ pub enum Answer {
     Proposed(crate::fork::Proposal),
     /// `Cu` stopped on conflicting cards.
     Conflicts(Vec<(String, String)>),
+    /// Covers arrived: the card on show, if any, asks again for its tops'.
+    Covers { slug: String },
 }
 
 pub struct Session {
@@ -295,6 +302,17 @@ pub struct Session {
     /// The cards whose `discography/` file is being harvested from
     /// MusicBrainz, so a second `ad` does not ask again.
     pub(crate) releasing: HashSet<String>,
+    /// Albums and covers by track address, from Spotify when the tail has
+    /// none for a row (`fetch_art`) — this machine's cache.
+    pub(crate) art: HashMap<String, crate::spotify::Art>,
+    /// The addresses asked for once this launch: a failure is not asked
+    /// again every second.
+    pub(crate) art_asked: HashSet<String>,
+    /// The addresses learnt from the resolution cache, by (title, artist):
+    /// read without the lock, which a search in flight holds.
+    pub(crate) known: HashMap<(String, String), String>,
+    /// The rows resolved only for their cover, launched once.
+    pub(crate) resolving: HashSet<(String, String)>,
     /// Where background tasks hand their answers back; the loop that owns
     /// the session reads the other end.
     pub(crate) jobs_tx: tokio::sync::mpsc::UnboundedSender<Job>,
@@ -422,6 +440,10 @@ impl Session {
             loading: false,
             harvesting: HashMap::new(),
             releasing: HashSet::new(),
+            art: crate::spotify::load_art(),
+            art_asked: HashSet::new(),
+            known: HashMap::new(),
+            resolving: HashSet::new(),
             jobs_tx,
             notices: std::cell::RefCell::new(Vec::new()),
             catalog_busy: false,
@@ -2137,6 +2159,16 @@ impl Session {
         match job {
             // answered by the loop, which alone can swap the event channel
             Job::Reconnected(_) => None,
+            Job::Art(result) => {
+                // a failure stays asked: the next launch tries again
+                let found = result.ok()?;
+                if found.is_empty() {
+                    return None;
+                }
+                self.art.extend(found);
+                crate::spotify::save_art(&self.art);
+                watching.map(|slug| Answer::Covers { slug })
+            }
             Job::Album { stop, uri, result } => {
                 let album = match result {
                     Ok(album) => album,
@@ -2572,12 +2604,91 @@ impl Session {
             .learned
             .track_stats(&stop.slug, &stop.title)
             .map_or(0, |(plays, _, _)| plays.round().max(0.0) as u32);
+        let uri = stop
+            .uri
+            .clone()
+            .or_else(|| tail.map(|t| t.uri.clone()))
+            .or_else(|| self.known.get(&(stop.title.clone(), stop.artist.clone())).cloned());
+        let art = uri.as_ref().and_then(|uri| self.art.get(uri));
         crate::frontier::TrackInfo {
-            album: tail.map(|t| t.album.clone()).filter(|a| !a.is_empty()),
-            cover: tail.and_then(|t| t.cover.clone()),
+            album: tail
+                .map(|t| t.album.clone())
+                .filter(|a| !a.is_empty())
+                .or_else(|| art.map(|a| a.album.clone())),
+            cover: tail.and_then(|t| t.cover.clone()).or_else(|| art.and_then(|a| a.cover.clone())),
             plays,
             liked: self.learned.track_liked(&stop.slug, &stop.title),
-            uri: stop.uri.clone().or_else(|| tail.map(|t| t.uri.clone())),
+            uri,
         }
+    }
+
+    /// The album and cover of a track when the tail has no cover for it:
+    /// from what this machine knows by its address.
+    pub fn art_of(&self, title: &str, artist: &str, uri: Option<&String>) -> Option<&crate::spotify::Art> {
+        let uri = uri.or_else(|| self.known.get(&(title.to_string(), artist.to_string())))?;
+        self.art.get(uri)
+    }
+
+    /// Ask Spotify for the covers the rows on show lack — the journey's
+    /// and the branches' — so every row has one, whether the artist's
+    /// discography is harvested or not (Joel, 2026-12-02).
+    pub fn fetch_art(&mut self) {
+        let tracks: Vec<Track> = self
+            .timeline
+            .axis()
+            .chain(self.branches.iter().flat_map(|b| b.stops.iter()))
+            .map(|s| (s.slug.clone(), s.title.clone(), s.artist.clone(), s.uri.clone()))
+            .collect();
+        self.want_art(tracks);
+    }
+
+    /// The covers of these tracks, fifty to a call, for those the tail
+    /// does not cover. A track with no address yet is resolved first: the
+    /// resolution cache keeps it, and it would be at play anyway.
+    pub(crate) fn want_art(&mut self, tracks: Vec<Track>) {
+        let mut wanted = Vec::new();
+        for (slug, title, artist, uri) in tracks {
+            let tail = (!slug.is_empty()).then(|| crate::discography::find(self.tail.of(&slug), &title)).flatten();
+            if tail.is_some_and(|t| t.cover.is_some()) {
+                continue;
+            }
+            let key = (title, artist);
+            let uri = match uri.or_else(|| tail.map(|t| t.uri.clone())).or_else(|| self.known.get(&key).cloned()) {
+                Some(uri) => uri,
+                None => {
+                    let artist_id = self.artist_id_of(&slug);
+                    // a search in flight holds the lock: the next round
+                    let Ok(web) = self.web.try_lock() else { continue };
+                    match web.cached(&key.0, &key.1, artist_id.as_deref()) {
+                        Some(Resolved::Track(uri)) => {
+                            drop(web);
+                            self.known.insert(key, uri.clone());
+                            uri
+                        }
+                        Some(_) => continue,
+                        None => {
+                            drop(web);
+                            if self.resolving.insert(key.clone()) {
+                                self.spawn_resolve(&key.0, &key.1, artist_id);
+                            }
+                            continue;
+                        }
+                    }
+                }
+            };
+            if !self.art.contains_key(&uri) && self.art_asked.insert(uri.clone()) {
+                wanted.push(uri);
+            }
+        }
+        if wanted.is_empty() {
+            return;
+        }
+        self.spotify_used.set(std::time::Instant::now());
+        let web = self.web.clone();
+        let tx = self.jobs_tx.clone();
+        tokio::task::spawn_local(async move {
+            let result = WebApi::art(&web, &wanted).await;
+            let _ = tx.send(Job::Art(result));
+        });
     }
 }
