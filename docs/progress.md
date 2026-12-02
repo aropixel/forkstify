@@ -171,6 +171,27 @@ and sound event, so "resume" brings back the app's. Running the terminal
 and the app on one profile at once stays unwise (two writers of the same
 files).
 
+**The link editor is a modal, and the app catches up with the terminal**
+(2026-12-02, branch `covers`, Joel — covers confirmed fine). Writing a
+link, editing one, keeping a guess or a proposal opens one modal, as the
+mockup "Artist card C · add an artist" draws it: which artist, keep it as
+a connection or a link, the type, the closeness, the reason, how it will
+read at a fork. Then the terminal's gestures, the catalog's `C` aside
+(their screens are Joel's to prepare): `fw` wander, `fu` back a branch
+and `:size` (tracks per branch — the frontier's comments said "branches",
+corrected) in the fork's column; play next / add to the queue on tops and
+album tracks (`Queue`, notice `Queued`), ▴ ▾ on queued rows
+(`MoveQueued`); the home searches Spotify too (`Search`, the app emits
+`searched`; `Found` exported to TypeScript), a track whose artist has no
+card makes it first then starts (`MakeCard`, `CardReady` handled by the
+app: the journey starts, or the card opens), "make its card" on a
+collection artist without one; the media keys (MPRIS moved into the core,
+Linux only, `Mirror` shared with the terminal); the keyboard grammar and
+its table (`?`, `lib/keys.ts`, `docs/keybindings.md` "In the desktop
+app"). Not yet: `tg`/`ag` (the browser needs Tauri's opener plugin), `ta`,
+`ti`, `ae`, the album of a track outside the discography (`tA`'s Spotify
+side), `:suggest` over the orphans, switching profile from the app.
+
 **On another machine, once**, after `git pull` (both repositories):
 `forkstify --profile joel` from a terminal — the layout from before
 profiles moves into the profile `joel` (0034), and the Spotify device

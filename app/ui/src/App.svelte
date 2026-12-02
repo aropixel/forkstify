@@ -8,6 +8,8 @@
   import Header from "./components/Header.svelte";
   import NowPlaying from "./components/NowPlaying.svelte";
   import MiniPlayer from "./components/MiniPlayer.svelte";
+  import Shortcuts from "./components/Shortcuts.svelte";
+  import { onKey } from "./lib/keys";
   import Journey from "./components/Journey.svelte";
   import Branches from "./components/Branches.svelte";
   import Home from "./components/Home.svelte";
@@ -19,6 +21,7 @@
   let said = $state<string[]>([]);
   let failure = $state<string | null>(null);
   let profile = $state("");
+  let shortcuts = $state(false);
   /** Listening's full player, and whether it has scrolled out from under
    * the header: the one-line bar takes its place there. */
   let full = $state<HTMLElement | null>(null);
@@ -48,13 +51,9 @@
         else if (c.go === "artist") go({ name: "artist", slug: c.slug });
       }),
     ];
-    // space plays and pauses, as in the terminal — not while typing
+    // the terminal's keys (0015), on what plays — `lib/keys.ts`
     const keys = (e: KeyboardEvent) => {
-      // not while typing, nor on a focused button, which space presses
-      if (e.key === " " && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLButtonElement)) {
-        e.preventDefault();
-        send("TogglePause");
-      }
+      if (onKey(e, view, () => (shortcuts = true))) e.preventDefault();
     };
     window.addEventListener("keydown", keys);
     return () => {
@@ -67,7 +66,7 @@
 <!-- --stick: where what sticks below the top block stops — the header and the bar -->
 <div class="app" style="--stick: {headerHeight + 56}px">
   <div class="top" bind:clientHeight={headerHeight}>
-    <Header comfort={view?.journey.comfort ?? 3} {profile} />
+    <Header comfort={view?.journey.comfort ?? 3} {profile} onkeys={() => (shortcuts = true)} />
     {#if view?.current && !failure}
       {#if route.screen.name !== "listening"}<MiniPlayer {view} />
       {:else if away}<div class="over"><MiniPlayer {view} /></div>{/if}
@@ -97,6 +96,7 @@
       </div>
     </main>
   {/if}
+  {#if shortcuts}<Shortcuts onclose={() => (shortcuts = false)} />{/if}
   <footer class="mono small">
     {#each said as line, i}<span class:old={i > 0}>{line}</span>{/each}
   </footer>
