@@ -112,6 +112,15 @@ fn base(dir: &Path) -> Result<String, String> {
         })
 }
 
+/// The reference's copy of a card, as last fetched — `None` for a card
+/// the reference does not have, `Err` when there is no reference to ask
+/// (a local catalog, or a fork never fetched). Read at once, no network:
+/// what the card marks as personal (3.3b).
+pub fn reference_card(dir: &Path, slug: &str) -> Result<Option<String>, String> {
+    let base = base(dir)?;
+    Ok(git(dir, &["show", &format!("{base}:cards/{slug}.toml")]).ok())
+}
+
 /// Bring the reference up to date before comparing to it: a fork fetches
 /// `upstream`. Offline, the last fetch serves; never fetched, there is
 /// nothing to compare to.

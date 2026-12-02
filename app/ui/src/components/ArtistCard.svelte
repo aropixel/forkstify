@@ -1,11 +1,16 @@
 <script lang="ts">
-  // An artist's card, as the mockup "C" (step 3.3a: reading and the
-  // gestures on the artist; editing the links comes with 3.3b).
+  // An artist's card, as the mockup "C": reading and the gestures on the
+  // artist (3.3a), its links in three groups — guessed for you, the
+  // card's, my connections — written, edited, and the last change undone
+  // (3.3b).
   import { ask, onDiscography, send } from "../lib/frontier";
   import { go } from "../lib/route.svelte";
   import { label } from "../lib/wording";
   import type { ArtistCard } from "../lib/bindings/ArtistCard";
   import type { LinkRow } from "../lib/bindings/LinkRow";
+  import type { Command } from "../lib/bindings/Command";
+  import type { Guess } from "../lib/bindings/Guess";
+  import LinkEditor, { type Written } from "./LinkEditor.svelte";
   import Gauge from "./Gauge.svelte";
   import Icon from "./Icon.svelte";
   import Cover from "./Cover.svelte";
@@ -14,6 +19,11 @@
   let { slug }: { slug: string } = $props();
   let card = $state<ArtistCard | null>(null);
   let missing = $state(false);
+  /** Which editor is open: a new link, a guess kept, a link or connection edited. */
+  type Open = { what: "add" } | { what: "guess"; guess: Guess } | { what: "link" | "mine"; link: LinkRow };
+  let open = $state<Open | null>(null);
+  /** The last change, and the command that takes it back. */
+  let undo = $state<{ what: string; command: Command } | null>(null);
 
   function load() {
     ask({ Artist: { slug } }).then((r) => {
@@ -21,6 +31,9 @@
     });
   }
   $effect(() => {
+    slug; // another card: nothing open, nothing to undo here
+    open = null;
+    undo = null;
     load();
     const off = onDiscography((s) => s === slug && load());
     return () => { off.then((u) => u()); };
@@ -38,6 +51,41 @@
     await send({ Start: { seed: { Track: { slug, title, uri } } } });
     go({ name: "listening" });
   }
+  /** Send a change; when it went through, it can be taken back once. */
+  async function change(command: Command, what: string, inverse: Command | null) {
+    const applied = await send(command);
+    if (applied !== "Refused") undo = inverse ? { what, command: inverse } : null;
+    open = null;
+    load();
+  }
+  async function takeBack() {
+    const u = undo!;
+    undo = null;
+    await send(u.command);
+    load();
+  }
+  // a link back to what it was; an `audience` line is a service's word,
+  // which the app does not write — that change cannot be taken back here
+  const restore = (l: LinkRow): Command | null =>
+    l.kind === "audience" ? null : { Link: { from: slug, to: l.to, kind: l.kind, proximity: l.proximity, note: l.note ?? "" } };
+
+  function written(w: Written) {
+    if (w.as === "mine") {
+      const was = card!.connections.find((c) => c.to === w.to);
+      change({ Connect: { from: slug, to: w.to, proximity: w.proximity } }, `connection to ${w.name}`,
+        was ? { Connect: { from: slug, to: w.to, proximity: was.proximity } } : { Disconnect: { from: slug, to: w.to } });
+    } else {
+      const was = card!.links.find((l) => l.to === w.to);
+      change({ Link: { from: slug, to: w.to, kind: w.kind, proximity: w.proximity, note: w.note } }, `link to ${w.name}`,
+        was ? restore(was) : { Unlink: { from: slug, to: w.to } });
+    }
+  }
+  const removeLink = (l: LinkRow) => change({ Unlink: { from: slug, to: l.to } }, `link to ${l.name} removed`, restore(l));
+  const removeMine = (l: LinkRow) =>
+    change({ Disconnect: { from: slug, to: l.to } }, `connection to ${l.name} removed`, { Connect: { from: slug, to: l.to, proximity: l.proximity } });
+  const dismiss = (g: Guess) => change({ Decline: { from: slug, to: g.slug } }, "", null);
+  const why = (g: Guess) =>
+    `close in the vectors (${Math.round(g.closeness * 100)}%)${g.shared.length ? ` · shares ${g.shared.join(", ")}` : ""}`;
   const kindOf = (l: LinkRow) => (l.kind === "audience" ? "aud" : l.kind === "mine" ? "mine" : "cat");
 </script>
 
@@ -78,7 +126,32 @@
     <section class="rest">
       <div class="links">
         <span class="meta">where a branch can go from here, and why</span>
-        <div class="head"><h2>links</h2><span class="small meta">shared with everyone</span></div>
+        {#if undo}
+          <div class="undo small"><span>{undo.what} — saved</span>
+            <button class="link" onclick={takeBack}>undo</button></div>
+        {/if}
+
+        <div class="head"><h2>guessed for you</h2><span class="small meta">near in the vectors, linked by nothing yet: keep or dismiss</span></div>
+        {#each card.guessed as guess}
+          <article class="guess">
+            <div class="mono line">
+              <span class="kind vec">guessed</span><span class="accent">→</span>
+              <button class="to" onclick={() => go({ name: "artist", slug: guess.slug })}>{guess.name}</button>
+              <span class="grow"></span>
+              <button class="link small" onclick={() => (open = { what: "guess", guess })}>keep</button>
+              <button class="link small" title="it will not be guessed again" onclick={() => dismiss(guess)}>dismiss</button>
+            </div>
+            <span class="mono small note">{why(guess)}</span>
+            {#if open?.what === "guess" && open.guess.slug === guess.slug}
+              <LinkEditor from={slug} kinds={card.kinds} target={{ slug: guess.slug, name: guess.name }}
+                onsubmit={written} oncancel={() => (open = null)} />
+            {/if}
+          </article>
+        {:else}
+          <span class="small meta">nothing near that is not linked already</span>
+        {/each}
+
+        <div class="head"><h2>links</h2><span class="small meta">shared with everyone · <span class="mark">yours</span> = written here, proposable</span></div>
         {#each card.links as link}
           <article>
             <div class="mono line">
@@ -86,29 +159,50 @@
               <span class="accent">→</span>
               {#if link.carded}<button class="to" onclick={() => go({ name: "artist", slug: link.to })}>{link.name}</button>
               {:else}<span class="dim-name" title="no card yet">{link.name}</span>{/if}
+              {#if link.personal}<span class="mark small" title="not in the reference: yours, proposable">yours</span>{/if}
               <span class="grow"></span>
               <Gauge value={link.proximity} kind={kindOf(link)} />
+              <button class="link small" onclick={() => (open = { what: "link", link })}>{link.kind === "audience" ? "confirm" : "edit"}</button>
+              <button class="x" aria-label="remove the link to {link.name}" title="remove" onclick={() => removeLink(link)}>×</button>
             </div>
             {#if link.note}<span class="mono small note">{link.note}</span>{/if}
+            {#if open?.what === "link" && open.link.to === link.to}
+              <LinkEditor from={slug} kinds={card.kinds} target={{ slug: link.to, name: link.name }} ways="link"
+                initial={link.kind === "audience" ? null : { kind: link.kind, proximity: link.proximity, note: link.note ?? "" }}
+                onsubmit={written} oncancel={() => (open = null)} />
+            {/if}
           </article>
         {:else}
           <span class="small meta">no link yet</span>
         {/each}
-        <div class="head"><h2>my connections</h2><span class="small meta">only you: they stay in your catalog</span></div>
+
+        <div class="head"><h2>my connections</h2><span class="small meta">only you: they stay in your catalog, never proposed</span></div>
         {#each card.connections as link}
-          <article>
+          <article class="mine-row">
             <div class="mono line">
               <span class="kind mine">yours</span><span class="accent">→</span>
               {#if link.carded}<button class="to" onclick={() => go({ name: "artist", slug: link.to })}>{link.name}</button>
               {:else}<span class="dim-name">{link.name}</span>{/if}
               <span class="grow"></span>
               <Gauge value={link.proximity} kind="mine" />
+              <button class="link small" onclick={() => (open = { what: "mine", link })}>edit</button>
+              <button class="x" aria-label="remove the connection to {link.name}" title="remove" onclick={() => removeMine(link)}>×</button>
             </div>
-            {#if link.note}<span class="mono small note">{link.note}</span>{/if}
+            {#if open?.what === "mine" && open.link.to === link.to}
+              <LinkEditor from={slug} kinds={card.kinds} target={{ slug: link.to, name: link.name }} ways="mine"
+                initial={{ kind: "similar", proximity: link.proximity, note: "" }}
+                onsubmit={written} oncancel={() => (open = null)} />
+            {/if}
           </article>
         {:else}
-          <span class="small meta">none — adding them comes with the next step</span>
+          <span class="small meta">none yet</span>
         {/each}
+
+        {#if open?.what === "add"}
+          <LinkEditor from={slug} kinds={card.kinds} onsubmit={written} oncancel={() => (open = null)} />
+        {:else}
+          <div><button class="btn" onclick={() => (open = { what: "add" })}><span class="accent">+</span> add an artist</button></div>
+        {/if}
       </div>
       <div class="disco">
         <div class="head"><h2>discography</h2>
@@ -159,6 +253,16 @@
   .kind { color: var(--role-catalog); }
   .kind.aud { color: var(--text-meta); }
   .kind.mine { color: var(--role-edit); }
+  .kind.vec { color: var(--role-vector); }
+  article.guess { border-left-color: var(--role-vector); }
+  article.mine-row { border-left-color: var(--role-edit); }
+  .mark { padding: 0 var(--space-2); border: 1px solid var(--role-edit); border-radius: 4px; color: var(--role-edit); }
+  .link { color: var(--role-edit); text-decoration: underline; }
+  .link:hover { opacity: .5; }
+  .x { width: 28px; height: 28px; border-radius: 6px; color: var(--text-meta); font-size: var(--text-lg); line-height: 1; }
+  .x:hover { background: var(--surface-raised); color: var(--text-bright); }
+  .undo { display: flex; gap: var(--space-6); align-items: baseline; padding: var(--space-3) var(--space-6);
+    border-radius: 6px; background: var(--surface-raised); }
   .to { color: var(--text-bright); font-weight: 700; }
   .to:hover { opacity: .5; }
   .dim-name { color: var(--text-meta); }

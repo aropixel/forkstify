@@ -4,4 +4,10 @@ export type LinkRow = { kind: string,
 /**
  * The other artist's slug, and their name when they have a card.
  */
-to: string, name: string, carded: boolean, proximity: number, note: string | null, };
+to: string, name: string, carded: boolean, proximity: number, note: string | null, 
+/**
+ * Not the reference's: written or changed here, so proposable. Always
+ * false for a connection, which is yours and never proposed, and
+ * where there is no reference to compare with.
+ */
+personal: boolean, };

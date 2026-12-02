@@ -392,7 +392,15 @@ card "C"**, and an album card.
   machine, an API key the user brings…) and how the app finds out one is
   there.
 - At integration: a `Link` command (a link written in a card, as `aS`'s
-  "card link" does), and a query for the guesses.
+  "card link" does), and a query for the guesses. **Done in 3.3b**
+  (2026-12-02): `Link`, `Unlink`, `Decline`; the guesses come with the
+  artist card's reply (five at most).
+- **Direction** (3.3b, uncontradicted): **undo on the card is the inverse
+  command** of the last change — written and committed like any edit, the
+  history keeping both — rather than a reverted commit; one level, the
+  last change only. A dismissal is not undone (a guess dismissed is a
+  choice, and `learned` has no "undecline" yet); an `audience` line
+  confirmed is not either (the app never writes `audience`).
 
 **The website — direction**: landing, profile (person and label, desktop
 and phone), artist page, patch page, explore, download, dashboard, my

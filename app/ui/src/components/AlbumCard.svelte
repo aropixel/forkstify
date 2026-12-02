@@ -52,6 +52,9 @@
   <p class="pad meta">{title} — not in the discography (yet)</p>
 {:else if album}
   <main>
+    <!-- the artist's name below is a link too, but not one you think of
+         clicking (Joel, 2026-12-02): the way back says so -->
+    <nav class="back"><button class="btn" onclick={() => go({ name: "artist", slug })}><span class="accent">←</span> back to {album.artist}</button></nav>
     <section class="album">
       <div class="who">
         <Cover url={album.release.cover} size={212} alt="cover of {album.release.title}" />
@@ -101,6 +104,7 @@
 
 <style>
   .pad { padding: var(--space-9); }
+  .back { padding: var(--space-9) var(--space-9) 0; }
   .album { display: flex; flex-wrap: wrap; gap: var(--space-9) 48px; padding: var(--space-9); align-items: flex-end; }
   .who { flex: 2 1 520px; display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-9); }
   .titles { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }

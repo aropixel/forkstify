@@ -86,6 +86,30 @@ pub struct ArtistCard {
     pub releases: Vec<Release>,
     /// The discography is still being harvested.
     pub loading: bool,
+    /// "Guessed for you": the nearest cards in the vectors that nothing
+    /// links yet, nor was dismissed — closest first.
+    pub guessed: Vec<Guess>,
+    /// The link types a card is written with, and the closeness each
+    /// has by default (`catalog.toml`), closest first.
+    pub kinds: Vec<Kind>,
+}
+
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub struct Guess {
+    pub slug: String,
+    pub name: String,
+    /// The cosine of the two vectors, 0 to 1.
+    pub closeness: f32,
+    /// The genre tags the two cards share — the readable half of why.
+    pub shared: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub struct Kind {
+    pub kind: String,
+    pub proximity: u8,
 }
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -108,6 +132,10 @@ pub struct LinkRow {
     pub carded: bool,
     pub proximity: u8,
     pub note: Option<String>,
+    /// Not the reference's: written or changed here, so proposable. Always
+    /// false for a connection, which is yours and never proposed, and
+    /// where there is no reference to compare with.
+    pub personal: bool,
 }
 
 /// One release, as a tile.
@@ -260,6 +288,21 @@ impl Session {
                 }
             })
             .collect();
+        // what the reference says of this card: a link it does not hold
+        // as is, is the listener's own
+        let reference: Option<Vec<crate::catalog::Link>> = match crate::fork::reference_card(&self.catalog_dir, slug) {
+            Err(_) => None,
+            Ok(None) => Some(Vec::new()),
+            Ok(Some(text)) => Some(toml::from_str::<crate::catalog::Card>(&text).map(|c| c.links).unwrap_or_default()),
+        };
+        let personal = |link: &crate::catalog::Link| {
+            link.kind != crate::catalog::MINE
+                && reference.as_ref().is_some_and(|links| {
+                    !links.iter().any(|r| {
+                        r.to == link.to && r.kind == link.kind && r.proximity == link.proximity && r.note == link.note
+                    })
+                })
+        };
         let row = |link: &crate::catalog::Link| LinkRow {
             kind: link.kind.clone(),
             to: link.to.clone(),
@@ -267,6 +310,7 @@ impl Session {
             carded: self.catalog.cards.contains_key(&link.to),
             proximity: self.catalog.proximity(link),
             note: link.note.clone(),
+            personal: personal(link),
         };
         let mine = |link: &&crate::catalog::Link| link.kind == crate::catalog::MINE;
         Some(ArtistCard {
@@ -284,7 +328,45 @@ impl Session {
             connections: card.links.iter().filter(mine).map(row).collect(),
             releases: self.releases_of(slug),
             loading,
+            guessed: self.guesses(slug),
+            kinds: self.kinds(),
         })
+    }
+
+    /// The vector neighbours not linked yet, either way, nor dismissed —
+    /// what the engine already computes, offered to be written (design
+    /// note, "guessed for you"). Five at most.
+    fn guesses(&self, slug: &str) -> Vec<Guess> {
+        let card = &self.catalog.cards[slug];
+        let declined = self.learned.declined(slug);
+        let linked = |other: &str| {
+            card.links.iter().any(|l| l.to == other)
+                || self.catalog.cards.get(other).is_some_and(|c| c.links.iter().any(|l| l.to == slug))
+        };
+        crate::engine::vector_neighbors(&self.catalog, slug, &Default::default())
+            .into_iter()
+            .filter(|(other, _)| !linked(other) && !declined.contains(&other))
+            .filter(|(other, _)| !self.learned.artist_is_banned(other))
+            .take(5)
+            .map(|(other, closeness)| {
+                let them = &self.catalog.cards[&other];
+                let theirs: Vec<&str> = crate::catalog::genre_tags(&them.tags).collect();
+                let shared = crate::catalog::genre_tags(&card.tags).filter(|t| theirs.contains(t)).map(String::from).collect();
+                Guess { slug: other.clone(), name: them.name.clone(), closeness, shared }
+            })
+            .collect()
+    }
+
+    fn kinds(&self) -> Vec<Kind> {
+        let mut kinds: Vec<Kind> = self
+            .catalog
+            .proximities
+            .iter()
+            .filter(|(kind, _)| kind.as_str() != crate::catalog::MINE && kind.as_str() != crate::catalog::AUDIENCE)
+            .map(|(kind, proximity)| Kind { kind: kind.clone(), proximity: *proximity })
+            .collect();
+        kinds.sort_by(|a, b| b.proximity.cmp(&a.proximity).then(a.kind.cmp(&b.kind)));
+        kinds
     }
 
     fn album_card(&mut self, slug: &str, title: &str) -> Option<AlbumCard> {

@@ -1947,6 +1947,60 @@ impl Session {
         self.catalog.cards.get(slug).map(|c| c.name.clone()).unwrap_or_else(|| crate::generate::pretty(slug))
     }
 
+    /// A link written in a card from the app's card (3.3b): added, or the
+    /// one already there changed in place — an `audience` line promoted
+    /// (0026) — and committed; the card in memory follows, the branches
+    /// too. `mine` and `audience` are not written so: the first is a
+    /// connection (`connect`), the second a service's word.
+    pub fn write_link(&mut self, from: &str, to: &str, kind: &str, proximity: u8, note: &str) -> bool {
+        let Some(card) = self.catalog.cards.get(from) else { return false };
+        if kind == crate::catalog::MINE || kind == crate::catalog::AUDIENCE || !self.catalog.proximities.contains_key(kind) {
+            self.tell(Notice::NothingDone { why: format!("\"{kind}\" is not a link type a card is written with") });
+            return false;
+        }
+        let proximity = proximity.clamp(1, 5);
+        let there = card
+            .links
+            .iter()
+            .any(|l| l.to == to && l.kind != crate::catalog::MINE && l.kind != crate::catalog::AUDIENCE);
+        let written = (self.catalog.proximities.get(kind) != Some(&proximity)).then_some(proximity);
+        let summary = format!("{} — link: → {} ({kind}, {proximity})", self.name_of(from), self.name_of(to));
+        let done = if there {
+            crate::edit::replace_link(&self.catalog_dir, from, to, kind, written, note, summary)
+        } else {
+            let body = format!("Written from the desktop app, {}.", crate::learned::today_iso());
+            crate::edit::add_link(&self.catalog_dir, from, to, kind, written, note, summary, body)
+        };
+        let Ok(edit) = done else {
+            self.report(done);
+            return false;
+        };
+        if let Some(card) = self.catalog.cards.get_mut(from) {
+            card.links.retain(|l| !(l.to == to && l.kind != crate::catalog::MINE));
+            let note = (!note.is_empty()).then(|| note.to_string());
+            card.links.push(crate::catalog::Link { to: to.to_string(), kind: kind.to_string(), note, proximity: written });
+        }
+        self.report(Ok(edit));
+        self.recompute();
+        true
+    }
+
+    /// A card's link taken out (3.3b), committed; the engine follows.
+    pub fn unlink(&mut self, from: &str, to: &str) -> bool {
+        let summary = format!("{} — link removed: → {}", self.name_of(from), self.name_of(to));
+        let done = crate::edit::remove_link(&self.catalog_dir, from, to, summary);
+        if done.is_err() {
+            self.report(done);
+            return false;
+        }
+        if let Some(card) = self.catalog.cards.get_mut(from) {
+            card.links.retain(|l| !(l.to == to && l.kind != crate::catalog::MINE));
+        }
+        self.report(done);
+        self.recompute();
+        true
+    }
+
     /// Write a card's tops and commit them. False when nothing was written.
     pub fn set_tops(&mut self, slug: &str, add: &[String], remove: &[String]) -> bool {
         let name = self.name_of(slug);

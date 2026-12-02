@@ -63,6 +63,13 @@ pub enum Command {
     Connect { from: String, to: String, proximity: u8 },
     /// The connection taken back.
     Disconnect { from: String, to: String },
+    /// A link written in `from`'s card — added, or the one there changed
+    /// in place — and committed.
+    Link { from: String, to: String, kind: String, proximity: u8, note: String },
+    /// The card's link to `to` taken out, committed.
+    Unlink { from: String, to: String },
+    /// A guessed link dismissed: remembered, it does not come back.
+    Decline { from: String, to: String },
     /// The card's tops: these added, those removed — an edit, committed.
     SetTops { slug: String, add: Vec<String>, remove: Vec<String> },
     /// The card was edited by hand on disk: read it again and commit it.
@@ -286,6 +293,17 @@ impl Session {
             Command::Artist { aim, gesture } => self.artist_gesture(aim, gesture),
             Command::Connect { from, to, proximity } => self.connect(&from, &to, proximity),
             Command::Disconnect { from, to } => self.disconnect(&from, &to),
+            Command::Link { from, to, kind, proximity, note } => {
+                if !self.write_link(&from, &to, &kind, proximity, &note) {
+                    return Applied::Refused;
+                }
+            }
+            Command::Unlink { from, to } => {
+                if !self.unlink(&from, &to) {
+                    return Applied::Refused;
+                }
+            }
+            Command::Decline { from, to } => self.decline(&from, &to),
             Command::SetTops { slug, add, remove } => {
                 if !self.set_tops(&slug, &add, &remove) {
                     return Applied::Refused;

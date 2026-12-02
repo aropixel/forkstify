@@ -84,10 +84,7 @@ open their card everywhere; a card starts a journey from the artist, a
 top, an album or a track, likes or bans the artist, and on an album
 toggles a top (`SetTops`), likes or bans a track. The home's search looks
 in the catalog only — Spotify's search waits for its answer to be
-serializable. **3.3b, next**: editing the card — add an artist (link or
-connection, closeness, one-sentence reason: the `Link` command), guessed
-links from the vectors (the neighbours not yet linked), edit and undo,
-the marks of what is yours and proposable.
+serializable. 3.3b follows below.
 
 **Covers everywhere, and the journey's columns** (2026-12-02, branch
 `covers`, Joel's first remarks on 3.3a). A row's cover came only from the
@@ -105,6 +102,31 @@ the card on show hears `discography` and asks again when covers arrive
 the header reads home, then listening. To try: the batch tracks endpoint
 was not checked against the shared client id beyond `albums?ids=`, which
 works.
+
+**3.3b, editing the card** (2026-12-02, branch `covers`, after Joel's
+"enchaîne sur la suite"). Three commands join the frontier: `Link` (a link
+written in a card — added, or the one there changed in place, an
+`audience` line promoted as 0026 says — committed, the card in memory
+following: `edit::replace_link` beside `add_link`), `Unlink`
+(`edit::remove_link`), `Decline` (a guess dismissed, `learned`'s
+`declined`, as `aS`'s `x`). The artist card's reply gains `guessed` — the
+five nearest cards in the vectors that no link joins either way, not
+dismissed nor banned, with their cosine and shared genre tags — `kinds`
+(the link types and their default closeness, `mine` and `audience` left
+out), and on each link `personal`: not in the reference's copy of the
+card as is (`fork::reference_card`, a `git show` of `upstream/main`, no
+network), hence proposable. The page shows the three groups of the
+design note — guessed for you (keep → the link editor, as a card link or
+a connection; dismiss), links (edit, confirm an `audience` line, ×, the
+mark "yours"), my connections (edit the closeness, ×) — and "add an
+artist" under them. **Undo** is the last change on the card, taken back by
+the inverse command (`Unlink` for a new link, `Link` with the old values,
+`Connect`/`Disconnect`), itself committed — the history keeps both; a
+dismissal and an `audience` line confirmed are not undone. The album card
+gains "← back to" its artist (Joel: he had not thought of clicking the
+name). **Left for later**: the AI source of the guesses (design note, "to
+settle"), proposing from the app (its own screen, to design), the
+reference's links removed here (only additions and changes are marked).
 
 **On another machine, once**, after `git pull` (both repositories):
 `forkstify --profile joel` from a terminal — the layout from before
