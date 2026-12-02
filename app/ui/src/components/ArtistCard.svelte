@@ -44,6 +44,10 @@
     await send({ Artist: { aim: { Card: { slug, name: card!.name } }, gesture: g } });
     load();
   }
+  async function likeTop(title: string) {
+    await send({ Track: { aim: { Named: { slug, artist: card!.name, title } }, gesture: "Like" } });
+    load();
+  }
   async function startHere() {
     await send({ Start: { seed: { Artist: slug } } });
     go({ name: "listening" });
@@ -121,8 +125,12 @@
         {#each card.tops as top}
           <div class="top-row">
             <Cover url={top.cover} size={36} alt="" />
-            <span class="mono what"><span class="t">{top.title}{#if top.liked}<span class="heart-s"> ♥</span>{/if}</span>
+            <span class="mono what"><span class="t">{top.title}</span>
               {#if top.album}<button class="small meta album" onclick={() => go({ name: "album", slug, title: top.album! })}>{top.album}</button>{/if}</span>
+            <button class="like" class:liked={top.liked} aria-pressed={top.liked}
+              aria-label={top.liked ? `liked: remove the like on ${top.title}` : `like ${top.title}: more often`}
+              title={top.liked ? "liked — click to remove" : "more often"}
+              onclick={() => likeTop(top.title)}><Icon name="heart" size={18} /></button>
             <button class="go" title="start a journey from this track" onclick={() => startTop(top.title, top.uri)}>→</button>
           </div>
         {/each}
@@ -267,7 +275,12 @@
   .top-row { display: flex; align-items: center; gap: var(--space-6); padding: var(--space-2) 0; border-bottom: 1px solid var(--rule-color); }
   .what { flex-grow: 1; min-width: 0; display: flex; flex-direction: column; }
   .t { color: var(--text-bright); font-weight: 700; }
-  .heart-s { color: var(--role-playing); }
+  .like { width: 32px; height: 32px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center;
+    color: var(--role-playing); flex: none; }
+  .like:hover { background: var(--surface-raised); }
+  .like:not(.liked) { opacity: .45; }
+  .like:not(.liked):hover { opacity: 1; }
+  .like.liked :global(svg path) { fill: currentColor; }
   .album { text-align: left; }
   .album:hover { opacity: .5; }
   .go { width: 32px; height: 32px; border-radius: 6px; color: var(--role-branch); font-weight: 700; }

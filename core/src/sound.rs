@@ -159,6 +159,11 @@ impl Sound {
         self.player.seek(0);
     }
 
+    /// To that point of the track — librespot says `Seeked` in turn.
+    pub fn seek(&self, position_ms: u32) {
+        self.player.seek(position_ms);
+    }
+
     pub fn events(&self) -> PlayerEventChannel {
         self.player.get_player_event_channel()
     }

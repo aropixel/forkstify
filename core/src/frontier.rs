@@ -18,6 +18,8 @@ pub enum Command {
     TogglePause,
     /// Play — repeating it changes nothing.
     Play,
+    /// To that point of what plays, in milliseconds (the app's needle).
+    Seek { position_ms: u32 },
     /// Pause — repeating it changes nothing.
     Pause,
     /// Stop the sound; the timeline stays.
@@ -257,6 +259,11 @@ impl Session {
         match command {
             Command::TogglePause => self.play_pause().await,
             Command::Play => self.set_paused(false).await,
+            Command::Seek { position_ms } => {
+                if !self.seek(position_ms) {
+                    return Applied::Refused;
+                }
+            }
             Command::Pause => self.set_paused(true).await,
             Command::Stop => {
                 self.paused = true;

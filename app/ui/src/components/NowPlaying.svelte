@@ -16,6 +16,19 @@
   const time = (ms: number) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`;
   const why = $derived(current.head ? `${current.head.label}: ${reason(current.head.reason)}`
     : at === 0 ? "seed: this journey starts here" : current.encore ? `encore: more of ${current.artist}` : "");
+  /** Click in the needle: there in the track; ← → five seconds. */
+  function seekAt(e: MouseEvent) {
+    if (!view.needle) return;
+    const box = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    const share = Math.min(1, Math.max(0, (e.clientX - box.left) / box.width));
+    send({ Seek: { position_ms: Math.round(share * view.needle[1]) } });
+  }
+  function seekBy(e: KeyboardEvent) {
+    if (!view.needle || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
+    e.preventDefault();
+    const to = view.needle[0] + (e.key === "ArrowRight" ? 5000 : -5000);
+    send({ Seek: { position_ms: Math.max(0, Math.min(view.needle[1], to)) } });
+  }
   const share = $derived(view.needle && view.needle[1] > 0 ? Math.min(100, (view.needle[0] / view.needle[1]) * 100) : 0);
 </script>
 
@@ -30,7 +43,10 @@
     {#if why}<p class="mono why">{why}</p>{/if}
     <div class="needle">
       <span class="mono meta">{view.needle ? time(view.needle[0]) : "–:––"}</span>
-      <div class="track" role="img" aria-label="progress"><div style="width:{share}%"></div></div>
+      <div class="seek" role="slider" tabindex="0" aria-label="position in the track" title="click to go there"
+        aria-valuemin={0} aria-valuemax={view.needle ? Math.round(view.needle[1] / 1000) : 0}
+        aria-valuenow={view.needle ? Math.round(view.needle[0] / 1000) : 0}
+        onclick={seekAt} onkeydown={seekBy}><div class="track"><div style="width:{share}%"></div></div></div>
       <span class="mono meta">{view.needle ? time(view.needle[1]) : "–:––"}</span>
     </div>
     <div class="controls">
@@ -70,8 +86,11 @@
   .meta { color: var(--text-meta); }
   .why { margin: 0; }
   .needle { display: flex; align-items: center; gap: var(--space-6); }
+  /* a taller target than the line it holds */
+  .seek { flex-grow: 1; display: flex; align-items: center; height: 20px; cursor: pointer; }
+  .seek:hover .track { height: 6px; }
   .track { flex-grow: 1; height: 4px; border-radius: 2px; overflow: hidden; background: var(--text-dim); }
-  .track div { height: 4px; background: var(--role-playing); }
+  .track div { height: 100%; background: var(--role-playing); }
   .controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-6) var(--space-9); }
   .group { display: flex; align-items: center; gap: var(--space-3); }
   .ico { width: 44px; height: 44px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; }

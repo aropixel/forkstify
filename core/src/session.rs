@@ -1230,6 +1230,20 @@ impl Session {
         }
     }
 
+    /// Move within what plays. The needle moves at once; librespot's
+    /// `Seeked` confirms it. False when nothing plays.
+    pub fn seek(&mut self, position_ms: u32) -> bool {
+        let Some(p) = self.progress.as_mut().filter(|_| self.current_request_id.is_some()) else {
+            self.tell(Notice::NothingPlaying);
+            return false;
+        };
+        let position_ms = if p.duration_ms > 0 { position_ms.min(p.duration_ms.saturating_sub(1)) } else { position_ms };
+        p.position_ms = position_ms;
+        p.sampled = std::time::Instant::now();
+        self.sound.seek(position_ms);
+        true
+    }
+
     /// Keep the needle in step with what librespot says: position at every
     /// start, pause and seek, duration at every track change. Returns true
     /// when the screen should follow. Events of a request that is not the
