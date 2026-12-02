@@ -1,8 +1,8 @@
 <script lang="ts">
   // An artist's card, as the mockup "C": reading and the gestures on the
-  // artist (3.3a), its links in three groups — guessed for you, the
-  // card's, my connections — written, edited, and the last change undone
-  // (3.3b).
+  // artist (3.3a); its links in three groups — the card's, my
+  // connections, then guessed for you (Joel, 2026-12-02) — written,
+  // edited, and the last change undone (3.3b).
   import { ask, onDiscography, send } from "../lib/frontier";
   import { go } from "../lib/route.svelte";
   import { label } from "../lib/wording";
@@ -131,26 +131,6 @@
             <button class="link" onclick={takeBack}>undo</button></div>
         {/if}
 
-        <div class="head"><h2>guessed for you</h2><span class="small meta">near in the vectors, linked by nothing yet: keep or dismiss</span></div>
-        {#each card.guessed as guess}
-          <article class="guess">
-            <div class="mono line">
-              <span class="kind vec">guessed</span><span class="accent">→</span>
-              <button class="to" onclick={() => go({ name: "artist", slug: guess.slug })}>{guess.name}</button>
-              <span class="grow"></span>
-              <button class="link small" onclick={() => (open = { what: "guess", guess })}>keep</button>
-              <button class="link small" title="it will not be guessed again" onclick={() => dismiss(guess)}>dismiss</button>
-            </div>
-            <span class="mono small note">{why(guess)}</span>
-            {#if open?.what === "guess" && open.guess.slug === guess.slug}
-              <LinkEditor from={slug} kinds={card.kinds} target={{ slug: guess.slug, name: guess.name }}
-                onsubmit={written} oncancel={() => (open = null)} />
-            {/if}
-          </article>
-        {:else}
-          <span class="small meta">nothing near that is not linked already</span>
-        {/each}
-
         <div class="head"><h2>links</h2><span class="small meta">shared with everyone · <span class="mark">yours</span> = written here, proposable</span></div>
         {#each card.links as link}
           <article>
@@ -196,6 +176,26 @@
           </article>
         {:else}
           <span class="small meta">none yet</span>
+        {/each}
+
+        <div class="head"><h2>guessed for you</h2><span class="small meta">near in the vectors, linked by nothing yet: keep or dismiss</span></div>
+        {#each card.guessed as guess}
+          <article class="guess">
+            <div class="mono line">
+              <span class="kind vec">guessed</span><span class="accent">→</span>
+              <button class="to" onclick={() => go({ name: "artist", slug: guess.slug })}>{guess.name}</button>
+              <span class="grow"></span>
+              <button class="link small" onclick={() => (open = { what: "guess", guess })}>keep</button>
+              <button class="link small" title="it will not be guessed again" onclick={() => dismiss(guess)}>dismiss</button>
+            </div>
+            <span class="mono small note">{why(guess)}</span>
+            {#if open?.what === "guess" && open.guess.slug === guess.slug}
+              <LinkEditor from={slug} kinds={card.kinds} target={{ slug: guess.slug, name: guess.name }}
+                onsubmit={written} oncancel={() => (open = null)} />
+            {/if}
+          </article>
+        {:else}
+          <span class="small meta">nothing near that is not linked already</span>
         {/each}
 
         {#if open?.what === "add"}

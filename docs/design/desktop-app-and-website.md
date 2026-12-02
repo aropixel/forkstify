@@ -388,9 +388,13 @@ card "C"**, and an album card.
 - **Decided** (Joel, 2026-12-01): "guessed for you" has **two sources**.
   For everyone, the vector neighbours not yet linked, which the engine
   already computes; **for those who have an AI, it can be plugged in**, as
-  `aS` calls Claude Code today. **To settle**: which AIs (an agent on the
-  machine, an API key the user brings…) and how the app finds out one is
-  there.
+  `aS` calls Claude Code today. **Decided** (Joel, 2026-12-02): in the app
+  too, as `aS` does, **when an AI account is linked** — Claude Code on the
+  machine first. **To settle**: those with a subscription but no agent on
+  the command line (ChatGPT and the like) — see "AI suggestions: the
+  ways in" below — and how the app finds out one is there.
+- **Decided** (Joel, 2026-12-02): on the card, "guessed for you" comes
+  **after** the links and the connections.
 - At integration: a `Link` command (a link written in a card, as `aS`'s
   "card link" does), and a query for the guesses. **Done in 3.3b**
   (2026-12-02): `Link`, `Unlink`, `Decline`; the guesses come with the
@@ -401,6 +405,28 @@ card "C"**, and an album card.
   last change only. A dismissal is not undone (a guess dismissed is a
   choice, and `learned` has no "undecline" yet); an `audience` line
   confirmed is not either (the app never writes `audience`).
+
+### AI suggestions: the ways in (to settle)
+
+Checked on 2026-12-02 in the vendors' documentation. Three ways, the same
+contract for each — the prompt in, a JSON schema, the answer out, no tool:
+
+1. **An agent on the command line, signed in with the subscription.**
+   Claude Code (`claude -p --json-schema`, what `aS` calls); OpenAI's
+   Codex CLI, which signs in with a ChatGPT account and then draws on the
+   plan's included credits, `codex exec --output-schema`; Gemini CLI,
+   free with a personal Google account (its plain JSON output is only
+   documented in forks — to check against `gemini --help`). The app looks
+   for them on the `PATH`; the user picks one; the app holds no credential.
+2. **Copy and paste, for any chat** (ChatGPT, Le Chat, Claude on the
+   web…): the app shows the prompt to copy, the user pastes the answer
+   back, the app reads the JSON. No install, no key, any subscription —
+   one more gesture.
+3. **An API key brought by the user**: billed per call, apart from the
+   subscription — a ChatGPT plan gives no API access. Later, if asked.
+
+Recommendation: 1 then 2 — 1 is `aS` with a choice of command, 2 covers
+everyone else at the cost of a copy and a paste.
 
 **The website — direction**: landing, profile (person and label, desktop
 and phone), artist page, patch page, explore, download, dashboard, my
