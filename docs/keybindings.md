@@ -49,8 +49,7 @@ The app reads the same grammar (`app/ui/src/lib/keys.ts`, 2026-12-02),
 with three differences: it has **no highlighted row**, so `t`, `a` and
 `e` aim at what plays (0020's fallback); **space plays and pauses**, as it
 has since the first app (3.2), and **`?` opens the table** instead of the
-leader's hints; `/` goes to the home's search. Not there yet: `ta`, `tg`,
-`ag`, `ti`, `ae`, `ac` (the card has its own buttons), `cc`, `x`, `J`/`K`
+leader's hints; `/` goes to the home's search. Not there yet: `ta`, `ti`, `ae`, `ac` (the card has its own buttons), `cc`, `x`, `J`/`K`
 (the journey's rows have their buttons), `s`, `v`, `gg`/`G`, and the `C`
 gestures (their screens are to design).
 

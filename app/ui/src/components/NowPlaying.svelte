@@ -38,7 +38,7 @@
     <div class="titles">
       <span class="where">▶︎ now · track {at + 1} of {view.rows.length}{view.loading ? " · looking it up" : ""}{view.paused ? " · paused" : ""}</span>
       <h1 class="mono">{current.title}</h1>
-      <span class="mono artist">{#if current.slug}<button class="link" title="open the card" onclick={() => go({ name: "artist", slug: current.slug })}>{current.artist}</button>{:else}{current.artist}{/if}{#if info?.album}<span class="meta album"> · {#if current.slug}<button class="link meta" title="open the album" onclick={() => go({ name: "album", slug: current.slug, title: info.album! })}>{info.album}</button>{:else}{info.album}{/if}</span>{/if}</span>
+      <span class="mono artist">{#if current.slug}<button class="link" title="open the card" onclick={() => go({ name: "artist", slug: current.slug })}>{current.artist}</button>{:else}{current.artist}{/if}{#if info?.album}<span class="meta album"> · <button class="link meta" title="open the album" onclick={() => go({ name: "album", slug: current.slug, title: info.album!, row: at })}>{info.album}</button></span>{/if}</span>
     </div>
     {#if why}<p class="mono why">{why}</p>{/if}
     <div class="needle">

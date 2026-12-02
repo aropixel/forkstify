@@ -3,7 +3,7 @@
   // artist (3.3a); its links in three groups — the card's, my
   // connections, then guessed for you (Joel, 2026-12-02) — written,
   // edited, and the last change undone (3.3b).
-  import { ask, onDiscography, queueTrack, send } from "../lib/frontier";
+  import { ask, onDiscography, queueTrack, searchWeb, send } from "../lib/frontier";
   import { go } from "../lib/route.svelte";
   import { label } from "../lib/wording";
   import type { ArtistCard } from "../lib/bindings/ArtistCard";
@@ -116,6 +116,7 @@
               title={card.liked ? "liked — click to remove" : "more often"} aria-label={card.liked ? "remove from the liked" : "more often"}
               onclick={() => gesture(card!.liked ? "Unlike" : "Like")}><Icon name="heart" /></button>
             <button class="ico" title="less often" aria-label="less often: play this artist less" onclick={() => gesture("Skip")}><Icon name="less" /></button>
+            <button class="ico web" title="search them on the web" aria-label="search {card.name} on the web" onclick={() => searchWeb(card!.name)}>web</button>
             <button class="ico danger" class:on={card.banned} title="never again" aria-label="never again: never play this artist" onclick={() => gesture("Ban")}><Icon name="never" /></button>
           </div>
         </div>
@@ -270,6 +271,7 @@
   .heart { color: var(--role-playing); }
   .heart.liked :global(svg path) { fill: currentColor; }
   .danger { color: var(--role-danger); }
+  .web { width: auto; padding: 0 var(--space-5); color: var(--text-meta); font-size: var(--text-term); }
   .danger.on { background: var(--role-danger); color: var(--text-on-accent); }
   .tops { flex: 1 1 360px; min-width: 0; display: flex; flex-direction: column; }
   .head { display: flex; flex-direction: column; margin: var(--space-6) 0 var(--space-5); }

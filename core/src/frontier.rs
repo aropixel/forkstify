@@ -81,6 +81,10 @@ pub enum Command {
     CardEdited { slug: String },
     /// A catalog gesture, run in the background.
     Catalog(CatalogGesture),
+    /// The album of the track on this row — what plays when `None` — as
+    /// Spotify has it, fetched behind (`tA` outside the discography); the
+    /// answer comes back as `Answer::Album`.
+    SpotifyAlbum { row: Option<usize> },
     /// Make the card of an artist with none (0016) — then play this track
     /// of theirs (`play`: title and Spotify address), or open the card.
     MakeCard { name: String, spotify: Option<String>, play: Option<(String, String)> },
@@ -333,6 +337,11 @@ impl Session {
             }
             Command::Catalog(gesture) => self.catalog_gesture(gesture),
             Command::Generate { name, mbid, spotify } => self.generate_named(&name, mbid, spotify),
+            Command::SpotifyAlbum { row } => {
+                if !self.spotify_album(row) {
+                    return Applied::Refused;
+                }
+            }
             Command::MakeCard { name, spotify, play } => {
                 let after = match play {
                     Some((title, uri)) => crate::session::After::Play { title: Some(title), uri: Some(uri) },

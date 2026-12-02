@@ -47,6 +47,45 @@ struct Searched {
     why: Option<String>,
 }
 
+/// An album as Spotify has it, outside the discography (`tA`): the track
+/// it was asked from, and its tracks; `carded` when its artist has a
+/// card — then a journey can start from it.
+#[derive(Clone, serde::Serialize)]
+struct SpotifyAlbum {
+    slug: String,
+    carded: bool,
+    artist: String,
+    title: String,
+    uri: String,
+    tracks: Vec<forkstify_core::discography::TailTrack>,
+}
+
+/// Search the web for this, in the default browser (`tg`, `ag`): the
+/// system's own opener, as the terminal does — no plugin for one call.
+#[tauri::command]
+fn search_web(query: String) -> Result<(), String> {
+    let mut url = String::from("https://www.google.com/search?q=");
+    url.push_str(&forkstify_core::spotify::encode(&query));
+    #[cfg(target_os = "linux")]
+    let mut opener = std::process::Command::new("xdg-open");
+    #[cfg(target_os = "macos")]
+    let mut opener = std::process::Command::new("open");
+    #[cfg(target_os = "windows")]
+    let mut opener = {
+        let mut c = std::process::Command::new("cmd");
+        c.args(["/C", "start", ""]);
+        c
+    };
+    opener
+        .arg(&url)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| format!("no browser ({e})"))
+}
+
 /// A card made: its slug, and the screen to go to — `listening` when its
 /// journey started, `artist` to open it, none to only refresh.
 #[derive(Clone, serde::Serialize)]
@@ -243,6 +282,19 @@ fn session_thread(app: AppHandle, mut requests: mpsc::UnboundedReceiver<Request>
                             ) => {
                                 let _ = app.emit("discography", slug);
                             }
+                            // `tA` outside the discography: the album as
+                            // Spotify has it, for the page to show alone
+                            Some(Answer::Album { stop, uri, tracks }) => {
+                                let carded = session.catalog().cards.contains_key(&stop.slug);
+                                let _ = app.emit("spotify-album", SpotifyAlbum {
+                                    slug: stop.slug,
+                                    carded,
+                                    artist: stop.artist,
+                                    title: stop.title,
+                                    uri,
+                                    tracks,
+                                });
+                            }
                             // Spotify's answer to the home's search
                             Some(Answer::Searched { query, found }) => {
                                 let (found, why) = match found {
@@ -327,7 +379,7 @@ fn main() {
                 });
             }
         })
-        .invoke_handler(tauri::generate_handler![send, ask, profile_name])
+        .invoke_handler(tauri::generate_handler![send, ask, profile_name, search_web])
         .run(tauri::generate_context!())
         .expect("the window did not start");
 }

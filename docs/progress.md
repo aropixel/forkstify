@@ -188,9 +188,16 @@ app: the journey starts, or the card opens), "make its card" on a
 collection artist without one; the media keys (MPRIS moved into the core,
 Linux only, `Mirror` shared with the terminal); the keyboard grammar and
 its table (`?`, `lib/keys.ts`, `docs/keybindings.md` "In the desktop
-app"). Not yet: `tg`/`ag` (the browser needs Tauri's opener plugin), `ta`,
-`ti`, `ae`, the album of a track outside the discography (`tA`'s Spotify
-side), `:suggest` over the orphans, switching profile from the app.
+app"). Then `tg`/`ag` — a `search_web` command opening the system's
+browser as the terminal does (`xdg-open`, `open`, `start`: no plugin for
+one call), on the keys and a "web" button on the card — and `tA`'s Spotify
+side: an album link of the journey or of what plays carries its row; when
+the discography does not hold the album, the album card sends
+`SpotifyAlbum { row }` (`Session::spotify_album`, `fetch_album`) and shows
+the `spotify-album` the app emits — "as Spotify has it, not in the
+discography", play next / queue, start when the artist has a card.
+Not yet: `ta`, `ti`, `ae`, `:suggest` over the orphans, switching profile
+from the app.
 
 **On another machine, once**, after `git pull` (both repositories):
 `forkstify --profile joel` from a terminal — the layout from before

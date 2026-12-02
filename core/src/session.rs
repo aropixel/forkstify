@@ -2698,6 +2698,23 @@ impl Session {
         }
     }
 
+    /// `tA` outside the discography, from the app: the album of the
+    /// track on `row`, found by its Spotify address. False, said, when it
+    /// has none yet.
+    pub fn spotify_album(&mut self, row: Option<usize>) -> bool {
+        let Some(stop) = self.under_needle(row) else { return false };
+        let Some(uri) = self.cached_uri(&stop) else {
+            self.tell(Notice::NothingDone { why: format!("{} is not found on Spotify yet: its album is unknown", stop.title) });
+            return false;
+        };
+        let Some(id) = uri.strip_prefix("spotify:track:").map(String::from) else {
+            self.tell(Notice::NothingDone { why: format!("{} is not a Spotify track: no album", stop.title) });
+            return false;
+        };
+        self.fetch_album(stop, uri, id);
+        true
+    }
+
     /// `tA` outside the discography: the Spotify album of a recording,
     /// behind.
     pub fn fetch_album(&self, stop: crate::engine::Stop, uri: String, id: String) {

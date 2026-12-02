@@ -4,7 +4,7 @@
 // highlighted row: every gesture aims at what plays (0020's fallback).
 // Space plays and pauses here, as it did from the first app (3.2); `?`
 // opens this table.
-import { send } from "./frontier";
+import { searchWeb, send } from "./frontier";
 import { go } from "./route.svelte";
 import type { Command } from "./bindings/Command";
 import type { State } from "./bindings/State";
@@ -36,12 +36,14 @@ export const TABLE: Group[] = [
     { keys: "tm", does: "set aside" },
     { keys: "td", does: "make it a door" },
     { keys: "tA", does: "its album" },
+    { keys: "tg", does: "search it on the web" },
   ] },
   { title: "a", word: "the artist", keys: [
     { keys: "al", does: "more often" },
     { keys: "as", does: "less often" },
     { keys: "ab", does: "never again" },
     { keys: "ad", does: "its card" },
+    { keys: "ag", does: "search them on the web" },
   ] },
   { title: "", word: "playback and screens", keys: [
     { keys: "space  p", does: "pause or play" },
@@ -86,10 +88,10 @@ function action(seq: string, view: State | null): (() => void) | null | undefine
     case "tb": return track("Ban");
     case "tm": return track("Mark");
     case "td": return track("Door");
-    case "tA": {
-      const album = view?.rows[at]?.album;
-      return () => now?.slug && album && go({ name: "album", slug: now.slug, title: album });
-    }
+    // the discography's album, or Spotify's when it does not hold it
+    case "tA": return () => now && go({ name: "album", slug: now.slug, title: view?.rows[at]?.album ?? "", row: at });
+    case "tg": return () => now && searchWeb(`${now.artist} ${now.title}`);
+    case "ag": return () => now && searchWeb(now.artist);
     case "al": return artist("Like");
     case "as": return artist("Skip");
     case "ab": return artist("Ban");

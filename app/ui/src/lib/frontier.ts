@@ -10,6 +10,7 @@ import type { State } from "./bindings/State";
 import type { Question } from "./bindings/Question";
 import type { Reply } from "./bindings/Reply";
 import type { Found } from "./bindings/Found";
+import type { TailTrack } from "./bindings/TailTrack";
 
 export function send(command: Command): Promise<Applied> {
   return invoke<Applied>("send", { command });
@@ -63,4 +64,15 @@ export function onSearched(handler: (s: Searched) => void): Promise<UnlistenFn> 
 /** A card made: where to go — the journey it started, or the card itself. */
 export function onCardReady(handler: (c: { slug: string; go: "listening" | "artist" | null }) => void): Promise<UnlistenFn> {
   return listen<{ slug: string; go: "listening" | "artist" | null }>("card-ready", (event) => handler(event.payload));
+}
+
+/** Search the web for this, in the default browser (`tg`, `ag`). */
+export function searchWeb(query: string): Promise<void> {
+  return invoke<void>("search_web", { query });
+}
+
+export type SpotifyAlbum = { slug: string; carded: boolean; artist: string; title: string; uri: string; tracks: TailTrack[] };
+/** An album as Spotify has it, outside the discography (`tA`). */
+export function onSpotifyAlbum(handler: (a: SpotifyAlbum) => void): Promise<UnlistenFn> {
+  return listen<SpotifyAlbum>("spotify-album", (event) => handler(event.payload));
 }

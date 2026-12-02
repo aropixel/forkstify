@@ -37,9 +37,9 @@
         </span>
       </button>
       <!-- outside the row's button: a button holds no other -->
-      {#if info?.album && stop.slug}
+      {#if info?.album}
         <button class="mono small album link" title="open the album"
-          onclick={() => go({ name: "album", slug: stop.slug, title: info.album! })}>{info.album}</button>
+          onclick={() => go({ name: "album", slug: stop.slug, title: info.album!, row: i })}>{info.album}</button>
       {:else}
         <span class="mono small album">{info?.album ?? ""}</span>
       {/if}

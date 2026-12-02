@@ -81,7 +81,7 @@
   {:else if route.screen.name === "artist"}
     {#key route.screen.slug}<ArtistCard slug={route.screen.slug} />{/key}
   {:else if route.screen.name === "album"}
-    {#key route.screen.slug + route.screen.title}<AlbumCard slug={route.screen.slug} title={route.screen.title} />{/key}
+    {#key route.screen.slug + route.screen.title + (route.screen.row ?? "")}<AlbumCard slug={route.screen.slug} title={route.screen.title} row={route.screen.row ?? null} />{/key}
   {:else if !view.current && view.queue.length === 0}
     <section class="pad start">
       <p class="mono big">nothing plays yet</p>
