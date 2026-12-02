@@ -148,6 +148,13 @@ repeated. To try: the app launched from the menu may not have
 `~/.local/bin` on its `PATH`. Next for this: Codex CLI, then copy and
 paste (design note).
 
+**The header and the player stay in sight** (2026-12-02, branch
+`covers`): the header sticks; a one-line player (cover, title, artist,
+previous / pause / next, like, the needle as a thin line) sits under it on
+every screen but listening, with "↩ listening", and on listening takes
+the full player's place once it has scrolled away (design note, "The
+player while scrolling").
+
 **On another machine, once**, after `git pull` (both repositories):
 `forkstify --profile joel` from a terminal — the layout from before
 profiles moves into the profile `joel` (0034), and the Spotify device

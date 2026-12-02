@@ -35,9 +35,7 @@
 
 <style>
   header { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-6) var(--space-9);
-    padding: var(--space-6) var(--space-9); border-bottom: var(--border-panel);
-    /* always there: the screens and the dial stay in reach while scrolling */
-    position: sticky; top: 0; z-index: 10; background: var(--surface-terminal); }
+    padding: var(--space-6) var(--space-9); border-bottom: var(--border-panel); }
   .wordmark { font-weight: 700; color: var(--text-bright); }
   nav { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-8); flex-grow: 1; }
   nav button { color: var(--text-meta); }

@@ -7,6 +7,7 @@
   import type { State } from "./lib/bindings/State";
   import Header from "./components/Header.svelte";
   import NowPlaying from "./components/NowPlaying.svelte";
+  import MiniPlayer from "./components/MiniPlayer.svelte";
   import Journey from "./components/Journey.svelte";
   import Branches from "./components/Branches.svelte";
   import Home from "./components/Home.svelte";
@@ -18,6 +19,18 @@
   let said = $state<string[]>([]);
   let failure = $state<string | null>(null);
   let profile = $state("");
+  /** Listening's full player, and whether it has scrolled out from under
+   * the header: the one-line bar takes its place there. */
+  let full = $state<HTMLElement | null>(null);
+  let away = $state(false);
+  let headerHeight = $state(0);
+  $effect(() => {
+    if (!full) { away = false; return; }
+    const seen = new IntersectionObserver(([e]) => (away = e.intersectionRatio < 0.3),
+      { rootMargin: `-${headerHeight}px 0px 0px 0px`, threshold: [0, 0.3, 1] });
+    seen.observe(full);
+    return () => seen.disconnect();
+  });
 
   onMount(() => {
     profileName().then((name) => (profile = name));
@@ -46,7 +59,13 @@
 </script>
 
 <div class="app">
-  <Header comfort={view?.journey.comfort ?? 3} {profile} />
+  <div class="top" bind:clientHeight={headerHeight}>
+    <Header comfort={view?.journey.comfort ?? 3} {profile} />
+    {#if view?.current && !failure}
+      {#if route.screen.name !== "listening"}<MiniPlayer {view} />
+      {:else if away}<div class="over"><MiniPlayer {view} /></div>{/if}
+    {/if}
+  </div>
   {#if failure}
     <p class="failure">{failure}</p>
   {:else if !view}
@@ -64,7 +83,7 @@
     </section>
   {:else}
     <main>
-      {#if view.current}<NowPlaying {view} />{/if}
+      {#if view.current}<div bind:this={full}><NowPlaying {view} /></div>{/if}
       <div class="panel">
         <Journey {view} />
         <Branches {view} />
@@ -78,6 +97,11 @@
 
 <style>
   .app { min-height: 100vh; display: flex; flex-direction: column; }
+  /* the header and the bar, always in sight */
+  .top { position: sticky; top: 0; z-index: 10; background: var(--surface-terminal); }
+  /* on listening the bar lies over the page rather than in its flow: its
+     coming and going must not move what it is measured against */
+  .over { position: absolute; top: 100%; left: 0; right: 0; }
   main { flex-grow: 1; display: flex; flex-direction: column; }
   .panel { flex-grow: 1; display: flex; flex-wrap: wrap; align-items: stretch; border-top: var(--border-panel); background: var(--surface-panel); }
   .pad { padding: var(--space-9); }

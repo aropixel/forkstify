@@ -407,7 +407,7 @@ card "C"**, and an album card.
   choice, and `learned` has no "undecline" yet); an `audience` line
   confirmed is not either (the app never writes `audience`).
 
-### The player while scrolling, and on the other screens (to settle)
+### The player while scrolling, and on the other screens
 
 Joel, 2026-12-02: the header sticks (**done**); the player should stay in
 sight too — reduced when listening scrolls — and be there on the other
@@ -423,6 +423,12 @@ between screens. And the bottom is taken by the notices' footer — two
 bars would stack there. Against it: the convention of streaming players
 (Spotify, Apple Music) is a bar at the bottom, and a top block eats more
 height on a small window — the bar is one line, about 56 px.
+
+**Decided** (Joel, 2026-12-02: "ok allons-y"): on top. **Done** the same
+day: `MiniPlayer` in the sticky block with the header; on listening it
+lies over the page once less than a third of the full player shows under
+the header (an `IntersectionObserver`), its title scrolling back up; on
+the other screens it is in the flow, with "↩ listening".
 
 ### AI suggestions: the ways in
 
