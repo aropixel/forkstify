@@ -206,6 +206,10 @@ pub fn notice(notice: &Notice) -> Vec<String> {
             "  (the engine will take it into account next launch)".to_string(),
         ],
         Notice::NothingDone { why } => vec![format!("(nothing done: {why})")],
+        Notice::Queued { title, count, next } => {
+            let more = if *count > 1 { format!(" and {} more", count - 1) } else { String::new() };
+            vec![format!("→ {title}{more} — {}", if *next { "next" } else { "queued" })]
+        }
         Notice::Synced { word } => vec![format!("⇅ {word}")],
         Notice::SyncFailed { why } => vec![crate::sync::failed(why)],
         Notice::NothingToSuggest { name } => vec![format!("({name}: every artist you like is already tied to it, or declined)")],

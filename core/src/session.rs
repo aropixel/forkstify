@@ -331,7 +331,7 @@ pub struct Session {
     pub(crate) notices: std::cell::RefCell<Vec<Notice>>,
     /// A catalog gesture (`C`) is under way: one at a time.
     pub(crate) catalog_busy: bool,
-    /// How many branches a fork proposes.
+    /// How many tracks a branch holds (`:size`).
     pub(crate) size: usize,
     /// Where the needle is in the current track, as librespot last said it
     /// — extrapolated by the clock while it plays (mockup 2b).
@@ -2604,7 +2604,7 @@ impl Session {
         self.comfort = comfort;
     }
 
-    /// How many branches a fork proposes, 1 to 9.
+    /// How many tracks a branch holds, 1 to 9 (`:size`).
     pub fn set_size(&mut self, size: usize) {
         self.size = size.clamp(1, 9);
     }

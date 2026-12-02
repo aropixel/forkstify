@@ -29,9 +29,22 @@
   <div class="actions">
     <button class="btn" onclick={() => send("Reroll")}><span class="accent"><Icon name="reroll" size={18} /></span>
       {view.wandering ? "back to the journey" : "other branches"}</button>
+    {#if !view.wandering}
+      <button class="btn" title="directions far from the journey — they hold until you take one, or go back"
+        onclick={() => send({ Wander: { artist: null } })}><span class="accent">↗</span> wander</button>
+    {/if}
     {#if view.queue.length === 0 && view.branches.length > 0}
       <button class="btn" onclick={() => send("Auto")}>let forkstify choose</button>
     {/if}
+    {#if view.journey.forks > 0}
+      <button class="btn" title="undo the last branch taken" onclick={() => send("ForkUndo")}><span class="accent">↶</span> back a branch</button>
+    {/if}
+  </div>
+  <div class="size small meta" role="group" aria-label="how many tracks a branch holds">
+    <span>tracks per branch</span>
+    <button class="step" aria-label="one fewer" disabled={view.size <= 1} onclick={() => send({ Size: { n: view.size - 1 } })}>−</button>
+    <span class="mono bright">{view.size}</span>
+    <button class="step" aria-label="one more" disabled={view.size >= 9} onclick={() => send({ Size: { n: view.size + 1 } })}>+</button>
   </div>
   <div class="trunk" bind:this={trunk}>
     <div class="list">
@@ -84,7 +97,11 @@
   .stick { position: sticky; top: var(--stick, 0px); z-index: 1; display: flex; flex-direction: column; gap: var(--space-8);
     padding-top: var(--space-9); background: var(--surface-panel); box-sizing: border-box;
     max-height: calc(100vh - var(--stick, 0px)); overflow-y: auto; }
-  .intro, .actions { padding-left: var(--space-9); }
+  .intro, .actions, .size { padding-left: var(--space-9); }
+  .size { display: flex; align-items: center; gap: var(--space-3); margin-top: calc(-1 * var(--space-5)); }
+  .step { width: 24px; height: 24px; border-radius: 4px; border: 1px solid var(--text-dim); color: var(--text-bright); }
+  .step:hover { background: var(--surface-raised); }
+  .step:disabled { opacity: .4; cursor: default; }
   .intro { display: flex; flex-direction: column; }
   .fork { font-size: var(--text-xl); font-weight: 700; line-height: var(--leading-tight); color: var(--role-branch); }
   .actions { display: flex; flex-wrap: wrap; gap: var(--space-6); }

@@ -3,7 +3,7 @@
   // artist (3.3a); its links in three groups — the card's, my
   // connections, then guessed for you (Joel, 2026-12-02) — written,
   // edited, and the last change undone (3.3b).
-  import { ask, onDiscography, send } from "../lib/frontier";
+  import { ask, onDiscography, queueTrack, send } from "../lib/frontier";
   import { go } from "../lib/route.svelte";
   import { label } from "../lib/wording";
   import type { ArtistCard } from "../lib/bindings/ArtistCard";
@@ -131,6 +131,10 @@
               aria-label={top.liked ? `liked: remove the like on ${top.title}` : `like ${top.title}: more often`}
               title={top.liked ? "liked — click to remove" : "more often"}
               onclick={() => likeTop(top.title)}><Icon name="heart" size={18} /></button>
+            <button class="like q" title="play it next" aria-label="play {top.title} next"
+              onclick={() => queueTrack({ slug, artist: card!.name, title: top.title, uri: top.uri }, true)}><Icon name="next_up" size={18} /></button>
+            <button class="like q" title="add it to the queue" aria-label="add {top.title} to the queue"
+              onclick={() => queueTrack({ slug, artist: card!.name, title: top.title, uri: top.uri }, false)}><Icon name="queue" size={18} /></button>
             <button class="go" title="start a journey from this track" onclick={() => startTop(top.title, top.uri)}>→</button>
           </div>
         {/each}
@@ -279,6 +283,8 @@
   .like:not(.liked) { opacity: .45; }
   .like:not(.liked):hover { opacity: 1; }
   .like.liked :global(svg path) { fill: currentColor; }
+  .like.q { color: var(--text-meta); opacity: 1; }
+  .like.q:hover { color: var(--text-bright); }
   .album { text-align: left; }
   .album:hover { opacity: .5; }
   .go { width: 32px; height: 32px; border-radius: 6px; color: var(--role-branch); font-weight: 700; }

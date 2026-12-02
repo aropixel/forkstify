@@ -38,3 +38,17 @@ export function ask(question: Question): Promise<Reply> {
 export function onDiscography(handler: (slug: string) => void): Promise<UnlistenFn> {
   return listen<string>("discography", (event) => handler(event.payload));
 }
+
+/** A track put in the queue from a card: at its end, or right after what
+ * plays — marked "inserted by you", as the terminal's `ti` does. */
+export function queueTrack(t: { slug: string; artist: string; title: string; uri: string | null }, next: boolean): Promise<Applied> {
+  return send({
+    Queue: {
+      stops: [{
+        slug: t.slug, artist: t.artist, title: t.title, source: "Outside", encore: !next, uri: t.uri,
+        head: next ? { label: t.title, reason: "Inserted" } : null,
+      }],
+      place: next ? "Next" : "End",
+    },
+  });
+}

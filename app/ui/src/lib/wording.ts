@@ -127,6 +127,7 @@ export function notice(n: Notice): string {
     case "ArtistUnliked": return `${v.artist} — out of the liked`;
     case "Edited": return v.not_committed ? `${v.summary} — written, not committed (${v.not_committed})` : `${v.summary} — saved`;
     case "NothingDone": return `nothing done: ${v.why}`;
+    case "Queued": return `${v.title}${v.count > 1 ? ` and ${v.count - 1} more` : ""} — ${v.next ? "plays next" : "added to the queue"}`;
     case "Synced": return `synced: ${v.word}`;
     case "SyncFailed": return `not synced: ${v.why} — tried again later`;
     case "NothingToSuggest": return `${v.name}: every artist you like is already tied to it, or dismissed`;

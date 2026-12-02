@@ -115,6 +115,9 @@ pub enum Notice {
     Suggested { name: String, count: usize },
     /// The agent could not be asked, or its answer does not read.
     SuggestFailed { name: String, why: String },
+    /// Tracks put in the queue — `title` the first — right after what
+    /// plays (`next`) or at its end.
+    Queued { title: String, count: usize, next: bool },
     /// The learned synced (0017): pulled at start, pushed since — in words.
     Synced { word: String },
     /// A sync that did not go through; it is tried again later.

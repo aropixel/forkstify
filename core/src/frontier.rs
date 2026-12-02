@@ -97,7 +97,7 @@ pub enum Command {
     StartDrawn,
     /// The comfort dial, 0 to 5 (0001): remembered, the branches follow.
     Comfort { value: u8 },
-    /// How many branches a fork proposes, 1 to 9.
+    /// How many tracks a branch holds, 1 to 9 (`:size`).
     Size { n: usize },
     /// Ask Spotify for tracks; the answer comes back for this query. What
     /// the catalog knows is asked directly (`search::catalog`), at every
@@ -245,6 +245,9 @@ pub struct State {
     /// What is known of each track of each branch on offer.
     pub branch_rows: Vec<Vec<TrackInfo>>,
     pub journey: Journey,
+    /// How many tracks a branch holds, 1 to 9 (`:size`).
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
+    pub size: usize,
 }
 
 impl State {
@@ -327,7 +330,13 @@ impl Session {
             }
             Command::Catalog(gesture) => self.catalog_gesture(gesture),
             Command::Generate { name, mbid, spotify } => self.generate_named(&name, mbid, spotify),
-            Command::Queue { stops, place } => self.queue(stops, place),
+            Command::Queue { stops, place } => {
+                let next = matches!(place, Place::Next);
+                let title = stops.first().map(|s| s.title.clone()).unwrap_or_default();
+                let count = stops.len();
+                self.queue(stops, place);
+                self.tell(crate::notice::Notice::Queued { title, count, next });
+            }
             Command::Start { seed } => self.start(seed).await,
             Command::StartAlbum { slug, name, tracks } => self.start_album(&slug, &name, tracks).await,
             Command::Search { query } => self.search_spotify(query),
@@ -338,7 +347,11 @@ impl Session {
                     self.recompute();
                 }
             }
-            Command::Size { n } => self.set_size(n),
+            Command::Size { n } => {
+                // drawn again at once, so the column shows the new length
+                self.set_size(n);
+                self.recompute();
+            }
             Command::StartDrawn => {
                 let blocks = self.home_doors();
                 let flat: Vec<&crate::doors::Door> = blocks.iter().flat_map(|(_, doors)| doors.iter()).collect();
@@ -376,6 +389,7 @@ impl Session {
                 artists: crate::session::state_of(&self.rounds).2.len(),
                 comfort: self.comfort.value(),
             },
+            size: self.size,
         }
     }
 }
@@ -414,6 +428,7 @@ mod tests {
             rows: vec![],
             branch_rows: vec![],
             journey: Journey { seed: None, forks: 0, artists: 0, comfort: 3 },
+            size: 3,
         };
         assert!(!state.playing());
         state.current = Some(Stop {

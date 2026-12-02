@@ -49,8 +49,12 @@
         <span class="heart">{info?.liked ? "♥" : ""}</span>
         {#if i > at}
           <button class="x" aria-label="remove {stop.title} from the journey" title="remove" onclick={() => send({ RemoveQueued: { row: i } })}>×</button>
+          <span class="move">
+            <button class="mv" aria-label="move {stop.title} up" title="earlier" disabled={i === at + 1} onclick={() => send({ MoveQueued: { row: i, step: -1 } })}>▴</button>
+            <button class="mv" aria-label="move {stop.title} down" title="later" disabled={i === rows.length - 1} onclick={() => send({ MoveQueued: { row: i, step: 1 } })}>▾</button>
+          </span>
         {:else}
-          <span aria-hidden="true"></span>
+          <span aria-hidden="true"></span><span aria-hidden="true"></span>
         {/if}
       </span>
     </div>
@@ -84,13 +88,17 @@
   button.album:hover { text-decoration: underline; color: var(--text-bright); }
   /* every row keeps the same columns, × or not: the album column above
      lines up only if this block is as wide on each row */
-  .end { flex: none; display: grid; grid-template-columns: 1ch 12ch 1ch 32px; gap: 0 var(--space-3); align-items: center;
+  .end { flex: none; display: grid; grid-template-columns: 1ch 12ch 1ch 32px 20px; gap: 0 var(--space-3); align-items: center;
     height: 40px; white-space: nowrap; padding: 10px var(--space-6) 0 var(--space-6); }
   .src.Top, .src.Liked { color: var(--role-playing); }
   .src.Tail { color: var(--role-vector); }
   .heart { color: var(--role-playing); }
   .x { width: 32px; height: 32px; border-radius: 6px; color: var(--text-bright); font-size: var(--text-lg); line-height: 1; }
   .x:hover { background: var(--surface-raised); }
+  .move { display: flex; flex-direction: column; }
+  .mv { width: 20px; height: 16px; line-height: 1; color: var(--text-meta); border-radius: 3px; }
+  .mv:hover { background: var(--surface-raised); color: var(--text-bright); }
+  .mv:disabled { opacity: .25; cursor: default; }
   .horizon { display: flex; align-items: center; gap: var(--space-6); min-height: 44px; margin-right: calc(-1 * var(--space-9)); }
   .horizon .n { width: 3ch; flex: none; line-height: normal; }
   .horizon .label { margin-left: calc(40px + var(--space-6)); font-weight: 700; color: var(--role-branch); }

@@ -1,7 +1,7 @@
 <script lang="ts">
   // An album (mockup "album card"): its tracks in order, what the engine
   // draws from it, the gestures on each track, the artist's other records.
-  import { ask, onDiscography, send } from "../lib/frontier";
+  import { ask, onDiscography, queueTrack, send } from "../lib/frontier";
   import { go } from "../lib/route.svelte";
   import { plays } from "../lib/wording";
   import type { AlbumCard } from "../lib/bindings/AlbumCard";
@@ -87,6 +87,10 @@
               <button class="ico mono" class:on={t.card_top} aria-pressed={!!t.card_top} title={t.card_top ? "a top track — click to remove" : "make it a top track"} onclick={() => toggleTop(t)}>♪</button>
               <button class="ico heart" class:liked={t.liked} aria-pressed={t.liked} title={t.liked ? "liked — click to remove" : "more often"} onclick={() => track(t, "Like")}><Icon name="heart" size={20} /></button>
               <button class="ico danger" title="never again" aria-label="never again: never play this track" onclick={() => track(t, "Ban")}><Icon name="never" size={20} /></button>
+              <button class="ico" title="play it next" aria-label="play {t.title} next"
+                onclick={() => queueTrack({ slug, artist: album!.artist, title: t.title, uri: t.uri }, true)}><Icon name="next_up" size={20} /></button>
+              <button class="ico" title="add it to the queue" aria-label="add {t.title} to the queue"
+                onclick={() => queueTrack({ slug, artist: album!.artist, title: t.title, uri: t.uri }, false)}><Icon name="queue" size={20} /></button>
               <button class="ico go" title="start a journey from this track" onclick={() => startTrack(t)}>→</button>
             </div>
           </div>

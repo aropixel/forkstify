@@ -39,4 +39,8 @@ rows: Array<TrackInfo>,
 /**
  * What is known of each track of each branch on offer.
  */
-branch_rows: Array<Array<TrackInfo>>, journey: Journey, };
+branch_rows: Array<Array<TrackInfo>>, journey: Journey, 
+/**
+ * How many tracks a branch holds, 1 to 9 (`:size`).
+ */
+size: number, };
