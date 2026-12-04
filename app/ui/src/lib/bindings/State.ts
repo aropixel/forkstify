@@ -15,6 +15,10 @@ export type State = { past: Array<Stop>, current: Stop | null, queue: Array<Stop
  */
 loading: boolean, 
 /**
+ * What plays starts again when it ends (0036).
+ */
+repeat: boolean, 
+/**
  * Where the needle is, and the track's length, in milliseconds.
  */
 needle: [number, number] | null, 

@@ -30,6 +30,9 @@
       <Icon name={view.paused ? "play" : "pause"} />
     </button>
     <button class="ico" aria-label="next track" title="next" onclick={() => send("Next")}><Icon name="next" /></button>
+    <button class="ico repeat" class:on={view.repeat} aria-pressed={view.repeat}
+      aria-label={view.repeat ? "looping on this track: stop looping" : "loop on this track"} title={view.repeat ? "looping on this track" : "loop on this track"}
+      onclick={() => send({ Repeat: { on: !view.repeat } })}><Icon name="repeat" /></button>
     <button class="ico heart" class:liked={info?.liked} aria-pressed={info?.liked ?? false}
       aria-label={info?.liked ? "liked: remove the like" : "like: more often"} title={info?.liked ? "liked" : "more often"}
       onclick={() => send({ Track: { aim: { Row: null }, gesture: "Like" } })}><Icon name="heart" /></button>
@@ -52,6 +55,7 @@
   .ico:hover { background: var(--surface-raised); }
   .main { border-radius: 50%; background: var(--role-playing); color: var(--text-on-accent); }
   .main:hover { background: var(--role-playing); opacity: .5; }
+  .repeat.on { color: var(--role-playing); background: var(--surface-raised); }
   .heart { color: var(--role-playing); }
   .heart.liked :global(svg path) { fill: currentColor; }
   .back { color: var(--text-bright); white-space: nowrap; }

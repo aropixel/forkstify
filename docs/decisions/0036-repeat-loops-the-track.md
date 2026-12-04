@@ -1,0 +1,35 @@
+# 0036 — Repeat loops the track that plays
+
+- **Date**: 2026-12-04
+- **Status**: accepted
+
+## Context
+
+Joel, 2026-12-04: a repeat button in the desktop app's player, beside
+previous, play and next. The core had no notion of repeating, and
+[0012](0012-track-rotation.md) says repetition must never be *imposed* —
+which a loop asked for by hand is not.
+
+## Decision
+
+1. **Repeat is a loop on the track that plays**, switched on and off: while
+   it is on, the track starts again each time it plays through. A toggle,
+   not a one-off "play it once more".
+2. **It lapses by itself when another track plays** — `Next`, a jump, a
+   branch taken now, going back to the previous track. It holds the track,
+   not a mode: the next track is never looped unless asked again.
+   "Previous" that only restarts the track keeps it.
+3. **Every pass counts as a listen** in the learned layer
+   ([0014](0014-shape-of-the-learned.md)), as any track played through
+   does: looping a track is listening to it.
+4. On the frontier ([0033](0033-the-shape-of-the-core-frontier.md)):
+   `Command::Repeat { on }`, an intention — repeating it changes nothing —
+   refused when nothing plays; `State.repeat` says whether what plays
+   loops.
+
+## Consequences
+
+- The app's two players (the full one and the one-line one) carry the
+  button, lit while the loop holds.
+- The terminal has no key for it yet, and MPRIS does not publish
+  `LoopStatus`: both can come later on the same command.

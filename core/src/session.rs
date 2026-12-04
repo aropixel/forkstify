@@ -364,6 +364,10 @@ pub struct Session {
     /// connections to the access point drop quietly: the count is what the
     /// ear would notice, so it does not need the session to own up.
     pub(crate) dry_tracks: u32,
+    /// The track looped on (0036): it starts again each time it plays
+    /// through. Held as the track itself, so it lapses the moment another
+    /// one plays — `Next`, a jump, a branch taken now.
+    pub(crate) repeat: Option<crate::engine::Stop>,
     /// The background warm-up (Joel, 2026-10-21): which artist it is
     /// matching, when it may take the next one, and the last time the
     /// player itself asked Spotify — the warm-up stays out of its way.
@@ -491,6 +495,7 @@ impl Session {
             regulars: None,
             dry_advances: 0,
             dry_tracks: 0,
+            repeat: None,
             warming: None,
             warm_next: std::time::Instant::now() + std::time::Duration::from_secs(60),
             spotify_used: std::cell::Cell::new(std::time::Instant::now()),
@@ -905,6 +910,8 @@ impl Session {
     /// recursion — the caller decides what to do with the outcome (keeps
     /// the async futures sized).
     pub async fn advance(&mut self) -> Advance {
+        // moving on is leaving the loop (0036)
+        self.repeat = None;
         if let Some(current) = self.timeline.current.take() {
             // a track that never played does not enter the past
             if !self.loading {
@@ -938,6 +945,7 @@ impl Session {
             self.sound.restart();
             return;
         }
+        self.repeat = None;
         let interrupted = self.timeline.current.take();
         loop {
             match self.timeline.past.pop() {
@@ -1020,6 +1028,24 @@ impl Session {
             if let Some(stop) = self.timeline.current.clone() {
                 if !stop.slug.is_empty() {
                     self.learned.played(&stop.slug, &stop.title);
+                }
+            }
+        }
+        // the loop (0036): the same track again — each pass counted above
+        if finished && self.repeat.is_some() && self.repeat == self.timeline.current {
+            let stop = self.timeline.current.clone().expect("compared to Some");
+            match self.load_stop(stop).await {
+                Load::Playing => return,
+                Load::Missing => {}
+                Load::Failed(stop, why) => {
+                    // hold like any outage: the track waits at the head
+                    self.repeat = None;
+                    if let Some(current) = self.timeline.current.take() {
+                        self.timeline.past.push(current);
+                    }
+                    self.timeline.queue.push_front(stop);
+                    self.blocked(&why);
+                    return;
                 }
             }
         }
