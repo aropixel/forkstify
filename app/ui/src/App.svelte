@@ -15,6 +15,7 @@
   import Home from "./components/Home.svelte";
   import ArtistCard from "./components/ArtistCard.svelte";
   import AlbumCard from "./components/AlbumCard.svelte";
+  import MyCatalog from "./components/MyCatalog.svelte";
   import { go, route } from "./lib/route.svelte";
 
   let view = $state<State | null>(null);
@@ -78,6 +79,8 @@
     <p class="meta pad">opening the session…</p>
   {:else if route.screen.name === "home"}
     <Home comfort={view.journey.comfort} />
+  {:else if route.screen.name === "catalog"}
+    <MyCatalog />
   {:else if route.screen.name === "artist"}
     {#key route.screen.slug}<ArtistCard slug={route.screen.slug} />{/key}
   {:else if route.screen.name === "album"}

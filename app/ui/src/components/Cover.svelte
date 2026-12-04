@@ -5,7 +5,7 @@
 </script>
 
 <span class="cover" style="width:{size}px;height:{size}px">
-  {#if url}<img src={url} {alt} />{:else}<Icon name="disc" size={Math.round(size * 0.5)} />{/if}
+  {#if url}<img src={url} {alt} loading="lazy" />{:else}<Icon name="disc" size={Math.round(size * 0.5)} />{/if}
 </span>
 
 <style>

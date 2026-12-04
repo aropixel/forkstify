@@ -16,6 +16,8 @@ pub enum Question {
     Home,
     /// The collection, filtered by a folded text ("" for all of it).
     Collection { filter: String },
+    /// Every card of the catalog, as "my catalog" lists them.
+    Catalog,
     Artist { slug: String },
     Album { slug: String, title: String },
 }
@@ -26,6 +28,7 @@ pub enum Question {
 pub enum Reply {
     Home(Home),
     Collection(Vec<doors::Artist>),
+    Catalog(Vec<CatalogRow>),
     Artist(ArtistCard),
     Album(AlbumCard),
     /// No such card, or no such album.
@@ -61,6 +64,48 @@ pub struct Resume {
     pub total: usize,
     /// What it stopped on, and what came next.
     pub stops: Vec<Stop>,
+}
+
+/// The ties a row of "my catalog" shows; the rest is a count.
+const SHOWN_TIES: usize = 3;
+
+/// One card in "my catalog" (mockup "My catalog A · list"): who, how
+/// well known, what ties it to the rest, and whether it is the reference's.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub struct CatalogRow {
+    pub slug: String,
+    pub name: String,
+    pub tags: Vec<String>,
+    /// A cover of theirs, from the discography already matched — none
+    /// fetched for the list.
+    pub cover: Option<String>,
+    /// Familiarity, 0–5.
+    pub familiarity: u8,
+    /// Days since it last played, if it ever did.
+    #[cfg_attr(feature = "ts", ts(type = "number | null"))]
+    pub days: Option<i64>,
+    pub liked: bool,
+    /// The first artists it is tied to, either way: the connections
+    /// (yours) first, then the links, closest first.
+    pub ties: Vec<Tie>,
+    /// How many it is tied to in all.
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
+    pub tied: usize,
+    /// `"added"` or `"edited"` here, beyond the reference; `None` when it
+    /// is the reference's as is.
+    pub changed: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub struct Tie {
+    pub slug: String,
+    pub name: String,
+    pub kind: String,
+    /// A connection, yours only — not a link of the card.
+    pub mine: bool,
+    pub cover: Option<String>,
 }
 
 /// An artist's card, as the card "C" shows it.
@@ -209,9 +254,77 @@ impl Session {
             Question::Collection { filter } => {
                 Reply::Collection(doors::collection(&self.catalog, &self.learned, doors::Order::Familiarity, false, &filter))
             }
+            Question::Catalog => Reply::Catalog(self.my_catalog()),
             Question::Artist { slug } => self.artist_card(&slug).map_or(Reply::Unknown, Reply::Artist),
             Question::Album { slug, title } => self.album_card(&slug, &title).map_or(Reply::Unknown, Reply::Album),
         }
+    }
+
+    /// "My catalog": every card, by name; the list sorts and filters it.
+    fn my_catalog(&self) -> Vec<CatalogRow> {
+        let cover = |slug: &str| -> Option<String> {
+            let tail = self.tail.of(slug);
+            let card = self.catalog.cards.get(slug)?;
+            // a top's album first: the record they are known by
+            card.tops
+                .iter()
+                .find_map(|title| find(tail, title).and_then(|t| t.cover.clone()))
+                .or_else(|| tail.iter().find_map(|t| t.cover.clone()))
+        };
+        // the ties, either way, one per other artist: what this card says
+        // of them wins over what theirs says of it
+        let mut ties: std::collections::HashMap<&str, Vec<(&str, &crate::catalog::Link)>> = std::collections::HashMap::new();
+        for (slug, card) in &self.catalog.cards {
+            for link in &card.links {
+                ties.entry(slug.as_str()).or_default().push((link.to.as_str(), link));
+                if self.catalog.cards.contains_key(&link.to) {
+                    ties.entry(link.to.as_str()).or_default().push((slug.as_str(), link));
+                }
+            }
+        }
+        let changed = crate::fork::changed_cards(&self.catalog_dir);
+        let mut rows: Vec<CatalogRow> = self
+            .catalog
+            .cards
+            .iter()
+            .map(|(slug, card)| {
+                let mut seen = std::collections::HashSet::new();
+                let mut tied: Vec<(u8, Tie)> = ties
+                    .get(slug.as_str())
+                    .map(|v| v.as_slice())
+                    .unwrap_or_default()
+                    .iter()
+                    .filter(|(other, _)| *other != slug && seen.insert(*other))
+                    .map(|(other, link)| {
+                        let mine = link.kind == crate::catalog::MINE;
+                        let tie = Tie {
+                            slug: other.to_string(),
+                            name: self.catalog.cards.get(*other).map_or(other.to_string(), |c| c.name.clone()),
+                            kind: link.kind.clone(),
+                            mine,
+                            cover: None,
+                        };
+                        (self.catalog.proximity(link), tie)
+                    })
+                    .collect();
+                tied.sort_by(|a, b| b.1.mine.cmp(&a.1.mine).then(b.0.cmp(&a.0)).then(a.1.name.cmp(&b.1.name)));
+                let count = tied.len();
+                CatalogRow {
+                    slug: slug.clone(),
+                    name: card.name.clone(),
+                    tags: card.tags.clone(),
+                    cover: cover(slug),
+                    familiarity: (self.learned.familiarity01(slug, &card.name) * 5.0).round() as u8,
+                    days: self.learned.days_since(slug),
+                    liked: self.learned.liked(slug, &card.name),
+                    ties: tied.into_iter().take(SHOWN_TIES).map(|(_, tie)| Tie { cover: cover(&tie.slug), ..tie }).collect(),
+                    tied: count,
+                    changed: changed.get(slug).map(|added| if *added { "added" } else { "edited" }.to_string()),
+                }
+            })
+            .collect();
+        rows.sort_by_key(|row| crate::generate::fold_text(&row.name));
+        rows
     }
 
     fn regulars(&mut self) -> &doors::Regulars {

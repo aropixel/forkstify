@@ -13,7 +13,8 @@
       onclick={() => go({ name: "home" })}>home</button>
     <button class:on={route.screen.name === "listening"} aria-current={route.screen.name === "listening" ? "page" : undefined}
       onclick={() => go({ name: "listening" })}>listening</button>
-    <span class="later" title="comes later">my catalog</span>
+    <button class:on={route.screen.name === "catalog"} aria-current={route.screen.name === "catalog" ? "page" : undefined}
+      onclick={() => go({ name: "catalog" })}>my catalog</button>
     <span class="meta small">profile {profile}</span>
     <button class="small" aria-haspopup="dialog" title="the keyboard's shortcuts" onclick={onkeys}>shortcuts <kbd class="mono">?</kbd></button>
   </nav>
@@ -42,7 +43,6 @@
   nav button { color: var(--text-meta); }
   nav button:hover { opacity: .5; }
   nav button.on { color: var(--text-bright); font-weight: 700; }
-  .later { color: var(--text-dim); cursor: default; }
   kbd { padding: 0 var(--space-2); border: 1px solid var(--text-dim); border-radius: 4px; }
   .dial { display: flex; align-items: center; gap: var(--space-9); }
   .words { display: flex; flex-direction: column; line-height: 1.3; }

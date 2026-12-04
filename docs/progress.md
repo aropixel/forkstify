@@ -1,6 +1,6 @@
 # Progress
 
-Updated on **2026-11-30**. This file is the entry point for picking the work
+Updated on **2026-12-04**. This file is the entry point for picking the work
 back up: what is done, what is waiting on Joel, what comes next.
 
 ## Pick up here (2026-12-02)
@@ -37,11 +37,28 @@ replace the terminal for daily listening. **Next**, in this order:
    (insert a searched track at a place in the queue), `ae` (the card in an
    editor), `:suggest` over the orphans, switching profile from the app.
 2. The catalog's `C` gestures (diff, propose, update) — **waiting on
-   Joel's screens** ("my catalog").
+   Joel's screens**. "My catalog" itself, the list, is done (below,
+   2026-12-04, branch `my-catalog`, to try).
 3. AI suggestions beyond Claude Code: copy and paste, Codex or Gemini —
    to settle (design note, "AI suggestions: the ways in").
 4. 3.4 the first launch (Spotify through the phone without the terminal,
    the profile and the fork), then 3.5 languages, 3.6 packaging.
+
+**My catalog, as a list** (2026-12-04, branch `my-catalog`, after
+Joel's mockup "My catalog A · list"): a `Catalog` question answers every
+card as a `CatalogRow` — name, tags, a cover from the discography already
+matched (a top's album first; nothing fetched for the list),
+familiarity, days since the last play, liked, the first three artists it
+is tied to either way (`Tie`: connections first, then links, closest
+first) and how many in all, and `changed`: `"added"` or `"edited"`
+beyond the reference. That last one is `fork::changed_cards`: `git diff
+--name-status` from where the fork last met the reference (`merge-base`),
+**without fetching** — what `Cd` would say as of the last fetch; empty in
+the local mode. The page, `MyCatalog.svelte`, behind "my catalog" in the
+header (no longer greyed): search by name or tag (folded), the four
+filters and three sorts, kept while one visits a card and comes back;
+each row opens its card, each tie the other's. "Add an artist" goes to
+the home's search, which makes the card of whoever it finds.
 
 **3.1, the skeleton** (2026-12-01, branch `desktop-app`): `app/` joins
 the workspace (not its default members: the terminal's build and tests

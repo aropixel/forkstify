@@ -3,6 +3,7 @@
 export type Screen =
   | { name: "listening" }
   | { name: "home" }
+  | { name: "catalog" }
   | { name: "artist"; slug: string }
   /** `row`: the journey's row it was opened from — when the discography
    * does not hold the album, Spotify's is fetched from that track. */

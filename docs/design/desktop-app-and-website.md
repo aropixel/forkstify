@@ -385,6 +385,16 @@ card "C"**, and an album card.
   everything**, from a dedicated screen — the app's counterpart of `Cd`
   then `Cp`, the website's "my catalog" — **to design**. The card only
   shows what is personal.
+- **Decided** (Joel, 2026-12-04): **"my catalog" is a list** — mockup
+  "My catalog A · list", of three directions (list, wall, by
+  familiarity; the connections map a bonus). Every card in a row: its
+  cover, name and tags, familiarity, the artists it is tied to as ringed
+  covers (blue for a link of the card, green for a connection of one's
+  own), when it last played, "added by you" / "edited by you", and the
+  heart. Search by artist or tag; show all, liked, never played, changed
+  by me; sorted a–z, by familiarity, by last played. **Done** the same
+  day. The catalog's gestures (diff, propose, update) are **still to
+  design** on that screen.
 - **Decided** (Joel, 2026-12-01): "guessed for you" has **two sources**.
   For everyone, the vector neighbours not yet linked, which the engine
   already computes; **for those who have an AI, it can be plugged in**, as

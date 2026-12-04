@@ -340,6 +340,26 @@ fn card_summary(text: &str) -> (String, String) {
     (name, summary)
 }
 
+/// The cards this catalog holds beyond the reference, without fetching:
+/// what git already knows, compared from where the fork last met the
+/// reference — `true` for a card added here, `false` for one edited. Empty
+/// when there is no reference to compare with (the local mode).
+pub fn changed_cards(dir: &Path) -> std::collections::HashMap<String, bool> {
+    let mut changed = std::collections::HashMap::new();
+    let Ok(base) = base(dir) else { return changed };
+    let from = git(dir, &["merge-base", "HEAD", &base]).unwrap_or(base);
+    for row in git(dir, &["diff", "--name-status", &from, "--", "cards/"]).unwrap_or_default().lines() {
+        let mut cols = row.split('\t');
+        let (Some(kind), Some(path)) = (cols.next(), cols.next()) else { continue };
+        match kind.chars().next() {
+            Some('A') => changed.insert(slug_of(path), true),
+            Some('D') => None,
+            _ => changed.insert(slug_of(path), false),
+        };
+    }
+    changed
+}
+
 pub fn diff(dir: &Path) -> Result<Diff, String> {
     fetch_reference(dir)?;
     let base = base(dir)?;
@@ -976,6 +996,11 @@ mod tests {
         assert_eq!(diff.edited[0].sections, "tops");
         assert_eq!(diff.discographies, ["codeine"]);
         assert_eq!(diff.title(), "Propose 2 cards (1 new, 1 edited) and 1 discography");
+        // "my catalog" reads the same, from what is fetched, without fetching
+        let changed = changed_cards(&clone);
+        assert_eq!(changed.len(), 2);
+        assert_eq!(changed.get("codeine"), Some(&true));
+        assert_eq!(changed.get("the-cure"), Some(&false));
 
         // the proposal: a branch on the fork, from the reference, the
         // cards only — no learned, one commit
