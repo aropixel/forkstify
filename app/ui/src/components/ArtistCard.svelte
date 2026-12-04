@@ -3,7 +3,7 @@
   // artist (3.3a); its links in three groups — the card's, my
   // connections, then guessed for you (Joel, 2026-12-02) — written,
   // edited, and the last change undone (3.3b).
-  import { ask, onDiscography, queueTrack, searchWeb, send } from "../lib/frontier";
+  import { ask, onCardReady, onDiscography, openArtist, queueTrack, searchWeb, send } from "../lib/frontier";
   import { go, names } from "../lib/route.svelte";
   import { label } from "../lib/wording";
   import type { ArtistCard } from "../lib/bindings/ArtistCard";
@@ -16,6 +16,7 @@
   import Icon from "./Icon.svelte";
   import Cover from "./Cover.svelte";
   import ArtistPreview from "./ArtistPreview.svelte";
+  import IdsEditor from "./IdsEditor.svelte";
   import ReleaseTile from "./ReleaseTile.svelte";
 
   let { slug, hint = null }: { slug: string; hint?: string | null } = $props();
@@ -24,6 +25,13 @@
   /** Which editor is open: a new link, a guess kept, a link or connection edited. */
   type Open = { what: "add" } | { what: "guess"; guess: Guess } | { what: "proposed"; p: Proposed } | { what: "link" | "mine"; link: LinkRow };
   let open = $state<Open | null>(null);
+  /** "Who is it?": the ids pasted by hand. */
+  let identity = $state(false);
+  async function setIds(ids: { musicbrainz: string | null; spotify: string | null }) {
+    identity = false;
+    await send({ SetIds: { slug, musicbrainz: ids.musicbrainz, spotify: ids.spotify } });
+    load();
+  }
   /** The last change, and the command that takes it back. */
   let undo = $state<{ what: string; command: Command } | null>(null);
 
@@ -38,7 +46,9 @@
     undo = null;
     load();
     const off = onDiscography((s) => s === slug && load());
-    return () => { off.then((u) => u()); };
+    // the card made again (another MusicBrainz artist): read it again
+    const offReady = onCardReady((c) => c.slug === slug && load());
+    return () => { off.then((u) => u()); offReady.then((u) => u()); };
   });
 
   async function gesture(g: "Like" | "Unlike" | "Skip" | "Ban") {
@@ -111,6 +121,14 @@
         <h1 class="mono">{card.name}</h1>
         {#if card.tags.length}<div class="tags mono">{#each card.tags as tag}<span class="tag">{tag}</span>{/each}</div>{/if}
         {#if card.description}<p>{card.description}</p>{/if}
+        <span class="small meta ids">
+          {#if card.mbid}<button class="idl" title="its MusicBrainz page" onclick={() => openArtist("musicbrainz", card!.mbid!)}>MusicBrainz ↗</button>{:else}no MusicBrainz id{/if}
+          ·
+          {#if card.spotify}<button class="idl" title="its Spotify page" onclick={() => openArtist("spotify", card!.spotify!)}>Spotify ↗</button>
+          {:else if card.seeking_spotify}looking for its Spotify id…
+          {:else}<span class="warn">no Spotify id: its albums cannot be matched</span>{/if}
+          · <button class="idl" title="paste its MusicBrainz or Spotify link" onclick={() => (identity = true)}>who is it?</button>
+        </span>
         <div class="acts">
           <button class="btn" onclick={startHere}><span class="accent">→</span> start a journey from here</button>
           <div class="group">
@@ -129,7 +147,7 @@
           <div class="top-row">
             <Cover url={top.cover} size={36} alt="" />
             <span class="mono what"><span class="t">{top.title}</span>
-              {#if top.album}<button class="small meta album" onclick={() => go({ name: "album", slug, title: top.album! })}>{top.album}</button>{/if}</span>
+              {#if top.album}<button class="small meta album" onclick={() => go({ name: "album", slug, title: top.album!, track: top.uri ? { title: top.title, uri: top.uri } : undefined })}>{top.album}</button>{/if}</span>
             <button class="like" class:liked={top.liked} aria-pressed={top.liked}
               aria-label={top.liked ? `liked: remove the like on ${top.title}` : `like ${top.title}: more often`}
               title={top.liked ? "liked — click to remove" : "more often"}
@@ -252,6 +270,10 @@
         </div>
       </div>
     </section>
+    {#if identity}
+      <IdsEditor name={card.name} mbid={card.mbid} spotify={card.spotify} oncancel={() => (identity = false)} onsubmit={setIds}
+        consequence="a Spotify link sets its id and matches its albums again; another MusicBrainz artist makes the whole card again (git keeps the old one)" />
+    {/if}
   </main>
 {:else}
   <p class="pad meta">…</p>
@@ -316,6 +338,10 @@
   .to { color: var(--text-bright); font-weight: 700; }
   .to:hover { opacity: .5; }
   .dim-name { color: var(--text-meta); font-weight: 400; }
+  .ids { display: flex; flex-wrap: wrap; gap: 0 var(--space-3); }
+  .idl { color: var(--text-meta); text-decoration: underline; }
+  .idl:hover { color: var(--text-bright); }
+  .warn { color: var(--role-edit); }
   .dim-name:hover { opacity: .5; }
   .note { color: var(--text-primary); }
   .disco { flex: 1 1 520px; min-width: 0; }

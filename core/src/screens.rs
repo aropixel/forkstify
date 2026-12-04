@@ -36,6 +36,9 @@ pub enum Reply {
     Connections(Connections),
     Preview(Preview),
     Artist(ArtistCard),
+    /// The card is there, the album is not — said why: matching, its
+    /// Spotify id looked for or missing, or not in the discography.
+    NoAlbum { why: String, loading: bool },
     Album(AlbumCard),
     /// No such card, or no such album.
     Unknown,
@@ -100,6 +103,9 @@ pub struct Preview {
     pub caveats: Vec<String>,
     /// "Not interested": never offered, never played.
     pub banned: bool,
+    /// Who the draft says it is.
+    pub mbid: Option<String>,
+    pub spotify: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -222,6 +228,11 @@ pub struct ArtistCard {
     pub asking: bool,
     /// An agent can be asked: Claude Code is on the `PATH`.
     pub agent: bool,
+    /// Who the card is: its MusicBrainz and Spotify ids.
+    pub mbid: Option<String>,
+    pub spotify: Option<String>,
+    /// Its missing Spotify id is being looked for.
+    pub seeking_spotify: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -342,7 +353,10 @@ impl Session {
             }
             Question::Connections => Reply::Connections(Connections { edges: self.edges(), kinds: self.kinds() }),
             Question::Artist { slug } => self.artist_card(&slug).map_or(Reply::Unknown, Reply::Artist),
-            Question::Album { slug, title } => self.album_card(&slug, &title).map_or(Reply::Unknown, Reply::Album),
+            Question::Album { slug, title } => match self.album_card(&slug, &title) {
+                Some(album) => Reply::Album(album),
+                None => self.no_album(&slug),
+            },
         }
     }
 
@@ -444,6 +458,8 @@ impl Session {
             pointed,
             caveats: Vec::new(),
             banned: self.learned.artist_is_banned(slug),
+            mbid: None,
+            spotify: None,
         };
         let draft = match self.previews.get(slug) {
             None => return preview,
@@ -507,6 +523,8 @@ impl Session {
         preview.begin = card.begin.clone();
         preview.origin = card.origin.clone();
         preview.releases = releases;
+        preview.mbid = card.mbid.clone();
+        preview.spotify = card.spotify.clone();
         preview.ready = true;
         preview
     }
@@ -606,6 +624,9 @@ impl Session {
 
     fn artist_card(&mut self, slug: &str) -> Option<ArtistCard> {
         self.catalog.cards.get(slug)?;
+        // a card born without a Spotify id (MusicBrainz links none) gets
+        // one looked for as soon as it is opened: its albums need it
+        self.seek_spotify(slug);
         let loading = self.tail_for(slug);
         let card = &self.catalog.cards[slug];
         let wanted = card.tops.iter().map(|t| (slug.to_string(), t.clone(), card.name.clone(), None)).collect();
@@ -676,6 +697,9 @@ impl Session {
             proposed,
             asking: self.suggesting.contains(slug),
             agent: crate::suggest::agent_on_path(),
+            mbid: card.mbid.clone(),
+            spotify: card.spotify.clone(),
+            seeking_spotify: self.seeking_spotify.contains(slug),
         })
     }
 
@@ -730,6 +754,28 @@ impl Session {
             .collect();
         kinds.sort_by(|a, b| b.proximity.cmp(&a.proximity).then(a.kind.cmp(&b.kind)));
         kinds
+    }
+
+    /// Why an album of a card does not show — rather than a page that
+    /// waits for nothing (Joel, 2026-12-04, Prago Union's card had no
+    /// Spotify id).
+    fn no_album(&self, slug: &str) -> Reply {
+        let Some(card) = self.catalog.cards.get(slug) else { return Reply::Unknown };
+        let name = &card.name;
+        let (why, loading) = if card.spotify.is_none() {
+            if self.seeking_spotify.contains(slug) {
+                (format!("{name}'s card has no Spotify id: looking for it, its albums come once it is found"), true)
+            } else {
+                (format!("{name}'s card has no Spotify id, and none was found for sure: its albums cannot be matched — paste its Spotify link on its card"), false)
+            }
+        } else if self.harvesting.contains_key(slug) {
+            (format!("matching {name}'s discography with Spotify…"), true)
+        } else if crate::releases::read(&self.catalog_dir, slug).is_none() {
+            (format!("{name}'s discography is not known yet — asking MusicBrainz"), self.releasing.contains(slug))
+        } else {
+            (format!("not in {name}'s discography as matched with Spotify"), false)
+        };
+        Reply::NoAlbum { why, loading }
     }
 
     fn album_card(&mut self, slug: &str, title: &str) -> Option<AlbumCard> {

@@ -71,6 +71,11 @@ export function searchWeb(query: string): Promise<void> {
   return invoke<void>("search_web", { query });
 }
 
+/** An artist's page on MusicBrainz or Spotify, in the browser. */
+export function openArtist(service: "musicbrainz" | "spotify", id: string): Promise<void> {
+  return invoke<void>("open_artist", { service, id });
+}
+
 export type SpotifyAlbum = { slug: string; carded: boolean; artist: string; title: string; uri: string; tracks: TailTrack[] };
 /** An album as Spotify has it, outside the discography (`tA`). */
 export function onSpotifyAlbum(handler: (a: SpotifyAlbum) => void): Promise<UnlistenFn> {

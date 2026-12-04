@@ -10,4 +10,4 @@ import type { Preview } from "./Preview";
 /**
  * What the core answers.
  */
-export type Reply = { "Home": Home } | { "Collection": Array<Artist> } | { "Catalog": Array<CatalogRow> } | { "Connections": Connections } | { "Preview": Preview } | { "Artist": ArtistCard } | { "Album": AlbumCard } | "Unknown";
+export type Reply = { "Home": Home } | { "Collection": Array<Artist> } | { "Catalog": Array<CatalogRow> } | { "Connections": Connections } | { "Preview": Preview } | { "Artist": ArtistCard } | { "NoAlbum": { why: string, loading: boolean, } } | { "Album": AlbumCard } | "Unknown";

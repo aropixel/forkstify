@@ -77,7 +77,13 @@ pub enum Command {
     Suggest { slug: String },
     /// Draft the card of an artist without one, to look at before keeping
     /// it — nothing written; `name` when the caller knows it.
-    Preview { slug: String, name: Option<String> },
+    /// `mbid`, `spotify`: links pasted by hand — drafted again from them.
+    Preview { slug: String, name: Option<String>, mbid: Option<String>, spotify: Option<String> },
+    /// A card's ids, pasted by hand as links or ids: Spotify's is written
+    /// in; another MusicBrainz id makes the card again from it.
+    SetIds { slug: String, musicbrainz: Option<String>, spotify: Option<String> },
+    /// The Spotify album of a track named outright (a card's top).
+    TrackAlbum { slug: String, artist: String, title: String, uri: String },
     /// Write the draft looked at; `start`: a journey from it once it is.
     KeepPreview { slug: String, start: bool },
     /// The card's tops: these added, those removed — an edit, committed.
@@ -332,8 +338,36 @@ impl Session {
             }
             Command::Decline { from, to } => self.decline(&from, &to),
             Command::Suggest { slug } => self.suggest(&slug),
-            Command::Preview { slug, name } => {
-                if !self.draft_preview(&slug, name.as_deref()) {
+            Command::Preview { slug, name, mbid, spotify } => {
+                let parsed = |text: &Option<String>, parse: fn(&str) -> Option<String>| match text.as_deref().map(str::trim) {
+                    None | Some("") => Ok(None),
+                    Some(t) => parse(t).map(Some).ok_or_else(|| t.to_string()),
+                };
+                let (mbid, spotify) = match (
+                    parsed(&mbid, crate::generate::parse_mbid),
+                    parsed(&spotify, crate::generate::parse_spotify_artist),
+                ) {
+                    (Ok(m), Ok(s)) => (m, s),
+                    (Err(text), _) => {
+                        self.tell(crate::notice::Notice::IdNotUnderstood { what: "MusicBrainz".to_string(), text });
+                        return Applied::Refused;
+                    }
+                    (_, Err(text)) => {
+                        self.tell(crate::notice::Notice::IdNotUnderstood { what: "Spotify".to_string(), text });
+                        return Applied::Refused;
+                    }
+                };
+                if !self.draft_preview(&slug, name.as_deref(), mbid.as_deref(), spotify.as_deref()) {
+                    return Applied::Refused;
+                }
+            }
+            Command::SetIds { slug, musicbrainz, spotify } => {
+                if !self.set_ids(&slug, musicbrainz.as_deref(), spotify.as_deref()) {
+                    return Applied::Refused;
+                }
+            }
+            Command::TrackAlbum { slug, artist, title, uri } => {
+                if !self.track_album(&slug, &artist, &title, &uri) {
                     return Applied::Refused;
                 }
             }

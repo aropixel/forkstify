@@ -104,6 +104,11 @@ pub enum Notice {
     /// The artist, never again, and how many queued tracks went with it.
     ArtistBanned { artist: String, removed: usize },
     ArtistUnbanned { artist: String },
+    /// A card's Spotify id was looked for from its tops, and not found
+    /// for sure: its discography cannot be matched until it is set.
+    SpotifyIdNotFound { name: String },
+    /// What was pasted is no link nor id of that service.
+    IdNotUnderstood { what: String, text: String },
     /// An edit of the catalog: written, and committed or not (`why`). The
     /// engine takes it into account at the next launch.
     Edited { summary: String, not_committed: Option<String> },

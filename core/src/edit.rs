@@ -200,6 +200,36 @@ pub fn set_tops(
     })
 }
 
+/// The card's Spotify id, written or replaced — found from its tops, or
+/// pasted by hand (Joel, 2026-12-04): without it the discography cannot be
+/// matched, and its albums do not play. Beside `mbid`, as the generator
+/// writes it.
+pub fn set_spotify(dir: &Path, slug: &str, name: &str, id: &str, how: &str) -> Result<Edit, String> {
+    let path = card_path(dir, slug);
+    let text = read(&path)?;
+    let line = format!("spotify = {}", quoted(id));
+    let mut lines: Vec<String> = text.lines().map(String::from).collect();
+    if lines.iter().any(|l| l == &line) {
+        return Err(format!("{name}'s card already has this Spotify id"));
+    }
+    match lines.iter().position(|l| l.starts_with("spotify = ")) {
+        Some(at) => lines[at] = line,
+        None => {
+            let at = lines.iter().position(|l| l.starts_with("mbid = ")).map_or(lines.len(), |at| at + 1);
+            lines.insert(at, line);
+        }
+    }
+    write(&path, &(lines.join("\n") + "\n"))?;
+    Ok(Edit {
+        summary: format!("{name} — Spotify id {how}"),
+        body: None,
+        path,
+        also: Vec::new(),
+        removed: Vec::new(),
+        kind: "edit",
+    })
+}
+
 /// **Generating a card** ([0016]): the only edit that *creates* a file
 /// instead of patching one. The text comes from `generate`, which composes
 /// it like the 316 reference cards — it is not serialized here, for the
@@ -494,6 +524,22 @@ mod tests {
 
     /// The rest of the card must survive intact: it is a public interface,
     /// not a data structure of ours.
+    #[test]
+    fn a_spotify_id_goes_beside_the_mbid_then_replaces_itself() {
+        let dir = std::env::temp_dir().join(format!("forkstify-spotify-id-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("cards")).unwrap();
+        std::fs::write(card_path(&dir, "the-cure"), CARD).unwrap();
+        set_spotify(&dir, "the-cure", "The Cure", "1P6U1dCeHxPui5pIrGmndZ", "found").expect("written");
+        let text = std::fs::read_to_string(card_path(&dir, "the-cure")).unwrap();
+        assert!(text.contains("mbid = \"abc\"\nspotify = \"1P6U1dCeHxPui5pIrGmndZ\"\n"), "{text}");
+        assert!(set_spotify(&dir, "the-cure", "The Cure", "1P6U1dCeHxPui5pIrGmndZ", "found").is_err(), "the same id twice");
+        set_spotify(&dir, "the-cure", "The Cure", "4ddg7PH5OuSossiSBWgueu", "set by hand").expect("replaced");
+        let text = std::fs::read_to_string(card_path(&dir, "the-cure")).unwrap();
+        assert_eq!(text.matches("spotify = ").count(), 1);
+        assert!(toml::from_str::<crate::catalog::Card>(&text).is_ok(), "still a card");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     #[test]
     fn an_insertion_touches_nothing_else() {
         let out = insert_into_array(CARD, "tops", "  \"Push\",");

@@ -10,7 +10,9 @@ export type Screen =
   | { name: "artist"; slug: string; hint?: string }
   /** `row`: the journey's row it was opened from — when the discography
    * does not hold the album, Spotify's is fetched from that track. */
-  | { name: "album"; slug: string; title: string; row?: number | null };
+  /** `track`: a track of it, known outright (a card's top) — when the
+   * discography does not hold the album, Spotify's is fetched from it. */
+  | { name: "album"; slug: string; title: string; row?: number | null; track?: { title: string; uri: string } };
 
 /** The screens left behind, each with where it was scrolled to: the way
  * back (Joel, 2026-12-04, "il manque souvent des boutons de retour"). */

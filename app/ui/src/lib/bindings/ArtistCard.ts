@@ -52,4 +52,12 @@ asking: boolean,
 /**
  * An agent can be asked: Claude Code is on the `PATH`.
  */
-agent: boolean, };
+agent: boolean, 
+/**
+ * Who the card is: its MusicBrainz and Spotify ids.
+ */
+mbid: string | null, spotify: string | null, 
+/**
+ * Its missing Spotify id is being looked for.
+ */
+seeking_spotify: boolean, };

@@ -60,12 +60,9 @@ struct SpotifyAlbum {
     tracks: Vec<forkstify_core::discography::TailTrack>,
 }
 
-/// Search the web for this, in the default browser (`tg`, `ag`): the
-/// system's own opener, as the terminal does — no plugin for one call.
-#[tauri::command]
-fn search_web(query: String) -> Result<(), String> {
-    let mut url = String::from("https://www.google.com/search?q=");
-    url.push_str(&forkstify_core::spotify::encode(&query));
+/// Open a page in the default browser: the system's own opener, as the
+/// terminal does — no plugin for one call.
+fn open_in_browser(url: &str) -> Result<(), String> {
     #[cfg(target_os = "linux")]
     let mut opener = std::process::Command::new("xdg-open");
     #[cfg(target_os = "macos")]
@@ -77,13 +74,33 @@ fn search_web(query: String) -> Result<(), String> {
         c
     };
     opener
-        .arg(&url)
+        .arg(url)
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())
         .spawn()
         .map(|_| ())
         .map_err(|e| format!("no browser ({e})"))
+}
+
+/// Search the web for this, in the default browser (`tg`, `ag`).
+#[tauri::command]
+fn search_web(query: String) -> Result<(), String> {
+    let mut url = String::from("https://www.google.com/search?q=");
+    url.push_str(&forkstify_core::spotify::encode(&query));
+    open_in_browser(&url)
+}
+
+/// An artist's page on MusicBrainz or Spotify — those two only: the page
+/// never opens just any address.
+#[tauri::command]
+fn open_artist(service: String, id: String) -> Result<(), String> {
+    let url = match service.as_str() {
+        "musicbrainz" if forkstify_core::generate::is_mbid(&id) => format!("https://musicbrainz.org/artist/{id}"),
+        "spotify" if forkstify_core::generate::is_spotify_id(&id) => format!("https://open.spotify.com/artist/{id}"),
+        _ => return Err(format!("not an artist of {service}: {id}")),
+    };
+    open_in_browser(&url)
 }
 
 /// A card made: its slug, and the screen to go to — `listening` when its
@@ -380,7 +397,7 @@ fn main() {
                 });
             }
         })
-        .invoke_handler(tauri::generate_handler![send, ask, profile_name, search_web])
+        .invoke_handler(tauri::generate_handler![send, ask, profile_name, search_web, open_artist])
         .run(tauri::generate_context!())
         .expect("the window did not start");
 }

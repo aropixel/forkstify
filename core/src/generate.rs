@@ -214,6 +214,32 @@ pub fn is_spotify_id(text: &str) -> bool {
     text.len() == 22 && text.chars().all(|c| c.is_ascii_alphanumeric())
 }
 
+/// A MusicBrainz artist id out of what was pasted: the bare id, or a link
+/// to the artist's page (`https://musicbrainz.org/artist/<mbid>`, with
+/// whatever follows it).
+pub fn parse_mbid(text: &str) -> Option<String> {
+    text.trim()
+        .split(|c: char| matches!(c, '/' | '?' | '#' | ' '))
+        .find(|part| is_mbid(part))
+        .map(|part| part.to_lowercase())
+}
+
+/// A Spotify artist id out of what was pasted: the bare id, a link to the
+/// artist (`https://open.spotify.com/intl-fr/artist/<id>?si=…`), or its
+/// `spotify:artist:<id>` address. A link to a track or an album is not an
+/// artist's.
+pub fn parse_spotify_artist(text: &str) -> Option<String> {
+    let text = text.trim();
+    if is_spotify_id(text) {
+        return Some(text.to_string());
+    }
+    let parts: Vec<&str> = text.split(|c: char| matches!(c, '/' | ':' | '?' | '#')).collect();
+    parts
+        .windows(2)
+        .find(|pair| pair[0] == "artist" && is_spotify_id(pair[1]))
+        .map(|pair| pair[1].to_string())
+}
+
 /// Who MusicBrainz says stands behind a Spotify artist id: the url entity,
 /// when it has one, links back to the artist. `Ok(None)` is an unlinked id
 /// — most small artists —, not an absent artist.
@@ -697,6 +723,20 @@ pub fn draft(
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn pasted_ids_are_read_out_of_their_links() {
+        let mbid = "47ed3841-9391-4d06-9279-4e10faeb4503";
+        assert_eq!(parse_mbid(mbid).as_deref(), Some(mbid));
+        assert_eq!(parse_mbid(&format!("https://musicbrainz.org/artist/{mbid}/releases")).as_deref(), Some(mbid));
+        assert_eq!(parse_mbid("https://musicbrainz.org/artist/nothing"), None);
+        let id = "1P6U1dCeHxPui5pIrGmndZ";
+        assert_eq!(parse_spotify_artist(id).as_deref(), Some(id));
+        assert_eq!(parse_spotify_artist(&format!("https://open.spotify.com/intl-fr/artist/{id}?si=abc")).as_deref(), Some(id));
+        assert_eq!(parse_spotify_artist(&format!("spotify:artist:{id}")).as_deref(), Some(id));
+        assert_eq!(parse_spotify_artist(&format!("https://open.spotify.com/track/{id}")), None);
+    }
+
     use super::*;
 
     /// Network: "lojo" is a slug spelled back out, and MusicBrainz alone

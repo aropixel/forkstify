@@ -37,4 +37,8 @@ caveats: Array<string>,
 /**
  * "Not interested": never offered, never played.
  */
-banned: boolean, };
+banned: boolean, 
+/**
+ * Who the draft says it is.
+ */
+mbid: string | null, spotify: string | null, };

@@ -12,6 +12,7 @@
   import Cover from "./Cover.svelte";
   import Gauge from "./Gauge.svelte";
   import Icon from "./Icon.svelte";
+  import IdsEditor from "./IdsEditor.svelte";
 
   let { slug, hint = null, onkept }: { slug: string; hint?: string | null; onkept: () => void } = $props();
   let p = $state<Preview | null>(null);
@@ -24,7 +25,14 @@
       else onkept();
     });
   }
-  const draft = () => send({ Preview: { slug, name: hint } }).then(load);
+  const draft = () => send({ Preview: { slug, name: hint, mbid: null, spotify: null } }).then(load);
+  /** "Wrong artist?": drafted again from the ids pasted. */
+  let identity = $state(false);
+  async function redraft(ids: { musicbrainz: string | null; spotify: string | null }) {
+    identity = false;
+    await send({ Preview: { slug, name: hint ?? p?.name ?? null, mbid: ids.musicbrainz, spotify: ids.spotify } });
+    load();
+  }
 
   onMount(() => {
     draft();
@@ -73,6 +81,8 @@
           {/if}
           <button class="btn" title="search them on the web" onclick={() => searchWeb(p!.name)}>web</button>
         </div>
+        <span class="small meta">{p.ready && !p.spotify ? "no Spotify id found: its albums will not be matched · " : ""}<button class="idl"
+          title="paste its MusicBrainz or Spotify link" disabled={p.drafting} onclick={() => (identity = true)}>wrong artist, or none? paste its links</button></span>
       </div>
 
       <div class="tops">
@@ -127,6 +137,10 @@
       </div>
     </section>
   </main>
+  {#if identity}
+    <IdsEditor name={p.name} mbid={p.mbid} spotify={p.spotify} oncancel={() => (identity = false)} onsubmit={redraft}
+      consequence="its card is drafted again from them — still nothing written" />
+  {/if}
 {:else}
   <p class="pad meta">…</p>
 {/if}
@@ -167,4 +181,6 @@
   .note { padding-left: 2ch; }
   .year { width: 4ch; }
   .link { color: var(--role-edit); text-decoration: underline; }
+  .idl { color: var(--text-meta); text-decoration: underline; }
+  .idl:hover { color: var(--text-bright); }
 </style>

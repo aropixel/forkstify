@@ -2,7 +2,7 @@
   // An album (mockup "album card"): its tracks in order, what the engine
   // draws from it, the gestures on each track, the artist's other records.
   import { ask, onDiscography, onSpotifyAlbum, queueTrack, send, type SpotifyAlbum } from "../lib/frontier";
-  import { go, route } from "../lib/route.svelte";
+  import { go, names, route } from "../lib/route.svelte";
   import { plays } from "../lib/wording";
   import type { AlbumCard } from "../lib/bindings/AlbumCard";
   import type { AlbumTrack } from "../lib/bindings/AlbumTrack";
@@ -10,7 +10,13 @@
   import Icon from "./Icon.svelte";
   import ReleaseTile from "./ReleaseTile.svelte";
 
-  let { slug, title, row = null }: { slug: string; title: string; row?: number | null } = $props();
+  let { slug, title, row = null, track: known = null }: {
+    slug: string; title: string; row?: number | null; track?: { title: string; uri: string } | null;
+  } = $props();
+  /** Why the album does not show, as the core says it; `waiting`: what it
+   * waits for is underway, and the page asks again when it comes. */
+  let why = $state<string | null>(null);
+  let waiting = $state(false);
   let album = $state<AlbumCard | null>(null);
   let missing = $state(false);
   /** Not in the discography, opened from a journey's row: the album as
@@ -21,14 +27,23 @@
   function load() {
     if (!slug) return lonely();
     ask({ Album: { slug, title } }).then((r) => {
-      if (typeof r === "object" && "Album" in r) { album = r.Album; missing = false; } else lonely();
+      if (typeof r === "object" && "Album" in r) { album = r.Album; missing = false; why = null; waiting = false; return; }
+      if (typeof r === "object" && "NoAlbum" in r) { why = r.NoAlbum.why; waiting = r.NoAlbum.loading; }
+      // what is underway may bring it: Spotify's own only when it will not
+      if (waiting) missing = true;
+      else lonely();
     });
   }
   function lonely() {
     missing = true;
-    if (row === null || fetching || lone) return;
+    if (fetching || lone) return;
+    // from a row of the journey, or from a track known outright (a top)
+    const asked = row !== null ? send({ SpotifyAlbum: { row } })
+      : known ? send({ TrackAlbum: { slug, artist: names[slug] ?? "", title: known.title, uri: known.uri } })
+      : null;
+    if (!asked) return;
     fetching = true;
-    send({ SpotifyAlbum: { row } }).then((a) => { if (a === "Refused") fetching = false; });
+    asked.then((a) => { if (a === "Refused") fetching = false; });
   }
   $effect(() => {
     load();
@@ -102,7 +117,7 @@
     </section>
   </main>
 {:else if missing}
-  <p class="pad meta">{title || "this album"} — {fetching ? "not in the discography: asking Spotify for it…" : "not in the discography (yet)"}</p>
+  <p class="pad meta">{title || "this album"} — {fetching ? "not in the discography as matched: asking Spotify for it…" : why ?? "not in the discography"}</p>
 {:else if album}
   <main>
     <!-- the artist's name below is a link too, but not one you think of

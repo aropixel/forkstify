@@ -61,6 +61,30 @@ filters and three sorts, kept while one visits a card and comes back;
 each row opens its card, each tie the other's. "Add an artist" goes to
 the home's search, which makes the card of whoever it finds.
 
+**A card without a Spotify id, and who an artist is** (2026-12-04,
+branch `my-catalog`). Joel opened Prago Union's "Dezorient Express" and
+the page said "not in the discography (yet)" forever: the card had no
+Spotify id (MusicBrainz links none for them — 13 cards of his catalog
+are so), so its discography, there in `discography/`, could never be
+matched, and the page was not told. Now: (1) a card without one gets it
+**looked for** (`seek_spotify`, once a session) when it is opened or its
+discography is needed — its tops searched on Spotify by title and name,
+the artists of the hits whose name is the card's counted, the most found
+kept; without tops, the artist search, and only a single exact name.
+Found, it is written beside `mbid` (`edit::set_spotify`), committed, and
+the discography matched. (2) The album page says **why** an album does
+not show (`Reply::NoAlbum`: looking for the id, matching, not known, not
+in the discography), waits when something is underway, and otherwise
+falls back on the album as Spotify has it — from a journey's row as
+before, and now from a card's top (`TrackAlbum`). (3) **"Who is it?"**:
+the card shows its MusicBrainz and Spotify pages (`open_artist`, those
+two sites only) and takes a pasted link or bare id for either
+(`SetIds`, `generate::parse_mbid`, `parse_spotify_artist`): a Spotify id
+is written in; another MusicBrainz artist makes the whole card again, as
+`:generate <name> <mbid>` does, git keeping the old one. The preview
+takes them too — "wrong artist, or none?" — and drafts again from them,
+still writing nothing.
+
 **An artist before its card: the preview** (2026-12-04, branch
 `my-catalog`; Joel: "aller sur sa fiche en prévisualisation, consulter,
 voire écouter, et créer la card si cela me plaît", and yes to "not

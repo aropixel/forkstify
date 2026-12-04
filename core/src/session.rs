@@ -202,6 +202,8 @@ pub enum Job {
     Art(Result<Vec<(String, crate::spotify::Art)>, String>),
     /// What the agent answered about one artist, asked from the app.
     Suggested { slug: String, ask: crate::suggest::Ask, result: Result<Vec<crate::suggest::Proposal>, String> },
+    /// A card's missing Spotify id, looked up from its tops.
+    SpotifyFound { slug: String, result: Result<Option<String>, String> },
     /// A card drafted for a preview, not written.
     Previewed { slug: String, result: Result<crate::generate::Draft, String> },
 }
@@ -332,6 +334,10 @@ pub struct Session {
     /// this draft, with no second round of calls. For the session only.
     pub(crate) previews: HashMap<String, Result<crate::generate::Draft, String>>,
     pub(crate) previewing: HashSet<String>,
+    /// The cards without a Spotify id being looked up, and those already
+    /// looked up this session — found or not, once is enough.
+    pub(crate) seeking_spotify: HashSet<String>,
+    sought_spotify: HashSet<String>,
     /// Where background tasks hand their answers back; the loop that owns
     /// the session reads the other end.
     pub(crate) jobs_tx: tokio::sync::mpsc::UnboundedSender<Job>,
@@ -475,6 +481,8 @@ impl Session {
             suggesting: HashSet::new(),
             previews: HashMap::new(),
             previewing: HashSet::new(),
+            seeking_spotify: HashSet::new(),
+            sought_spotify: HashSet::new(),
             jobs_tx,
             notices: std::cell::RefCell::new(Vec::new()),
             catalog_busy: false,
@@ -1349,7 +1357,14 @@ impl Session {
         }
         let card = &self.catalog.cards[slug];
         let Some(spotify_id) = card.spotify.clone() else {
-            return Err(format!("{} has no Spotify id in its card", card.name));
+            // the card was born without one (MusicBrainz links none):
+            // looked for, from its tops, and the match follows
+            let name = card.name.clone();
+            return Err(if self.seek_spotify(slug) {
+                format!("looking for {name}'s Spotify id")
+            } else {
+                format!("{name} has no Spotify id in its card")
+            });
         };
         let Some(releases) = releases else {
             let name = card.name.clone();
@@ -2282,6 +2297,20 @@ impl Session {
                 }
                 Some(Answer::Suggested { slug })
             }
+            Job::SpotifyFound { slug, result } => {
+                self.seeking_spotify.remove(&slug);
+                let name = self.name_of(&slug);
+                match result {
+                    Ok(Some(id)) => {
+                        if self.set_spotify_id(&slug, &id, "found from its tops") {
+                            return Some(Answer::Discography { slug, loading: true });
+                        }
+                    }
+                    Ok(None) => self.tell(Notice::SpotifyIdNotFound { name }),
+                    Err(why) => self.tell(Notice::SpotifyIdNotFound { name: format!("{name} ({why})") }),
+                }
+                Some(Answer::DiscographyStopped { slug, why: None })
+            }
             Job::Previewed { slug, result } => {
                 self.previewing.remove(&slug);
                 self.previews.insert(slug.clone(), result);
@@ -2714,22 +2743,28 @@ impl Session {
     /// it is kept (Joel, 2026-12-04): the same draft as a card made at
     /// once — MusicBrainz, Deezer, the discography — held, not written.
     /// `hint`: the artist's name when the caller has it.
-    pub fn draft_preview(&mut self, slug: &str, hint: Option<&str>) -> bool {
+    /// `mbid`, `spotify`: the artist's ids pasted by hand — the preview
+    /// was of someone else, or of nobody (Joel, 2026-12-04): drafted again
+    /// from them.
+    pub fn draft_preview(&mut self, slug: &str, hint: Option<&str>, mbid: Option<&str>, spotify: Option<&str>) -> bool {
         if self.catalog.cards.contains_key(slug) || self.generating.contains(slug) {
             return false;
         }
-        if self.previewing.contains(slug) || matches!(self.previews.get(slug), Some(Ok(_))) {
+        let forced = mbid.is_some() || spotify.is_some();
+        if self.previewing.contains(slug) || (!forced && matches!(self.previews.get(slug), Some(Ok(_)))) {
             return true;
         }
+        self.previews.remove(slug);
         self.previewing.insert(slug.to_string());
         let known = crate::generate::Known::of(&self.catalog);
-        let spotify = self.learned.spotify_of(slug);
+        let spotify = spotify.map(String::from).or_else(|| self.learned.spotify_of(slug));
+        let mbid = mbid.map(String::from);
         let (asked, hint) = (slug.to_string(), hint.map(String::from));
         let reported = asked.clone();
         let tx = self.jobs_tx.clone();
         tokio::task::spawn_local(async move {
             let result = tokio::task::spawn_blocking(move || {
-                let mut draft = crate::generate::draft(&asked, hint.as_deref(), None, spotify.as_deref(), &known)?;
+                let mut draft = crate::generate::draft(&asked, hint.as_deref(), mbid.as_deref(), spotify.as_deref(), &known)?;
                 match crate::releases::harvest(&draft.mbid) {
                     Ok(d) if !d.releases.is_empty() => draft.discography = Some(d),
                     Ok(_) => {}
@@ -2741,6 +2776,110 @@ impl Session {
             .unwrap_or_else(|e| Err(format!("the preview was interrupted ({e})")));
             let _ = tx.send(Job::Previewed { slug: reported, result });
         });
+        true
+    }
+
+    /// Look for the Spotify id a card lacks, from its tops, in the
+    /// background — once a session. False when there is nothing to look
+    /// for, or it was already looked for.
+    pub fn seek_spotify(&mut self, slug: &str) -> bool {
+        let Some(card) = self.catalog.cards.get(slug) else { return false };
+        if card.spotify.is_some() || self.seeking_spotify.contains(slug) {
+            return self.seeking_spotify.contains(slug);
+        }
+        if !self.sought_spotify.insert(slug.to_string()) {
+            return false;
+        }
+        self.seeking_spotify.insert(slug.to_string());
+        self.spotify_used.set(std::time::Instant::now());
+        let (name, tops) = (card.name.clone(), card.tops.clone());
+        let (web, tx, slug) = (self.web.clone(), self.jobs_tx.clone(), slug.to_string());
+        tokio::task::spawn_local(async move {
+            let result = web.lock().await.find_artist(&name, &tops).await;
+            let _ = tx.send(Job::SpotifyFound { slug, result });
+        });
+        true
+    }
+
+    /// Write a card's Spotify id, commit it, and match its discography
+    /// with it — a tail matched under another id is forgotten first.
+    pub fn set_spotify_id(&mut self, slug: &str, id: &str, how: &str) -> bool {
+        let name = self.name_of(slug);
+        match crate::edit::set_spotify(&self.catalog_dir, slug, &name, id, how) {
+            Ok(edit) => {
+                self.report(Ok(edit));
+                if let Some(card) = self.catalog.cards.get_mut(slug) {
+                    card.spotify = Some(id.to_string());
+                }
+                self.forget_tail(slug);
+                let _ = self.harvest(slug, false);
+                true
+            }
+            Err(why) => {
+                self.tell(Notice::NothingDone { why });
+                false
+            }
+        }
+    }
+
+    /// The artist's ids, pasted by hand on its card (Joel, 2026-12-04): a
+    /// Spotify link sets the card's id; a MusicBrainz link of another
+    /// artist makes the card again from it — the whole card, as
+    /// `:generate <name> <mbid>` does, the commit being the undo.
+    pub fn set_ids(&mut self, slug: &str, musicbrainz: Option<&str>, spotify: Option<&str>) -> bool {
+        let Some(card) = self.catalog.cards.get(slug) else { return false };
+        let name = card.name.clone();
+        let mbid = match musicbrainz.map(str::trim).filter(|t| !t.is_empty()) {
+            None => None,
+            Some(text) => match crate::generate::parse_mbid(text) {
+                Some(mbid) => Some(mbid),
+                None => {
+                    self.tell(Notice::IdNotUnderstood { what: "MusicBrainz".to_string(), text: text.to_string() });
+                    return false;
+                }
+            },
+        };
+        let spotify = match spotify.map(str::trim).filter(|t| !t.is_empty()) {
+            None => None,
+            Some(text) => match crate::generate::parse_spotify_artist(text) {
+                Some(id) => Some(id),
+                None => {
+                    self.tell(Notice::IdNotUnderstood { what: "Spotify".to_string(), text: text.to_string() });
+                    return false;
+                }
+            },
+        };
+        match mbid {
+            Some(mbid) if card.mbid.as_deref() != Some(mbid.as_str()) => {
+                let spotify = spotify.or_else(|| card.spotify.clone());
+                self.forget_tail(slug);
+                self.generate(slug, Some(&name), Some(&mbid), spotify.as_deref(), After::Card);
+                true
+            }
+            _ => match spotify {
+                Some(id) if card.spotify.as_deref() != Some(id.as_str()) => self.set_spotify_id(slug, &id, "set by hand"),
+                _ => {
+                    self.tell(Notice::NothingDone { why: format!("{name}'s card already says so") });
+                    false
+                }
+            },
+        }
+    }
+
+    /// The album of a track named outright — a card's top whose album its
+    /// discography does not hold —, as Spotify has it.
+    pub fn track_album(&mut self, slug: &str, artist: &str, title: &str, uri: &str) -> bool {
+        let Some(id) = uri.strip_prefix("spotify:track:").map(String::from) else { return false };
+        let stop = crate::engine::Stop {
+            slug: slug.to_string(),
+            artist: artist.to_string(),
+            title: title.to_string(),
+            source: crate::engine::Source::Outside,
+            head: None,
+            encore: false,
+            uri: Some(uri.to_string()),
+        };
+        self.fetch_album(stop, uri.to_string(), id);
         true
     }
 
