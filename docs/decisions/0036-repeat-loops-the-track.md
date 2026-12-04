@@ -31,5 +31,9 @@ which a loop asked for by hand is not.
 
 - The app's two players (the full one and the one-line one) carry the
   button, lit while the loop holds.
-- The terminal has no key for it yet, and MPRIS does not publish
-  `LoopStatus`: both can come later on the same command.
+- MPRIS publishes it as `LoopStatus` — `Track` while the loop holds,
+  `None` otherwise — and takes it back: the desktop setting `Track` or
+  `None` (`playerctl loop Track`) sends the same command; `Playlist` is
+  ignored, a journey does not come back round (Joel, 2026-12-04).
+- The terminal has no key for it yet: it can come later on the same
+  command.

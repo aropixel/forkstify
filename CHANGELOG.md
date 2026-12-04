@@ -16,7 +16,8 @@ the version it cuts, so this file cannot fall behind.
 
 - **Repeat, in the desktop app.** A button beside "next" in the player
   loops the track that plays; it lets go by itself when you move to
-  another track. Each pass counts as a listen.
+  another track. Each pass counts as a listen. The desktop sees it too
+  (MPRIS's loop status), and `playerctl loop Track` switches it on.
 - **Profiles.** Several people can use forkstify on one computer, each
   with their own catalog, Spotify account and listening. The first time
   this version runs, launch it **once from a terminal with

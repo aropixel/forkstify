@@ -7,8 +7,9 @@ back up: what is done, what is waiting on Joel, what comes next.
 
 On branch `repeat`, to try: a loop button in both of the app's players
 ([0036](decisions/0036-repeat-loops-the-track.md)) — `Command::Repeat`,
-`State.repeat`, the replay in `Session::on_track_over`. Not yet in the
-terminal nor in MPRIS (`LoopStatus`).
+`State.repeat`, the replay in `Session::on_track_over`. MPRIS publishes
+it as `LoopStatus` and takes `playerctl loop Track`/`None` back. No key in
+the terminal yet.
 
 ## Pick up here (2026-12-02)
 
