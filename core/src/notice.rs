@@ -103,6 +103,7 @@ pub enum Notice {
     ArtistLess { artist: String, weight: f32 },
     /// The artist, never again, and how many queued tracks went with it.
     ArtistBanned { artist: String, removed: usize },
+    ArtistUnbanned { artist: String },
     /// An edit of the catalog: written, and committed or not (`why`). The
     /// engine takes it into account at the next launch.
     Edited { summary: String, not_committed: Option<String> },

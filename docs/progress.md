@@ -61,6 +61,26 @@ filters and three sorts, kept while one visits a card and comes back;
 each row opens its card, each tie the other's. "Add an artist" goes to
 the home's search, which makes the card of whoever it finds.
 
+**An artist before its card: the preview** (2026-12-04, branch
+`my-catalog`; Joel: "aller sur sa fiche en prévisualisation, consulter,
+voire écouter, et créer la card si cela me plaît", and yes to "not
+interested"). A link to an artist without a card is now clickable — in
+the card's links and connections, in the preview's own links — and opens
+`ArtistPreview.svelte` in the card's place. `Command::Preview` runs the
+same draft a card made at once runs (`generate::draft`, then the
+discography), **held in the session, not written** (`previews`); the
+`Preview` question reads it: name, tags, origin, years, description, the
+tops with their covers and addresses (asked as a card's are, the page
+asking again when they come), the releases, its own links, the cards that
+point at it, the caveats. The tops go in the queue (play next, add to
+queue). "Keep this card" (`KeepPreview`) writes **exactly that draft** by
+the card's usual path (vector, commit), with no second round of calls,
+and the page turns into the card; "keep it and start a journey" does the
+same then starts from it. "Not interested" is the artist's ban (`ab`):
+never offered, never played — and now never offered as a **gap** either
+(the gaps leave banned artists out, in the terminal too); "take it back"
+is a new `ArtistGesture::Unban`.
+
 **The way back** (2026-12-04, branch `my-catalog`; Joel: "il manque
 souvent des boutons de retour en arrière"): `route.svelte.ts` keeps the
 screens left behind (50 at most), each with where it was scrolled to;

@@ -395,6 +395,14 @@ card "C"**, and an album card.
   by me; sorted a–z, by familiarity, by last played. **Done** the same
   day. The catalog's gestures (diff, propose, update) are **still to
   design** on that screen.
+- **Decided** (Joel, 2026-12-04): **an artist without a card opens as a
+  preview** — its card drafted as it would be written, nothing written;
+  its tracks to listen to, who points at it; then "keep this card" (that
+  very draft), "keep it and start a journey", or "not interested" (the
+  ban: never offered, gaps included, never played; taken back from the
+  preview). **Done** the same day. Not yet: the home's collection and the
+  branches' gaps still make the card at once rather than opening the
+  preview.
 - **Decided** (Joel, 2026-12-04): **"my connections", the map** — mockup
   "My catalog · connections map": every card a disc (bigger the more
   familiar, ringed when liked), the card's links in blue, one's own

@@ -868,7 +868,7 @@ impl Live<'_> {
                 self.pending_proposal = Some(proposal);
             }
             // the terminal draws no covers: it never asks for them
-            Answer::Covers { .. } | Answer::Suggested { .. } => {}
+            Answer::Covers { .. } | Answer::Suggested { .. } | Answer::Previewed { .. } => {}
             Answer::Conflicts(conflicts) if conflicts.is_empty() => self.conflicts.clear(),
             Answer::Conflicts(conflicts) => {
                 let mut lines = vec!["conflict on cards/ — the merge is stopped, the hand is yours".to_string(), String::new()];

@@ -75,6 +75,11 @@ pub enum Command {
     /// Ask the agent what to tie this artist to — on demand only, in the
     /// background; its proposals join the card's "guessed for you".
     Suggest { slug: String },
+    /// Draft the card of an artist without one, to look at before keeping
+    /// it — nothing written; `name` when the caller knows it.
+    Preview { slug: String, name: Option<String> },
+    /// Write the draft looked at; `start`: a journey from it once it is.
+    KeepPreview { slug: String, start: bool },
     /// The card's tops: these added, those removed — an edit, committed.
     SetTops { slug: String, add: Vec<String>, remove: Vec<String> },
     /// The card was edited by hand on disk: read it again and commit it.
@@ -181,6 +186,8 @@ pub enum ArtistGesture {
     Like,
     Skip,
     Ban,
+    /// Back from "never again" — a preview's "not interested" taken back.
+    Unban,
     /// Out of the liked, without the weight a skip also moves (`x` on the
     /// home's collection).
     Unlike,
@@ -325,6 +332,16 @@ impl Session {
             }
             Command::Decline { from, to } => self.decline(&from, &to),
             Command::Suggest { slug } => self.suggest(&slug),
+            Command::Preview { slug, name } => {
+                if !self.draft_preview(&slug, name.as_deref()) {
+                    return Applied::Refused;
+                }
+            }
+            Command::KeepPreview { slug, start } => {
+                if !self.keep_preview(&slug, start) {
+                    return Applied::Refused;
+                }
+            }
             Command::SetTops { slug, add, remove } => {
                 if !self.set_tops(&slug, &add, &remove) {
                     return Applied::Refused;

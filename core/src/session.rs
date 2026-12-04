@@ -202,6 +202,8 @@ pub enum Job {
     Art(Result<Vec<(String, crate::spotify::Art)>, String>),
     /// What the agent answered about one artist, asked from the app.
     Suggested { slug: String, ask: crate::suggest::Ask, result: Result<Vec<crate::suggest::Proposal>, String> },
+    /// A card drafted for a preview, not written.
+    Previewed { slug: String, result: Result<crate::generate::Draft, String> },
 }
 
 /// The needle: a position sampled at an instant, a duration, and whether
@@ -253,6 +255,8 @@ pub enum Answer {
     /// The agent answered about this artist — or failed, said in a notice:
     /// its card, if on show, asks again.
     Suggested { slug: String },
+    /// A preview's draft is there, or failed: the page on it asks again.
+    Previewed { slug: String },
 }
 
 pub struct Session {
@@ -323,6 +327,11 @@ pub struct Session {
     pub(crate) suggestions: crate::suggest::Store,
     /// The artists the agent is being asked about from the app's card.
     pub(crate) suggesting: HashSet<String>,
+    /// The cards drafted to be looked at before being kept (Joel,
+    /// 2026-12-04): nothing written until "keep this card" — then exactly
+    /// this draft, with no second round of calls. For the session only.
+    pub(crate) previews: HashMap<String, Result<crate::generate::Draft, String>>,
+    pub(crate) previewing: HashSet<String>,
     /// Where background tasks hand their answers back; the loop that owns
     /// the session reads the other end.
     pub(crate) jobs_tx: tokio::sync::mpsc::UnboundedSender<Job>,
@@ -464,6 +473,8 @@ impl Session {
             resolving: HashSet::new(),
             suggestions: crate::suggest::Store::load(),
             suggesting: HashSet::new(),
+            previews: HashMap::new(),
+            previewing: HashSet::new(),
             jobs_tx,
             notices: std::cell::RefCell::new(Vec::new()),
             catalog_busy: false,
@@ -646,6 +657,8 @@ impl Session {
             context.push(fresh.to_string());
         }
         self.missing = crate::engine::missing_neighbors(&self.catalog, &context, &visited);
+        // "not interested" (a ban) is never offered as a gap either
+        self.missing.retain(|m| !self.learned.artist_is_banned(&m.slug));
         self.missing.retain(|m| !self.branches.iter().any(|b| b.artists.first() == Some(&m.slug)));
         self.missing.truncate(3);
         self.mark_pending();
@@ -1104,6 +1117,8 @@ impl Session {
                 // the links that lead nowhere: no longer thrown away, they
                 // are proposed (0016 — on-the-fly generation)
                 self.missing = crate::engine::missing_neighbors(&self.catalog, &context, &visited);
+                // "not interested" (a ban) is never offered as a gap either
+                self.missing.retain(|m| !self.learned.artist_is_banned(&m.slug));
                 self.missing.truncate(3);
             }
         }
@@ -1935,6 +1950,10 @@ impl Session {
                 self.learned.unlike_artist(&slug);
                 self.tell(Notice::ArtistUnliked { artist });
             }
+            ArtistGesture::Unban => {
+                self.learned.unban_artist(&slug);
+                self.tell(Notice::ArtistUnbanned { artist });
+            }
             ArtistGesture::Ban => {
                 self.learned.ban_artist(&slug);
                 let before = self.timeline.queue.len();
@@ -2262,6 +2281,11 @@ impl Session {
                     }
                 }
                 Some(Answer::Suggested { slug })
+            }
+            Job::Previewed { slug, result } => {
+                self.previewing.remove(&slug);
+                self.previews.insert(slug.clone(), result);
+                Some(Answer::Previewed { slug })
             }
             Job::Art(result) => {
                 // a failure stays asked: the next launch tries again
@@ -2684,6 +2708,58 @@ impl Session {
                 .unwrap_or_else(|e| Err(format!("interrupted ({e})")));
             let _ = tx.send(Job::Suggested { slug, ask, result });
         });
+    }
+
+    /// Draft the card of an artist that has none, to be looked at before
+    /// it is kept (Joel, 2026-12-04): the same draft as a card made at
+    /// once — MusicBrainz, Deezer, the discography — held, not written.
+    /// `hint`: the artist's name when the caller has it.
+    pub fn draft_preview(&mut self, slug: &str, hint: Option<&str>) -> bool {
+        if self.catalog.cards.contains_key(slug) || self.generating.contains(slug) {
+            return false;
+        }
+        if self.previewing.contains(slug) || matches!(self.previews.get(slug), Some(Ok(_))) {
+            return true;
+        }
+        self.previewing.insert(slug.to_string());
+        let known = crate::generate::Known::of(&self.catalog);
+        let spotify = self.learned.spotify_of(slug);
+        let (asked, hint) = (slug.to_string(), hint.map(String::from));
+        let reported = asked.clone();
+        let tx = self.jobs_tx.clone();
+        tokio::task::spawn_local(async move {
+            let result = tokio::task::spawn_blocking(move || {
+                let mut draft = crate::generate::draft(&asked, hint.as_deref(), None, spotify.as_deref(), &known)?;
+                match crate::releases::harvest(&draft.mbid) {
+                    Ok(d) if !d.releases.is_empty() => draft.discography = Some(d),
+                    Ok(_) => {}
+                    Err(why) => draft.caveats.push(format!("no discography ({why})")),
+                }
+                Ok(draft)
+            })
+            .await
+            .unwrap_or_else(|e| Err(format!("the preview was interrupted ({e})")));
+            let _ = tx.send(Job::Previewed { slug: reported, result });
+        });
+        true
+    }
+
+    /// "Keep this card": the draft looked at, written as it is — by the
+    /// same path as a card made at once, vector and commit included.
+    /// `start`: a journey from it as soon as it is there.
+    pub fn keep_preview(&mut self, slug: &str, start: bool) -> bool {
+        if self.catalog.cards.contains_key(slug) || !matches!(self.previews.get(slug), Some(Ok(_))) {
+            return false;
+        }
+        if !self.generating.insert(slug.to_string()) {
+            return false;
+        }
+        let Some(Ok(draft)) = self.previews.remove(slug) else { return false };
+        self.mark_pending();
+        self.tell(Notice::GeneratingCard { name: draft.name.clone(), was: None });
+        let after = if start { After::Play { title: None, uri: None } } else { After::Explore };
+        let _ = self.jobs_tx.send(Job::Generated { slug: slug.to_string(), after, result: Ok(draft) });
+        true
     }
 
     /// The Spotify address of a stop, if known without asking.

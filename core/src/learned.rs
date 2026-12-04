@@ -536,6 +536,11 @@ impl Learned {
         self.save(slug);
     }
 
+    pub fn unban_artist(&mut self, slug: &str) {
+        self.entry(slug).blacklisted = false;
+        self.save(slug);
+    }
+
     /// A harvest to sort later (0014): transverse to artists, so it lives
     /// on its own, appended to.
     pub fn mark(&self, artist: &str, title: &str) -> std::io::Result<()> {

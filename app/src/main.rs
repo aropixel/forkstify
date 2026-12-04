@@ -250,7 +250,7 @@ fn session_thread(app: AppHandle, mut requests: mpsc::UnboundedReceiver<Request>
                         session.prefetch_next().await;
                     }
                     Request::Question(question, reply) => {
-                        if let Question::Artist { slug } | Question::Album { slug, .. } = &question {
+                        if let Question::Artist { slug } | Question::Album { slug, .. } | Question::Preview { slug } = &question {
                             watching = Some(slug.clone());
                         }
                         let _ = reply.send(session.ask(question));
@@ -278,7 +278,8 @@ fn session_thread(app: AppHandle, mut requests: mpsc::UnboundedReceiver<Request>
                                 Answer::Discography { slug, .. }
                                 | Answer::DiscographyStopped { slug, .. }
                                 | Answer::Covers { slug }
-                                | Answer::Suggested { slug },
+                                | Answer::Suggested { slug }
+                                | Answer::Previewed { slug },
                             ) => {
                                 let _ = app.emit("discography", slug);
                             }

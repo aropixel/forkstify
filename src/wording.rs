@@ -198,6 +198,7 @@ pub fn notice(notice: &Notice) -> Vec<String> {
         Notice::ArtistBanned { artist, removed } => {
             vec![format!("\n⊘ {artist} — never again ({removed} track(s) removed from the queue)")]
         }
+        Notice::ArtistUnbanned { artist } => vec![format!("\n↺ {artist} — back in, proposed and played again")],
         Notice::Edited { summary, not_committed } => vec![
             match not_committed {
                 None => format!("✓ {summary} — committed"),

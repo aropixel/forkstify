@@ -15,6 +15,7 @@
   import Gauge from "./Gauge.svelte";
   import Icon from "./Icon.svelte";
   import Cover from "./Cover.svelte";
+  import ArtistPreview from "./ArtistPreview.svelte";
   import ReleaseTile from "./ReleaseTile.svelte";
 
   let { slug }: { slug: string } = $props();
@@ -100,7 +101,8 @@
 </script>
 
 {#if missing}
-  <p class="pad meta">no card for {slug}</p>
+  <!-- no card: the artist as it would be, before it is kept -->
+  <ArtistPreview {slug} onkept={load} />
 {:else if card}
   <main>
     <section class="card">
@@ -157,7 +159,7 @@
               <span class="kind {kindOf(link)}">{label(link.kind)}</span>
               <span class="accent">→</span>
               {#if link.carded}<button class="to" onclick={() => go({ name: "artist", slug: link.to })}>{link.name}</button>
-              {:else}<span class="dim-name" title="no card yet">{link.name}</span>{/if}
+              {:else}<button class="to dim-name" title="no card yet: look at it before keeping it" onclick={() => go({ name: "artist", slug: link.to })}>{link.name}</button>{/if}
               {#if link.personal}<span class="mark small" title="not in the reference: yours, proposable">yours</span>{/if}
               <span class="grow"></span>
               <Gauge value={link.proximity} kind={kindOf(link)} />
@@ -176,7 +178,7 @@
             <div class="mono line">
               <span class="kind mine">yours</span><span class="accent">→</span>
               {#if link.carded}<button class="to" onclick={() => go({ name: "artist", slug: link.to })}>{link.name}</button>
-              {:else}<span class="dim-name">{link.name}</span>{/if}
+              {:else}<button class="to dim-name" title="no card yet: look at it before keeping it" onclick={() => go({ name: "artist", slug: link.to })}>{link.name}</button>{/if}
               <span class="grow"></span>
               <Gauge value={link.proximity} kind="mine" />
               <button class="link small" onclick={() => (open = { what: "mine", link })}>edit</button>
@@ -313,7 +315,8 @@
     border-radius: 6px; background: var(--surface-raised); }
   .to { color: var(--text-bright); font-weight: 700; }
   .to:hover { opacity: .5; }
-  .dim-name { color: var(--text-meta); }
+  .dim-name { color: var(--text-meta); font-weight: 400; }
+  .dim-name:hover { opacity: .5; }
   .note { color: var(--text-primary); }
   .disco { flex: 1 1 520px; min-width: 0; }
   .tiles { display: flex; flex-wrap: wrap; gap: var(--space-9) var(--space-8); }
