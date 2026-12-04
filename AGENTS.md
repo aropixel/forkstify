@@ -141,6 +141,11 @@ The detail is in `docs/decisions/`. In summary:
   emitting `state`, `notice` and `answer`; in `app/`, a member of the
   workspace; listening (Mix 5) first
   ([0035](docs/decisions/0035-the-desktop-app-svelte-on-the-frontier.md)).
+- **Two catalog stores, git or the service**, chosen per profile: git —
+  a clone, any remote or none, neither `git` installed nor GitHub
+  required — or the service's layers; TOML the common language, export
+  and import both ways; 0008, 0016 and 0017 superseded for the service
+  only ([0037](docs/decisions/0037-two-catalog-stores-git-or-the-service.md)).
 - **Repeat loops the track that plays**: a toggle, lapsing when another
   track plays, every pass a listen in the learned layer;
   `Command::Repeat { on }` and `State.repeat`, MPRIS's `LoopStatus`,

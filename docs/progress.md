@@ -3,6 +3,15 @@
 Updated on **2026-12-04**. This file is the entry point for picking the work
 back up: what is done, what is waiting on Joel, what comes next.
 
+## Two catalog stores (2026-12-04)
+
+Settled with Joel before working on installing forkstify for someone
+else: [0037](decisions/0037-two-catalog-stores-git-or-the-service.md) —
+git **or** the service, per profile, TOML both ways. What it puts first:
+a git store that needs no `git` installed (an embedded library in place
+of the command line) and no GitHub — the prerequisite of an installation
+by a non-developer, before any service.
+
 ## Repeat (2026-12-04)
 
 Merged into `main` on 2026-12-04: a loop button in both of the app's players

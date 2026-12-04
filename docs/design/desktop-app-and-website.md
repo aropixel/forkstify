@@ -224,22 +224,28 @@ Asked by Joel on 2026-11-29.
   syncing several machines → counters sent to the server, which adds them
   up; leaving with your data → an export in TOML, or a git repository on
   request.
-- **Direction**: **git stays where it makes sense** — the reference catalog
-  (public, reviewed by pull request) and the autonomous terminal mode.
-  **TOML stays the common language** between the modes. The core gets two
-  catalog stores, an abstraction justified by its second use.
+- **Decided** (2026-12-04,
+  [0037](../decisions/0037-two-catalog-stores-git-or-the-service.md)):
+  **two catalog stores, chosen per profile** — git (a clone, any remote or
+  none, as Joel has now; the terminal and the app alike) or the service's
+  layers. **TOML is the common language**, export and import both ways.
+  The git store needs neither `git` installed (an embedded library) nor
+  GitHub. Was: git kept for the reference and the autonomous terminal
+  mode only.
 - **Direction**: **nothing you have is locked in.** Your catalog can always
   be downloaded; if the service closes, nobody loses theirs.
-- Decisions this would supersede, to write when it is settled:
+- Superseded by [0037](../decisions/0037-two-catalog-stores-git-or-the-service.md)
+  for the service's accounts only — the git store keeps them:
   [0008](../decisions/0008-the-fork-is-the-overlay.md) (no separate
   overlay — the patches already contradict it),
   [0016](../decisions/0016-broad-base-and-on-the-fly-generation.md) ("*one
   fork per user, not a repository of differences*" — its reasons, pulling
   from upstream and proposing back, are met by the layers),
   [0017](../decisions/0017-syncing-the-learned.md) (the learned layer
-  synced through git), and
-  [0025](../decisions/0025-the-review-is-the-pull-request.md) for accounts
-  (the review stays the pull request, on the reference's side).
+  synced through git).
+  [0025](../decisions/0025-the-review-is-the-pull-request.md) is not
+  superseded: the review stays the pull request, on the reference's side,
+  whichever store proposes.
 
 ## Patches
 
