@@ -79,7 +79,11 @@ and the page turns into the card; "keep it and start a journey" does the
 same then starts from it. "Not interested" is the artist's ban (`ab`):
 never offered, never played — and now never offered as a **gap** either
 (the gaps leave banned artists out, in the terminal too); "take it back"
-is a new `ArtistGesture::Unban`.
+is a new `ArtistGesture::Unban`. Then the home's collection and search (an
+artist without a card, from the learned layer) and the branches' gaps
+open the preview too, instead of making the card at once; the collection's
+rows carry `key`, the slug the card would have, so the app never spells a
+slug itself; the gaps' keys (`f<n>`, `fg<n>`) still make it at once.
 
 **The way back** (2026-12-04, branch `my-catalog`; Joel: "il manque
 souvent des boutons de retour en arrière"): `route.svelte.ts` keeps the

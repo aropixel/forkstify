@@ -13,7 +13,7 @@
   import Gauge from "./Gauge.svelte";
   import Icon from "./Icon.svelte";
 
-  let { slug, onkept }: { slug: string; onkept: () => void } = $props();
+  let { slug, hint = null, onkept }: { slug: string; hint?: string | null; onkept: () => void } = $props();
   let p = $state<Preview | null>(null);
   let keeping = $state<"card" | "journey" | null>(null);
 
@@ -24,7 +24,7 @@
       else onkept();
     });
   }
-  const draft = () => send({ Preview: { slug, name: null } }).then(load);
+  const draft = () => send({ Preview: { slug, name: hint } }).then(load);
 
   onMount(() => {
     draft();

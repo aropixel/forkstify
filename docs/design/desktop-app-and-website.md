@@ -400,9 +400,10 @@ card "C"**, and an album card.
   its tracks to listen to, who points at it; then "keep this card" (that
   very draft), "keep it and start a journey", or "not interested" (the
   ban: never offered, gaps included, never played; taken back from the
-  preview). **Done** the same day. Not yet: the home's collection and the
-  branches' gaps still make the card at once rather than opening the
-  preview.
+  preview). **Done** the same day, then (Joel, the same day) opened from the
+  home's collection and search and from the branches' gaps too, instead
+  of making the card at once. The terminal's `fg<n>` and the app's `f<n>`
+  on a gap still make it at once: a key means "take it".
 - **Decided** (Joel, 2026-12-04): **"my connections", the map** — mockup
   "My catalog · connections map": every card a disc (bigger the more
   familiar, ringed when liked), the card's links in blue, one's own

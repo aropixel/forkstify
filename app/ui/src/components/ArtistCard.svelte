@@ -18,7 +18,7 @@
   import ArtistPreview from "./ArtistPreview.svelte";
   import ReleaseTile from "./ReleaseTile.svelte";
 
-  let { slug }: { slug: string } = $props();
+  let { slug, hint = null }: { slug: string; hint?: string | null } = $props();
   let card = $state<ArtistCard | null>(null);
   let missing = $state(false);
   /** Which editor is open: a new link, a guess kept, a link or connection edited. */
@@ -102,7 +102,7 @@
 
 {#if missing}
   <!-- no card: the artist as it would be, before it is kept -->
-  <ArtistPreview {slug} onkept={load} />
+  <ArtistPreview {slug} {hint} onkept={load} />
 {:else if card}
   <main>
     <section class="card">

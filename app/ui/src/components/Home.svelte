@@ -105,9 +105,9 @@
                   <button class="mono name" onclick={() => card(artist.slug)}>{artist.name}</button>
                   <button class="go" title="start a journey from {artist.name}" onclick={() => start({ Artist: artist.slug! })}>→</button>
                 {:else}
-                  <span class="mono dim">{artist.name}</span>
-                  <button class="link small" disabled={making === artist.name} onclick={() => makeCard(artist.name, null, null)}>
-                    {making === artist.name ? "making its card…" : "make its card"}</button>
+                  <button class="mono name dim" title="no card yet: look at it before keeping it"
+                    onclick={() => go({ name: "artist", slug: artist.key, hint: artist.name })}>{artist.name}</button>
+                  <span class="small meta">no card yet</span>
                 {/if}
               </div>
             {/each}
@@ -165,9 +165,8 @@
             {#if artist.slug}
               <button class="mono name" onclick={() => card(artist.slug)}>{artist.name}</button>
             {:else}
-              <span class="mono dim" title="no card yet">{artist.name}
-                <button class="link small" disabled={making === artist.name} onclick={() => makeCard(artist.name, null, null)}>
-                  {making === artist.name ? "making…" : "make its card"}</button></span>
+              <button class="mono name dim" title="no card yet: look at it before keeping it"
+                onclick={() => go({ name: "artist", slug: artist.key, hint: artist.name })}>{artist.name}</button>
             {/if}
             <span class="mono bar" role="img" aria-label="familiarity {artist.familiarity} of 5"><span class="full">{full}</span><span class="dim">{empty}</span></span>
           </div>
@@ -209,7 +208,5 @@
   .bar .full { color: var(--role-comfort); }
   .dim { color: var(--text-dim); }
   .what { display: flex; flex-direction: column; min-width: 0; }
-  .link { color: var(--role-edit); text-decoration: underline; margin-left: var(--space-3); }
-  .link:hover { opacity: .5; }
   button:disabled { opacity: .5; cursor: default; }
 </style>

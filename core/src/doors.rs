@@ -266,6 +266,8 @@ pub struct Artist {
     /// `None` without a card: listed, but no seed — branches come from the
     /// card, and saying so beats hiding it.
     pub slug: Option<String>,
+    /// Its slug, or the one its card would have: where its preview opens.
+    pub key: String,
     pub name: String,
     /// Familiarity on the 0–5 scale.
     pub familiarity: u8,
@@ -285,6 +287,7 @@ pub fn collection(catalog: &Catalog, learned: &Learned, order: Order, liked_only
         seen.insert(slug.clone());
         rows.push(Artist {
             slug: Some(slug.clone()),
+            key: slug.clone(),
             name: card.name.clone(),
             familiarity: (learned.familiarity01(slug, &card.name) * 5.0).round() as u8,
             days: learned.days_since(slug),
@@ -299,6 +302,7 @@ pub fn collection(catalog: &Catalog, learned: &Learned, order: Order, liked_only
         }
         rows.push(Artist {
             slug: None,
+            key: crate::generate::slugify(name),
             name: name.clone(),
             familiarity: (learned.familiarity01("", name) * 5.0).round() as u8,
             days: None,

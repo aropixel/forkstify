@@ -5,7 +5,9 @@ export type Screen =
   | { name: "home" }
   | { name: "catalog" }
   | { name: "connections" }
-  | { name: "artist"; slug: string }
+  /** `hint`: the artist's name, for one without a card — what its
+   * preview asks MusicBrainz for. */
+  | { name: "artist"; slug: string; hint?: string }
   /** `row`: the journey's row it was opened from — when the discography
    * does not hold the album, Spotify's is fetched from that track. */
   | { name: "album"; slug: string; title: string; row?: number | null };
