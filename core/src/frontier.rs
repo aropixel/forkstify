@@ -24,6 +24,9 @@ pub enum Command {
     Pause,
     /// Stop the sound; the timeline stays.
     Stop,
+    /// Loop on what plays, or stop looping (0036) — repeating it changes
+    /// nothing. The loop lapses by itself when another track plays.
+    Repeat { on: bool },
     /// The next track: a branch chosen during this one starts now.
     Next,
     /// Back to the start of the track, or to the previous one when at its
@@ -250,6 +253,8 @@ pub struct State {
     /// The current track is on screen but still being looked up: nothing
     /// sounds yet.
     pub loading: bool,
+    /// What plays starts again when it ends (0036).
+    pub repeat: bool,
     /// Where the needle is, and the track's length, in milliseconds.
     pub needle: Option<(u32, u32)>,
     /// The branches on offer at the next fork.
@@ -295,6 +300,15 @@ impl Session {
                 // ending, which would advance
                 self.current_request_id = None;
                 self.tell(crate::notice::Notice::Stopped);
+            }
+            Command::Repeat { on } => {
+                if !on {
+                    self.repeat = None;
+                } else if self.timeline.current.is_some() {
+                    self.repeat = self.timeline.current.clone();
+                } else {
+                    return Applied::Refused;
+                }
             }
             Command::Next => self.next().await,
             Command::Previous => self.back().await,
@@ -447,6 +461,7 @@ impl Session {
             queue: self.timeline.queue.iter().cloned().collect(),
             paused: self.paused,
             loading: self.loading,
+            repeat: self.repeat.is_some() && self.repeat == self.timeline.current,
             needle: self.progress.as_ref().map(crate::session::Progress::now),
             branches: self.branches.clone(),
             gaps: self.missing.clone(),
@@ -479,6 +494,8 @@ mod tests {
         assert_eq!(serde_json::from_str::<Command>(&serde_json::to_string(&fork).unwrap()).unwrap(), fork);
         let ban = Command::Track { aim: TrackAim::Row(Some(2)), gesture: TrackGesture::Ban };
         assert_eq!(serde_json::from_str::<Command>(&serde_json::to_string(&ban).unwrap()).unwrap(), ban);
+        let repeat = Command::Repeat { on: true };
+        assert_eq!(serde_json::from_str::<Command>(&serde_json::to_string(&repeat).unwrap()).unwrap(), repeat);
         let applied = serde_json::to_string(&Applied::Moved { row: 3 }).unwrap();
         assert_eq!(serde_json::from_str::<Applied>(&applied).unwrap(), Applied::Moved { row: 3 });
     }
@@ -491,6 +508,7 @@ mod tests {
             queue: vec![],
             paused: false,
             loading: false,
+            repeat: false,
             needle: None,
             branches: vec![],
             gaps: vec![],

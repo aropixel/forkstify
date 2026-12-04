@@ -207,6 +207,7 @@ carries on.
 | ← / `h` on a playing track | | **Restarts** the track; a second time — or within its first three seconds — goes back to the previous one (Joel, 2026-09-08) | ✅ |
 | ← / → | | Likewise, for fingers off the home row | ✅ |
 | `p` | **pause** | Pause / play | ✅ |
+| `R` | **repeat** | **Loop on what plays**, again to stop: it starts again each time it plays through, each pass a listen; it lets go by itself when another track plays. `⟲` beside the play mark while it holds. **On home too**, like `p` — the `:repeat` command ([0036](decisions/0036-repeat-loops-the-track.md), Joel, 2026-12-04) | ✅ |
 | ↑ / ↓ | | Move the **selection** along the axis — it highlights, it does not play. **Under an overlay** (`Cd`, `:catalog`, `ta`…), they **scroll** it, like `j`/`k`, `gg`, `G` (2026-09-20) | ✅ |
 | enter | | Play the selection; with no selection, draw a branch | ✅ |
 | `c<n>` | **comfort** | The comfort zone in one go, 5 cocoon → 0 exploration — on home too (Joel, 2026-09-08) | ✅ |
@@ -287,6 +288,7 @@ follows the screen: at the home, the highlighted artist of the collection.
 | Command | Action | |
 |---|---|---|
 | `:size <n>` | Branch size, 1 to 9 (with no argument: shows it) | ✅ |
+| `:repeat` / `:repeat on` / `:repeat off` | **Loop on what plays** — the `R` shortcut; alone it toggles ([0036](decisions/0036-repeat-loops-the-track.md)) | ✅ |
 | `:comfort <n>` | Comfort zone, **5 = cocoon → 0 = exploration** ([0001](decisions/0001-comfort-is-familiarity.md)); with no argument, shows it. **Kept from one launch to the next** (Joel, 2026-09-14) | ✅ |
 | `:warm` | Harvest the discography of the artist **under the needle** — the highlighted row, otherwise what is playing (0020); at the home, the highlighted artist — the long tail. It wrongly took the last artist of the chain (Joel, 2026-09-14) | ✅ |
 | `:wander [artist]` | Propose far away — the `fw` shortcut; with a name, that artist. Proposes in the column, does not set off (2026-09-28) | ✅ |
@@ -453,10 +455,11 @@ The bare keyboard only keeps `h`, `l`, `p`, `e`, `f`, `t`, `a`, `c`, `C`,
 playlist on 2026-09-28, and `T` took over the tops that `A` used to
 promote). `Q` left on 2026-09-08 along with queue mode.
 Still free: `b`, `d`, `g`, `i`, `j`, `k`, `m`, `n`, `r`, `s`, `v`, `w`,
-`y`, `z`, `u` and `.`, and the capitals except `C`, `G`, `J`, `K` (`o` was
+`y`, `z`, `u` and `.`, and the capitals except `C`, `G`, `J`, `K`, `R` (`o` was
 taken on 2026-09-20, and `C` too; `x` on 2026-09-23, while `u` and `.` went
 back to the pool — undo and repeat are not being built for now, and `u`
-keeps its own meaning inside the discography). Inside the namespaces, `d` was taken in `a` on
+keeps its own meaning inside the discography; `R` took the loop on
+2026-12-04, [0036](decisions/0036-repeat-loops-the-track.md)). Inside the namespaces, `d` was taken in `a` on
 2026-09-07 (`ad`, discography), and `c` on 2026-09-23 (`ac`, connect) —
 `aL` retiring the same day gives `L` back; `S` was taken on 2026-10-07
 (`aS`, suggest). Queue mode can move in without displacing

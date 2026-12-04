@@ -10,7 +10,7 @@
 //! only forward a Control over a channel, keeping D-Bus off the audio path.
 
 pub use mpris_server::Player;
-use mpris_server::{Metadata, PlaybackStatus, Time, TrackId};
+use mpris_server::{LoopStatus, Metadata, PlaybackStatus, Time, TrackId};
 use std::rc::Rc;
 use tokio::sync::mpsc::UnboundedSender;
 
@@ -30,6 +30,11 @@ pub enum Control {
     Play,
     Pause,
     Stop,
+    /// `LoopStatus` written by the desktop (`playerctl loop Track`): on for
+    /// `Track`, off for `None` (0036). `Playlist` is not a loop forkstify
+    /// has — a journey branches, it does not come back round — and is
+    /// ignored.
+    Loop(bool),
 }
 
 /// Register the MPRIS player and spawn its D-Bus task. Returns the Player,
@@ -59,7 +64,15 @@ pub async fn start(tx: UnboundedSender<Control>) -> Result<Player, Box<dyn std::
     player.connect_play_pause(forward(tx.clone(), Control::PlayPause));
     player.connect_play(forward(tx.clone(), Control::Play));
     player.connect_pause(forward(tx.clone(), Control::Pause));
-    player.connect_stop(forward(tx, Control::Stop));
+    player.connect_stop(forward(tx.clone(), Control::Stop));
+    player.connect_set_loop_status(move |_, status| {
+        let on = match status {
+            LoopStatus::Track => true,
+            LoopStatus::None => false,
+            LoopStatus::Playlist => return,
+        };
+        let _ = tx.send(Control::Loop(on));
+    });
 
     tokio::task::spawn_local(player.run());
     Ok(player)
@@ -79,6 +92,8 @@ pub struct Shown {
     pub playing: Option<bool>,
     /// Counts the tracks, so `mpris:trackid` changes with each one.
     pub serial: u64,
+    /// What plays loops (0036): `LoopStatus` says `Track`, else `None`.
+    pub repeat: bool,
 }
 
 /// Push a track and its state to the desktop. The D-Bus calls are async
@@ -109,6 +124,8 @@ pub fn publish(player: &Rc<Player>, shown: &Shown, track_changed: bool, position
             None => PlaybackStatus::Stopped,
         };
         let _ = player.set_playback_status(status).await;
+        let looping = if shown.repeat { LoopStatus::Track } else { LoopStatus::None };
+        let _ = player.set_loop_status(looping).await;
         let position = Time::from_millis(i64::from(position_ms));
         player.set_position(position);
         let _ = player.seeked(position).await;
@@ -127,6 +144,7 @@ pub fn command(control: Control) -> crate::frontier::Command {
         Control::Play => Command::Play,
         Control::Pause => Command::Pause,
         Control::Stop => Command::Stop,
+        Control::Loop(on) => Command::Repeat { on },
     }
 }
 
@@ -151,6 +169,7 @@ impl Mirror {
             length_ms,
             playing: state.current.as_ref().map(|_| state.playing()),
             serial: self.shown.serial,
+            repeat: state.repeat,
         };
         let same_track = shown.title == self.shown.title && shown.artist == self.shown.artist;
         if !same_track {

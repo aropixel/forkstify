@@ -56,6 +56,9 @@
           <Icon name={view.paused ? "play" : "pause"} />
         </button>
         <button class="ico plain" aria-label="next track" title="next" onclick={() => send("Next")}><Icon name="next" /></button>
+        <button class="ico plain repeat" class:on={view.repeat} aria-pressed={view.repeat}
+          aria-label={view.repeat ? "looping on this track: stop looping" : "loop on this track"} title={view.repeat ? "looping on this track" : "loop on this track"}
+          onclick={() => send({ Repeat: { on: !view.repeat } })}><Icon name="repeat" /></button>
       </div>
       <div class="group">
         <button class="ico plain heart" class:liked={info?.liked} aria-pressed={info?.liked ?? false}
@@ -101,6 +104,7 @@
   .main:hover { background: var(--role-playing); opacity: .5; }
   .heart { color: var(--role-playing); }
   .heart.liked :global(svg path) { fill: currentColor; }
+  .repeat.on { color: var(--role-playing); background: var(--surface-raised); }
   .danger { color: var(--role-danger); }
   .apart { margin-left: var(--space-8); font-size: var(--text-lg); font-weight: 700; }
 </style>
