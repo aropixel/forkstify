@@ -8,7 +8,11 @@ export type Artist = {
  * `None` without a card: listed, but no seed — branches come from the
  * card, and saying so beats hiding it.
  */
-slug: string | null, name: string, 
+slug: string | null, 
+/**
+ * Its slug, or the one its card would have: where its preview opens.
+ */
+key: string, name: string, 
 /**
  * Familiarity on the 0–5 scale.
  */

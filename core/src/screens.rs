@@ -16,6 +16,12 @@ pub enum Question {
     Home,
     /// The collection, filtered by a folded text ("" for all of it).
     Collection { filter: String },
+    /// Every card of the catalog, as "my catalog" lists them.
+    Catalog,
+    /// What ties the cards to each other, for "my connections"' map.
+    Connections,
+    /// An artist without a card, as drafted to be looked at.
+    Preview { slug: String },
     Artist { slug: String },
     Album { slug: String, title: String },
 }
@@ -26,7 +32,13 @@ pub enum Question {
 pub enum Reply {
     Home(Home),
     Collection(Vec<doors::Artist>),
+    Catalog(Vec<CatalogRow>),
+    Connections(Connections),
+    Preview(Preview),
     Artist(ArtistCard),
+    /// The card is there, the album is not — said why: matching, its
+    /// Spotify id looked for or missing, or not in the discography.
+    NoAlbum { why: String, loading: bool },
     Album(AlbumCard),
     /// No such card, or no such album.
     Unknown,
@@ -61,6 +73,123 @@ pub struct Resume {
     pub total: usize,
     /// What it stopped on, and what came next.
     pub stops: Vec<Stop>,
+}
+
+/// An artist without a card, before it is kept (Joel, 2026-12-04): what
+/// the card would say, its tracks to listen to, and who in the catalog
+/// points at it. Drafted in the background; until then, only the names.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub struct Preview {
+    pub slug: String,
+    pub name: String,
+    /// The draft is being made.
+    pub drafting: bool,
+    /// Drafted: what the card would hold.
+    pub ready: bool,
+    pub failed: Option<String>,
+    pub tags: Vec<String>,
+    pub description: Option<String>,
+    pub begin: Option<String>,
+    pub origin: Option<String>,
+    pub tops: Vec<Top>,
+    /// What MusicBrainz says it released, newest first.
+    pub releases: Vec<PreviewRelease>,
+    /// Its own links, as the card would carry them.
+    pub links: Vec<LinkRow>,
+    /// The cards that point at it.
+    pub pointed: Vec<Pointer>,
+    /// What the sources could not give.
+    pub caveats: Vec<String>,
+    /// "Not interested": never offered, never played.
+    pub banned: bool,
+    /// Who the draft says it is.
+    pub mbid: Option<String>,
+    pub spotify: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub struct PreviewRelease {
+    pub title: String,
+    pub year: Option<u16>,
+    /// `album`, `ep` or `single`.
+    pub kind: String,
+}
+
+/// A card of the catalog that links to the artist previewed.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub struct Pointer {
+    pub slug: String,
+    pub name: String,
+    pub kind: String,
+    pub proximity: u8,
+    pub note: Option<String>,
+}
+
+/// The map of "my connections" (mockup "My catalog · connections map"):
+/// every link and connection between two cards of the catalog, as written
+/// — in `from`'s card — and the types a new one can take.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub struct Connections {
+    pub edges: Vec<Edge>,
+    pub kinds: Vec<Kind>,
+}
+
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub struct Edge {
+    pub from: String,
+    pub to: String,
+    pub kind: String,
+    pub proximity: u8,
+    pub note: Option<String>,
+    /// A connection, yours only.
+    pub mine: bool,
+}
+
+/// The ties a row of "my catalog" shows; the rest is a count.
+const SHOWN_TIES: usize = 3;
+
+/// One card in "my catalog" (mockup "My catalog A · list"): who, how
+/// well known, what ties it to the rest, and whether it is the reference's.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub struct CatalogRow {
+    pub slug: String,
+    pub name: String,
+    pub tags: Vec<String>,
+    /// A cover of theirs, from the discography already matched — none
+    /// fetched for the list.
+    pub cover: Option<String>,
+    /// Familiarity, 0–5.
+    pub familiarity: u8,
+    /// Days since it last played, if it ever did.
+    #[cfg_attr(feature = "ts", ts(type = "number | null"))]
+    pub days: Option<i64>,
+    pub liked: bool,
+    /// The first artists it is tied to, either way: the connections
+    /// (yours) first, then the links, closest first.
+    pub ties: Vec<Tie>,
+    /// How many it is tied to in all.
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
+    pub tied: usize,
+    /// `"added"` or `"edited"` here, beyond the reference; `None` when it
+    /// is the reference's as is.
+    pub changed: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub struct Tie {
+    pub slug: String,
+    pub name: String,
+    pub kind: String,
+    /// A connection, yours only — not a link of the card.
+    pub mine: bool,
+    pub cover: Option<String>,
 }
 
 /// An artist's card, as the card "C" shows it.
@@ -99,6 +228,11 @@ pub struct ArtistCard {
     pub asking: bool,
     /// An agent can be asked: Claude Code is on the `PATH`.
     pub agent: bool,
+    /// Who the card is: its MusicBrainz and Spotify ids.
+    pub mbid: Option<String>,
+    pub spotify: Option<String>,
+    /// Its missing Spotify id is being looked for.
+    pub seeking_spotify: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -209,9 +343,212 @@ impl Session {
             Question::Collection { filter } => {
                 Reply::Collection(doors::collection(&self.catalog, &self.learned, doors::Order::Familiarity, false, &filter))
             }
+            Question::Catalog => Reply::Catalog(self.my_catalog()),
+            Question::Preview { slug } => {
+                if self.catalog.cards.contains_key(&slug) {
+                    Reply::Unknown
+                } else {
+                    Reply::Preview(self.preview_of(&slug))
+                }
+            }
+            Question::Connections => Reply::Connections(Connections { edges: self.edges(), kinds: self.kinds() }),
             Question::Artist { slug } => self.artist_card(&slug).map_or(Reply::Unknown, Reply::Artist),
-            Question::Album { slug, title } => self.album_card(&slug, &title).map_or(Reply::Unknown, Reply::Album),
+            Question::Album { slug, title } => match self.album_card(&slug, &title) {
+                Some(album) => Reply::Album(album),
+                None => self.no_album(&slug),
+            },
         }
+    }
+
+    /// "My catalog": every card, by name; the list sorts and filters it.
+    fn my_catalog(&self) -> Vec<CatalogRow> {
+        let cover = |slug: &str| -> Option<String> {
+            let tail = self.tail.of(slug);
+            let card = self.catalog.cards.get(slug)?;
+            // a top's album first: the record they are known by
+            card.tops
+                .iter()
+                .find_map(|title| find(tail, title).and_then(|t| t.cover.clone()))
+                .or_else(|| tail.iter().find_map(|t| t.cover.clone()))
+        };
+        // the ties, either way, one per other artist: what this card says
+        // of them wins over what theirs says of it
+        let mut ties: std::collections::HashMap<&str, Vec<(&str, &crate::catalog::Link)>> = std::collections::HashMap::new();
+        for (slug, card) in &self.catalog.cards {
+            for link in &card.links {
+                ties.entry(slug.as_str()).or_default().push((link.to.as_str(), link));
+                if self.catalog.cards.contains_key(&link.to) {
+                    ties.entry(link.to.as_str()).or_default().push((slug.as_str(), link));
+                }
+            }
+        }
+        let changed = crate::fork::changed_cards(&self.catalog_dir);
+        let mut rows: Vec<CatalogRow> = self
+            .catalog
+            .cards
+            .iter()
+            .map(|(slug, card)| {
+                let mut seen = std::collections::HashSet::new();
+                let mut tied: Vec<(u8, Tie)> = ties
+                    .get(slug.as_str())
+                    .map(|v| v.as_slice())
+                    .unwrap_or_default()
+                    .iter()
+                    .filter(|(other, _)| *other != slug && seen.insert(*other))
+                    .map(|(other, link)| {
+                        let mine = link.kind == crate::catalog::MINE;
+                        let tie = Tie {
+                            slug: other.to_string(),
+                            name: self.catalog.cards.get(*other).map_or(other.to_string(), |c| c.name.clone()),
+                            kind: link.kind.clone(),
+                            mine,
+                            cover: None,
+                        };
+                        (self.catalog.proximity(link), tie)
+                    })
+                    .collect();
+                tied.sort_by(|a, b| b.1.mine.cmp(&a.1.mine).then(b.0.cmp(&a.0)).then(a.1.name.cmp(&b.1.name)));
+                let count = tied.len();
+                CatalogRow {
+                    slug: slug.clone(),
+                    name: card.name.clone(),
+                    tags: card.tags.clone(),
+                    cover: cover(slug),
+                    familiarity: (self.learned.familiarity01(slug, &card.name) * 5.0).round() as u8,
+                    days: self.learned.days_since(slug),
+                    liked: self.learned.liked(slug, &card.name),
+                    ties: tied.into_iter().take(SHOWN_TIES).map(|(_, tie)| Tie { cover: cover(&tie.slug), ..tie }).collect(),
+                    tied: count,
+                    changed: changed.get(slug).map(|added| if *added { "added" } else { "edited" }.to_string()),
+                }
+            })
+            .collect();
+        rows.sort_by_key(|row| crate::generate::fold_text(&row.name));
+        rows
+    }
+
+    fn preview_of(&mut self, slug: &str) -> Preview {
+        let pointed: Vec<Pointer> = self
+            .catalog
+            .cards
+            .iter()
+            .flat_map(|(from, card)| {
+                card.links.iter().filter(|l| l.to == slug).map(|link| Pointer {
+                    slug: from.clone(),
+                    name: card.name.clone(),
+                    kind: link.kind.clone(),
+                    proximity: self.catalog.proximity(link),
+                    note: link.note.clone(),
+                })
+            })
+            .collect();
+        let mut preview = Preview {
+            slug: slug.to_string(),
+            name: crate::generate::pretty(slug),
+            drafting: self.previewing.contains(slug),
+            ready: false,
+            failed: None,
+            tags: Vec::new(),
+            description: None,
+            begin: None,
+            origin: None,
+            tops: Vec::new(),
+            releases: Vec::new(),
+            links: Vec::new(),
+            pointed,
+            caveats: Vec::new(),
+            banned: self.learned.artist_is_banned(slug),
+            mbid: None,
+            spotify: None,
+        };
+        let draft = match self.previews.get(slug) {
+            None => return preview,
+            Some(Err(why)) => {
+                preview.failed = Some(why.clone());
+                return preview;
+            }
+            Some(Ok(draft)) => draft,
+        };
+        let Ok(card) = toml::from_str::<crate::catalog::Card>(&draft.toml) else {
+            preview.failed = Some("the draft could not be read".to_string());
+            return preview;
+        };
+        let mut releases: Vec<PreviewRelease> = draft
+            .discography
+            .as_ref()
+            .map(|d| {
+                d.releases
+                    .iter()
+                    .map(|r| PreviewRelease { title: r.title.clone(), year: r.date.get(..4).and_then(|y| y.parse().ok()), kind: r.kind.clone() })
+                    .collect()
+            })
+            .unwrap_or_default();
+        releases.sort_by(|a, b| b.year.cmp(&a.year));
+        preview.caveats = draft.caveats.clone();
+        let name = card.name.clone();
+        // the tops, to listen to: their covers and addresses asked as a
+        // card's are, and the page asks again when they come
+        self.want_art(card.tops.iter().map(|t| (slug.to_string(), t.clone(), name.clone(), None)).collect());
+        preview.tops = card
+            .tops
+            .iter()
+            .map(|title| {
+                let uri = self.known.get(&(title.clone(), name.clone())).cloned();
+                let art = self.art_of(title, &name, uri.as_ref());
+                Top {
+                    title: title.clone(),
+                    album: art.map(|a| a.album.clone()),
+                    cover: art.and_then(|a| a.cover.clone()),
+                    uri,
+                    liked: false,
+                }
+            })
+            .collect();
+        preview.links = card
+            .links
+            .iter()
+            .map(|link| LinkRow {
+                kind: link.kind.clone(),
+                to: link.to.clone(),
+                name: self.catalog.cards.get(&link.to).map_or(link.to.clone(), |c| c.name.clone()),
+                carded: self.catalog.cards.contains_key(&link.to),
+                proximity: self.catalog.proximity(link),
+                note: link.note.clone(),
+                personal: false,
+            })
+            .collect();
+        preview.name = name;
+        preview.tags = card.tags.clone();
+        preview.description = card.description.clone();
+        preview.begin = card.begin.clone();
+        preview.origin = card.origin.clone();
+        preview.releases = releases;
+        preview.mbid = card.mbid.clone();
+        preview.spotify = card.spotify.clone();
+        preview.ready = true;
+        preview
+    }
+
+    /// Every tie between two cards, as written: a link to an artist
+    /// without a card has no place on the map.
+    fn edges(&self) -> Vec<Edge> {
+        let mut edges: Vec<Edge> = self
+            .catalog
+            .cards
+            .iter()
+            .flat_map(|(slug, card)| {
+                card.links.iter().filter(|l| l.to != *slug && self.catalog.cards.contains_key(&l.to)).map(|link| Edge {
+                    from: slug.clone(),
+                    to: link.to.clone(),
+                    kind: link.kind.clone(),
+                    proximity: self.catalog.proximity(link),
+                    note: link.note.clone(),
+                    mine: link.kind == crate::catalog::MINE,
+                })
+            })
+            .collect();
+        edges.sort_by(|a, b| a.from.cmp(&b.from).then(a.to.cmp(&b.to)));
+        edges
     }
 
     fn regulars(&mut self) -> &doors::Regulars {
@@ -287,6 +624,9 @@ impl Session {
 
     fn artist_card(&mut self, slug: &str) -> Option<ArtistCard> {
         self.catalog.cards.get(slug)?;
+        // a card born without a Spotify id (MusicBrainz links none) gets
+        // one looked for as soon as it is opened: its albums need it
+        self.seek_spotify(slug);
         let loading = self.tail_for(slug);
         let card = &self.catalog.cards[slug];
         let wanted = card.tops.iter().map(|t| (slug.to_string(), t.clone(), card.name.clone(), None)).collect();
@@ -357,6 +697,9 @@ impl Session {
             proposed,
             asking: self.suggesting.contains(slug),
             agent: crate::suggest::agent_on_path(),
+            mbid: card.mbid.clone(),
+            spotify: card.spotify.clone(),
+            seeking_spotify: self.seeking_spotify.contains(slug),
         })
     }
 
@@ -411,6 +754,28 @@ impl Session {
             .collect();
         kinds.sort_by(|a, b| b.proximity.cmp(&a.proximity).then(a.kind.cmp(&b.kind)));
         kinds
+    }
+
+    /// Why an album of a card does not show — rather than a page that
+    /// waits for nothing (Joel, 2026-12-04, Prago Union's card had no
+    /// Spotify id).
+    fn no_album(&self, slug: &str) -> Reply {
+        let Some(card) = self.catalog.cards.get(slug) else { return Reply::Unknown };
+        let name = &card.name;
+        let (why, loading) = if card.spotify.is_none() {
+            if self.seeking_spotify.contains(slug) {
+                (format!("{name}'s card has no Spotify id: looking for it, its albums come once it is found"), true)
+            } else {
+                (format!("{name}'s card has no Spotify id, and none was found for sure: its albums cannot be matched — paste its Spotify link on its card"), false)
+            }
+        } else if self.harvesting.contains_key(slug) {
+            (format!("matching {name}'s discography with Spotify…"), true)
+        } else if crate::releases::read(&self.catalog_dir, slug).is_none() {
+            (format!("{name}'s discography is not known yet — asking MusicBrainz"), self.releasing.contains(slug))
+        } else {
+            (format!("not in {name}'s discography as matched with Spotify"), false)
+        };
+        Reply::NoAlbum { why, loading }
     }
 
     fn album_card(&mut self, slug: &str, title: &str) -> Option<AlbumCard> {

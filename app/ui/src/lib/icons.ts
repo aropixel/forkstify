@@ -12,4 +12,5 @@ export const ICONS = {
   next_up: '<path d="M4 6h16M4 12h9M15 14l5 3.5-5 3.5z"/>',
   queue: '<path d="M4 6h16M4 12h16M4 18h9M18 15v6M15 18h6"/>',
   close: '<path d="M6 6l12 12M18 6 6 18"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
 };

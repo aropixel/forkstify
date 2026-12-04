@@ -3,4 +3,4 @@
 /**
  * What is said of an artist: one scale, more often to never again.
  */
-export type ArtistGesture = "Like" | "Skip" | "Ban" | "Unlike";
+export type ArtistGesture = "Like" | "Skip" | "Ban" | "Unban" | "Unlike";

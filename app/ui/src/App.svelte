@@ -15,7 +15,9 @@
   import Home from "./components/Home.svelte";
   import ArtistCard from "./components/ArtistCard.svelte";
   import AlbumCard from "./components/AlbumCard.svelte";
-  import { go, route } from "./lib/route.svelte";
+  import MyCatalog from "./components/MyCatalog.svelte";
+  import Connections from "./components/Connections.svelte";
+  import { back, go, route, whereBack } from "./lib/route.svelte";
 
   let view = $state<State | null>(null);
   let said = $state<string[]>([]);
@@ -40,7 +42,7 @@
     const off = [
       onState((s) => {
         // the first state decides where the app opens: on what plays, or home
-        if (!view && (s.current || s.queue.length)) go({ name: "listening" });
+        if (!view && (s.current || s.queue.length)) go({ name: "listening" }, true);
         view = s;
       }),
       onNotice((n) => (said = [word(n), ...said].slice(0, 3))),
@@ -56,9 +58,18 @@
       if (onKey(e, view, () => (shortcuts = true))) e.preventDefault();
     };
     window.addEventListener("keydown", keys);
+    // back, as everywhere: alt+← and the mouse's back button
+    const backKey = (e: KeyboardEvent) => {
+      if (e.altKey && e.key === "ArrowLeft" && !document.querySelector("[aria-modal='true']")) { e.preventDefault(); back(); }
+    };
+    const backButton = (e: MouseEvent) => { if (e.button === 3) { e.preventDefault(); back(); } };
+    window.addEventListener("keydown", backKey);
+    window.addEventListener("mouseup", backButton);
     return () => {
       off.forEach((p) => p.then((unlisten) => unlisten()));
       window.removeEventListener("keydown", keys);
+      window.removeEventListener("keydown", backKey);
+      window.removeEventListener("mouseup", backButton);
     };
   });
 </script>
@@ -72,16 +83,24 @@
       {:else if away}<div class="over"><MiniPlayer {view} /></div>{/if}
     {/if}
   </div>
+  <!-- the way back, on every screen once there is one to go back to -->
+  {#if !failure && view && route.behind.length}
+    <nav class="back"><button class="small" title="back to {whereBack()} (alt+←)" aria-label="back to {whereBack()}" onclick={back}>← {whereBack()}</button></nav>
+  {/if}
   {#if failure}
     <p class="failure">{failure}</p>
   {:else if !view}
     <p class="meta pad">opening the session…</p>
   {:else if route.screen.name === "home"}
     <Home comfort={view.journey.comfort} />
+  {:else if route.screen.name === "catalog"}
+    <MyCatalog />
+  {:else if route.screen.name === "connections"}
+    <Connections />
   {:else if route.screen.name === "artist"}
-    {#key route.screen.slug}<ArtistCard slug={route.screen.slug} />{/key}
+    {#key route.screen.slug}<ArtistCard slug={route.screen.slug} hint={route.screen.hint ?? null} />{/key}
   {:else if route.screen.name === "album"}
-    {#key route.screen.slug + route.screen.title + (route.screen.row ?? "")}<AlbumCard slug={route.screen.slug} title={route.screen.title} row={route.screen.row ?? null} />{/key}
+    {#key route.screen.slug + route.screen.title + (route.screen.row ?? "")}<AlbumCard slug={route.screen.slug} title={route.screen.title} row={route.screen.row ?? null} track={route.screen.track ?? null} />{/key}
   {:else if !view.current && view.queue.length === 0}
     <section class="pad start">
       <p class="mono big">nothing plays yet</p>
@@ -103,6 +122,10 @@
 </div>
 
 <style>
+  /* the way back, quiet: a word, not a button (Joel, 2026-12-04) */
+  .back { padding: var(--space-5) var(--space-9) 0; line-height: 1; }
+  .back button { color: var(--text-meta); }
+  .back button:hover { color: var(--text-bright); }
   .app { min-height: 100vh; display: flex; flex-direction: column; }
   /* the header and the bar, always in sight */
   .top { position: sticky; top: 0; z-index: 10; background: var(--surface-terminal); }

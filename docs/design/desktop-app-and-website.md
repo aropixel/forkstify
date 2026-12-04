@@ -385,6 +385,39 @@ card "C"**, and an album card.
   everything**, from a dedicated screen — the app's counterpart of `Cd`
   then `Cp`, the website's "my catalog" — **to design**. The card only
   shows what is personal.
+- **Decided** (Joel, 2026-12-04): **"my catalog" is a list** — mockup
+  "My catalog A · list", of three directions (list, wall, by
+  familiarity; the connections map a bonus). Every card in a row: its
+  cover, name and tags, familiarity, the artists it is tied to as ringed
+  covers (blue for a link of the card, green for a connection of one's
+  own), when it last played, "added by you" / "edited by you", and the
+  heart. Search by artist or tag; show all, liked, never played, changed
+  by me; sorted a–z, by familiarity, by last played. **Done** the same
+  day. The catalog's gestures (diff, propose, update) are **still to
+  design** on that screen.
+- **Decided** (Joel, 2026-12-04): **an artist without a card opens as a
+  preview** — its card drafted as it would be written, nothing written;
+  its tracks to listen to, who points at it; then "keep this card" (that
+  very draft), "keep it and start a journey", or "not interested" (the
+  ban: never offered, gaps included, never played; taken back from the
+  preview). **Done** the same day, then (Joel, the same day) opened from the
+  home's collection and search and from the branches' gaps too, instead
+  of making the card at once. The terminal's `fg<n>` and the app's `f<n>`
+  on a gap still make it at once: a key means "take it".
+- **Decided** (Joel, 2026-12-04): **"my connections", the map** — mockup
+  "My catalog · connections map": every card a disc (bigger the more
+  familiar, ringed when liked), the card's links in blue, one's own
+  connections dashed in green, show all / links / my connections, and a
+  side panel for the artist picked. Beyond the mockup, Joel asked that
+  the artists **can be moved**, the map **zooms**, **links are written on
+  the map**, and **a line clicked tells the tie** (its type, closeness,
+  sentence, the card it is written in). **Done** the same day. Choices
+  made at integration, to confirm: where the artists stand is kept on
+  the machine, per profile (the page's storage), never in the catalog;
+  the first layout is a force layout, saved at once so the map stays put;
+  `audience` lines are left out, as the vectors leave them out (0026);
+  a link is drawn with shift held, from one artist to the other, or with
+  "connect to another artist".
 - **Decided** (Joel, 2026-12-01): "guessed for you" has **two sources**.
   For everyone, the vector neighbours not yet linked, which the engine
   already computes; **for those who have an AI, it can be plugged in**, as

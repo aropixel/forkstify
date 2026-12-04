@@ -3,8 +3,8 @@
   // artist (3.3a); its links in three groups — the card's, my
   // connections, then guessed for you (Joel, 2026-12-02) — written,
   // edited, and the last change undone (3.3b).
-  import { ask, onDiscography, queueTrack, searchWeb, send } from "../lib/frontier";
-  import { go } from "../lib/route.svelte";
+  import { ask, onCardReady, onDiscography, openArtist, queueTrack, searchWeb, send } from "../lib/frontier";
+  import { go, names } from "../lib/route.svelte";
   import { label } from "../lib/wording";
   import type { ArtistCard } from "../lib/bindings/ArtistCard";
   import type { LinkRow } from "../lib/bindings/LinkRow";
@@ -15,20 +15,29 @@
   import Gauge from "./Gauge.svelte";
   import Icon from "./Icon.svelte";
   import Cover from "./Cover.svelte";
+  import ArtistPreview from "./ArtistPreview.svelte";
+  import IdsEditor from "./IdsEditor.svelte";
   import ReleaseTile from "./ReleaseTile.svelte";
 
-  let { slug }: { slug: string } = $props();
+  let { slug, hint = null }: { slug: string; hint?: string | null } = $props();
   let card = $state<ArtistCard | null>(null);
   let missing = $state(false);
   /** Which editor is open: a new link, a guess kept, a link or connection edited. */
   type Open = { what: "add" } | { what: "guess"; guess: Guess } | { what: "proposed"; p: Proposed } | { what: "link" | "mine"; link: LinkRow };
   let open = $state<Open | null>(null);
+  /** "Who is it?": the ids pasted by hand. */
+  let identity = $state(false);
+  async function setIds(ids: { musicbrainz: string | null; spotify: string | null }) {
+    identity = false;
+    await send({ SetIds: { slug, musicbrainz: ids.musicbrainz, spotify: ids.spotify } });
+    load();
+  }
   /** The last change, and the command that takes it back. */
   let undo = $state<{ what: string; command: Command } | null>(null);
 
   function load() {
     ask({ Artist: { slug } }).then((r) => {
-      if (typeof r === "object" && "Artist" in r) { card = r.Artist; missing = false; } else missing = true;
+      if (typeof r === "object" && "Artist" in r) { card = r.Artist; names[slug] = r.Artist.name; missing = false; } else missing = true;
     });
   }
   $effect(() => {
@@ -37,7 +46,9 @@
     undo = null;
     load();
     const off = onDiscography((s) => s === slug && load());
-    return () => { off.then((u) => u()); };
+    // the card made again (another MusicBrainz artist): read it again
+    const offReady = onCardReady((c) => c.slug === slug && load());
+    return () => { off.then((u) => u()); offReady.then((u) => u()); };
   });
 
   async function gesture(g: "Like" | "Unlike" | "Skip" | "Ban") {
@@ -100,7 +111,8 @@
 </script>
 
 {#if missing}
-  <p class="pad meta">no card for {slug}</p>
+  <!-- no card: the artist as it would be, before it is kept -->
+  <ArtistPreview {slug} {hint} onkept={load} />
 {:else if card}
   <main>
     <section class="card">
@@ -109,6 +121,14 @@
         <h1 class="mono">{card.name}</h1>
         {#if card.tags.length}<div class="tags mono">{#each card.tags as tag}<span class="tag">{tag}</span>{/each}</div>{/if}
         {#if card.description}<p>{card.description}</p>{/if}
+        <span class="small meta ids">
+          {#if card.mbid}<button class="idl" title="its MusicBrainz page" onclick={() => openArtist("musicbrainz", card!.mbid!)}>MusicBrainz ↗</button>{:else}no MusicBrainz id{/if}
+          ·
+          {#if card.spotify}<button class="idl" title="its Spotify page" onclick={() => openArtist("spotify", card!.spotify!)}>Spotify ↗</button>
+          {:else if card.seeking_spotify}looking for its Spotify id…
+          {:else}<span class="warn">no Spotify id: its albums cannot be matched</span>{/if}
+          · <button class="idl" title="paste its MusicBrainz or Spotify link" onclick={() => (identity = true)}>who is it?</button>
+        </span>
         <div class="acts">
           <button class="btn" onclick={startHere}><span class="accent">→</span> start a journey from here</button>
           <div class="group">
@@ -127,7 +147,7 @@
           <div class="top-row">
             <Cover url={top.cover} size={36} alt="" />
             <span class="mono what"><span class="t">{top.title}</span>
-              {#if top.album}<button class="small meta album" onclick={() => go({ name: "album", slug, title: top.album! })}>{top.album}</button>{/if}</span>
+              {#if top.album}<button class="small meta album" onclick={() => go({ name: "album", slug, title: top.album!, track: top.uri ? { title: top.title, uri: top.uri } : undefined })}>{top.album}</button>{/if}</span>
             <button class="like" class:liked={top.liked} aria-pressed={top.liked}
               aria-label={top.liked ? `liked: remove the like on ${top.title}` : `like ${top.title}: more often`}
               title={top.liked ? "liked — click to remove" : "more often"}
@@ -157,7 +177,7 @@
               <span class="kind {kindOf(link)}">{label(link.kind)}</span>
               <span class="accent">→</span>
               {#if link.carded}<button class="to" onclick={() => go({ name: "artist", slug: link.to })}>{link.name}</button>
-              {:else}<span class="dim-name" title="no card yet">{link.name}</span>{/if}
+              {:else}<button class="to dim-name" title="no card yet: look at it before keeping it" onclick={() => go({ name: "artist", slug: link.to })}>{link.name}</button>{/if}
               {#if link.personal}<span class="mark small" title="not in the reference: yours, proposable">yours</span>{/if}
               <span class="grow"></span>
               <Gauge value={link.proximity} kind={kindOf(link)} />
@@ -176,7 +196,7 @@
             <div class="mono line">
               <span class="kind mine">yours</span><span class="accent">→</span>
               {#if link.carded}<button class="to" onclick={() => go({ name: "artist", slug: link.to })}>{link.name}</button>
-              {:else}<span class="dim-name">{link.name}</span>{/if}
+              {:else}<button class="to dim-name" title="no card yet: look at it before keeping it" onclick={() => go({ name: "artist", slug: link.to })}>{link.name}</button>{/if}
               <span class="grow"></span>
               <Gauge value={link.proximity} kind="mine" />
               <button class="link small" onclick={() => (open = { what: "mine", link })}>edit</button>
@@ -250,6 +270,10 @@
         </div>
       </div>
     </section>
+    {#if identity}
+      <IdsEditor name={card.name} mbid={card.mbid} spotify={card.spotify} oncancel={() => (identity = false)} onsubmit={setIds}
+        consequence="a Spotify link sets its id and matches its albums again; another MusicBrainz artist makes the whole card again (git keeps the old one)" />
+    {/if}
   </main>
 {:else}
   <p class="pad meta">…</p>
@@ -313,7 +337,12 @@
     border-radius: 6px; background: var(--surface-raised); }
   .to { color: var(--text-bright); font-weight: 700; }
   .to:hover { opacity: .5; }
-  .dim-name { color: var(--text-meta); }
+  .dim-name { color: var(--text-meta); font-weight: 400; }
+  .ids { display: flex; flex-wrap: wrap; gap: 0 var(--space-3); }
+  .idl { color: var(--text-meta); text-decoration: underline; }
+  .idl:hover { color: var(--text-bright); }
+  .warn { color: var(--role-edit); }
+  .dim-name:hover { opacity: .5; }
   .note { color: var(--text-primary); }
   .disco { flex: 1 1 520px; min-width: 0; }
   .tiles { display: flex; flex-wrap: wrap; gap: var(--space-9) var(--space-8); }

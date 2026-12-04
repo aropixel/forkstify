@@ -198,6 +198,11 @@ pub fn notice(notice: &Notice) -> Vec<String> {
         Notice::ArtistBanned { artist, removed } => {
             vec![format!("\n⊘ {artist} — never again ({removed} track(s) removed from the queue)")]
         }
+        Notice::ArtistUnbanned { artist } => vec![format!("\n↺ {artist} — back in, proposed and played again")],
+        Notice::SpotifyIdNotFound { name } => {
+            vec![format!("\n{name}: no Spotify id found for sure — its albums cannot be matched; set it on its card")]
+        }
+        Notice::IdNotUnderstood { what, text } => vec![format!("\nnot a {what} link nor id: {text}")],
         Notice::Edited { summary, not_committed } => vec![
             match not_committed {
                 None => format!("✓ {summary} — committed"),

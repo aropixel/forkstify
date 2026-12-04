@@ -320,6 +320,54 @@ impl WebApi {
         }
     }
 
+    /// The Spotify id of an artist a card has none for, from its tops: each
+    /// searched by title and name, the artists of the hits whose name is
+    /// the card's counted, the most found wins. Without tops, the artist
+    /// search, and only a name that matches exactly. `None`: nothing sure.
+    pub async fn find_artist(&mut self, name: &str, tops: &[String]) -> Result<Option<String>, String> {
+        if let Err(e) = self.refresh_if_needed().await {
+            return Err(format!("Spotify token expired ({e})"));
+        }
+        let same = |other: &str| crate::generate::fold_text(other) == crate::generate::fold_text(name);
+        let mut votes: Vec<(String, usize)> = Vec::new();
+        for title in tops.iter().take(3) {
+            let query = format!("track:{title} artist:{name}");
+            let url = format!("https://api.spotify.com/v1/search?q={}&type=track&limit=5&market=from_token", encode(&query));
+            let Some(body) = self.get_with_backoff(&url).await else { continue };
+            for item in body["tracks"]["items"].as_array().map(Vec::as_slice).unwrap_or(&[]) {
+                for artist in item["artists"].as_array().map(Vec::as_slice).unwrap_or(&[]) {
+                    let (Some(id), Some(who)) = (artist["id"].as_str(), artist["name"].as_str()) else { continue };
+                    if same(who) {
+                        match votes.iter_mut().find(|(known, _)| known == id) {
+                            Some((_, n)) => *n += 1,
+                            None => votes.push((id.to_string(), 1)),
+                        }
+                    }
+                }
+            }
+        }
+        if let Some((id, _)) = votes.iter().max_by_key(|(_, n)| *n) {
+            return Ok(Some(id.clone()));
+        }
+        let url = format!("https://api.spotify.com/v1/search?q={}&type=artist&limit=5", encode(name));
+        let Some(body) = self.get_with_backoff(&url).await else {
+            return Err("the Spotify API did not answer".to_string());
+        };
+        let exact: Vec<&str> = body["artists"]["items"]
+            .as_array()
+            .map(Vec::as_slice)
+            .unwrap_or(&[])
+            .iter()
+            .filter(|a| a["name"].as_str().is_some_and(same))
+            .filter_map(|a| a["id"].as_str())
+            .collect();
+        // two artists of that name: not sure — the card stays without
+        Ok(match exact.as_slice() {
+            [one] => Some(one.to_string()),
+            _ => None,
+        })
+    }
+
     /// Free-text track search (the `:search` modal): a few results, best
     /// match first. Album, year and length come along — a title Spotify
     /// holds five times (studio, Olympia, best-of…) is otherwise five

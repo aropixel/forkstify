@@ -124,6 +124,9 @@ export function notice(n: Notice): string {
     case "ArtistMore": return `${v.artist} — more often`;
     case "ArtistLess": return `${v.artist} — less often`;
     case "ArtistBanned": return `${v.artist} — never again (${v.removed} track(s) out of the queue)`;
+    case "ArtistUnbanned": return `${v.artist} — back in, proposed and played again`;
+    case "SpotifyIdNotFound": return `${v.name}: no Spotify id found for sure — its albums cannot be matched; paste its Spotify link on its card`;
+    case "IdNotUnderstood": return `not a ${v.what} link nor id: ${v.text}`;
     case "ArtistUnliked": return `${v.artist} — out of the liked`;
     case "Edited": return v.not_committed ? `${v.summary} — written, not committed (${v.not_committed})` : `${v.summary} — saved`;
     case "NothingDone": return `nothing done: ${v.why}`;

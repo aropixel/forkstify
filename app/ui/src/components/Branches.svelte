@@ -3,6 +3,7 @@
   // yet. Choosing one adds it after the last queued track; choosing none
   // lets forkstify choose when the fork comes.
   import { send } from "../lib/frontier";
+  import { go } from "../lib/route.svelte";
   import { mark, nature, reason } from "../lib/wording";
   import type { State } from "../lib/bindings/State";
   import Icon from "./Icon.svelte";
@@ -76,10 +77,11 @@
           <span class="twig off" aria-hidden="true"></span>
           <span class="mos off" aria-hidden="true"><span class="mono mos-n">{view.branches.length + i + 1}</span></span>
           <div class="body">
-            <span class="mono bright-ish">{gap.name}</span>
+            <button class="mono bright-ish gapname" title="look at it before keeping its card"
+              onclick={() => go({ name: "artist", slug: gap.slug, hint: gap.name })}>{gap.name}</button>
             <span class="mono small {nature(gap.why)}">{reason(gap.why)}</span>
             <span class="small meta">no card yet ·
-              {#if gap.pending}its card is being made…{:else}<button class="link" onclick={() => send({ GenerateGap: { n: view.branches.length + i + 1 } })}>make its card</button>{/if}
+              {#if gap.pending}its card is being made…{:else}<button class="link" onclick={() => go({ name: "artist", slug: gap.slug, hint: gap.name })}>look at it</button>{/if}
             </span>
           </div>
         </article>
@@ -125,6 +127,8 @@
   .stops { display: flex; flex-direction: column; margin: var(--space-3) 0; }
   .bright { color: var(--text-bright); }
   .bright-ish { font-weight: 700; }
+  .gapname { text-align: left; }
+  .gapname:hover { opacity: .5; }
   .dim { color: var(--text-dim); }
   .src.Top, .src.Liked { color: var(--role-playing); }
   .src.Tail { color: var(--role-vector); }

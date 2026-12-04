@@ -1,6 +1,6 @@
 # Progress
 
-Updated on **2026-11-30**. This file is the entry point for picking the work
+Updated on **2026-12-04**. This file is the entry point for picking the work
 back up: what is done, what is waiting on Joel, what comes next.
 
 ## Pick up here (2026-12-02)
@@ -37,11 +37,110 @@ replace the terminal for daily listening. **Next**, in this order:
    (insert a searched track at a place in the queue), `ae` (the card in an
    editor), `:suggest` over the orphans, switching profile from the app.
 2. The catalog's `C` gestures (diff, propose, update) — **waiting on
-   Joel's screens** ("my catalog").
+   Joel's screens**. "My catalog" itself, the list, and "my
+   connections", the map, are done (below, 2026-12-04, branch
+   `my-catalog`, to try).
 3. AI suggestions beyond Claude Code: copy and paste, Codex or Gemini —
    to settle (design note, "AI suggestions: the ways in").
 4. 3.4 the first launch (Spotify through the phone without the terminal,
    the profile and the fork), then 3.5 languages, 3.6 packaging.
+
+**My catalog, as a list** (2026-12-04, branch `my-catalog`, after
+Joel's mockup "My catalog A · list"): a `Catalog` question answers every
+card as a `CatalogRow` — name, tags, a cover from the discography already
+matched (a top's album first; nothing fetched for the list),
+familiarity, days since the last play, liked, the first three artists it
+is tied to either way (`Tie`: connections first, then links, closest
+first) and how many in all, and `changed`: `"added"` or `"edited"`
+beyond the reference. That last one is `fork::changed_cards`: `git diff
+--name-status` from where the fork last met the reference (`merge-base`),
+**without fetching** — what `Cd` would say as of the last fetch; empty in
+the local mode. The page, `MyCatalog.svelte`, behind "my catalog" in the
+header (no longer greyed): search by name or tag (folded), the four
+filters and three sorts, kept while one visits a card and comes back;
+each row opens its card, each tie the other's. "Add an artist" goes to
+the home's search, which makes the card of whoever it finds.
+
+**A card without a Spotify id, and who an artist is** (2026-12-04,
+branch `my-catalog`). Joel opened Prago Union's "Dezorient Express" and
+the page said "not in the discography (yet)" forever: the card had no
+Spotify id (MusicBrainz links none for them — 13 cards of his catalog
+are so), so its discography, there in `discography/`, could never be
+matched, and the page was not told. Now: (1) a card without one gets it
+**looked for** (`seek_spotify`, once a session) when it is opened or its
+discography is needed — its tops searched on Spotify by title and name,
+the artists of the hits whose name is the card's counted, the most found
+kept; without tops, the artist search, and only a single exact name.
+Found, it is written beside `mbid` (`edit::set_spotify`), committed, and
+the discography matched. (2) The album page says **why** an album does
+not show (`Reply::NoAlbum`: looking for the id, matching, not known, not
+in the discography), waits when something is underway, and otherwise
+falls back on the album as Spotify has it — from a journey's row as
+before, and now from a card's top (`TrackAlbum`). (3) **"Who is it?"**:
+the card shows its MusicBrainz and Spotify pages (`open_artist`, those
+two sites only) and takes a pasted link or bare id for either
+(`SetIds`, `generate::parse_mbid`, `parse_spotify_artist`): a Spotify id
+is written in; another MusicBrainz artist makes the whole card again, as
+`:generate <name> <mbid>` does, git keeping the old one. The preview
+takes them too — "wrong artist, or none?" — and drafts again from them,
+still writing nothing.
+
+**An artist before its card: the preview** (2026-12-04, branch
+`my-catalog`; Joel: "aller sur sa fiche en prévisualisation, consulter,
+voire écouter, et créer la card si cela me plaît", and yes to "not
+interested"). A link to an artist without a card is now clickable — in
+the card's links and connections, in the preview's own links — and opens
+`ArtistPreview.svelte` in the card's place. `Command::Preview` runs the
+same draft a card made at once runs (`generate::draft`, then the
+discography), **held in the session, not written** (`previews`); the
+`Preview` question reads it: name, tags, origin, years, description, the
+tops with their covers and addresses (asked as a card's are, the page
+asking again when they come), the releases, its own links, the cards that
+point at it, the caveats. The tops go in the queue (play next, add to
+queue). "Keep this card" (`KeepPreview`) writes **exactly that draft** by
+the card's usual path (vector, commit), with no second round of calls,
+and the page turns into the card; "keep it and start a journey" does the
+same then starts from it. "Not interested" is the artist's ban (`ab`):
+never offered, never played — and now never offered as a **gap** either
+(the gaps leave banned artists out, in the terminal too); "take it back"
+is a new `ArtistGesture::Unban`. Then the home's collection and search (an
+artist without a card, from the learned layer) and the branches' gaps
+open the preview too, instead of making the card at once; the collection's
+rows carry `key`, the slug the card would have, so the app never spells a
+slug itself; the gaps' keys (`f<n>`, `fg<n>`) still make it at once.
+
+**The way back** (2026-12-04, branch `my-catalog`; Joel: "il manque
+souvent des boutons de retour en arrière"): `route.svelte.ts` keeps the
+screens left behind (50 at most), each with where it was scrolled to;
+`back()` returns there, the scroll put back once the screen has answered.
+Every screen shows a quiet "← my catalog" (or the card's name, the home,
+listening…) as soon as there is one behind — a grey word over the page,
+not a button (Joel: "plus épuré et discret"); alt+← and the mouse's back
+button do the same. Opening the screen already up is not a step; the app
+opening on what plays is not one either. The album card's own link to
+its artist stays only when the way back does not already lead there, and
+now reads "<artist>'s card →".
+
+**My connections, as a map** (2026-12-04, branch `my-catalog`, after
+Joel's mockup "My catalog · connections map", and what he asked beyond
+it): a `Connections` question answers every tie between two cards as
+written (`Edge`: from, to, kind, closeness, note, mine) and the link
+types (`kinds`). The page, `Connections.svelte`, behind "my connections"
+in the header: the cards from `Catalog`, placed by `lib/layout.ts` — a
+force layout written for it (no dependency), 160 ms for Joel's 433 cards
+and 803 ties, the places already known pinned, so only new cards move —
+and kept in the page's storage per profile; drag an artist to move it,
+the map to pan, the wheel or the buttons to zoom, "whole map" to fit,
+"rearrange" (asked twice) to place everything again; find an artist by
+name; pick one to see its links and connections, start a journey or open
+its card; shift-drag from one artist to another, or "connect to another
+artist" then a click, opens the link editor (`Link` or `Connect`,
+written in the first one's card); a line clicked tells the tie — type,
+closeness, sentence, whose card, said back or not — and changes or
+removes it. `audience` stays off the map (0026). Then (Joel, the same day): ctrl-drag
+(cmd on a Mac — ctrl-click is the context menu there) moves an artist
+with everyone it is tied to on the map as shown; the map's gestures stay
+listed at the foot of the side panel.
 
 **3.1, the skeleton** (2026-12-01, branch `desktop-app`): `app/` joins
 the workspace (not its default members: the terminal's build and tests

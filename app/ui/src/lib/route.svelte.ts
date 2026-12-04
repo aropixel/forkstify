@@ -3,14 +3,65 @@
 export type Screen =
   | { name: "listening" }
   | { name: "home" }
-  | { name: "artist"; slug: string }
+  | { name: "catalog" }
+  | { name: "connections" }
+  /** `hint`: the artist's name, for one without a card — what its
+   * preview asks MusicBrainz for. */
+  | { name: "artist"; slug: string; hint?: string }
   /** `row`: the journey's row it was opened from — when the discography
    * does not hold the album, Spotify's is fetched from that track. */
-  | { name: "album"; slug: string; title: string; row?: number | null };
+  /** `track`: a track of it, known outright (a card's top) — when the
+   * discography does not hold the album, Spotify's is fetched from it. */
+  | { name: "album"; slug: string; title: string; row?: number | null; track?: { title: string; uri: string } };
 
-export const route = $state<{ screen: Screen }>({ screen: { name: "home" } });
+/** The screens left behind, each with where it was scrolled to: the way
+ * back (Joel, 2026-12-04, "il manque souvent des boutons de retour"). */
+type Left = { screen: Screen; y: number };
 
-export function go(screen: Screen) {
+export const route = $state<{ screen: Screen; behind: Left[] }>({ screen: { name: "home" }, behind: [] });
+
+/** The names of the cards seen, for "back to <who>". */
+export const names = $state<Record<string, string>>({});
+
+const same = (a: Screen, b: Screen) => JSON.stringify(a) === JSON.stringify(b);
+
+/** Open a screen. `replace`: the one it takes the place of is not one to
+ * come back to (the app opening on what plays). */
+export function go(screen: Screen, replace = false) {
+  if (same(screen, route.screen)) {
+    window.scrollTo(0, 0);
+    return;
+  }
+  if (!replace) route.behind = [...route.behind, { screen: route.screen, y: window.scrollY }].slice(-50);
   route.screen = screen;
   window.scrollTo(0, 0);
+}
+
+/** Back to the screen before, where it was scrolled to — once what it
+ * shows has had time to come in (a card is asked, then answered). */
+export function back() {
+  const left = route.behind.at(-1);
+  if (!left) return;
+  route.behind = route.behind.slice(0, -1);
+  route.screen = left.screen;
+  window.scrollTo(0, 0);
+  for (const wait of [0, 60, 200, 500]) {
+    setTimeout(() => {
+      if (same(route.screen, left.screen) && Math.abs(window.scrollY - left.y) > 2) window.scrollTo(0, left.y);
+    }, wait);
+  }
+}
+
+/** Where back leads, in words: "back to my catalog". */
+export function whereBack(): string | null {
+  const left = route.behind.at(-1)?.screen;
+  if (!left) return null;
+  switch (left.name) {
+    case "listening": return "listening";
+    case "home": return "the home";
+    case "catalog": return "my catalog";
+    case "connections": return "my connections";
+    case "artist": return names[left.slug] ?? "the card";
+    case "album": return left.title || "the album";
+  }
 }
