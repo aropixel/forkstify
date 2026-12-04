@@ -53,6 +53,10 @@ leader's hints; `/` goes to the home's search. Not there yet: `ta`, `ti`, `ae`, 
 (the journey's rows have their buttons), `s`, `v`, `gg`/`G`, and the `C`
 gestures (their screens are to design).
 
+The app keeps the screens left behind (2026-12-04): **alt+←**, or the
+mouse's back button, returns to the one before, where it was scrolled to
+— as the "← back to …" button over every screen does.
+
 ## Legend
 
 | Mark | Meaning |

@@ -4,7 +4,7 @@
   // connections, then guessed for you (Joel, 2026-12-02) — written,
   // edited, and the last change undone (3.3b).
   import { ask, onDiscography, queueTrack, searchWeb, send } from "../lib/frontier";
-  import { go } from "../lib/route.svelte";
+  import { go, names } from "../lib/route.svelte";
   import { label } from "../lib/wording";
   import type { ArtistCard } from "../lib/bindings/ArtistCard";
   import type { LinkRow } from "../lib/bindings/LinkRow";
@@ -28,7 +28,7 @@
 
   function load() {
     ask({ Artist: { slug } }).then((r) => {
-      if (typeof r === "object" && "Artist" in r) { card = r.Artist; missing = false; } else missing = true;
+      if (typeof r === "object" && "Artist" in r) { card = r.Artist; names[slug] = r.Artist.name; missing = false; } else missing = true;
     });
   }
   $effect(() => {

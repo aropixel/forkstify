@@ -2,7 +2,7 @@
   // An album (mockup "album card"): its tracks in order, what the engine
   // draws from it, the gestures on each track, the artist's other records.
   import { ask, onDiscography, onSpotifyAlbum, queueTrack, send, type SpotifyAlbum } from "../lib/frontier";
-  import { go } from "../lib/route.svelte";
+  import { go, route } from "../lib/route.svelte";
   import { plays } from "../lib/wording";
   import type { AlbumCard } from "../lib/bindings/AlbumCard";
   import type { AlbumTrack } from "../lib/bindings/AlbumTrack";
@@ -37,6 +37,8 @@
     return () => { off.then((u) => u()); offAlbum.then((u) => u()); };
   });
   const head = $derived(lone?.tracks[0] ?? null);
+  /** Opened from its artist's card: the app's way back already leads there. */
+  const fromCard = (s: string) => { const left = route.behind.at(-1)?.screen; return left?.name === "artist" && left.slug === s; };
   async function startLone(t: { title: string; uri: string }) {
     await send({ Start: { seed: { Track: { slug: lone!.slug, title: t.title, uri: t.uri } } } });
     go({ name: "listening" });
@@ -67,7 +69,7 @@
 
 {#if missing && lone && head}
   <main>
-    {#if lone.carded}<nav class="back"><button class="btn" onclick={() => go({ name: "artist", slug: lone!.slug })}><span class="accent">←</span> back to {lone.artist}</button></nav>{/if}
+    {#if lone.carded && !fromCard(lone.slug)}<nav class="back"><button class="btn" onclick={() => go({ name: "artist", slug: lone!.slug })}>{lone.artist}'s card <span class="accent">→</span></button></nav>{/if}
     <section class="album">
       <div class="who">
         <Cover url={head.cover ?? null} size={212} alt="cover of {head.album}" />
@@ -105,7 +107,7 @@
   <main>
     <!-- the artist's name below is a link too, but not one you think of
          clicking (Joel, 2026-12-02): the way back says so -->
-    <nav class="back"><button class="btn" onclick={() => go({ name: "artist", slug })}><span class="accent">←</span> back to {album.artist}</button></nav>
+    {#if !fromCard(slug)}<nav class="back"><button class="btn" onclick={() => go({ name: "artist", slug })}>{album.artist}'s card <span class="accent">→</span></button></nav>{/if}
     <section class="album">
       <div class="who">
         <Cover url={album.release.cover} size={212} alt="cover of {album.release.title}" />
@@ -159,7 +161,7 @@
 
 <style>
   .pad { padding: var(--space-9); }
-  .back { padding: var(--space-9) var(--space-9) 0; }
+  .back { padding: var(--space-6) var(--space-9) 0; }
   .album { display: flex; flex-wrap: wrap; gap: var(--space-9) 48px; padding: var(--space-9); align-items: flex-end; }
   .who { flex: 2 1 520px; display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-9); }
   .titles { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }

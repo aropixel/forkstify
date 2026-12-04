@@ -52,6 +52,7 @@ export const TABLE: Group[] = [
     { keys: "/", does: "search, from the home" },
     { keys: "q", does: "the home" },
     { keys: "r", does: "back to listening" },
+    { keys: "alt ←", does: "back to the screen before" },
     { keys: "?", does: "this table" },
     { keys: "esc", does: "forget the keys typed" },
   ] },

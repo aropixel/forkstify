@@ -61,6 +61,17 @@ filters and three sorts, kept while one visits a card and comes back;
 each row opens its card, each tie the other's. "Add an artist" goes to
 the home's search, which makes the card of whoever it finds.
 
+**The way back** (2026-12-04, branch `my-catalog`; Joel: "il manque
+souvent des boutons de retour en arrière"): `route.svelte.ts` keeps the
+screens left behind (50 at most), each with where it was scrolled to;
+`back()` returns there, the scroll put back once the screen has answered.
+Every screen shows "← back to …" (my catalog, the card's name, the home,
+listening…) as soon as there is one behind; alt+← and the mouse's back
+button do the same. Opening the screen already up is not a step; the app
+opening on what plays is not one either. The album card's own link to
+its artist stays only when the way back does not already lead there, and
+now reads "<artist>'s card →".
+
 **My connections, as a map** (2026-12-04, branch `my-catalog`, after
 Joel's mockup "My catalog · connections map", and what he asked beyond
 it): a `Connections` question answers every tie between two cards as
