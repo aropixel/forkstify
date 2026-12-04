@@ -35,5 +35,8 @@ which a loop asked for by hand is not.
   `None` otherwise — and takes it back: the desktop setting `Track` or
   `None` (`playerctl loop Track`) sends the same command; `Playlist` is
   ignored, a journey does not come back round (Joel, 2026-12-04).
-- The terminal has no key for it yet: it can come later on the same
-  command.
+- The terminal takes it on `R`, a bare playback key like `p`, on home
+  too, and `:repeat [on|off]` (0013); `⟲` beside the play mark while it
+  holds. `r` was set aside — it resumes on home — and `tr` too: the `t`
+  gestures follow the highlight (0020), the loop only what plays (Joel,
+  2026-12-04).

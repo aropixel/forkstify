@@ -147,6 +147,7 @@ async fn async_run(
         typed: String::new(),
         warm_requested: false,
         wander_requested: None,
+        repeat_requested: None,
         link_pending: None,
         suggest: None,
         suggesting: HashMap::new(),
@@ -338,6 +339,8 @@ struct Live<'a> {
     warm_requested: bool,
     /// `:wander [artist]` asked; the command handler is not async either.
     wander_requested: Option<String>,
+    /// `:repeat [on|off]` asked: `None` inside toggles (0036).
+    repeat_requested: Option<Option<bool>>,
     /// `ac` chose a target and now asks how close — or reopened a drawn
     /// connection to set it: the question stays until a digit, ⏎, `x` or
     /// esc (Joel, 2026-09-23).
@@ -614,6 +617,10 @@ impl Live<'_> {
     async fn on_home_cmd(&mut self, cmd: Cmd) -> bool {
         if matches!(cmd, Cmd::PlayPause) {
             self.session.handle(Command::TogglePause).await;
+            return true;
+        }
+        if matches!(cmd, Cmd::Repeat) {
+            self.repeat(None).await;
             return true;
         }
         // the key helper, as when listening (Joel, 10/09/2026): space opens
@@ -1259,6 +1266,7 @@ impl Live<'_> {
             Cmd::PlayPause => {
                 self.session.handle(Command::TogglePause).await;
             }
+            Cmd::Repeat => self.repeat(None).await,
             Cmd::Help(namespace) => {
                 // space opens the help, and closes it at the entry level;
                 // esc closes it from anywhere
@@ -1559,6 +1567,7 @@ impl Live<'_> {
             let bar = live.then(|| crate::tui::Bar {
                 current: state.current.as_ref(),
                 paused: state.paused,
+                repeat: state.repeat,
                 loading: state.loading,
                 progress: state.needle,
                 position: (state.past.len() + 1, tracks),
@@ -1652,6 +1661,7 @@ impl Live<'_> {
             past: &state.past,
             current: state.current.as_ref(),
             paused: state.paused,
+            repeat: state.repeat,
             loading: state.loading,
             queue: &state.queue,
             branches: &state.branches,
@@ -3182,6 +3192,19 @@ impl Live<'_> {
                 }
                 _ => say!(self, "Size expected between 1 and 9."),
             },
+            // `R` spelled out; `on` / `off` say which (0036)
+            (Some("repeat"), which) => {
+                let on = match which {
+                    None => None,
+                    Some("on") => Some(true),
+                    Some("off") => Some(false),
+                    Some(_) => {
+                        say!(self, "Expected :repeat, :repeat on or :repeat off.");
+                        return;
+                    }
+                };
+                self.repeat_requested = Some(on);
+            }
             (Some("size"), None) => say!(self, "Branch size: {}", self.session.size()),
             (Some("comfort"), Some(n)) => match n.parse::<u8>() {
                 Ok(n) if n <= 5 => {
@@ -3310,6 +3333,16 @@ impl Live<'_> {
         say!(self, "\n{keys} — {what}: decided (0015), not wired yet.");
     }
 
+    /// `R` and `:repeat` (0036): loop on what plays, or stop — `None`
+    /// toggles. The "⟲" in the foot is the answer; nothing playing is
+    /// said.
+    async fn repeat(&mut self, on: Option<bool>) {
+        let on = on.unwrap_or(!self.session.state().repeat);
+        if self.session.handle(Command::Repeat { on }).await == forkstify_core::frontier::Applied::Refused {
+            say!(self, "Nothing plays to loop on.");
+        }
+    }
+
     /// A `:` line, on either screen (Joel, 23/09/2026). `colon` reads it
     /// and leaves flags; here they are acted on — with the loop, which the
     /// keyboard does not have. False when the session is leaving for the
@@ -3321,6 +3354,9 @@ impl Live<'_> {
         }
         if let Some(query) = self.search_requested.take() {
             self.open_finder(None, &query);
+        }
+        if let Some(on) = self.repeat_requested.take() {
+            self.repeat(on).await;
         }
         if let Some(target) = self.wander_requested.take() {
             let artist = (!target.trim().is_empty()).then_some(target);
@@ -3413,6 +3449,7 @@ impl Live<'_> {
             (":warm", "fetch the artist's discography now — the long tail"),
             (":wander [artist]", "propose far away, or that artist — shortcut fw"),
             (":size <n>", "branch size, 1 to 9"),
+            (":repeat [on|off]", "loop on what plays, or stop — shortcut R"),
             (":comfort <n>", "comfort zone, 5 cocoon → 0 exploration"),
             (":catalog", "the fork's state in one line"),
             (":catalog diff|propose|update", "the three gestures — Cd, Cp, Cu"),
@@ -3539,6 +3576,7 @@ impl Live<'_> {
                 ("h l \u{2190} \u{2192}", "previous / next track", Both),
                 ("J K", "move the highlighted line one step", Listening),
                 ("p", "pause / play", Both),
+                ("R", "loop on what plays — again to stop", Both),
                 ("c<n>", "comfort zone, 5 cocoon → 0 exploration", Both),
                 ("cc", "adjust comfort with the arrows", Both),
                 ("x", "remove — the highlighted track out of the queue (not a ban) · at the home, the artist out of the liked", Both),

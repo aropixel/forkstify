@@ -71,6 +71,8 @@ pub struct View<'a> {
     pub past: &'a [Stop],
     pub current: Option<&'a Stop>,
     pub paused: bool,
+    /// What plays loops (0036): "⟲" beside the play mark.
+    pub repeat: bool,
     /// The current track is shown but not resolved yet: Spotify is looking
     /// up its address behind the screen.
     pub loading: bool,
@@ -131,6 +133,8 @@ pub struct View<'a> {
 pub struct Bar<'a> {
     pub current: Option<&'a Stop>,
     pub paused: bool,
+    /// What plays loops (0036): "⟲" beside the play mark.
+    pub repeat: bool,
     pub loading: bool,
     pub progress: Option<(u32, u32)>,
     /// (rank of the current one, total) in the playlist
@@ -432,6 +436,7 @@ fn render(frame: &mut ratatui::Frame, view: &View) {
     let foot = Bar {
         current: view.current,
         paused: view.paused,
+        repeat: view.repeat,
         loading: view.loading,
         progress: view.progress,
         position: (view.past.len() + 1, view.past.len() + usize::from(view.current.is_some()) + view.queue.len()),
@@ -851,7 +856,8 @@ fn listening_line(view: &Bar, width: usize) -> (Line<'static>, bool) {
         return (Line::from(Span::styled("⏹ nothing playing", Style::default().fg(MUTED))), false);
     };
     let (rank, tracks) = view.position;
-    let play_mark = format!("{} ", if view.paused { "⏸" } else { "▶" });
+    // the loop is checked by its "⟲", as an encore by its "↻" (0036)
+    let play_mark = format!("{} {}", if view.paused { "⏸" } else { "▶" }, if view.repeat { "⟲ " } else { "" });
     let loading = if view.loading { " · loading…" } else { "" };
     let count = |spans: &[Span]| spans.iter().map(|s| s.content.chars().count()).sum::<usize>();
 
@@ -1945,6 +1951,7 @@ mod tests {
             past,
             current,
             paused: false,
+            repeat: false,
             loading: false,
             queue,
             missing,
@@ -2145,6 +2152,7 @@ mod tests {
         let bar = Bar {
             current: Some(&current),
             paused: false,
+            repeat: false,
             loading: false,
             progress: Some((108_000, 1_352_000)),
             position: (2, 10),
@@ -2250,6 +2258,7 @@ mod tests {
             bar: Some(Bar {
                 current: Some(&current),
                 paused: false,
+                repeat: false,
                 loading: false,
                 progress: Some((60_000, 240_000)),
                 position: (2, 5),

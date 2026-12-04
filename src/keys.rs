@@ -65,6 +65,9 @@ pub enum Cmd {
     PageDown,
     PageUp,
     PlayPause,
+    /// `R` — repeat: loop on what plays, or stop looping (0036). A
+    /// playback key like `p`, bare, the same on home.
+    Repeat,
     /// Space, the leader: open the key helper. Carries the namespace that
     /// was half-typed, so `f` then space lists only the branch keys — and
     /// the sequence stays pending, so the next key completes it. Which-key,
@@ -274,6 +277,7 @@ pub fn parse(buf: &str) -> Parse {
         ['h'] => Parse::Done(Cmd::Prev),
         ['l'] => Parse::Done(Cmd::Next),
         ['p'] => Parse::Done(Cmd::PlayPause),
+        ['R'] => Parse::Done(Cmd::Repeat),
         ['r'] => Parse::Done(Cmd::Resume),
         ['b'] => Parse::Done(Cmd::Browse),
         // c has been a namespace since 08/09/2026: c<n> sets, cc opens the
@@ -904,6 +908,7 @@ mod tests {
         assert_eq!(parse("tA").done(), Some(Cmd::Track('A')));
         assert_eq!(parse("h").done(), Some(Cmd::Prev));
         assert_eq!(parse("p").done(), Some(Cmd::PlayPause));
+        assert_eq!(parse("R").done(), Some(Cmd::Repeat));
         assert_eq!(parse("r").done(), Some(Cmd::Resume));
         assert_eq!(parse("b").done(), Some(Cmd::Browse));
         assert!(matches!(parse("c"), Parse::Pending));

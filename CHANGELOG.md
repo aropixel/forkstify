@@ -14,8 +14,8 @@ the version it cuts, so this file cannot fall behind.
 
 ### Added
 
-- **Repeat, in the desktop app.** A button beside "next" in the player
-  loops the track that plays; it lets go by itself when you move to
+- **Repeat.** `R` in the terminal (or `:repeat`), a button beside
+  "next" in the desktop app's player: it loops the track that plays; it lets go by itself when you move to
   another track. Each pass counts as a listen. The desktop sees it too
   (MPRIS's loop status), and `playerctl loop Track` switches it on.
 - **Profiles.** Several people can use forkstify on one computer, each

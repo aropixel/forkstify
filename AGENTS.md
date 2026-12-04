@@ -143,7 +143,8 @@ The detail is in `docs/decisions/`. In summary:
   ([0035](docs/decisions/0035-the-desktop-app-svelte-on-the-frontier.md)).
 - **Repeat loops the track that plays**: a toggle, lapsing when another
   track plays, every pass a listen in the learned layer;
-  `Command::Repeat { on }` and `State.repeat`, MPRIS's `LoopStatus`
+  `Command::Repeat { on }` and `State.repeat`, MPRIS's `LoopStatus`,
+  `R` and `:repeat` in the terminal
   ([0036](docs/decisions/0036-repeat-loops-the-track.md)).
 - **The engine's numbers are tunable in the configuration**: a `[tuning]`
   section in `config.toml`, one name per number, defaults = the previous
