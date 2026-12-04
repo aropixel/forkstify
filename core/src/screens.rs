@@ -18,6 +18,8 @@ pub enum Question {
     Collection { filter: String },
     /// Every card of the catalog, as "my catalog" lists them.
     Catalog,
+    /// What ties the cards to each other, for "my connections"' map.
+    Connections,
     Artist { slug: String },
     Album { slug: String, title: String },
 }
@@ -29,6 +31,7 @@ pub enum Reply {
     Home(Home),
     Collection(Vec<doors::Artist>),
     Catalog(Vec<CatalogRow>),
+    Connections(Connections),
     Artist(ArtistCard),
     Album(AlbumCard),
     /// No such card, or no such album.
@@ -64,6 +67,28 @@ pub struct Resume {
     pub total: usize,
     /// What it stopped on, and what came next.
     pub stops: Vec<Stop>,
+}
+
+/// The map of "my connections" (mockup "My catalog · connections map"):
+/// every link and connection between two cards of the catalog, as written
+/// — in `from`'s card — and the types a new one can take.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub struct Connections {
+    pub edges: Vec<Edge>,
+    pub kinds: Vec<Kind>,
+}
+
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub struct Edge {
+    pub from: String,
+    pub to: String,
+    pub kind: String,
+    pub proximity: u8,
+    pub note: Option<String>,
+    /// A connection, yours only.
+    pub mine: bool,
 }
 
 /// The ties a row of "my catalog" shows; the rest is a count.
@@ -255,6 +280,7 @@ impl Session {
                 Reply::Collection(doors::collection(&self.catalog, &self.learned, doors::Order::Familiarity, false, &filter))
             }
             Question::Catalog => Reply::Catalog(self.my_catalog()),
+            Question::Connections => Reply::Connections(Connections { edges: self.edges(), kinds: self.kinds() }),
             Question::Artist { slug } => self.artist_card(&slug).map_or(Reply::Unknown, Reply::Artist),
             Question::Album { slug, title } => self.album_card(&slug, &title).map_or(Reply::Unknown, Reply::Album),
         }
@@ -325,6 +351,28 @@ impl Session {
             .collect();
         rows.sort_by_key(|row| crate::generate::fold_text(&row.name));
         rows
+    }
+
+    /// Every tie between two cards, as written: a link to an artist
+    /// without a card has no place on the map.
+    fn edges(&self) -> Vec<Edge> {
+        let mut edges: Vec<Edge> = self
+            .catalog
+            .cards
+            .iter()
+            .flat_map(|(slug, card)| {
+                card.links.iter().filter(|l| l.to != *slug && self.catalog.cards.contains_key(&l.to)).map(|link| Edge {
+                    from: slug.clone(),
+                    to: link.to.clone(),
+                    kind: link.kind.clone(),
+                    proximity: self.catalog.proximity(link),
+                    note: link.note.clone(),
+                    mine: link.kind == crate::catalog::MINE,
+                })
+            })
+            .collect();
+        edges.sort_by(|a, b| a.from.cmp(&b.from).then(a.to.cmp(&b.to)));
+        edges
     }
 
     fn regulars(&mut self) -> &doors::Regulars {

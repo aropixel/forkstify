@@ -15,6 +15,8 @@
       onclick={() => go({ name: "listening" })}>listening</button>
     <button class:on={route.screen.name === "catalog"} aria-current={route.screen.name === "catalog" ? "page" : undefined}
       onclick={() => go({ name: "catalog" })}>my catalog</button>
+    <button class:on={route.screen.name === "connections"} aria-current={route.screen.name === "connections" ? "page" : undefined}
+      onclick={() => go({ name: "connections" })}>my connections</button>
     <span class="meta small">profile {profile}</span>
     <button class="small" aria-haspopup="dialog" title="the keyboard's shortcuts" onclick={onkeys}>shortcuts <kbd class="mono">?</kbd></button>
   </nav>

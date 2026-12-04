@@ -3,4 +3,4 @@
 /**
  * What a screen asks.
  */
-export type Question = "Home" | { "Collection": { filter: string, } } | "Catalog" | { "Artist": { slug: string, } } | { "Album": { slug: string, title: string, } };
+export type Question = "Home" | { "Collection": { filter: string, } } | "Catalog" | "Connections" | { "Artist": { slug: string, } } | { "Album": { slug: string, title: string, } };

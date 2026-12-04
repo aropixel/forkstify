@@ -395,6 +395,20 @@ card "C"**, and an album card.
   by me; sorted a–z, by familiarity, by last played. **Done** the same
   day. The catalog's gestures (diff, propose, update) are **still to
   design** on that screen.
+- **Decided** (Joel, 2026-12-04): **"my connections", the map** — mockup
+  "My catalog · connections map": every card a disc (bigger the more
+  familiar, ringed when liked), the card's links in blue, one's own
+  connections dashed in green, show all / links / my connections, and a
+  side panel for the artist picked. Beyond the mockup, Joel asked that
+  the artists **can be moved**, the map **zooms**, **links are written on
+  the map**, and **a line clicked tells the tie** (its type, closeness,
+  sentence, the card it is written in). **Done** the same day. Choices
+  made at integration, to confirm: where the artists stand is kept on
+  the machine, per profile (the page's storage), never in the catalog;
+  the first layout is a force layout, saved at once so the map stays put;
+  `audience` lines are left out, as the vectors leave them out (0026);
+  a link is drawn with shift held, from one artist to the other, or with
+  "connect to another artist".
 - **Decided** (Joel, 2026-12-01): "guessed for you" has **two sources**.
   For everyone, the vector neighbours not yet linked, which the engine
   already computes; **for those who have an AI, it can be plugged in**, as

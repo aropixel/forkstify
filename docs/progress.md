@@ -37,8 +37,9 @@ replace the terminal for daily listening. **Next**, in this order:
    (insert a searched track at a place in the queue), `ae` (the card in an
    editor), `:suggest` over the orphans, switching profile from the app.
 2. The catalog's `C` gestures (diff, propose, update) — **waiting on
-   Joel's screens**. "My catalog" itself, the list, is done (below,
-   2026-12-04, branch `my-catalog`, to try).
+   Joel's screens**. "My catalog" itself, the list, and "my
+   connections", the map, are done (below, 2026-12-04, branch
+   `my-catalog`, to try).
 3. AI suggestions beyond Claude Code: copy and paste, Codex or Gemini —
    to settle (design note, "AI suggestions: the ways in").
 4. 3.4 the first launch (Spotify through the phone without the terminal,
@@ -59,6 +60,24 @@ header (no longer greyed): search by name or tag (folded), the four
 filters and three sorts, kept while one visits a card and comes back;
 each row opens its card, each tie the other's. "Add an artist" goes to
 the home's search, which makes the card of whoever it finds.
+
+**My connections, as a map** (2026-12-04, branch `my-catalog`, after
+Joel's mockup "My catalog · connections map", and what he asked beyond
+it): a `Connections` question answers every tie between two cards as
+written (`Edge`: from, to, kind, closeness, note, mine) and the link
+types (`kinds`). The page, `Connections.svelte`, behind "my connections"
+in the header: the cards from `Catalog`, placed by `lib/layout.ts` — a
+force layout written for it (no dependency), 160 ms for Joel's 433 cards
+and 803 ties, the places already known pinned, so only new cards move —
+and kept in the page's storage per profile; drag an artist to move it,
+the map to pan, the wheel or the buttons to zoom, "whole map" to fit,
+"rearrange" (asked twice) to place everything again; find an artist by
+name; pick one to see its links and connections, start a journey or open
+its card; shift-drag from one artist to another, or "connect to another
+artist" then a click, opens the link editor (`Link` or `Connect`,
+written in the first one's card); a line clicked tells the tie — type,
+closeness, sentence, whose card, said back or not — and changes or
+removes it. `audience` stays off the map (0026).
 
 **3.1, the skeleton** (2026-12-01, branch `desktop-app`): `app/` joins
 the workspace (not its default members: the terminal's build and tests
