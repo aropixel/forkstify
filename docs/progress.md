@@ -3,9 +3,9 @@
 Updated on **2026-12-04**. This file is the entry point for picking the work
 back up: what is done, what is waiting on Joel, what comes next.
 
-## Repeat in the app (2026-12-04)
+## Repeat (2026-12-04)
 
-On branch `repeat`, to try: a loop button in both of the app's players
+Merged into `main` on 2026-12-04: a loop button in both of the app's players
 ([0036](decisions/0036-repeat-loops-the-track.md)) — `Command::Repeat`,
 `State.repeat`, the replay in `Session::on_track_over`. MPRIS publishes
 it as `LoopStatus` and takes `playerctl loop Track`/`None` back. The
