@@ -38,14 +38,14 @@ replace the terminal for daily listening. **Next**, in this order:
    editor), `:suggest` over the orphans, switching profile from the app.
 2. The catalog's `C` gestures (diff, propose, update) — **waiting on
    Joel's screens**. "My catalog" itself, the list, and "my
-   connections", the map, are done (below, 2026-12-04, branch
-   `my-catalog`, to try).
+   connections", the map, are done (below, 2026-12-04, merged into
+   `main` the same day).
 3. AI suggestions beyond Claude Code: copy and paste, Codex or Gemini —
    to settle (design note, "AI suggestions: the ways in").
 4. 3.4 the first launch (Spotify through the phone without the terminal,
    the profile and the fork), then 3.5 languages, 3.6 packaging.
 
-**My catalog, as a list** (2026-12-04, branch `my-catalog`, after
+**My catalog, as a list** (2026-12-04, branch `my-catalog`, merged 2026-12-04, after
 Joel's mockup "My catalog A · list"): a `Catalog` question answers every
 card as a `CatalogRow` — name, tags, a cover from the discography already
 matched (a top's album first; nothing fetched for the list),
@@ -62,7 +62,7 @@ each row opens its card, each tie the other's. "Add an artist" goes to
 the home's search, which makes the card of whoever it finds.
 
 **A card without a Spotify id, and who an artist is** (2026-12-04,
-branch `my-catalog`). Joel opened Prago Union's "Dezorient Express" and
+branch `my-catalog`, merged 2026-12-04). Joel opened Prago Union's "Dezorient Express" and
 the page said "not in the discography (yet)" forever: the card had no
 Spotify id (MusicBrainz links none for them — 13 cards of his catalog
 are so), so its discography, there in `discography/`, could never be
@@ -109,7 +109,7 @@ open the preview too, instead of making the card at once; the collection's
 rows carry `key`, the slug the card would have, so the app never spells a
 slug itself; the gaps' keys (`f<n>`, `fg<n>`) still make it at once.
 
-**The way back** (2026-12-04, branch `my-catalog`; Joel: "il manque
+**The way back** (2026-12-04, branch `my-catalog`, merged 2026-12-04; Joel: "il manque
 souvent des boutons de retour en arrière"): `route.svelte.ts` keeps the
 screens left behind (50 at most), each with where it was scrolled to;
 `back()` returns there, the scroll put back once the screen has answered.
@@ -121,7 +121,7 @@ opening on what plays is not one either. The album card's own link to
 its artist stays only when the way back does not already lead there, and
 now reads "<artist>'s card →".
 
-**My connections, as a map** (2026-12-04, branch `my-catalog`, after
+**My connections, as a map** (2026-12-04, branch `my-catalog`, merged 2026-12-04, after
 Joel's mockup "My catalog · connections map", and what he asked beyond
 it): a `Connections` question answers every tie between two cards as
 written (`Edge`: from, to, kind, closeness, note, mine) and the link
