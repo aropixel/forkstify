@@ -5,8 +5,9 @@
   // green. Pick one to see what it is tied to. Beyond the mockup (Joel,
   // the same day): the artists can be moved — where they stand is kept on
   // this machine, per profile —, the map zooms, and a link is written on
-  // it, dragged from one artist to another with shift held, or with
-  // "connect to another artist" then a click on the other one.
+  // it, dragged from one artist to another with shift held or with
+  // "connect to another artist" then a click on the other one; ctrl (cmd
+  // on a Mac) moves an artist with everyone it is tied to.
   import { onMount } from "svelte";
   import { ask, profileName, send } from "../lib/frontier";
   import { go } from "../lib/route.svelte";
@@ -133,7 +134,9 @@
   const fold = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
   // --- the pointer: an artist moved, linked, or picked; the map panned
-  type Press = { slug: string | null; edge: Edge | null; sx: number; sy: number; ox: number; oy: number; moved: boolean; link: boolean };
+  /** `group`: what moves with the artist held — itself, and with ctrl
+   * (cmd on a Mac) everyone it is tied to on the map as shown. */
+  type Press = { slug: string | null; edge: Edge | null; group: { slug: string; ox: number; oy: number }[]; sx: number; sy: number; ox: number; oy: number; moved: boolean; link: boolean };
   let press: Press | null = null;
   const world = (e: PointerEvent): Point => {
     const r = box!.getBoundingClientRect();
@@ -147,7 +150,11 @@
     const line = (e.target as Element).closest("[data-edge]")?.getAttribute("data-edge");
     const edge = !slug && line !== undefined && line !== null ? shown[Number(line)] ?? null : null;
     const p = slug ? pos[slug] : null;
-    press = { slug, edge, sx: e.clientX, sy: e.clientY, ox: p ? p.x : view.x, oy: p ? p.y : view.y, moved: false, link: !!slug && e.shiftKey };
+    const tied = slug && (e.ctrlKey || e.metaKey)
+      ? [...new Set(shown.flatMap((t) => (t.from === slug ? [t.to] : t.to === slug ? [t.from] : [])))].filter((o) => o !== slug && pos[o])
+      : [];
+    const group = slug ? [slug, ...tied].map((s) => ({ slug: s, ox: pos[s].x, oy: pos[s].y })) : [];
+    press = { slug, edge, group, sx: e.clientX, sy: e.clientY, ox: p ? p.x : view.x, oy: p ? p.y : view.y, moved: false, link: !!slug && e.shiftKey };
     if (press.link) band = { from: slug!, at: world(e) };
     box!.setPointerCapture(e.pointerId);
   }
@@ -155,9 +162,11 @@
     if (!press) return;
     const ddx = e.clientX - press.sx, ddy = e.clientY - press.sy;
     if (!press.moved && Math.hypot(ddx, ddy) < 4) return;
+    // the group held shows as the picked artist and its ties
+    if (!press.moved && press.group.length > 1) { sel = press.slug; tie = null; }
     press.moved = true;
     if (press.link) band = { from: press.slug!, at: world(e) };
-    else if (press.slug) pos[press.slug] = { x: press.ox + ddx / view.k, y: press.oy + ddy / view.k };
+    else if (press.slug) for (const g of press.group) pos[g.slug] = { x: g.ox + ddx / view.k, y: g.oy + ddy / view.k };
     else view = { ...view, x: press.ox + ddx, y: press.oy + ddy };
   }
   function up(e: PointerEvent) {
@@ -244,7 +253,7 @@
   <section class="panel" aria-label="connections map">
     <div class="map" class:linking bind:this={box} bind:clientWidth={width} bind:clientHeight={height}
       onwheel={onWheel} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={() => { press = null; band = null; }}
-      role="application" aria-label="the map: drag to move, wheel to zoom, shift-drag from one artist to another to link them">
+      role="application" aria-label="the map: drag to move, ctrl-drag to move an artist with its ties, wheel to zoom, shift-drag from one artist to another to link them">
       <div class="world" style="transform: translate({view.x}px, {view.y}px) scale({view.k})">
         <!-- a box wide enough for any place, so a line can be clicked
              wherever it lies; the box itself lets clicks through -->
@@ -314,8 +323,6 @@
         </div>
       {:else if !picked}
         <p class="meta">pick an artist to see what it is tied to.</p>
-        <p class="small meta">drag an artist to move it, drag the map to pan, the wheel to zoom.
-          Hold shift and drag from one artist to another to link them. Click a line to see the tie.</p>
       {:else}
         <div class="who">
           <Cover url={picked.cover} size={88} />
@@ -350,6 +357,18 @@
         <button class="btn start" class:on={linking} aria-pressed={linking} onclick={() => (linking = !linking)}>
           <Icon name="plus" size={16} /> {linking ? "now click the other artist" : "connect to another artist"}</button>
       {/if}
+      <!-- always in sight (Joel, 2026-12-04): the gestures the map hides -->
+      <div class="col gestures" aria-label="on the map">
+        <h3 class="how">on the map</h3>
+        <dl>
+          <dt>drag</dt><dd>move an artist, or the map</dd>
+          <dt><kbd class="mono">ctrl</kbd> + drag</dt><dd>move an artist with everyone it is tied to{navigator.platform.startsWith("Mac") ? " (cmd on a Mac)" : ""}</dd>
+          <dt><kbd class="mono">shift</kbd> + drag</dt><dd>from one artist to another: link them</dd>
+          <dt>click a line</dt><dd>what ties the two</dd>
+          <dt>wheel</dt><dd>zoom</dd>
+          <dt><kbd class="mono">esc</kbd></dt><dd>stop linking</dd>
+        </dl>
+      </div>
     </aside>
   </section>
 
@@ -434,6 +453,12 @@
     padding: var(--space-2) var(--space-5); border-radius: 6px; text-align: left; }
   .nb:hover { background: var(--surface-raised); }
   .start { align-self: flex-start; }
+  .gestures { margin-top: var(--space-6); padding-top: var(--space-6); border-top: 1px solid var(--rule-color); }
+  h3.how { color: var(--text-bright); }
+  dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: var(--space-2) var(--space-5); font-size: var(--text-term); }
+  dt { white-space: nowrap; color: var(--text-bright); }
+  dd { margin: 0; color: var(--text-meta); }
+  kbd { padding: 0 var(--space-2); border: 1px solid var(--text-dim); border-radius: 4px; }
   .accent { color: var(--role-branch); }
   .name:hover { opacity: .5; }
   .facts { gap: var(--space-3); }

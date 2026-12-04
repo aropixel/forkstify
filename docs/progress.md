@@ -77,7 +77,10 @@ its card; shift-drag from one artist to another, or "connect to another
 artist" then a click, opens the link editor (`Link` or `Connect`,
 written in the first one's card); a line clicked tells the tie — type,
 closeness, sentence, whose card, said back or not — and changes or
-removes it. `audience` stays off the map (0026).
+removes it. `audience` stays off the map (0026). Then (Joel, the same day): ctrl-drag
+(cmd on a Mac — ctrl-click is the context menu there) moves an artist
+with everyone it is tied to on the map as shown; the map's gestures stay
+listed at the foot of the side panel.
 
 **3.1, the skeleton** (2026-12-01, branch `desktop-app`): `app/` joins
 the workspace (not its default members: the terminal's build and tests
