@@ -85,7 +85,7 @@
   </div>
   <!-- the way back, on every screen once there is one to go back to -->
   {#if !failure && view && route.behind.length}
-    <nav class="back"><button class="btn" title="back (alt+←)" onclick={back}><span class="accent">←</span> back to {whereBack()}</button></nav>
+    <nav class="back"><button class="small" title="back to {whereBack()} (alt+←)" aria-label="back to {whereBack()}" onclick={back}>← {whereBack()}</button></nav>
   {/if}
   {#if failure}
     <p class="failure">{failure}</p>
@@ -122,8 +122,10 @@
 </div>
 
 <style>
-  .back { padding: var(--space-6) var(--space-9) 0; }
-  .back .accent { color: var(--role-branch); font-weight: 700; }
+  /* the way back, quiet: a word, not a button (Joel, 2026-12-04) */
+  .back { padding: var(--space-5) var(--space-9) 0; line-height: 1; }
+  .back button { color: var(--text-meta); }
+  .back button:hover { color: var(--text-bright); }
   .app { min-height: 100vh; display: flex; flex-direction: column; }
   /* the header and the bar, always in sight */
   .top { position: sticky; top: 0; z-index: 10; background: var(--surface-terminal); }

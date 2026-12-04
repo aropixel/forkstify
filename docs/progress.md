@@ -65,8 +65,9 @@ the home's search, which makes the card of whoever it finds.
 souvent des boutons de retour en arrière"): `route.svelte.ts` keeps the
 screens left behind (50 at most), each with where it was scrolled to;
 `back()` returns there, the scroll put back once the screen has answered.
-Every screen shows "← back to …" (my catalog, the card's name, the home,
-listening…) as soon as there is one behind; alt+← and the mouse's back
+Every screen shows a quiet "← my catalog" (or the card's name, the home,
+listening…) as soon as there is one behind — a grey word over the page,
+not a button (Joel: "plus épuré et discret"); alt+← and the mouse's back
 button do the same. Opening the screen already up is not a step; the app
 opening on what plays is not one either. The album card's own link to
 its artist stays only when the way back does not already lead there, and

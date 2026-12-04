@@ -69,7 +69,7 @@
 
 {#if missing && lone && head}
   <main>
-    {#if lone.carded && !fromCard(lone.slug)}<nav class="back"><button class="btn" onclick={() => go({ name: "artist", slug: lone!.slug })}>{lone.artist}'s card <span class="accent">→</span></button></nav>{/if}
+    {#if lone.carded && !fromCard(lone.slug)}<nav class="back"><button class="small" onclick={() => go({ name: "artist", slug: lone!.slug })}>{lone.artist}'s card →</button></nav>{/if}
     <section class="album">
       <div class="who">
         <Cover url={head.cover ?? null} size={212} alt="cover of {head.album}" />
@@ -107,7 +107,7 @@
   <main>
     <!-- the artist's name below is a link too, but not one you think of
          clicking (Joel, 2026-12-02): the way back says so -->
-    {#if !fromCard(slug)}<nav class="back"><button class="btn" onclick={() => go({ name: "artist", slug })}>{album.artist}'s card <span class="accent">→</span></button></nav>{/if}
+    {#if !fromCard(slug)}<nav class="back"><button class="small" onclick={() => go({ name: "artist", slug })}>{album.artist}'s card →</button></nav>{/if}
     <section class="album">
       <div class="who">
         <Cover url={album.release.cover} size={212} alt="cover of {album.release.title}" />
@@ -161,7 +161,9 @@
 
 <style>
   .pad { padding: var(--space-9); }
-  .back { padding: var(--space-6) var(--space-9) 0; }
+  .back { padding: var(--space-5) var(--space-9) 0; line-height: 1; }
+  .back button { color: var(--text-meta); }
+  .back button:hover { color: var(--text-bright); }
   .album { display: flex; flex-wrap: wrap; gap: var(--space-9) 48px; padding: var(--space-9); align-items: flex-end; }
   .who { flex: 2 1 520px; display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-9); }
   .titles { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
