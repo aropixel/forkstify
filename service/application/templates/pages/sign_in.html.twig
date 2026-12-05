@@ -1,0 +1,16 @@
+{% extends 'base.html.twig' %}
+{% block title %}Sign in · forkstify{% endblock %}
+{% block body %}
+    <h1>Sign in</h1>
+    <p class="dim">Your forkstify catalog, synced between your computers.</p>
+    {% if error %}<ul class="errors"><li>{{ error.messageKey|trans(error.messageData, 'security') }}</li></ul>{% endif %}
+    <form method="post" action="{{ path('sign_in') }}">
+        <label for="email">Email</label>
+        <input type="email" id="email" name="email" value="{{ email }}" autocomplete="email" required autofocus>
+        <label for="password">Password</label>
+        <input type="password" id="password" name="password" autocomplete="current-password" required>
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token('authenticate') }}">
+        <button type="submit">Sign in</button>
+    </form>
+    <p>No account yet? <a href="{{ path('sign_up') }}">Create one</a>.</p>
+{% endblock %}

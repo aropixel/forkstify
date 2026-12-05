@@ -1,0 +1,6 @@
+{% extends 'base.html.twig' %}
+{% block body %}
+    <h1>Signed in</h1>
+    <p>You are signed in as {{ app.user.email }}. Go back to the forkstify app.</p>
+    <p><a href="{{ path('sign_out') }}">Sign out</a></p>
+{% endblock %}

@@ -25,6 +25,14 @@ docker-starter, set to PHP 8.4 and MySQL 8.4, on `service.forkstify.local`, with
 first launch, the page of blocks (B) from the settings (mockups, page
 `setup` of the canvas).
 
+**First slice coded** (branch `service`, 2026-12-05): accounts and the
+sign-in pages, OAuth 2 with PKCE (tokens per machine), the sync
+(`GET`/`POST /v1/changes` with the history), `/v1/me`, the privacy page,
+the contract in `service/openapi.yaml`; `castor test` runs 12 end-to-end
+tests. **Next**: the emails (address check, forgotten password, through
+Mailjet), the shared discographies, the daily task of inactive accounts
+and the export; then the service store's client in the core.
+
 ## Two catalog stores (2026-12-04)
 
 Settled with Joel before working on installing forkstify for someone

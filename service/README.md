@@ -86,6 +86,40 @@ The site is now accessible at the hostnames you have configured over HTTPS
 (you may need to accept self-signed SSL certificate if you do not have `mkcert`
 installed on your computer - see below).
 
+`castor start` also migrates the database, makes the key pair that signs
+the OAuth tokens (`application/config/jwt/`, ignored by git) and creates
+the app's OAuth client, `forkstify-app`.
+
+### What the service answers
+
+- The pages, in the browser: `/sign-in`, `/sign-up`, `/privacy`.
+- OAuth 2 with PKCE: `/oauth/authorize`, `/oauth/token`.
+- The API under `/v1`, described in [`openapi.yaml`](openapi.yaml):
+  `GET`/`POST /v1/changes` (the sync), `GET`/`DELETE /v1/me`,
+  `DELETE /v1/me/devices/{id}`.
+
+### Tests
+
+```bash
+castor test
+```
+
+They run on their own database, `app_test`.
+
+### Settings
+
+From the environment (`application/.env` holds the development values;
+a hosted service sets its own, never in the repository):
+
+| Variable | What |
+|---|---|
+| `APP_SECRET` | Symfony's secret |
+| `DATABASE_URL` | the MySQL database |
+| `OAUTH_ENCRYPTION_KEY` | encrypts the authorization codes and refresh tokens |
+| `OAUTH_PRIVATE_KEY`, `OAUTH_PUBLIC_KEY`, `OAUTH_PASSPHRASE` | the key pair that signs the access tokens |
+| `MIN_APP_VERSION` | an app older than this gets 426 |
+| `SERVICE_OPERATOR`, `SERVICE_CONTACT` | who runs the service, named on its privacy page (0043) |
+
 ### SSL certificates
 
 HTTPS is supported out of the box. SSL certificates are not versioned and will

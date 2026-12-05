@@ -165,7 +165,21 @@ everyone's. **Direction**:
   `LICENSE.docker-starter`. **Symfony 8.2 installed** (the skeleton,
   with its `AGENTS.md`); `castor start` brings the stack up, the
   welcome page answers on `https://service.forkstify.local`, MySQL
-  8.4.13 runs. Nothing of the service's own yet.
+  8.4.13 runs.
+- **Done** (2026-12-05, branch `service`): the first slice of the
+  service's own code — accounts (sign-up with the CC0 consent, sign-in,
+  the privacy page of 0043 with the operator from the configuration),
+  OAuth 2 with PKCE through `league/oauth2-server-bundle` (the app a
+  public client, `forkstify-app`, redirected to a loopback address; the
+  tokens issued to a `device`, so signing one machine out revokes its
+  tokens only), the sync (`GET`/`POST /v1/changes`, every write kept in
+  `file_version`), `GET`/`DELETE /v1/me`, `DELETE /v1/me/devices/{id}`,
+  the frame (`Forkstify-Version` and 426, 429 per device, errors as
+  `application/problem+json`), the contract in `service/openapi.yaml`,
+  12 end-to-end tests (`castor test`). Not yet: emails (checking the
+  address, a forgotten password — Mailjet), the shared discographies,
+  the daily task of inactive accounts, the export, the app's client in
+  the core.
 - A CI for the service, at the repository's root (its workflows only run
   from there), when there are tests to run.
 - The privacy page's text (the learned layer is listening history:

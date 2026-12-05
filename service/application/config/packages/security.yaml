@@ -1,0 +1,54 @@
+# yaml-language-server: $schema=../schema.json
+security:
+    password_hashers:
+        Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface: 'auto'
+
+    providers:
+        accounts:
+            entity: { class: App\Entity\Account, property: email }
+        # the OAuth tokens are issued to a device (see App\Entity\Device)
+        devices:
+            id: App\Security\DeviceProvider
+
+    firewalls:
+        dev:
+            pattern: ^/(_profiler(/|$)|(_wdt|assets|build)/)
+            security: false
+        token:
+            pattern: ^/oauth/token$
+            security: false
+        api:
+            pattern: ^/v1/
+            stateless: true
+            provider: devices
+            user_checker: App\Security\DeviceChecker
+            oauth2: true
+        main:
+            lazy: true
+            provider: accounts
+            user_checker_on_refresh: true
+            form_login:
+                login_path: sign_in
+                check_path: sign_in
+                enable_csrf: true
+                username_parameter: email
+                password_parameter: password
+                default_target_path: account
+            login_throttling:
+                max_attempts: 5
+            logout:
+                path: sign_out
+
+    access_control:
+        - { path: ^/oauth/authorize, roles: ROLE_ACCOUNT }
+        - { path: ^/account, roles: ROLE_ACCOUNT }
+        - { path: ^/v1/, roles: ROLE_DEVICE }
+
+when@test:
+    security:
+        password_hashers:
+            Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface:
+                algorithm: auto
+                cost: 4
+                time_cost: 3
+                memory_cost: 10
