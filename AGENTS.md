@@ -146,6 +146,13 @@ The detail is in `docs/decisions/`. In summary:
   required — or the service's layers; TOML the common language, export
   and import both ways; 0008, 0016 and 0017 superseded for the service
   only ([0037](docs/decisions/0037-two-catalog-stores-git-or-the-service.md)).
+- **The service**: in this repository under `service/`, PHP and Symfony
+  with MySQL, on Aropixel's VPS (its address a setting of the app); v1 =
+  accounts, my cards, the learned layer synced, the discographies shared;
+  sign-in through the browser (PKCE), emails through Mailjet; the
+  reference fetched from GitHub; no secret nor infrastructure detail in
+  the public repository
+  ([0038](docs/decisions/0038-the-service-symfony-in-the-repository.md)).
 - **Repeat loops the track that plays**: a toggle, lapsing when another
   track plays, every pass a listen in the learned layer;
   `Command::Repeat { on }` and `State.repeat`, MPRIS's `LoopStatus`,

@@ -1,7 +1,19 @@
 # Progress
 
-Updated on **2026-12-04**. This file is the entry point for picking the work
+Updated on **2026-12-05**. This file is the entry point for picking the work
 back up: what is done, what is waiting on Joel, what comes next.
+
+## The service, now (2026-12-05)
+
+[0038](decisions/0038-the-service-symfony-in-the-repository.md): the
+service is built now, in `service/`, PHP and Symfony with MySQL on
+Aropixel's VPS; v1 = accounts, my cards, the learned layer synced, the
+discographies shared. The note [design/service.md](design/service.md)
+holds what is decided and **what is left before code**: the API's shape,
+the tables, how a shared discography's change is accepted, the
+deployment, the privacy text. Getting started: assistant (A) at the
+first launch, the page of blocks (B) from the settings (mockups, page
+`setup` of the canvas).
 
 ## Two catalog stores (2026-12-04)
 

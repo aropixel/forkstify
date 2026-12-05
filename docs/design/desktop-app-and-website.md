@@ -312,8 +312,10 @@ except the card's artist id.**
 ## Hosting and money
 
 - **Decided**: **free, funded by donations.**
-- **Direction**: Joel's usual stack, **Symfony and MySQL**, on **Clever
-  Cloud**. Prices read on 2026-11-28 in Clever Cloud's public API
+- **Decided** (2026-12-05,
+  [0038](../decisions/0038-the-service-symfony-in-the-repository.md)):
+  **Symfony and MySQL on Aropixel's VPS**, under a subdomain — the detail
+  in [service.md](service.md). Was the direction: Clever Cloud Prices read on 2026-11-28 in Clever Cloud's public API
   (`api.clever-cloud.com/v4/billing/price-system`, zone Paris, EUR per hour
   × 730 hours; very likely excluding VAT, to confirm):
 
@@ -619,7 +621,10 @@ settle**; the sequence at the end is a **direction**.
    [0034](../decisions/0034-profiles.md)).
 3. The desktop app in autonomous mode, with git — for use at home.
 4. The name; then the service and the website, with authentication,
-   synchronization and the legal frame.
+   synchronization and the legal frame. **Changed on 2026-12-05**
+   ([0038](../decisions/0038-the-service-symfony-in-the-repository.md)):
+   the service now, with the getting-started path; the website and the
+   name later.
 
 ## To settle
 

@@ -1,0 +1,109 @@
+# The service
+
+Working note, opened on 2026-12-05 from a conversation between Joel and
+the agent. **Decided** = Joel's call, recorded in
+[0038](../decisions/0038-the-service-symfony-in-the-repository.md);
+**direction** = proposed, uncontradicted; **to settle** = open.
+
+The service is the second catalog store of
+[0037](../decisions/0037-two-catalog-stores-git-or-the-service.md): for
+whoever does not want git, an account that keeps their catalog and syncs
+their machines. Its principle comes from
+[desktop-app-and-website.md](desktop-app-and-website.md): **the server
+stores and shows, the client computes** — and it never calls Spotify's
+API.
+
+## Why now
+
+Joel, 2026-12-05: the service is integrated **now**, alongside the
+getting-started path, rather than after the name and the website as the
+earlier sequence said. No website for the time being: the app is the only
+client.
+
+## Decided
+
+- **In this repository**, under `service/` — one commit changes the API
+  and its client in the core; the decisions and the licence are shared.
+  It has its own container and its own deployment, as `app/` has its own
+  build. Splitting it out later stays possible without losing history.
+- **PHP and Symfony** (the current LTS), Doctrine, **MySQL**; JSON over
+  HTTP; the contract described once in an OpenAPI file in `service/`,
+  which the core's client follows.
+- **Hosted on Aropixel's VPS**, under an Aropixel subdomain — no domain to
+  buy before the name is settled. **The service's address is a setting of
+  the app**, so moving it later breaks no installation.
+- **Version 1**: accounts; the cards I added or changed; the learned
+  layer synced between machines; the discographies, shared. Later:
+  patches, public pages, proposing to the reference from the service.
+- **Signing in through the browser**, as Spotify's: the app opens the
+  service's sign-in or sign-up page and gets a token back on a local
+  callback (PKCE) — no password typed into the app. The service's only
+  pages: sign in, sign up, privacy, deleting one's account. **Emails
+  through Mailjet** (Joel's account): checking the address, a forgotten
+  password.
+- **The reference catalog comes from GitHub**, as an archive, with no
+  git: the service keeps no copy of it.
+- **The same TOML on the machine in both stores**; only the sync differs
+  — git on one side, HTTP on the other. The service store works offline,
+  with a queue of what is still to send.
+- **Conflicts**: a card changed on two machines is a conflict, shown, not
+  merged field by field (to begin with). The learned counters add up:
+  they cannot conflict.
+- **The discographies are shared** on the service: once harvested by
+  anyone, every account gets them — no MusicBrainz call nor work done
+  twice. They are MusicBrainz data only
+  ([0027](../decisions/0027-the-discography-is-catalog-material.md)); the
+  match with Spotify stays on each machine
+  ([0028](../decisions/0028-the-discography-file-and-its-match.md)), so
+  sharing them stores no Spotify Content.
+
+## The code is public
+
+The repository is open source, the service's code with it. That is not a
+weakness in itself — Mastodon, Nextcloud, Symfony itself are public and
+hosted everywhere: a service's security must never rest on its code being
+hidden. What public code changes is that a mistake is easier to find, so:
+
+- **No secret in the repository**, ever: database password, Mailjet keys,
+  the signing key of the tokens, `APP_SECRET` — in environment variables
+  or a `.env.local` ignored by git, on the server only. Symfony's
+  `secrets:` vault, if used, keeps its decryption key off the repository.
+- **No infrastructure detail** either: the VPS's address, its users, its
+  paths, the deployment's credentials stay out of the repository.
+- **The usual guards**, which matter more than hiding: Symfony's security
+  component for authentication and access (each account sees only its own
+  rows), rate limiting on sign-in, sign-up and uploads, sizes and formats
+  checked on everything received, HTTPS only, dependencies kept up to date
+  (`composer audit` in the CI, Dependabot), backups of the database.
+- **A way to report a flaw** privately: a `SECURITY.md` and GitHub's
+  private vulnerability reporting.
+
+## The shared discographies: trust
+
+A discography sent by one account reaches all of them, so the service
+cannot take it on faith — a broken or malicious client could poison
+everyone's. **Direction**:
+
+- every file is checked on arrival: the format, the size, MBIDs that look
+  like MBIDs, no field the format does not have;
+- the service keeps who sent each version, and a version can be thrown
+  out with everything that account sent;
+- what the service already has is kept unless the new version only adds
+  (new releases appended, as 0027 does), or the service checks the change
+  against MusicBrainz itself — which it otherwise never calls. **To
+  settle**.
+
+## To settle
+
+- How a discography's change is accepted (above).
+- The shape of the API: resources, versions, the sync of the learned
+  counters (deltas sent since the last sync?), the queue's replay.
+- The tables: accounts, profiles (one account, several machines; one
+  machine, several profiles — 0034), cards, learned counters,
+  discographies.
+- Deleting an account: what goes (everything personal), what stays (the
+  discographies it shared, which are MusicBrainz's).
+- The deployment on the VPS: how the code gets there (CI, or a pull on
+  the server), the PHP and MySQL versions available.
+- The privacy page's text (the learned layer is listening history:
+  personal data under the GDPR), and the record of processing.
