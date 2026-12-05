@@ -36,8 +36,13 @@ class Account implements UserInterface, PasswordAuthenticatedUserInterface
     #[ORM\Column]
     private \DateTimeImmutable $createdAt;
 
+    /** The last call of one of its machines: what keeps the account alive (0043). */
     #[ORM\Column(nullable: true)]
     private ?\DateTimeImmutable $lastSeenAt = null;
+
+    /** When it was told it would be deleted for inactivity. */
+    #[ORM\Column(nullable: true)]
+    private ?\DateTimeImmutable $inactivityWarnedAt = null;
 
     public function __construct(string $email)
     {
@@ -107,5 +112,26 @@ class Account implements UserInterface, PasswordAuthenticatedUserInterface
     public function seen(\DateTimeImmutable $now): void
     {
         $this->lastSeenAt = $now;
+        $this->inactivityWarnedAt = null;
+    }
+
+    public function getLastSeenAt(): ?\DateTimeImmutable
+    {
+        return $this->lastSeenAt;
+    }
+
+    public function lastActivity(): \DateTimeImmutable
+    {
+        return $this->lastSeenAt ?? $this->createdAt;
+    }
+
+    public function getInactivityWarnedAt(): ?\DateTimeImmutable
+    {
+        return $this->inactivityWarnedAt;
+    }
+
+    public function warnedOfInactivity(\DateTimeImmutable $now): void
+    {
+        $this->inactivityWarnedAt = $now;
     }
 }

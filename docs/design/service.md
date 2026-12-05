@@ -191,7 +191,13 @@ everyone's. **Direction**:
   the file checked (all 429 of Joel's pass), the rule (new or a pure
   addition in force, anything else `pending`), `GET`/`PUT
   /v1/discographies`, and `app:reference:pull`, which follows the
-  reference down (its 427 files taken in 10 s); 42 tests. Not yet: the
+  reference down (its 427 files taken in 10 s); 42 tests. Then the
+  account's life (0043): any call of a machine keeps the account alive;
+  `app:accounts:inactive`, daily, warns at eleven months and deletes a
+  month after the warning; the export (`GET /v1/me/export` and the
+  account page), a zip of the catalog's files at their paths, their
+  history and `account.toml`; the page that deletes the account,
+  behind the password; 46 tests. Not yet: the
   pull request up every 50 files (a GitHub account and token for the
   service),
   the daily task of inactive accounts, the export, the app's client in

@@ -230,6 +230,16 @@ paths:
       parameters: [{ $ref: '#/components/parameters/version' }]
       responses:
         '204': { description: Deleted. }
+  /v1/me/export:
+    get:
+      summary: Everything the service holds about the account (0043)
+      description: A zip of the catalog's files at their paths (it imports as a git catalog), `account.toml` (the account, its machines, the history's list, the discographies sent) and `history/<revision>/<path>`.
+      parameters: [{ $ref: '#/components/parameters/version' }]
+      responses:
+        '200':
+          description: The zip.
+          content:
+            application/zip: {}
   /v1/me/devices/{id}:
     delete:
       summary: Sign a machine out; its tokens stop working

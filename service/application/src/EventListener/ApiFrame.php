@@ -3,6 +3,8 @@
 namespace App\EventListener;
 
 use App\Entity\Device;
+use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
@@ -23,6 +25,8 @@ final class ApiFrame
 {
     public function __construct(
         private readonly Security $security,
+        private readonly EntityManagerInterface $entities,
+        private readonly ClockInterface $clock,
         #[Autowire('%env(MIN_APP_VERSION)%')] private readonly string $minimum,
         #[Autowire(service: 'limiter.sync')] private readonly RateLimiterFactoryInterface $limiter,
     ) {
@@ -46,6 +50,13 @@ final class ApiFrame
         }
         if ($device->getAppVersion() !== $version) {
             $device->setAppVersion($version);
+        }
+        // any call of a machine keeps its account alive (0043); written once a day at most
+        $now = \DateTimeImmutable::createFromInterface($this->clock->now());
+        $account = $device->getAccount();
+        if (null === $account->getLastSeenAt() || $account->getLastSeenAt() < $now->modify('-1 day')) {
+            $account->seen($now);
+            $this->entities->flush();
         }
 
         $limit = $this->limiter->create($device->getUserIdentifier())->consume();

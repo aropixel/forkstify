@@ -75,4 +75,19 @@ class FileVersion
     {
         return $this->content;
     }
+
+    public function getBasedOn(): ?string
+    {
+        return $this->basedOn;
+    }
+
+    public function getDevice(): ?Device
+    {
+        return $this->device;
+    }
+
+    public function getCreatedAt(): \DateTimeImmutable
+    {
+        return $this->createdAt;
+    }
 }

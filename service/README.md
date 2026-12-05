@@ -93,13 +93,22 @@ the app's OAuth client, `forkstify-app`.
 ### What the service answers
 
 - The pages, in the browser: `/sign-in`, `/sign-up`, `/forgot-password`,
-  `/privacy`; the links of the emails, `/verify-email` and
+  `/privacy`, `/account` (the data to download, the account to delete); the links of the emails, `/verify-email` and
   `/reset-password`.
 - OAuth 2 with PKCE: `/oauth/authorize`, `/oauth/token`.
 - The API under `/v1`, described in [`openapi.yaml`](openapi.yaml):
   `GET`/`POST /v1/changes` (the sync), `GET /v1/discographies` and
   `PUT /v1/discographies/{slug}` (the shared discographies),
-  `GET`/`DELETE /v1/me`, `DELETE /v1/me/devices/{id}`.
+  `GET`/`DELETE /v1/me`, `GET /v1/me/export`, `DELETE /v1/me/devices/{id}`.
+
+### Scheduled tasks
+
+A hosted service runs two commands on a schedule:
+
+| Command | When | What |
+|---|---|---|
+| `bin/console app:reference:pull` | every hour | takes in the reference catalog's discographies when it moved |
+| `bin/console app:accounts:inactive` | once a day | warns the accounts no computer has synced for eleven months, deletes those warned a month ago and still left alone (0043) |
 
 ### Following the reference catalog
 

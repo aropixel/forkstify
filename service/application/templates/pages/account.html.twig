@@ -11,5 +11,8 @@
             <button type="submit">Send the link again</button>
         </form>
     {% endif %}
+    <h2>Your data</h2>
+    <p><a href="{{ path('account_export') }}">Download everything the service holds about you</a>: your catalog as TOML files, the same as a git catalog, their history, and your computers.</p>
+    <p><a href="{{ path('account_delete') }}">Delete my account</a></p>
     <p><a href="{{ path('sign_out') }}">Sign out</a></p>
 {% endblock %}

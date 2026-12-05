@@ -31,6 +31,16 @@ final class Mails
             ->context(['link' => $signature->getSignedUrl(), 'expires' => $signature->getExpiresAt()]));
     }
 
+    public function inactivityWarning(Account $account, \DateTimeImmutable $deletion): void
+    {
+        $this->mailer->send((new TemplatedEmail())
+            ->to($account->getEmail())
+            ->subject('Your forkstify account will be deleted on '.$deletion->format('F j, Y'))
+            ->textTemplate('emails/inactivity.txt.twig')
+            ->htmlTemplate('emails/inactivity.html.twig')
+            ->context(['deletion' => $deletion, 'last' => $account->lastActivity()]));
+    }
+
     public function resetPassword(Account $account, ResetPasswordToken $token): void
     {
         $this->mailer->send((new TemplatedEmail())

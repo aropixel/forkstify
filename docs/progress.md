@@ -35,9 +35,11 @@ Mailjet in production and **Mailpit** in the development stack
 discographies ([0044](decisions/0044-how-the-service-accepts-a-discography.md)):
 checked on arrival, a pure addition in force at once, any other change
 `pending`, the feed, and `app:reference:pull` following the reference
-down; 42 tests. **Next**: the pull request up every 50 files (needs a
-GitHub account and a token for the service), the daily task of inactive accounts
-and the export; then the service store's client in the core.
+down; 42 tests. Then the inactive accounts (warned at eleven months,
+deleted a month later), the export (a zip of TOML) and the page that
+deletes the account; 46 tests. **Next**: the pull request up every 50
+files (needs a GitHub account and a token for the service); then the
+service store's client in the core.
 
 ## Two catalog stores (2026-12-04)
 

@@ -2,6 +2,8 @@
 
 namespace App\Controller\Api;
 
+use App\Account\AccountDeletion;
+use App\Account\AccountExport;
 use App\Entity\Device;
 use App\Repository\DeviceRepository;
 use Doctrine\ORM\EntityManagerInterface;
@@ -62,18 +64,18 @@ final class MeController
         return new Response(status: 204);
     }
 
-    /** Deletes the account and everything personal in it (0042, 0043). */
     #[Route('/v1/me', methods: ['DELETE'])]
-    public function delete(#[CurrentUser] Device $device): Response
+    public function delete(#[CurrentUser] Device $device, AccountDeletion $deletion): Response
     {
-        $account = $device->getAccount();
-        foreach ($this->devices->findBy(['account' => $account]) as $each) {
-            $this->revoker->revokeCredentialsForUser($each);
-        }
-        // the database cascades to the devices, the files and their history
-        $this->entities->remove($account);
-        $this->entities->flush();
+        $deletion->delete($device->getAccount());
 
         return new Response(status: 204);
+    }
+
+    /** Everything the service holds about the account (0043): a zip of TOML. */
+    #[Route('/v1/me/export', methods: ['GET'])]
+    public function export(#[CurrentUser] Device $device, AccountExport $export): Response
+    {
+        return $export->response($device->getAccount());
     }
 }

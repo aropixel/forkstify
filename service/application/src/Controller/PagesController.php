@@ -15,12 +15,6 @@ final class PagesController extends AbstractController
         return $this->render('pages/home.html.twig');
     }
 
-    #[Route('/account', name: 'account', methods: ['GET'])]
-    public function account(): Response
-    {
-        return $this->render('pages/account.html.twig');
-    }
-
     #[Route('/privacy', name: 'privacy', methods: ['GET'])]
     public function privacy(
         #[Autowire('%env(SERVICE_OPERATOR)%')] string $operator,

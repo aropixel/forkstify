@@ -96,7 +96,6 @@ final class ChangesController
                 $results[] = ['path' => $change['path'], 'status' => 'applied', 'revision' => $revision];
             }
             $device->synced($now);
-            $account->seen($now);
 
             return $results;
         });
