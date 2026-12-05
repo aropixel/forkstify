@@ -58,10 +58,10 @@ even wired to Spotify only, provided it is accessible.
   `rodio`, `libmdns` discovery (to test behind the Windows firewall),
   `fastembed` / ONNX Runtime, the engine, TOML.
 - What assumes Linux today:
-  - **`git` and `gh` on the command line** (`fork.rs`, `sync.rs`,
-    `import.rs`, `edit.rs`, `releases.rs`): with the layered storage below,
-    the service's accounts no longer need git on the user's machine; the
-    autonomous mode would move to an embedded library (`gix` or `git2`).
+  - ~~`git` on the command line~~: embedded since
+    [0046](../decisions/0046-git-embedded-in-the-core.md) (`git2`,
+    `core/src/git.rs`, 2026-12-05). `gh` stays, optional: forking on
+    GitHub and opening the pull request.
   - Minor: `xdg-open`, `xdg-terminal-exec`, `nvim` for editing a card,
     `claude` in `suggest.rs` (to rethink for a non-developer audience), the
     `~/.config` paths.

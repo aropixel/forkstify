@@ -43,10 +43,7 @@ pub fn is_service() -> bool {
 /// service runs a whole round — what it has, then what is mine.
 pub fn open(dir: &Path) -> Result<String, String> {
     match active() {
-        Store::Git => {
-            crate::sync::ensure_merge_driver(dir);
-            crate::sync::pull(dir)
-        }
+        Store::Git => crate::sync::pull(dir),
         Store::Service { .. } => crate::service::sync(dir, true),
     }
 }

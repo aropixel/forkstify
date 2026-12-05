@@ -10,11 +10,6 @@ export type SetupState = {
  */
 needed: boolean, profile: string, 
 /**
- * `git` is on this computer: the first two choices need it until the
- * core embeds git (0037).
- */
-git: boolean, 
-/**
  * `gh` is there and signed in: "help me create it" forks for you.
  */
 gh: boolean, 

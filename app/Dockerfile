@@ -8,6 +8,6 @@ FROM rust:1-slim
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
-       pkg-config libasound2-dev g++ git file nodejs npm \
+       pkg-config libasound2-dev g++ git make perl file nodejs npm \
        libwebkit2gtk-4.1-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev librsvg2-dev libssl-dev \
     && rm -rf /var/lib/apt/lists/*

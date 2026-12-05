@@ -4,4 +4,4 @@ import type { Signature } from "./Signature";
 /**
  * The catalog step's three ways (and the git one's two).
  */
-export type CatalogChoice = { "Local": { signature: Signature | null, } } | { "Git": { url: string, signature: Signature | null, } } | { "Fork": { signature: Signature | null, } } | { "Service": { address: string, } };
+export type CatalogChoice = { "Local": { signature: Signature | null, } } | { "Git": { url: string, token: string | null, signature: Signature | null, } } | { "Fork": { signature: Signature | null, } } | { "Service": { address: string, } };

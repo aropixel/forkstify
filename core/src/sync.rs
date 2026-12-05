@@ -7,11 +7,9 @@
 //! `gh api search/commits -f q='"Forkstify:"' --jq .total_count`.
 //!
 //! Commit messages are in English: they are a public interface of the
-//! repository, like the file format. Everything shown on screen stays in
-//! French.
+//! repository, like the file format. Git itself is embedded (0046).
 
 use std::path::Path;
-use std::process::Command;
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
@@ -21,34 +19,16 @@ pub fn trailer(kind: &str) -> String {
     format!("Forkstify: {kind} {VERSION}")
 }
 
-/// Run git in the catalogue, with short network timeouts: a pull at start
-/// must not hang the screen when the machine is offline.
-fn git(dir: &Path, args: &[&str]) -> Result<String, String> {
-    let out = Command::new("git")
-        .arg("-C")
-        .arg(dir)
-        .args(args)
-        .env("GIT_SSH_COMMAND", "ssh -o ConnectTimeout=5 -o BatchMode=yes")
-        .env("GIT_TERMINAL_PROMPT", "0")
-        .output()
-        .map_err(|e| format!("git not found ({e})"))?;
-    if out.status.success() {
-        Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
-    } else {
-        let err = String::from_utf8_lossy(&out.stderr).trim().to_string();
-        Err(err.lines().last().unwrap_or("git failed").to_string())
-    }
-}
-
 /// Does `learned/` hold anything not committed yet?
 pub fn dirty(dir: &Path) -> bool {
-    git(dir, &["status", "--porcelain", "--", "learned"]).map(|s| !s.is_empty()).unwrap_or(false)
+    crate::git::dirty(dir, "learned")
 }
 
-/// A merge or a rebase stopped half-way: nothing may be committed on top —
-/// a commit of the learned would take in whatever the stopped operation
-/// left on disk (Joel, 2026-10-20: a rebase that stopped had removed six
-/// learned files, and the ten-minute commit recorded their removal).
+/// A merge or a rebase stopped half-way — by the command line, in a clone
+/// from before 0046: nothing may be committed on top — a commit of the
+/// learned would take in whatever the stopped operation left on disk
+/// (Joel, 2026-10-20: a rebase that stopped had removed six learned files,
+/// and the ten-minute commit recorded their removal).
 pub fn in_progress(dir: &Path) -> bool {
     let git_dir = dir.join(".git");
     git_dir.join("MERGE_HEAD").exists() || git_dir.join("rebase-merge").exists() || git_dir.join("rebase-apply").exists()
@@ -60,13 +40,13 @@ pub fn commit_learned(dir: &Path) -> Result<Option<String>, String> {
     if in_progress(dir) {
         return Err("a merge or a rebase is stopped in the catalog — :catalog, or git, first".to_string());
     }
-    git(dir, &["add", "-A", "--", "learned"])?;
-    let staged = git(dir, &["diff", "--cached", "--name-only"])?;
-    if staged.is_empty() {
+    if !dirty(dir) {
         return Ok(None);
     }
-    let artists = staged.lines().filter(|l| l.starts_with("learned/artists/")).count();
-    let marks = staged.lines().filter(|l| l.starts_with("learned/marks/")).count();
+    let changed = crate::git::changes(dir, "HEAD", None, "learned").unwrap_or_default();
+    let untracked = untracked_learned(dir);
+    let artists = changed.iter().map(|(_, p)| p).chain(&untracked).filter(|p| p.starts_with("learned/artists/")).count();
+    let marks = changed.iter().map(|(_, p)| p).chain(&untracked).filter(|p| p.starts_with("learned/marks/")).count();
     let mut parts = Vec::new();
     if artists > 0 {
         parts.push(format!("{artists} artist{}", if artists > 1 { "s" } else { "" }));
@@ -75,11 +55,35 @@ pub fn commit_learned(dir: &Path) -> Result<Option<String>, String> {
         parts.push(format!("{marks} mark file{}", if marks > 1 { "s" } else { "" }));
     }
     if parts.is_empty() {
-        parts.push(format!("{} file(s)", staged.lines().count()));
+        parts.push(format!("{} file(s)", changed.len() + untracked.len()));
     }
     let subject = format!("learned: {}", parts.join(", "));
-    git(dir, &["commit", "-q", "-m", &subject, "-m", &trailer("learned")])?;
+    let message = crate::git::message(&subject, None, &trailer("learned"));
+    if !crate::git::commit_paths(dir, &["learned".to_string()], &message)? {
+        return Ok(None);
+    }
     Ok(Some(subject))
+}
+
+/// The learned files git does not know yet — a diff against the index
+/// does not list them.
+fn untracked_learned(dir: &Path) -> Vec<String> {
+    let mut found = Vec::new();
+    let mut stack = vec![dir.join("learned")];
+    while let Some(folder) = stack.pop() {
+        for entry in std::fs::read_dir(&folder).into_iter().flatten().flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                stack.push(path);
+            } else if let Ok(relative) = path.strip_prefix(dir) {
+                let relative = relative.to_string_lossy().to_string();
+                if crate::git::show(dir, "HEAD", &relative).is_none() {
+                    found.push(relative);
+                }
+            }
+        }
+    }
+    found
 }
 
 /// Commit whatever changed in one folder of the catalogue, and nothing
@@ -95,70 +99,81 @@ pub fn commit_folder(dir: &Path, folder: &str, subject: &str, body: Option<&str>
         }
         return Ok(false);
     }
-    if git(dir, &["status", "--porcelain", "--", folder])?.is_empty() {
-        return Ok(false);
-    }
-    git(dir, &["add", "-A", "--", folder])?;
-    let trailer = trailer(kind);
-    let mut args = vec!["commit", "-q", "-m", subject];
-    if let Some(body) = body {
-        args.extend(["-m", body]);
-    }
-    args.extend(["-m", trailer.as_str(), "--", folder]);
-    git(dir, &args)?;
-    Ok(true)
+    crate::git::commit_paths(dir, &[folder.to_string()], &crate::git::message(subject, body, &trailer(kind)))
 }
 
 pub fn push(dir: &Path) -> Result<(), String> {
     if is_local(dir) {
         return Ok(());
     }
-    git(dir, &["push", "-q"]).map(|_| ())
+    let (remote, branch) = crate::git::upstream(dir)?;
+    let here = crate::git::branch(&crate::git::open(dir)?)?;
+    crate::git::push(dir, &remote, &[format!("refs/heads/{here}:refs/heads/{branch}")])
 }
 
 /// A clone of the reference without a fork of one's own (the setup's
 /// "nothing — local mode"): everything works, the learned is committed
 /// but never pushed. Marked in the clone's config, never versioned.
 pub fn is_local(dir: &Path) -> bool {
-    git(dir, &["config", "--get", "forkstify.local"]).is_ok_and(|v| v.trim() == "true")
+    crate::git::config_get(dir, "forkstify.local").is_some_and(|v| v.trim() == "true")
 }
 
 pub fn set_local(dir: &Path, local: bool) {
-    let _ = git(dir, &["config", "forkstify.local", if local { "true" } else { "false" }]);
+    let _ = crate::git::config_set(dir, "forkstify.local", if local { "true" } else { "false" });
 }
 
 /// Commit what we learned here, then bring in what the other machines
-/// learned — rebased, so our commits sit on top, the merge driver settling
-/// the counters. Returns a short word for the screen.
+/// learned — a fast-forward when only they moved, a merge when both did
+/// (0046, 3): the learned counters merged one by one, the vectors' index
+/// line by line, a card changed on both sides kept as it is here, the
+/// other kept aside. Returns a short word for the screen.
 pub fn pull(dir: &Path) -> Result<String, String> {
     let committed = commit_learned(dir)?.is_some();
     if is_local(dir) {
         return Ok(if committed { "learned committed, local".to_string() } else { "local".to_string() });
     }
-    let before = git(dir, &["rev-parse", "HEAD"])?;
-    // the learned commits are rebased, so the history stays a line; but
-    // an update from the reference not pushed yet is a merge, and a rebase
-    // would replay the reference's whole history flat, from its first
-    // commit (Joel, 2026-10-20) — then it is merged instead
-    let unpushed_merge = git(dir, &["rev-list", "--merges", "@{upstream}..HEAD"]).is_ok_and(|merges| !merges.is_empty());
-    let mode = if unpushed_merge { "--no-rebase" } else { "--rebase" };
-    if let Err(why) = git(dir, &["pull", mode, "--no-edit", "--quiet"]) {
-        // never left half-way: the catalog stays as it was before the pull
-        if dir.join(".git/rebase-merge").exists() || dir.join(".git/rebase-apply").exists() {
-            let _ = git(dir, &["rebase", "--abort"]);
-        }
-        if dir.join(".git/MERGE_HEAD").exists() {
-            let _ = git(dir, &["merge", "--abort"]);
-        }
-        return Err(why);
+    let (remote, branch) = crate::git::upstream(dir)?;
+    crate::git::fetch(dir, &remote)?;
+    let theirs = format!("refs/remotes/{remote}/{branch}");
+    if crate::git::rev(dir, &theirs).is_none() {
+        // an empty remote: nothing to bring in
+        return Ok(if committed { "learned committed, up to date".to_string() } else { "up to date".to_string() });
     }
-    let after = git(dir, &["rev-parse", "HEAD"])?;
-    Ok(match (committed, before == after) {
-        (true, true) => "learned committed, up to date".to_string(),
-        (true, false) => "learned committed, catalog updated".to_string(),
-        (false, true) => "up to date".to_string(),
-        (false, false) => "catalog updated".to_string(),
+    let message = crate::git::message("Merge the learned of another computer", None, &trailer("learned"));
+    let merged = crate::git::merge(dir, &theirs, &message, false, settle_between_computers)?;
+    let moved = !matches!(merged, crate::git::Merged::UpToDate);
+    Ok(match (committed, moved) {
+        (true, false) => "learned committed, up to date".to_string(),
+        (true, true) => "learned committed, catalog updated".to_string(),
+        (false, false) => "up to date".to_string(),
+        (false, true) => "catalog updated".to_string(),
     })
+}
+
+/// Two computers changed the same files: what each kind of file wants.
+fn settle_between_computers(merging: &mut crate::git::Merging) -> Result<(), String> {
+    use crate::git::Settle;
+    for conflict in merging.conflicts()? {
+        let text = |side: &Option<Vec<u8>>| side.as_ref().map(|b| String::from_utf8_lossy(b).to_string());
+        let (base, ours, theirs) = (text(&conflict.ancestor), text(&conflict.ours), text(&conflict.theirs));
+        let how = if conflict.path.starts_with("learned/artists/") {
+            match (&ours, &theirs) {
+                (Some(ours), Some(theirs)) => Settle::Content(crate::learned::merge_artist(base.as_deref(), ours, theirs)?.into_bytes()),
+                // removed on one side, learned on the other: the counters stay
+                (None, Some(_)) => Settle::Theirs,
+                _ => Settle::Ours,
+            }
+        } else if conflict.path == "vectors/vectors.jsonl" {
+            Settle::Content(crate::embed::merge_index_text(base.as_deref(), ours.as_deref().unwrap_or(""), theirs.as_deref().unwrap_or("")).into_bytes())
+        } else {
+            if let (Some(slug), Some(theirs)) = (conflict.path.strip_prefix("cards/").and_then(|p| p.strip_suffix(".toml")), &theirs) {
+                crate::fork::put_aside(slug, theirs);
+            }
+            Settle::Ours
+        };
+        merging.settle(&conflict.path, how)?;
+    }
+    Ok(())
 }
 
 /// Commit and push now — the way out of a session.
@@ -190,33 +205,6 @@ pub fn failed(why: &str) -> String {
     format!("⇅ not synced — {short} · :sync to retry")
 }
 
-/// Teach this clone to merge learned files through us. The driver lives in
-/// the clone's config (never versioned), the attribute in
-/// `.git/info/attributes` unless the repository already ships it.
-pub fn ensure_merge_driver(dir: &Path) {
-    let Ok(exe) = std::env::current_exe() else { return };
-    let driver = format!("{} merge-learned %O %A %B", exe.display());
-    let _ = git(dir, &["config", "merge.learned.name", "forkstify: three-way merge of learned counters"]);
-    let _ = git(dir, &["config", "merge.learned.driver", &driver]);
-    let rule = "learned/artists/*.toml merge=learned";
-    let shipped = std::fs::read_to_string(dir.join(".gitattributes"))
-        .map(|t| t.contains("merge=learned"))
-        .unwrap_or(false);
-    if shipped {
-        return;
-    }
-    let info = dir.join(".git").join("info").join("attributes");
-    let present = std::fs::read_to_string(&info).map(|t| t.contains("merge=learned")).unwrap_or(false);
-    if !present {
-        let _ = std::fs::create_dir_all(info.parent().unwrap());
-        let _ = std::fs::OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(&info)
-            .and_then(|mut f| std::io::Write::write_all(&mut f, format!("{rule}\n").as_bytes()));
-    }
-}
-
 /// `forkstify merge-learned <base> <ours> <theirs>`: git's merge driver
 /// contract — the result goes into `ours`, a non-zero exit means conflict.
 pub fn merge_learned(base: &Path, ours: &Path, theirs: &Path) -> Result<(), String> {
@@ -233,73 +221,59 @@ pub fn merge_learned(base: &Path, ours: &Path, theirs: &Path) -> Result<(), Stri
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::git::tests::{push_main, scratch, seeded, signed_clone, write};
 
-    /// Joel's 2026-10-20: an update from the reference merged and not
-    /// pushed yet, the other machine's learned pushed meanwhile. The start
-    /// must merge — a rebase replayed the reference's history flat, its
-    /// removal of `learned/` with it, and stopped half-way.
+    /// Two computers learned at once, one of them also took an update from
+    /// the reference: the start merges — the counters added up, the
+    /// vectors' lines of both kept, the update and its learned left alone
+    /// (Joel's 2026-10-20, when a rebase replayed the reference flat).
     #[test]
-    fn an_unpushed_update_is_merged_not_replayed() {
-        if std::process::Command::new("git").arg("--version").output().is_err() {
-            eprintln!("git absent — test skipped");
-            return;
-        }
-        let root = std::env::temp_dir().join(format!("forkstify-sync-test-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&root);
-        std::fs::create_dir_all(&root).unwrap();
-        let sh = |dir: &Path, args: &[&str]| git(dir, args).unwrap_or_else(|why| panic!("git {args:?}: {why}"));
-        let at = |name: &str| root.join(name).to_str().unwrap().to_string();
-        let identity = |dir: &Path| {
-            sh(dir, &["config", "user.name", "Test"]);
-            sh(dir, &["config", "user.email", "test@example.net"]);
-        };
-
-        // the reference, which carried a learned/ once and then dropped it
-        sh(&root, &["init", "-q", "--bare", "-b", "main", &at("reference.git")]);
+    fn two_computers_merge_their_learned() {
+        let root = scratch("sync-test");
         let seed = root.join("seed");
-        sh(&root, &["clone", "-q", &at("reference.git"), &at("seed")]);
-        identity(&seed);
-        std::fs::create_dir_all(seed.join("learned")).unwrap();
-        std::fs::create_dir_all(seed.join("cards")).unwrap();
-        std::fs::write(seed.join("learned/mbid.json"), "{}\n").unwrap();
-        std::fs::write(seed.join("cards/a.toml"), "format = 1\n").unwrap();
-        sh(&seed, &["add", "-A"]);
-        sh(&seed, &["commit", "-q", "-m", "seed"]);
-        sh(&seed, &["push", "-q", "-u", "origin", "main"]);
-        // the fork, taken then
-        sh(&root, &["clone", "-q", "--bare", &at("reference.git"), &at("fork.git")]);
-        sh(&seed, &["rm", "-q", "-r", "learned"]);
-        std::fs::write(seed.join("cards/b.toml"), "format = 1\n").unwrap();
-        sh(&seed, &["add", "-A"]);
-        sh(&seed, &["commit", "-q", "-m", "the reference drops its learned"]);
-        sh(&seed, &["push", "-q"]);
-
-        // this machine: the update merged, the learned kept, not pushed
+        seeded(
+            &seed,
+            &[
+                ("cards/a.toml", "format = 1\n"),
+                ("learned/mbid.json", "{}\n"),
+                ("learned/artists/a.toml", "plays = 1.0\n"),
+                ("vectors/vectors.jsonl", "{\"slug\": \"a\", \"v\": [1]}\n"),
+            ],
+        );
+        let bare = root.join("fork.git");
+        crate::git::init_repo(&bare, true).unwrap();
+        crate::git::set_remote(&seed, "origin", &bare.display().to_string()).unwrap();
+        push_main(&seed);
         let here = root.join("here");
-        sh(&root, &["clone", "-q", &at("fork.git"), &at("here")]);
-        identity(&here);
-        sh(&here, &["remote", "add", "upstream", &at("reference.git")]);
-        sh(&here, &["fetch", "-q", "upstream"]);
-        sh(&here, &["merge", "--no-ff", "--no-commit", "-q", "upstream/main"]);
-        sh(&here, &["restore", "--source=HEAD", "--staged", "--worktree", "--", "learned"]);
-        sh(&here, &["commit", "-q", "-m", "Update from the reference"]);
-        // the other machine learned and pushed
         let there = root.join("there");
-        sh(&root, &["clone", "-q", &at("fork.git"), &at("there")]);
-        identity(&there);
-        std::fs::create_dir_all(there.join("learned/artists")).unwrap();
-        std::fs::write(there.join("learned/artists/a.toml"), "plays = 1.0\n").unwrap();
-        sh(&there, &["add", "-A"]);
-        sh(&there, &["commit", "-q", "-m", "learned: 1 artist"]);
-        sh(&there, &["push", "-q"]);
+        signed_clone(&bare, &here);
+        signed_clone(&bare, &there);
 
-        let word = pull(&here).expect("pull");
-        assert!(!in_progress(&here), "nothing left half-way");
-        assert!(here.join("learned/mbid.json").exists(), "the learned stays: {word}");
-        assert!(here.join("learned/artists/a.toml").exists(), "the other machine's learned came in");
-        assert!(here.join("cards/b.toml").exists(), "the update stays");
-        // and nothing is committed while a merge is stopped
-        std::fs::write(here.join(".git/MERGE_HEAD"), sh(&here, &["rev-parse", "HEAD"])).unwrap();
+        write(&there, &[("learned/artists/a.toml", "plays = 3.0\n"), ("cards/b.toml", "format = 1\n"), ("vectors/vectors.jsonl", "{\"slug\": \"a\", \"v\": [1]}\n{\"slug\": \"b\", \"v\": [2]}\n")]);
+        commit_learned(&there).unwrap();
+        crate::git::commit_paths(&there, &[], "b").unwrap();
+        sync(&there).unwrap();
+
+        write(&here, &[("learned/artists/a.toml", "plays = 2.0\n"), ("cards/c.toml", "format = 1\n"), ("vectors/vectors.jsonl", "{\"slug\": \"a\", \"v\": [1]}\n{\"slug\": \"c\", \"v\": [3]}\n")]);
+        crate::git::commit_paths(&here, &["cards".to_string(), "vectors".to_string()], "c").unwrap();
+        let word = resync(&here).expect("resync");
+        assert!(word.contains("pushed"), "{word}");
+        assert!(!in_progress(&here));
+        assert!(here.join("cards/b.toml").exists() && here.join("cards/c.toml").exists());
+        assert!(here.join("learned/mbid.json").exists());
+        let counters = std::fs::read_to_string(here.join("learned/artists/a.toml")).unwrap();
+        assert!(counters.contains("plays = 4"), "1 + 1 here + 2 there: {counters}");
+        let index = std::fs::read_to_string(here.join("vectors/vectors.jsonl")).unwrap();
+        assert_eq!(index.lines().count(), 3, "{index}");
+        assert!(!crate::git::dirty(&here, ""), "clean after the merge");
+
+        // the other computer takes it in by a fast-forward
+        assert_eq!(pull(&there).unwrap(), "catalog updated");
+        assert!(there.join("cards/c.toml").exists());
+
+        // nothing is committed while a merge is stopped
+        std::fs::write(here.join(".git/MERGE_HEAD"), crate::git::rev(&here, "HEAD").unwrap()).unwrap();
+        write(&here, &[("learned/artists/a.toml", "plays = 9.0\n")]);
         assert!(commit_learned(&here).is_err());
         let _ = std::fs::remove_dir_all(&root);
     }

@@ -34,7 +34,7 @@ here; `~/Work/chorizo/AGENTS.md` is authoritative on the machine.
 | `app/`            | The desktop app ([0035](docs/decisions/0035-the-desktop-app-svelte-on-the-frontier.md)): Tauri in `app/src`, the Svelte page in `app/ui`, the frontier's TypeScript types generated into `app/ui/src/lib/bindings`. `app/build` builds it in its own container (`app/Dockerfile`); the binary is `target/app/release/forkstify-app`. |
 | `service/`         | The service ([0038](docs/decisions/0038-the-service-symfony-in-the-repository.md)): Symfony on JoliCode's docker-starter, driven by `castor` from `service/` (Symfony 8.2, PHP 8.4, MySQL 8.4), served locally on `service.forkstify.local`. Its deployment lives elsewhere, privately. |
 | `spikes/desktop/`  | The desktop spike: Tauri and librespot on Linux, macOS and Windows. Its own project. |
-| `bin/build`, `bin/test` | Build and test in the `forkstify-build` container (mise puts `bin/` on the `PATH`: `build`, `test`). The binary lands in `target/release/forkstify` and runs on the host. The image has had `git` since 2026-09-20 (`fork.rs`'s tests): `docker build -t forkstify-build .` if it is older. |
+| `bin/build`, `bin/test` | Build and test in the `forkstify-build` container (mise puts `bin/` on the `PATH`: `build`, `test`). The binary lands in `target/release/forkstify` and runs on the host. The image has had `make` and `perl` since 2026-12-05 (git2 builds libgit2, OpenSSL and libssh2, 0046): `docker build -t forkstify-build .` if it is older. |
 
 The rest comes with the decisions.
 
@@ -192,10 +192,16 @@ The detail is in `docs/decisions/`. In summary:
   counters, six-month half-life)
   ([0014](docs/decisions/0014-shape-of-the-learned.md)), **and syncs
   itself**: pull on start, a commit every ten minutes and on exit, a push in
-  the background, merging **by counter** through a git driver; the
-  application's commits are in English and carry the trailer
-  `Forkstify: <kind> <version>`
+  the background, merging **by counter**; the application's commits are in
+  English and carry the trailer `Forkstify: <kind> <version>`
   ([0017](docs/decisions/0017-syncing-the-learned.md)).
+- **Git is embedded in the core**: `git2` with libgit2, OpenSSL and
+  libssh2 built in, nothing needed on the machine; one module,
+  `core/src/git.rs`; the learned syncs by a merge (no more rebase nor
+  merge driver); an update from the reference keeps my card and puts
+  theirs aside; SSH by the agent or a key, HTTPS by the credential helper,
+  a typed token or `gh`'s; the proposal built in memory
+  ([0046](docs/decisions/0046-git-embedded-in-the-core.md)).
 - **The application does its own vectorizing**: a generated card is born
   with its vector, in the same commit; `forkstify vectors` regenerates the
   index and replaces the Python script; same model, 128 tokens, normalized

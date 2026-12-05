@@ -83,6 +83,42 @@ click by click** — Joel's to try. **Next**: the embedded git (0046, then
 the migration), the assistant's sound and library steps, settling a card
 changed on both sides (slice 3).
 
+## Git embedded (2026-12-05)
+
+[0046](decisions/0046-git-embedded-in-the-core.md), Joel's eight points:
+**no call to the `git` command line is left** in the core nor the
+terminal. `core/src/git.rs` (`git2` 0.20, libgit2 1.9, OpenSSL and
+libssh2 vendored — the build images gained `make` and `perl`): commit a
+folder or a few files alone, fetch, push, clone, read a branch list
+without cloning ("check access"), merge in memory with a hand on each
+conflict, read a file or a folder at a revision, diff `cards/`, a commit
+built on another branch. Moved onto it: `sync.rs` (the learned **merges**
+now — a fast-forward when one side moved, a merge commit when both did,
+the counters merged with `merge_artist`, `vectors.jsonl` line by slug
+(`embed::merge_index_text`), a card changed on two computers kept here
+with the other aside; no more rebase, no more merge driver), `fork.rs`
+(`Cd`, `Cp` with its commit made in memory — no worktree, the old one
+removed —, `Cu` that **no longer stops**: my card kept, the reference's in
+`state/aside/cards/`, `o` in the terminal opens both and settles), `edit.rs`,
+`install.rs` (the clone; `gh` forks then forkstify clones with the
+protocol gh is set to), `import.rs`, `releases.rs`'s test, `setup.rs` (the
+assistant no longer asks for git; an HTTPS address takes an access token,
+kept in `state/git-token`, 0600). Authentication: the SSH agent, else a
+key of `~/.ssh` without a passphrase; the credential helper, the token,
+`gh auth token`. The tests build their repositories with `git2`: 150
+pass. **Checked live** on a copy of Joel's catalog in the scratchpad (its
+pushes pointed at a local repository): a fetch over SSH from his fork on
+GitHub (agent, `known_hosts`), a fetch over HTTPS from the reference and
+the merge, clean, `learned/` untouched. **Not checked live**: a push over
+SSH or HTTPS to a real remote (the same sign-in as the fetch), the
+assistant's three choices clicked through. A clone that still carries the
+old merge driver in its configuration is not harmed by it. Done in one
+commit rather than six: the steps depended on each other (the aside, the
+merge driver gone).
+
+**Next**: the assistant's sound and library steps, settling a card
+changed on both sides in the app (slice 3, for both stores now).
+
 ## Two catalog stores (2026-12-04)
 
 Settled with Joel before working on installing forkstify for someone

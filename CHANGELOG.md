@@ -12,6 +12,19 @@ the version it cuts, so this file cannot fall behind.
 
 ## Unreleased
 
+### Changed
+
+- **git is no longer needed on your computer**: forkstify carries its own.
+  Your SSH agent or key signs you in as before; for an HTTPS repository,
+  git's credential helper, `gh`, or an access token typed in the desktop
+  app's assistant.
+- **Two computers that learned at once are merged**, no longer rebased:
+  the counters add up, and a card edited on both is kept as it is here,
+  the other version set aside.
+- **An update from the reference no longer stops on a card you changed
+  too**: yours is kept, the reference's is set aside; `o` opens both side
+  by side.
+
 ### Added
 
 - **A forkstify service account, instead of git** (early, for trying

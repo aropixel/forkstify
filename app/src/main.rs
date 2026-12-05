@@ -130,8 +130,8 @@ fn setup_state() -> forkstify_core::setup::SetupState {
 
 /// "check access" on a repository.
 #[tauri::command]
-async fn setup_check(url: String) -> Result<forkstify_core::setup::Access, String> {
-    tauri::async_runtime::spawn_blocking(move || forkstify_core::setup::check(&url))
+async fn setup_check(url: String, token: Option<String>) -> Result<forkstify_core::setup::Access, String> {
+    tauri::async_runtime::spawn_blocking(move || forkstify_core::setup::check(&url, token.as_deref()))
         .await
         .map_err(|e| e.to_string())?
 }

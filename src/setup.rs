@@ -390,8 +390,8 @@ impl Setup<'_> {
             self.say("(no catalog — nothing to sign)");
             return Flow::Skip;
         };
-        let (global_name, global_mail) = identity(None, "--global");
-        let (local_name, local_mail) = identity(Some(&dir), "--local");
+        let (global_name, global_mail) = identity(None);
+        let (local_name, local_mail) = identity(Some(&dir));
         let complete = (global_name.is_some() && global_mail.is_some()) || (local_name.is_some() && local_mail.is_some());
         if complete && !self.replaying {
             self.say(if local_name.is_some() { "✓ git identity — local to the clone" } else { "✓ git identity — from the global config" });
@@ -1055,8 +1055,8 @@ impl Setup<'_> {
             let library = self.library.clone().or_else(|| Library::load(&dir));
             let status = crate::home::Status::read();
             let reauth = crate::spotify::needs_reauthorization();
-            let (local_name, _) = identity(Some(&dir), "--local");
-            let (global_name, global_mail) = identity(None, "--global");
+            let (local_name, _) = identity(Some(&dir));
+            let (global_name, global_mail) = identity(None);
             let comfort = crate::config::comfort_at_start();
             let missing = match (crate::catalog::Catalog::load(&dir), &library) {
                 (Ok(catalog), Some(library)) => library::coverage(library, library::card_finder(&catalog)).missing_total,

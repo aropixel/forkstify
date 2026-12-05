@@ -608,24 +608,9 @@ mod tests {
     /// the `discography` trailer — and nothing for an artist with nothing.
     #[test]
     fn a_discography_is_committed_alone() {
-        let git = |dir: &Path, args: &[&str]| {
-            let out = std::process::Command::new("git").arg("-C").arg(dir).args(args).output().expect("git");
-            assert!(out.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&out.stderr));
-            String::from_utf8_lossy(&out.stdout).trim().to_string()
-        };
-        if std::process::Command::new("git").arg("--version").output().is_err() {
-            eprintln!("git absent — test skipped");
-            return;
-        }
-        let dir = std::env::temp_dir().join(format!("forkstify-releases-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(dir.join("cards")).unwrap();
-        git(&dir, &["init", "-q", "-b", "main"]);
-        git(&dir, &["config", "user.name", "Test"]);
-        git(&dir, &["config", "user.email", "test@example.net"]);
-        std::fs::write(dir.join("cards/eels.toml"), "format = 1\n").unwrap();
-        git(&dir, &["add", "-A"]);
-        git(&dir, &["commit", "-q", "-m", "seed"]);
+        let root = crate::git::tests::scratch("releases");
+        let dir = root.join("catalog");
+        crate::git::tests::seeded(&dir, &[("cards/eels.toml", "format = 1\n")]);
         // something else in progress stays out of the commit
         std::fs::write(dir.join("cards/eels.toml"), "format = 1\nname = \"Eels\"\n").unwrap();
 
@@ -635,12 +620,15 @@ mod tests {
 
         let eels = Discography { artists: vec![("m1".into(), "Eels".into())], releases: vec![release("a", "Beautiful Freak", "1996")] };
         assert_eq!(commit_one(&dir, "eels", &eels), Ok(Some(1)));
-        let message = git(&dir, &["log", "-1", "--format=%B"]);
+        let repo = crate::git::open(&dir).unwrap();
+        let head = repo.head().unwrap().peel_to_commit().unwrap();
+        let message = head.message().unwrap().to_string();
         assert!(message.starts_with("Add the discography of eels"), "{message}");
         assert!(message.contains(&crate::sync::trailer("discography")), "{message}");
-        assert_eq!(git(&dir, &["show", "--name-only", "--format=", "HEAD"]), "discography/eels.toml");
-        assert_eq!(git(&dir, &["status", "--porcelain"]), "M cards/eels.toml");
-        let _ = std::fs::remove_dir_all(&dir);
+        let changed = crate::git::changes(&dir, &head.parent_id(0).unwrap().to_string(), Some("HEAD"), "").unwrap();
+        assert_eq!(changed, vec![('A', "discography/eels.toml".to_string())]);
+        assert!(crate::git::dirty(&dir, "cards"), "the card in progress stays out");
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]

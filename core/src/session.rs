@@ -2566,7 +2566,7 @@ impl Session {
             Job::Updated(result) => {
                 self.catalog_busy = false;
                 match result {
-                    Ok(update) if update.conflicts.is_empty() => {
+                    Ok(update) => {
                         // the session owns its catalog: a card that arrived
                         // from the reference may fill a gap on show
                         if update.cards > 0 {
@@ -2580,9 +2580,10 @@ impl Session {
                             }
                         }
                         self.tell(Notice::CatalogUpdated { word: update.word });
-                        Some(Answer::Conflicts(Vec::new()))
+                        // a card changed on both sides: mine kept, the
+                        // reference's aside (0046, 4)
+                        Some(Answer::Conflicts(update.conflicts))
                     }
-                    Ok(update) => Some(Answer::Conflicts(update.conflicts)),
                     Err(why) => {
                         self.tell(Notice::CatalogFailed { gesture: crate::frontier::CatalogGesture::Update, why });
                         None

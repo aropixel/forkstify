@@ -8,6 +8,7 @@ pub mod edit;
 pub mod embed;
 pub mod engine;
 pub mod generate;
+pub mod git;
 pub mod explore;
 pub mod fork;
 pub mod frontier;

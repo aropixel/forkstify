@@ -1,27 +1,14 @@
 //! The setup's operations (0033, slice 5): what installing forkstify does
 //! to the machine — clone or fork the catalog, sign its commits, generate
 //! the cards the library is missing — whatever interface walks the steps.
-//! These are the autonomous mode's, with git; the hosted service will
-//! bring its own first step.
+//! These are the git store's, git embedded (0046); the service brings its
+//! own first step.
 use std::path::{Path, PathBuf};
 
 pub const REFERENCE_REPO: &str = "aropixel/forkstify-catalog";
 pub const REFERENCE_URL: &str = "https://github.com/aropixel/forkstify-catalog.git";
 
-// --- git and gh, blocking, kept short ---
-
-pub fn git(dir: Option<&Path>, args: &[&str]) -> Result<String, String> {
-    let mut command = std::process::Command::new("git");
-    if let Some(dir) = dir {
-        command.arg("-C").arg(dir);
-    }
-    let out = command.args(args).output().map_err(|e| format!("git not found ({e})"))?;
-    if out.status.success() {
-        Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
-    } else {
-        Err(String::from_utf8_lossy(&out.stderr).lines().last().unwrap_or("git failed").to_string())
-    }
-}
+// --- gh, blocking, kept short ---
 
 pub fn gh(args: &[&str]) -> Result<String, String> {
     let out = crate::fork::gh_command().args(args).output().map_err(|e| format!("gh not found ({e})"))?;
@@ -49,7 +36,7 @@ pub fn gh_state() -> Gh {
 }
 
 pub fn remote_url(dir: &Path, remote: &str) -> Option<String> {
-    git(Some(dir), &["remote", "get-url", remote]).ok()
+    crate::git::remote_url(dir, remote)
 }
 
 /// `owner/repo` out of a remote url, for the screen.
@@ -63,17 +50,22 @@ pub fn short_repo(url: &str) -> String {
     }
 }
 
-pub fn identity(dir: Option<&Path>, scope: &str) -> (Option<String>, Option<String>) {
-    let get = |key: &str| git(dir, &["config", scope, "--get", key]).ok().filter(|v| !v.is_empty());
-    (get("user.name"), get("user.email"))
+/// The identity the catalog's commits are signed with: the clone's own
+/// with `Some(dir)`, the machine's with `None`.
+pub fn identity(dir: Option<&Path>) -> (Option<String>, Option<String>) {
+    match dir {
+        None => crate::git::global_identity(),
+        Some(dir) => {
+            let get = |key: &str| crate::git::config_get_local(dir, key).filter(|v| !v.trim().is_empty());
+            (get("user.name"), get("user.email"))
+        }
+    }
 }
 
-/// Sign the catalog's commits: `git config --local`, never global — the
-/// identity of the catalog's commits, not the machine's.
+/// Sign the catalog's commits in the clone's configuration, never the
+/// global one — the identity of the catalog's commits, not the machine's.
 pub fn set_identity(dir: &Path, name: &str, mail: &str) -> Result<(), String> {
-    git(Some(dir), &["config", "--local", "user.name", name])
-        .and_then(|_| git(Some(dir), &["config", "--local", "user.email", mail]))
-        .map(|_| ())
+    crate::git::config_set(dir, "user.name", name).and_then(|_| crate::git::config_set(dir, "user.email", mail))
 }
 
 /// How the catalog is brought in: a url to clone, or `gh` forking the
@@ -84,9 +76,9 @@ pub enum Cloner {
 }
 
 /// Clone (or fork then clone) the catalog where forkstify expects it, and
-/// wire it: local mode or not, `upstream` towards the reference, the merge
-/// driver of the learned layer (0017), its path in the configuration.
-/// Blocking: run it off the loop. Returns where it lives.
+/// wire it: local mode or not, `upstream` towards the reference, its path
+/// in the configuration. Blocking: run it off the loop. Returns where it
+/// lives.
 pub fn clone_catalog(cloner: &Cloner, local: bool) -> Result<PathBuf, String> {
     let target = crate::config::default_catalog_dir();
     let already = target.join(".git").exists();
@@ -96,19 +88,21 @@ pub fn clone_catalog(cloner: &Cloner, local: bool) -> Result<PathBuf, String> {
             let _ = std::fs::create_dir_all(parent);
         }
         match (cloner, already) {
-            (Cloner::Git(url), false) => git(None, &["clone", "--quiet", url, &target_for_task.display().to_string()]).map(|_| ()),
-            (Cloner::Git(url), true) => git(Some(&target_for_task), &["remote", "set-url", "origin", url]).map(|_| ()),
+            (Cloner::Git(url), false) => crate::git::clone(url, &target_for_task),
+            (Cloner::Git(url), true) => crate::git::set_remote(&target_for_task, "origin", url),
             (Cloner::Gh, _) => {
-                // fork if not yet forked (idempotent), then clone through
-                // gh: it sets the protocol one chose, and adds upstream
+                // fork if not yet forked (idempotent), then clone it with
+                // the protocol gh is set to use
                 gh(&["repo", "fork", REFERENCE_REPO, "--clone=false"])?;
                 let login = gh(&["api", "user", "--jq", ".login"])?;
                 let repo = format!("{login}/forkstify-catalog");
+                let ssh = gh(&["config", "get", "git_protocol"]).is_ok_and(|p| p.trim() == "ssh");
+                let field = if ssh { ".sshUrl" } else { ".url" };
+                let url = gh(&["repo", "view", &repo, "--json", "url,sshUrl", "--jq", field])?;
                 if already {
-                    let url = gh(&["repo", "view", &repo, "--json", "url", "--jq", ".url"])?;
-                    git(Some(&target_for_task), &["remote", "set-url", "origin", &url]).map(|_| ())
+                    crate::git::set_remote(&target_for_task, "origin", &url)
                 } else {
-                    gh(&["repo", "clone", &repo, &target_for_task.display().to_string()]).map(|_| ())
+                    crate::git::clone(&url, &target_for_task)
                 }
             }
         }
@@ -116,9 +110,8 @@ pub fn clone_catalog(cloner: &Cloner, local: bool) -> Result<PathBuf, String> {
     result?;
     crate::sync::set_local(&target, local);
     if !local && remote_url(&target, "upstream").is_none() {
-        let _ = git(Some(&target), &["remote", "add", "upstream", REFERENCE_URL]);
+        let _ = crate::git::set_remote(&target, "upstream", REFERENCE_URL);
     }
-    crate::sync::ensure_merge_driver(&target);
     crate::config::set_catalog_path(&target)?;
     Ok(target)
 }
@@ -161,19 +154,8 @@ pub fn vectorize_and_commit(dir: &Path, written: &[String], texts: &[String]) ->
         // the service store: the next round sends the cards (0045)
         return (vectorized, failed, Ok(()));
     }
-    let commit = git(Some(dir), &["add", "cards", "vectors"]).and_then(|_| {
-        git(
-            Some(dir),
-            &[
-                "commit",
-                "-q",
-                "-m",
-                &format!("library: {} cards generated", written.len()),
-                "-m",
-                &format!("{}\n\n{}", written.join("\n"), crate::sync::trailer("edit")),
-            ],
-        )
-    });
+    let message = crate::git::message(&format!("library: {} cards generated", written.len()), Some(&written.join("\n")), &crate::sync::trailer("edit"));
+    let commit = crate::git::commit_paths(dir, &["cards".to_string(), "vectors".to_string()], &message);
     (vectorized, failed, commit.map(|_| ()))
 }
 

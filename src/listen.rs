@@ -878,18 +878,17 @@ impl Live<'_> {
             Answer::Covers { .. } | Answer::Suggested { .. } | Answer::Previewed { .. } => {}
             Answer::Conflicts(conflicts) if conflicts.is_empty() => self.conflicts.clear(),
             Answer::Conflicts(conflicts) => {
-                let mut lines = vec!["conflict on cards/ — the merge is stopped, the hand is yours".to_string(), String::new()];
+                let mut lines = vec!["changed on both sides — your cards kept, the reference's aside".to_string(), String::new()];
                 for (slug, why) in &conflicts {
                     lines.push(format!("  ⊘ {slug} — {why}"));
                 }
                 lines.push(String::new());
-                lines.push("the other cards are merged and wait in the index. nothing lost, nothing overwritten — the learned is not concerned.".to_string());
+                lines.push("the update went through: the other cards are in. nothing lost, nothing overwritten — the learned is not concerned.".to_string());
                 lines.push(String::new());
-                lines.push("  o         open the first card in $EDITOR — added once resolved".to_string());
-                lines.push("  :catalog  resume — the merge completes, the index regenerates".to_string());
-                lines.push("  git merge --abort, by hand, to give it up".to_string());
+                lines.push("  o         open the first card and the reference's beside it, in $EDITOR — yours is kept as you leave it".to_string());
                 self.conflicts = conflicts.iter().map(|(slug, _)| slug.clone()).collect();
-                self.overlay = Some(("C update — stopped on cards".into(), lines));
+                let _ = self.session.reload_catalog();
+                self.overlay = Some(("C update — cards kept, the reference's aside".into(), lines));
             }
         }
     }
@@ -3025,7 +3024,7 @@ impl Live<'_> {
         let path = crate::edit::card_path(&self.session.catalog_dir(), &stop.slug);
         let name = self.session.catalog().cards[&stop.slug].name.clone();
         let before = std::fs::read_to_string(&path).unwrap_or_default();
-        if !self.in_editor(&path) {
+        if !self.in_editor(&[path.as_path()]) {
             return;
         }
         let after = std::fs::read_to_string(&path).unwrap_or_default();
@@ -3045,7 +3044,8 @@ impl Live<'_> {
     /// went through `xdg-open`). False when no editor ran: none named (the
     /// path is said instead — opening it elsewhere could not be waited
     /// for), or one that failed to start.
-    fn in_editor(&mut self, path: &std::path::Path) -> bool {
+    fn in_editor(&mut self, paths: &[&std::path::Path]) -> bool {
+        let path = paths[0];
         let editor = std::env::var("VISUAL")
             .or_else(|_| std::env::var("EDITOR"))
             .ok()
@@ -3060,9 +3060,9 @@ impl Live<'_> {
         self.tui.suspend();
         let status = std::process::Command::new("sh")
             .arg("-c")
-            .arg(format!("{editor} \"$1\""))
+            .arg(format!("{editor} \"$@\""))
             .arg("forkstify")
-            .arg(path)
+            .args(paths)
             .status();
         crate::keys::raw_resume();
         crate::keys::drain_input();
@@ -3087,7 +3087,7 @@ impl Live<'_> {
             return;
         }
         let status = crate::fork::status(&self.session.catalog_dir());
-        if status.merging || status.pending {
+        if status.merging {
             // a stopped merge: resuming is what :catalog is for then
             match crate::fork::resume(&self.session.catalog_dir()) {
                 Ok(update) => {
@@ -3115,16 +3115,19 @@ impl Live<'_> {
         });
     }
 
-    /// `o` — the first card a stopped merge waits on, in `$EDITOR`, the
-    /// terminal handed over as for `ae`; once it reads with no marker left,
-    /// it is added for the merge and `o` moves to the next.
+    /// `o` — the first card changed on both sides, mine and the other
+    /// version aside (0046, 4), in `$EDITOR`, the terminal handed over as
+    /// for `ae`; once mine reads, it is committed as it is, the version
+    /// aside goes, and `o` moves to the next.
     fn open_conflict(&mut self) {
+        self.conflicts = crate::fork::aside();
         let Some(slug) = self.conflicts.first().cloned() else {
-            self.tell("(nothing to open — o opens a card a merge stopped on)".to_string());
+            self.tell("(nothing to open — o compares a card changed on both sides)".to_string());
             return;
         };
         let path = crate::edit::card_path(&self.session.catalog_dir(), &slug);
-        if !self.in_editor(&path) {
+        let aside = crate::fork::aside_path(&slug);
+        if !self.in_editor(&[path.as_path(), aside.as_path()]) {
             return;
         }
         // resolved = no marker left and a card that reads: added for the
@@ -3137,14 +3140,18 @@ impl Live<'_> {
         if let Err(why) = toml::from_str::<crate::catalog::Card>(&text) {
             return self.tell(format!("⊘ {slug} — the card does not read ({}): o to open it again", why.message()));
         }
-        let added = std::process::Command::new("git").arg("-C").arg(&self.session.catalog_dir()).args(["add", "--"]).arg(&path).status();
-        if !added.is_ok_and(|s| s.success()) {
-            return self.tell(format!("⏹ {slug} — resolved, but git add failed: by hand, then :catalog"));
+        if crate::store::commits() {
+            let message = forkstify_core::git::message(&format!("Settle {slug} against the other version"), None, &crate::sync::trailer("edit"));
+            if let Err(why) = forkstify_core::git::commit_paths(&self.session.catalog_dir(), &[format!("cards/{slug}.toml")], &message) {
+                return self.tell(format!("⏹ {slug} — settled, but not committed: {why}"));
+            }
         }
+        crate::fork::settle_aside(&slug);
+        let _ = self.session.reload_catalog();
         self.conflicts.retain(|s| *s != slug);
         match self.conflicts.first() {
-            Some(next) => self.tell(format!("✓ {slug} resolved — o opens {next} ({} left)", self.conflicts.len())),
-            None => self.tell(format!("✓ {slug} resolved — the last one: :catalog completes the update")),
+            Some(next) => self.tell(format!("✓ {slug} settled — o opens {next} ({} left)", self.conflicts.len())),
+            None => self.tell(format!("✓ {slug} settled — the last one")),
         }
     }
 

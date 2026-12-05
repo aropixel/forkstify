@@ -95,8 +95,8 @@ export function setupState(): Promise<SetupState> {
 }
 
 /** "check access": a repository with a catalog, or an empty one. */
-export function setupCheck(url: string): Promise<Access> {
-  return invoke<Access>("setup_check", { url });
+export function setupCheck(url: string, token: string | null): Promise<Access> {
+  return invoke<Access>("setup_check", { url, token });
 }
 
 /** The catalog step, done; what it did, in a few words. */

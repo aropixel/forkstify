@@ -25,7 +25,7 @@ jobs:
         run: |
           apt-get update
           apt-get install -y --no-install-recommends \
-            pkg-config libasound2-dev g++ binutils git ca-certificates
+            pkg-config libasound2-dev g++ binutils git make perl ca-certificates
           rm -rf /var/lib/apt/lists/*
 
       - uses: actions/checkout@v4

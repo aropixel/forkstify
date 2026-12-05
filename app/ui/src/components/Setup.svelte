@@ -17,6 +17,7 @@
   // the catalog step
   let where = $state<"local" | "git" | "service">("local");
   let url = $state("");
+  let token = $state("");
   let access = $state<{ ok: boolean; text: string } | null>(null);
   let checking = $state(false);
   let address = $state("");
@@ -57,8 +58,8 @@
   const ready = $derived.by(() => {
     if (working || done) return false;
     if (unsigned && (!name.trim() || !mail.trim())) return false;
-    if (where === "local") return !!setup?.git;
-    if (where === "git") return !!setup?.git && (url.trim() !== "" || !!setup?.gh);
+    if (where === "local") return true;
+    if (where === "git") return url.trim() !== "" || !!setup?.gh;
     return address.trim() !== "";
   });
 
@@ -66,7 +67,7 @@
     checking = true;
     access = null;
     try {
-      const found = await setupCheck(url);
+      const found = await setupCheck(url, token.trim() || null);
       access = { ok: true, text: found === "Empty" ? "✓ reachable, empty — the shared catalog will be pushed into it" : "✓ reachable — its catalog will be used" };
     } catch (why) {
       access = { ok: false, text: String(why) };
@@ -81,7 +82,7 @@
     const choice: CatalogChoice =
       where === "service" ? { Service: { address: address.trim() } }
       : where === "local" ? { Local: { signature: signature() } }
-      : url.trim() ? { Git: { url: url.trim(), signature: signature() } }
+      : url.trim() ? { Git: { url: url.trim(), token: token.trim() || null, signature: signature() } }
       : { Fork: { signature: signature() } };
     try {
       done = await setupCatalog(choice);
@@ -146,28 +147,30 @@
       <p class="meta">Your catalog is the artist cards and the links between them: what branches are built from. It starts as a copy of the shared catalog, and it is yours to edit.</p>
 
       <div class="choices" role="radiogroup" aria-label="where your catalog lives">
-        <label class="choice" class:on={where === "local"} class:off={setup && !setup.git}>
+        <label class="choice" class:on={where === "local"}>
           <input type="radio" bind:group={where} value="local" disabled={!!working || !!done} />
           <span><strong>on this computer</strong>
             <span class="meta">Nothing to create. It works right away.</span>
-            {#if setup && !setup.git}<span class="warn">git is needed for this choice, and is not on this computer. The service does not need it.</span>{/if}
           </span>
         </label>
 
-        <label class="choice" class:on={where === "git"} class:off={setup && !setup.git}>
+        <label class="choice" class:on={where === "git"}>
           <input type="radio" bind:group={where} value="git" disabled={!!working || !!done} />
           <span><strong>in a git repository of yours</strong>
             <span class="meta">Any host: GitHub, Forgejo, Gitea, your own server. You keep control of the storage and can sync several computers.</span>
-            {#if setup && !setup.git}<span class="warn">git is needed for this choice, and is not on this computer.</span>{/if}
           </span>
         </label>
-        {#if where === "git" && setup?.git}
+        {#if where === "git" && setup}
           <div class="more">
             <label class="meta small" for="repo">repository address</label>
             <div class="row">
               <input id="repo" class="in mono" type="text" placeholder="git@github.com:you/forkstify-catalog.git" bind:value={url} disabled={!!working || !!done} />
               <button class="btn" onclick={check} disabled={!url.trim() || checking || !!working || !!done}>{checking ? "checking…" : "check access"}</button>
             </div>
+            {#if url.trim().startsWith("https://")}
+              <label class="meta small" for="token">access token — only if the host asks for one; SSH addresses use your SSH key</label>
+              <input id="token" class="in mono" type="password" placeholder="kept on this computer only" bind:value={token} disabled={!!working || !!done} />
+            {/if}
             {#if access}<p class="small" class:ok={access.ok} class:warn={!access.ok}>{access.text}</p>{/if}
             {#if !url.trim()}
               <p class="meta small">{setup.gh ? "I don't have one yet: leave the address empty, and forkstify forks the shared catalog on your GitHub account (gh)." : "No repository yet? Create an empty one on your host and paste its address: the shared catalog will be pushed into it."}</p>
@@ -249,7 +252,6 @@
   .choices { display: flex; flex-direction: column; gap: var(--space-3); }
   .choice { display: flex; gap: var(--space-5); padding: var(--space-5); border: 1px solid var(--text-dim); border-radius: 6px; cursor: pointer; }
   .choice.on { border-color: var(--role-catalog); background: var(--surface-raised); }
-  .choice.off { opacity: .6; }
   .choice > span { display: flex; flex-direction: column; gap: var(--space-1); }
   .choice strong { color: var(--text-bright); font-weight: normal; }
   .more { display: flex; flex-direction: column; gap: var(--space-3); padding: 0 var(--space-5); }

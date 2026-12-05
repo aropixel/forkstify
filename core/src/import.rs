@@ -18,21 +18,6 @@
 
 use std::collections::HashSet;
 use std::path::Path;
-use std::process::Command;
-
-fn git(dir: &Path, args: &[&str]) -> Result<String, String> {
-    let out = Command::new("git")
-        .arg("-C")
-        .arg(dir)
-        .args(args)
-        .output()
-        .map_err(|e| format!("git not found ({e})"))?;
-    if out.status.success() {
-        Ok(String::from_utf8_lossy(&out.stdout).to_string())
-    } else {
-        Err(String::from_utf8_lossy(&out.stderr).trim().to_string())
-    }
-}
 
 /// A remote name taken from the URL: `…/untel/forkstify-catalog.git` → `untel`.
 fn remote_name(url: &str) -> String {
@@ -55,24 +40,17 @@ pub fn run(dir: &Path, url: &str) -> Result<(), String> {
     println!("source:  {url}  (remote \"{remote}\")");
 
     // adding the remote is idempotent: the url is reset just in case
-    let _ = git(dir, &["remote", "add", &remote, url]);
-    git(dir, &["remote", "set-url", &remote, url])?;
+    crate::git::set_remote(dir, &remote, url)?;
     println!("\n… fetching");
-    git(dir, &["fetch", "--quiet", &remote])?;
+    crate::git::fetch(dir, &remote)?;
 
     let reference = [format!("{remote}/main"), format!("{remote}/master")]
         .into_iter()
-        .find(|r| git(dir, &["rev-parse", "--verify", "--quiet", r]).is_ok())
+        .find(|r| crate::git::rev(dir, r).is_some())
         .ok_or_else(|| format!("neither {remote}/main nor {remote}/master"))?;
 
-    let theirs: HashSet<String> = git(dir, &["ls-tree", "--name-only", &reference, "cards/"])?
-        .lines()
-        .map(str::to_string)
-        .collect();
-    let ours: HashSet<String> = git(dir, &["ls-tree", "--name-only", "HEAD", "cards/"])?
-        .lines()
-        .map(str::to_string)
-        .collect();
+    let theirs: HashSet<String> = crate::git::list(dir, &reference, "cards").into_iter().collect();
+    let ours: HashSet<String> = crate::git::list(dir, "HEAD", "cards").into_iter().collect();
 
     let mut missing: Vec<&String> = theirs.difference(&ours).collect();
     missing.sort();
@@ -90,9 +68,8 @@ pub fn run(dir: &Path, url: &str) -> Result<(), String> {
         println!("  … and {} more", missing.len() - 12);
     }
 
-    let mut args: Vec<&str> = vec!["checkout", &reference, "--"];
-    args.extend(missing.iter().map(|p| p.as_str()));
-    git(dir, &args)?;
+    let missing: Vec<String> = missing.into_iter().cloned().collect();
+    crate::git::checkout_files(dir, &reference, &missing)?;
     // the whole index, not just the new ones: their neighbours cite them
     let vectors = match crate::catalog::Catalog::load(dir) {
         Ok(catalog) => crate::embed::regenerate(dir, &catalog.cards),
@@ -102,18 +79,8 @@ pub fn run(dir: &Path, url: &str) -> Result<(), String> {
         Ok(n) => println!("✓ {n} vectors recomputed"),
         Err(why) => println!("⏹ vectors not recomputed ({why}) — \"forkstify vectors\" will catch up"),
     }
-    git(dir, &["add", "cards/", "vectors/"])?;
-    git(
-        dir,
-        &[
-            "commit",
-            "-q",
-            "-m",
-            &format!("import: {} cards from {remote}", missing.len()),
-            "-m",
-            &crate::sync::trailer("import"),
-        ],
-    )?;
+    let message = crate::git::message(&format!("import: {} cards from {remote}", missing.len()), None, &crate::sync::trailer("import"));
+    crate::git::commit_paths(dir, &["cards".to_string(), "vectors".to_string()], &message)?;
     println!("\n✓ {} card(s) taken in, in one commit", missing.len());
     Ok(())
 }

@@ -602,7 +602,8 @@ impl Learned {
 /// common ancestor adds up (decayed to today), a ban on either side holds,
 /// a weight follows the side that moved it, a top new on one side comes in
 /// as it is. A textual merge would be meaningless on decayed floats; this
-/// is what git calls through the `learned` merge driver.
+/// is what the sync's merge applies to each artist changed on both sides
+/// (0046), and what `forkstify merge-learned` offers git used by hand.
 pub fn merge_artist(base: Option<&str>, ours: &str, theirs: &str) -> Result<String, String> {
     merge_artist_at(base, ours, theirs, today())
 }

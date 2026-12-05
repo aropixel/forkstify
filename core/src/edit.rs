@@ -488,36 +488,11 @@ pub fn commit(dir: &Path, edit: &Edit) -> Result<(), String> {
     let relative = |path: &Path| -> String {
         path.strip_prefix(dir).unwrap_or(path).to_string_lossy().to_string()
     };
-    let run = |args: &[&str]| -> Result<(), String> {
-        let out = std::process::Command::new("git")
-            .arg("-C")
-            .arg(dir)
-            .args(args)
-            .output()
-            .map_err(|e| format!("git not found ({e})"))?;
-        if out.status.success() {
-            Ok(())
-        } else {
-            Err(String::from_utf8_lossy(&out.stderr).trim().to_string())
-        }
-    };
-    for path in std::iter::once(&edit.path).chain(&edit.also) {
-        run(&["add", &relative(path)])?;
-    }
-    // a file already deleted from disk: staged whether git tracked it or
-    // not, silently when it did not
-    for path in &edit.removed {
-        run(&["rm", "-q", "--cached", "--ignore-unmatch", "--", &relative(path)])?;
-    }
-    let mut args = vec!["commit".to_string(), "-q".to_string(), "-m".to_string(), edit.summary.clone()];
-    if let Some(body) = &edit.body {
-        args.push("-m".to_string());
-        args.push(body.clone());
-    }
-    args.push("-m".to_string());
-    args.push(crate::sync::trailer(edit.kind));
-    let args: Vec<&str> = args.iter().map(String::as_str).collect();
-    run(&args)
+    // the edited files, and those already deleted from disk — their
+    // removal committed whether git tracked them or not
+    let paths: Vec<String> = std::iter::once(&edit.path).chain(&edit.also).chain(&edit.removed).map(|p| relative(p)).collect();
+    let message = crate::git::message(&edit.summary, edit.body.as_deref(), &crate::sync::trailer(edit.kind));
+    crate::git::commit_paths(dir, &paths, &message).map(|_| ())
 }
 
 #[cfg(test)]

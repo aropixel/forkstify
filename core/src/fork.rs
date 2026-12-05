@@ -12,29 +12,16 @@
 //! renders them card by card. A proposal carries the **state of the
 //! cards**, never the history of `main` — which mixes in the learned
 //! (0014, never upstream) and the vectors (0019, derived). An update is a
-//! **merge**, not a rebase: `main` is shared by two machines that pull
-//! with rebase, rewriting pushed commits would break the other one.
+//! **merge**, not a rebase: `main` is shared by two machines, rewriting
+//! pushed commits would break the other one.
 //!
 //! Everything here blocks on git (and on the network for fetch and push):
-//! the session runs it off the loop, in `spawn_blocking`.
+//! the session runs it off the loop, in `spawn_blocking`. Git is embedded
+//! (0046): `crate::git`.
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 const PROPOSAL_BRANCH: &str = "proposal";
-
-fn git(dir: &Path, args: &[&str]) -> Result<String, String> {
-    let out = std::process::Command::new("git")
-        .arg("-C")
-        .arg(dir)
-        .args(args)
-        .output()
-        .map_err(|e| format!("git not found ({e})"))?;
-    if out.status.success() {
-        Ok(String::from_utf8_lossy(&out.stdout).trim_end().to_string())
-    } else {
-        Err(String::from_utf8_lossy(&out.stderr).lines().last().unwrap_or("git failed").to_string())
-    }
-}
 
 /// Where `gh` is: on the PATH, or where a version manager keeps it —
 /// launched from the desktop's bar, forkstify does not have a shell's
@@ -88,7 +75,7 @@ pub fn short_repo(url: &str) -> String {
 }
 
 fn remote_url(dir: &Path, remote: &str) -> Option<String> {
-    git(dir, &["remote", "get-url", remote]).ok().filter(|u| !u.is_empty())
+    crate::git::remote_url(dir, remote)
 }
 
 /// The reference's branch, as known locally: `upstream/main` in a fork,
@@ -101,7 +88,7 @@ fn base(dir: &Path) -> Result<String, String> {
     let candidates: &[&str] = if fork { &["upstream/main", "upstream/master"] } else { &["origin/main", "origin/master"] };
     candidates
         .iter()
-        .find(|reference| git(dir, &["rev-parse", "--verify", "--quiet", reference]).is_ok())
+        .find(|reference| crate::git::rev(dir, reference).is_some())
         .map(|reference| reference.to_string())
         .ok_or_else(|| {
             if fork {
@@ -121,7 +108,7 @@ pub fn reference_card(dir: &Path, slug: &str) -> Result<Option<String>, String> 
         return Ok(crate::service::reference::card(&crate::service::files::Places::of(dir), slug));
     }
     let base = base(dir)?;
-    Ok(git(dir, &["show", &format!("{base}:cards/{slug}.toml")]).ok())
+    Ok(crate::git::show(dir, &base, &format!("cards/{slug}.toml")))
 }
 
 /// Bring the reference up to date before comparing to it: a fork fetches
@@ -131,7 +118,7 @@ fn fetch_reference(dir: &Path) -> Result<(), String> {
     if remote_url(dir, "upstream").is_none() {
         return Ok(());
     }
-    match git(dir, &["fetch", "--quiet", "upstream"]) {
+    match crate::git::fetch(dir, "upstream") {
         Ok(_) => Ok(()),
         Err(why) => base(dir).map(|_| ()).map_err(|_| format!("the reference could not be fetched: {why}")),
     }
@@ -141,10 +128,44 @@ fn updated_file() -> PathBuf {
     crate::config::state_dir().join("catalog-updated")
 }
 
-/// A merge stopped on cards is waiting for git add and git commit; the
-/// index is regenerated when `:catalog` resumes.
+/// A merge stopped on cards by the command line, before 0046: what HEAD
+/// was, for the index to regenerate when `:catalog` resumes.
 fn pending_file() -> PathBuf {
     crate::config::state_dir().join("catalog-update-pending")
+}
+
+// --- a card changed on both sides: mine kept, the other aside (0046, 4) ---
+
+fn aside_dir() -> PathBuf {
+    crate::config::state_dir().join("aside").join("cards")
+}
+
+/// The other side's card — the reference's, or another computer's — kept
+/// aside while mine stays in the catalog, until it is settled.
+pub fn put_aside(slug: &str, text: &str) {
+    let _ = std::fs::create_dir_all(aside_dir());
+    let _ = std::fs::write(aside_path(slug), text);
+}
+
+pub fn aside_path(slug: &str) -> PathBuf {
+    aside_dir().join(format!("{slug}.toml"))
+}
+
+/// The cards waiting with another version aside, in order.
+pub fn aside() -> Vec<String> {
+    let mut slugs: Vec<String> = std::fs::read_dir(aside_dir())
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|entry| entry.file_name().to_str().and_then(|n| n.strip_suffix(".toml")).map(String::from))
+        .collect();
+    slugs.sort();
+    slugs
+}
+
+/// The card is settled: the version aside goes.
+pub fn settle_aside(slug: &str) {
+    let _ = std::fs::remove_file(aside_path(slug));
 }
 
 fn slug_of(path: &str) -> String {
@@ -164,29 +185,21 @@ pub struct Status {
     pub cards: usize,
     /// Cards beyond the reference (new ones).
     pub extra: usize,
-    /// A merge is in progress — stopped on cards, waiting for git.
+    /// A merge stopped by the command line, before 0046.
     pub merging: bool,
-    /// A stopped update waits to be finished: the merge committed by hand
-    /// or not yet, the index still to regenerate.
-    pub pending: bool,
+    /// Cards changed on both sides, the other version aside.
+    pub aside: Vec<String>,
 }
 
 pub fn status(dir: &Path) -> Status {
     let local = crate::sync::is_local(dir);
     let origin = remote_url(dir, "origin").map(|u| short_repo(&u));
     let upstream = remote_url(dir, "upstream").map(|u| short_repo(&u));
-    let (ahead, behind) = base(dir)
-        .and_then(|base| git(dir, &["rev-list", "--left-right", "--count", &format!("HEAD...{base}")]))
-        .ok()
-        .and_then(|text| {
-            let mut parts = text.split_whitespace();
-            Some((parts.next()?.parse().ok()?, parts.next()?.parse().ok()?))
-        })
-        .unwrap_or((0, 0));
-    let cards = git(dir, &["ls-tree", "--name-only", "HEAD", "cards/"]).map(|t| t.lines().count()).unwrap_or(0);
+    let (ahead, behind) = base(dir).ok().and_then(|base| crate::git::ahead_behind(dir, "HEAD", &base)).unwrap_or((0, 0));
+    let cards = crate::git::list(dir, "HEAD", "cards").len();
     let extra = base(dir)
-        .and_then(|base| git(dir, &["diff", "--diff-filter=A", "--name-only", &base, "--", "cards/"]))
-        .map(|t| t.lines().filter(|l| !l.is_empty()).count())
+        .and_then(|base| crate::git::changes(dir, &base, None, "cards"))
+        .map(|changes| changes.iter().filter(|(kind, _)| *kind == 'A').count())
         .unwrap_or(0);
     let updated = std::fs::read_to_string(updated_file()).ok().map(|d| d.trim().to_string()).filter(|d| !d.is_empty());
     Status {
@@ -199,7 +212,7 @@ pub fn status(dir: &Path) -> Status {
         cards,
         extra,
         merging: dir.join(".git/MERGE_HEAD").exists(),
-        pending: pending_file().exists(),
+        aside: aside(),
     }
 }
 
@@ -207,8 +220,14 @@ impl Status {
     /// The one line of `:catalog`, and the lines under it.
     pub fn lines(&self) -> Vec<String> {
         let mut lines = Vec::new();
-        if self.merging || self.pending {
-            lines.push("⊘ an update is stopped on cards — git add, git commit, then :catalog to resume".to_string());
+        if self.merging {
+            lines.push("⊘ a merge is stopped in the catalog, from git by hand — :catalog completes it once nothing is unmerged".to_string());
+        }
+        if !self.aside.is_empty() {
+            lines.push(format!(
+                "⊘ changed on both sides, yours kept, the other aside: {} — o compares them",
+                self.aside.join(", ")
+            ));
         }
         match (&self.origin, self.local) {
             (_, true) => lines.push("⇅ local — no fork, the learned commits and stays here · :catalog fork <url> to leave".to_string()),
@@ -364,14 +383,12 @@ pub fn changed_cards(dir: &Path) -> std::collections::HashMap<String, bool> {
         return changed;
     }
     let Ok(base) = base(dir) else { return changed };
-    let from = git(dir, &["merge-base", "HEAD", &base]).unwrap_or(base);
-    for row in git(dir, &["diff", "--name-status", &from, "--", "cards/"]).unwrap_or_default().lines() {
-        let mut cols = row.split('\t');
-        let (Some(kind), Some(path)) = (cols.next(), cols.next()) else { continue };
-        match kind.chars().next() {
-            Some('A') => changed.insert(slug_of(path), true),
-            Some('D') => None,
-            _ => changed.insert(slug_of(path), false),
+    let from = crate::git::merge_base(dir, "HEAD", &base).unwrap_or(base);
+    for (kind, path) in crate::git::changes(dir, &from, None, "cards").unwrap_or_default() {
+        match kind {
+            'A' => changed.insert(slug_of(&path), true),
+            'D' => None,
+            _ => changed.insert(slug_of(&path), false),
         };
     }
     changed
@@ -391,14 +408,12 @@ pub fn diff(dir: &Path) -> Result<Diff, String> {
     let base = base(dir)?;
     let mut new = Vec::new();
     let mut edited = Vec::new();
-    let status = git(dir, &["diff", "--name-status", &base, "--", "cards/"])?;
     let mut removed = 0;
-    for row in status.lines() {
-        let mut cols = row.split('\t');
-        let (Some(kind), Some(path)) = (cols.next(), cols.next()) else { continue };
+    for (kind, path) in crate::git::changes(dir, &base, None, "cards")? {
+        let path = path.as_str();
         let slug = slug_of(path);
-        match kind.chars().next() {
-            Some('A') => {
+        match kind {
+            'A' => {
                 let text = std::fs::read_to_string(dir.join(path)).unwrap_or_default();
                 let (name, summary) = card_summary(&text);
                 new.push(Change {
@@ -411,13 +426,9 @@ pub fn diff(dir: &Path) -> Result<Diff, String> {
                     note: String::new(),
                 });
             }
-            Some('D') => removed += 1,
+            'D' => removed += 1,
             _ => {
-                let numstat = git(dir, &["diff", "--numstat", &base, "--", path]).unwrap_or_default();
-                let mut cols = numstat.split('\t');
-                let added = cols.next().and_then(|n| n.parse().ok()).unwrap_or(0);
-                let removed_lines = cols.next().and_then(|n| n.parse().ok()).unwrap_or(0);
-                let text = git(dir, &["diff", "-U0", &base, "--", path]).unwrap_or_default();
+                let (added, removed_lines, text) = crate::git::file_diff(dir, &base, None, path);
                 let (sections, notes) = sections_of(&text);
                 let name = std::fs::read_to_string(dir.join(path)).map(|t| card_summary(&t).0).unwrap_or_default();
                 edited.push(Change {
@@ -434,11 +445,7 @@ pub fn diff(dir: &Path) -> Result<Diff, String> {
     }
     new.sort_by(|a, b| a.name.cmp(&b.name));
     edited.sort_by(|a, b| a.name.cmp(&b.name));
-    let mut discographies: Vec<String> = git(dir, &["diff", "--name-only", &base, "--", "discography/"])?
-        .lines()
-        .filter(|l| !l.is_empty())
-        .map(slug_of)
-        .collect();
+    let mut discographies: Vec<String> = crate::git::changes(dir, &base, None, "discography")?.iter().map(|(_, path)| slug_of(path)).collect();
     discographies.sort();
     let updated = std::fs::read_to_string(updated_file()).ok().map(|d| d.trim().to_string()).filter(|d| !d.is_empty());
     Ok(Diff { base, new, edited, removed, discographies, updated })
@@ -570,30 +577,17 @@ pub struct Proposal {
     pub account: Option<String>,
 }
 
-fn worktree_dir() -> PathBuf {
-    crate::config::state_dir().join("proposal")
-}
-
-/// Whether `wt` is a worktree of this clone — and not of a clone that
-/// has since moved or gone, whose `.git` file points at nothing.
-fn worktree_of(wt: &Path, dir: &Path) -> bool {
-    if !wt.join(".git").exists() {
-        return false;
-    }
-    let common = git(wt, &["rev-parse", "--git-common-dir"]).ok().map(|d| {
-        let d = PathBuf::from(d);
-        if d.is_absolute() { d } else { wt.join(d) }
-    });
-    match (common.and_then(|d| std::fs::canonicalize(d).ok()), std::fs::canonicalize(dir.join(".git")).ok()) {
-        (Some(theirs), Some(ours)) => theirs == ours,
-        _ => false,
-    }
+/// Where the proposal was prepared before 0046, in a worktree apart: gone.
+fn old_worktree(dir: &Path) {
+    let _ = std::fs::remove_dir_all(crate::config::state_dir().join("proposal"));
+    let _ = std::fs::remove_dir_all(dir.join(".git/worktrees/proposal"));
 }
 
 /// The proposal: the state of the cards on a branch `proposal` from
-/// `upstream/main`, in a worktree apart — the clone the session reads
-/// never changes branch, the learned goes on committing on `main` — one
-/// commit, pushed with force: one open proposal at a time, rewritten.
+/// `upstream/main`, its commit made in memory (0046, 6) — the clone the
+/// session reads never changes branch, the learned goes on committing on
+/// `main` — one commit, pushed with force: one open proposal at a time,
+/// rewritten.
 pub fn propose(dir: &Path) -> Result<Proposal, String> {
     git_only()?;
     if crate::sync::is_local(dir) {
@@ -605,32 +599,13 @@ pub fn propose(dir: &Path) -> Result<Proposal, String> {
     if diff.is_empty() {
         return Err("nothing beyond the reference — nothing to propose".to_string());
     }
-    let wt = worktree_dir();
-    if worktree_of(&wt, dir) {
-        git(&wt, &["checkout", "-q", "-B", PROPOSAL_BRANCH, "upstream/main"])?;
-    } else {
-        // a worktree left by a clone that has since moved points at a
-        // gitdir that is gone — "fatal: not a git repository: (null)"
-        // (Joel, 2026-09-24): it is rebuilt, not reused
-        let _ = std::fs::remove_dir_all(&wt);
-        let _ = git(dir, &["worktree", "prune"]);
-        git(dir, &["worktree", "add", "-q", "-B", PROPOSAL_BRANCH, &wt.display().to_string(), "upstream/main"])?;
-    }
-    // the state of the cards and the discographies, exactly: theirs
-    // removed, ours put in place
-    let _ = std::fs::remove_dir_all(wt.join("cards"));
-    let _ = std::fs::remove_dir_all(wt.join("discography"));
-    git(&wt, &["checkout", "main", "--", "cards"])?;
-    if !git(&wt, &["ls-tree", "--name-only", "main", "discography"])?.is_empty() {
-        git(&wt, &["checkout", "main", "--", "discography"])?;
-    }
-    git(&wt, &["add", "-A", "--", "cards", "discography"])?;
-    if git(&wt, &["diff", "--cached", "--quiet"]).is_ok() {
+    old_worktree(dir);
+    let (title, body) = (diff.title(), diff.body());
+    let message = format!("{title}\n\n{}", body.trim_end());
+    if crate::git::commit_folders_on(dir, &diff.base, "HEAD", &["cards", "discography"], &message, PROPOSAL_BRANCH)?.is_none() {
         return Err("nothing to propose once the cards are compared".to_string());
     }
-    let (title, body) = (diff.title(), diff.body());
-    git(&wt, &["commit", "-q", "-m", &title, "-m", &body])?;
-    git(&wt, &["push", "--force", "--quiet", "origin", PROPOSAL_BRANCH])?;
+    crate::git::push(dir, "origin", &[format!("+refs/heads/{PROPOSAL_BRANCH}:refs/heads/{PROPOSAL_BRANCH}")])?;
 
     let owner = short_repo(&origin_url).split('/').next().unwrap_or("me").to_string();
     let head = format!("{owner}:{PROPOSAL_BRANCH}");
@@ -717,15 +692,16 @@ pub fn create_pull_request(proposal: &Proposal) -> Result<String, String> {
 pub struct Update {
     /// Cards added or changed by the reference.
     pub cards: usize,
-    /// The merge stopped on these cards: (slug, what each side changed).
+    /// Cards changed on both sides, the reference's kept aside: (slug,
+    /// what each side changed).
     pub conflicts: Vec<(String, String)>,
     pub word: String,
 }
 
 /// What each side changed on a card, said in a sentence.
-fn conflict_reason(dir: &Path, base_commit: &str, path: &str) -> String {
+fn conflict_reason(dir: &Path, base_commit: &str, theirs: &str, ours: &str, path: &str) -> String {
     let describe = |against: &str| -> String {
-        let text = git(dir, &["diff", "-U0", base_commit, against, "--", path]).unwrap_or_default();
+        let (_, _, text) = crate::git::file_diff(dir, base_commit, Some(against), path);
         let (sections, _) = sections_of(&text);
         let list: Vec<String> = sections.into_iter().collect();
         if list.is_empty() {
@@ -734,7 +710,7 @@ fn conflict_reason(dir: &Path, base_commit: &str, path: &str) -> String {
             list.join(", ")
         }
     };
-    format!("upstream changed the {} · you changed the {}", describe("MERGE_HEAD"), describe("HEAD"))
+    format!("upstream changed the {} · you changed the {}", describe(theirs), describe(ours))
 }
 
 pub fn update(dir: &Path) -> Result<Update, String> {
@@ -756,66 +732,49 @@ pub fn update_with(dir: &Path, regenerate: bool) -> Result<Update, String> {
     }
     // the learned first, as :sync does — a merge wants a clean tree
     crate::sync::commit_learned(dir)?;
-    git(dir, &["fetch", "--quiet", "upstream"])?;
-    let before = git(dir, &["rev-parse", "HEAD"])?;
-    let base_commit = git(dir, &["merge-base", "HEAD", "upstream/main"])?;
-    // never committed straight away: the learned is put back first
-    let merged = git(dir, &["merge", "--no-ff", "--no-commit", "-q", "upstream/main"]);
-    if !dir.join(".git/MERGE_HEAD").exists() {
-        // nothing to merge — or a merge that could not even start
-        return match merged {
-            Ok(_) => finish(dir, &before, regenerate),
-            Err(why) => Err(format!("merge: {why}")),
-        };
-    }
-    keep_our_learned(dir)?;
-    let unmerged: Vec<String> = git(dir, &["diff", "--name-only", "--diff-filter=U"])?.lines().map(str::to_string).collect();
-    // what resolves itself: the vectors are regenerated anyway, the
-    // tooling is theirs (the learned is already ours, above)
-    let mut conflicts = Vec::new();
-    for path in &unmerged {
-        if path.starts_with("vectors/") || path.starts_with("tools/") || path.starts_with("README") || path == "CONTRIBUTING.md" {
-            if git(dir, &["checkout", "--theirs", "--", path]).is_err() {
-                let _ = git(dir, &["rm", "-q", "--", path]);
+    crate::git::fetch(dir, "upstream")?;
+    let reference = base(dir)?;
+    let before = crate::git::rev(dir, "HEAD").ok_or("the catalog has no commit")?;
+    let theirs = crate::git::rev(dir, &reference).ok_or("the reference is not fetched")?;
+    let base_commit = crate::git::merge_base(dir, "HEAD", &reference).unwrap_or_else(|| before.clone());
+    let mut kept: Vec<(String, String, String)> = Vec::new();
+    let message = crate::git::message("Update from the reference", None, &crate::sync::trailer("update"));
+    crate::git::merge(dir, &theirs, &message, true, |merging| {
+        // the learned is the fork's own (0014): whatever the reference
+        // did to `learned/` — it carried one until 2026-09-20, and
+        // removing it would delete, in every fork, the files nobody had
+        // touched since (Joel, 2026-10-20) — it stays exactly as it was
+        merging.keep_ours("learned")?;
+        for conflict in merging.conflicts()? {
+            if conflict.path.starts_with("cards/") {
+                // mine stays, the reference's aside (0046, 4)
+                if let Some(text) = &conflict.theirs {
+                    kept.push((slug_of(&conflict.path), conflict.path.clone(), String::from_utf8_lossy(text).to_string()));
+                }
+                merging.settle(&conflict.path, crate::git::Settle::Ours)?;
+            } else {
+                // the vectors are regenerated anyway, the tooling and the
+                // discographies are the reference's
+                merging.settle(&conflict.path, crate::git::Settle::Theirs)?;
             }
-            let _ = git(dir, &["add", "--", path]);
-        } else {
-            conflicts.push((slug_of(path), conflict_reason(dir, &base_commit, path)));
         }
+        Ok(())
+    })?;
+    let mut conflicts = Vec::new();
+    for (slug, path, text) in kept {
+        put_aside(&slug, &text);
+        conflicts.push((slug, conflict_reason(dir, &base_commit, &theirs, &before, &path)));
     }
-    if !conflicts.is_empty() {
-        // stopped on cards: git gets the hand, :catalog resumes
-        let _ = std::fs::write(pending_file(), &before);
-        return Ok(Update { cards: 0, conflicts, word: "stopped on cards".to_string() });
-    }
-    commit_update(dir)?;
-    finish(dir, &before, regenerate)
+    let mut update = finish(dir, &before, regenerate)?;
+    update.conflicts = conflicts;
+    Ok(update)
 }
 
-/// The learned is the fork's own (0014): whatever the reference did to
-/// `learned/` — it carried one until 2026-09-20, and removing it would
-/// delete, in every fork, the files nobody had touched since (Joel,
-/// 2026-10-20: six of his, `mbid.json` among them) — the merge leaves it
-/// exactly as it was before.
-fn keep_our_learned(dir: &Path) -> Result<(), String> {
-    if git(dir, &["ls-tree", "--name-only", "HEAD", "learned"])?.is_empty() {
-        git(dir, &["rm", "-r", "-q", "--cached", "--ignore-unmatch", "--", "learned"])?;
-        return Ok(());
-    }
-    git(dir, &["restore", "--source=HEAD", "--staged", "--worktree", "--", "learned"]).map(|_| ())
-}
-
-fn commit_update(dir: &Path) -> Result<(), String> {
-    git(dir, &["commit", "-q", "-m", "Update from the reference", "-m", &crate::sync::trailer("update")]).map(|_| ())
-}
-
-/// After a merge — clean, or resolved by hand and committed: the index
-/// regenerated when cards changed, the date remembered. An index that
-/// could not be regenerated is said, never fatal: `forkstify vectors`
-/// catches up, as after an import.
+/// After a merge: the index regenerated when cards changed, the date
+/// remembered. An index that could not be regenerated is said, never
+/// fatal: `forkstify vectors` catches up, as after an import.
 fn finish(dir: &Path, before: &str, regenerate: bool) -> Result<Update, String> {
-    let changed = git(dir, &["diff", "--name-only", &format!("{before}..HEAD"), "--", "cards/"])?;
-    let cards = changed.lines().filter(|l| !l.is_empty()).count();
+    let cards = crate::git::changes(dir, before, Some("HEAD"), "cards")?.len();
     let mut regenerated = false;
     let mut caveat = String::new();
     if cards > 0 && regenerate {
@@ -824,10 +783,8 @@ fn finish(dir: &Path, before: &str, regenerate: bool) -> Result<Update, String> 
             .and_then(|catalog| crate::embed::regenerate(dir, &catalog.cards));
         match outcome {
             Ok(_) => {
-                git(dir, &["add", "--", "vectors"])?;
-                if git(dir, &["diff", "--cached", "--quiet"]).is_err() {
-                    git(dir, &["commit", "-q", "-m", "Index regenerated after the update", "-m", &crate::sync::trailer("update")])?;
-                }
+                let message = crate::git::message("Index regenerated after the update", None, &crate::sync::trailer("update"));
+                crate::git::commit_paths(dir, &["vectors".to_string()], &message)?;
                 regenerated = true;
             }
             Err(why) => caveat = format!(" · index not regenerated ({why}) — forkstify vectors will catch up"),
@@ -846,23 +803,18 @@ fn finish(dir: &Path, before: &str, regenerate: bool) -> Result<Update, String> 
     Ok(Update { cards, conflicts: Vec::new(), word })
 }
 
-/// `:catalog` while a merge waits: once the cards are added — and
-/// committed, or not yet — the merge is completed and the index follows.
+/// `:catalog` while a merge stopped by the command line waits (a clone
+/// from before 0046): once nothing is unmerged, it is committed and the
+/// index follows.
 pub fn resume(dir: &Path) -> Result<Update, String> {
     resume_with(dir, true)
 }
 
 pub fn resume_with(dir: &Path, regenerate: bool) -> Result<Update, String> {
     let before = std::fs::read_to_string(pending_file()).map(|t| t.trim().to_string()).unwrap_or_default();
-    let unmerged: Vec<String> = git(dir, &["diff", "--name-only", "--diff-filter=U"])?.lines().map(str::to_string).collect();
-    if !unmerged.is_empty() {
-        return Err(format!("{} card(s) still unmerged — git add them once resolved", unmerged.len()));
-    }
     if dir.join(".git/MERGE_HEAD").exists() {
-        // a merge stopped before this guard existed may still carry the
-        // reference's removals: the learned goes back to ours here too
-        keep_our_learned(dir)?;
-        commit_update(dir)?;
+        let message = crate::git::message("Update from the reference", None, &crate::sync::trailer("update"));
+        crate::git::finish_stopped_merge(dir, &message)?;
     }
     if before.is_empty() {
         return Err("nothing to resume".to_string());
@@ -878,10 +830,12 @@ pub fn fork(dir: &Path, url: &str) -> Result<String, String> {
     }
     let reference = remote_url(dir, "origin").ok_or("no origin remote")?;
     if remote_url(dir, "upstream").is_none() {
-        git(dir, &["remote", "add", "upstream", &reference])?;
+        crate::git::set_remote(dir, "upstream", &reference)?;
     }
-    git(dir, &["remote", "set-url", "origin", url])?;
-    git(dir, &["push", "-q", "-u", "origin", "HEAD"])?;
+    crate::git::set_remote(dir, "origin", url)?;
+    let branch = crate::git::branch(&crate::git::open(dir)?)?;
+    crate::git::push(dir, "origin", &[format!("refs/heads/{branch}:refs/heads/{branch}")])?;
+    crate::git::set_upstream(dir, "origin")?;
     crate::sync::set_local(dir, false);
     Ok(format!("⇅ fork {} — the learned will be pushed there from now on", short_repo(url)))
 }
@@ -952,23 +906,12 @@ mod tests {
     /// Three repositories in a temp dir — the reference (bare), the fork
     /// (bare), and the clone the session reads — and the three gestures
     /// on them: what is beyond the reference, the proposal branch, the
-    /// update that merges, and the one that stops on a card.
+    /// update that merges, and the one that keeps my card and puts the
+    /// reference's aside.
     #[test]
     fn diff_propose_and_update_on_real_repositories() {
-        if std::process::Command::new("git").arg("--version").output().is_err() {
-            eprintln!("git absent — test skipped");
-            return;
-        }
-        let root = std::env::temp_dir().join(format!("forkstify-fork-test-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&root);
-        std::fs::create_dir_all(&root).unwrap();
-        let sh = |dir: &Path, args: &[&str]| -> String {
-            git(dir, args).unwrap_or_else(|why| panic!("git {args:?} in {}: {why}", dir.display()))
-        };
-        let identity = |dir: &Path| {
-            sh(dir, &["config", "user.name", "Test"]);
-            sh(dir, &["config", "user.email", "test@example.net"]);
-        };
+        use crate::git::tests::{push_main, scratch, seeded, signed_clone, write};
+        let root = scratch("fork-test");
         let card = |name: &str, tops: &[&str]| {
             format!(
                 "format = 1\nname = \"{name}\"\nmbid = \"{}\"\n\ntags = [\"post-punk\"]\n\ntops = [\n{}]\n",
@@ -976,44 +919,49 @@ mod tests {
                 tops.iter().map(|t| format!("  \"{t}\",\n")).collect::<String>()
             )
         };
+        let commit_all = |dir: &Path, message: &str| crate::git::commit_paths(dir, &[], message).unwrap();
 
-        // the reference: one card, seeded through a working clone
+        // the reference: one card, seeded through a working copy — it
+        // carried a learned/ once (until 2026-09-20)
         let reference = root.join("reference.git");
-        sh(&root, &["init", "-q", "--bare", "-b", "main", reference.to_str().unwrap()]);
+        crate::git::init_repo(&reference, true).unwrap();
         let seed = root.join("seed");
-        sh(&root, &["clone", "-q", reference.to_str().unwrap(), seed.to_str().unwrap()]);
-        identity(&seed);
-        std::fs::create_dir_all(seed.join("cards")).unwrap();
-        std::fs::write(seed.join("cards/the-cure.toml"), card("The Cure", &["A Forest"])).unwrap();
-        std::fs::write(seed.join("catalog.toml"), "[proximity]\nsimilar = 4\n").unwrap();
-        // the reference carried a learned/ once (until 2026-09-20)
-        std::fs::create_dir_all(seed.join("learned/artists")).unwrap();
-        std::fs::write(seed.join("learned/mbid.json"), "{}\n").unwrap();
-        std::fs::write(seed.join("learned/artists/slowdive.toml"), "plays = 2.0\n").unwrap();
-        sh(&seed, &["add", "-A"]);
-        sh(&seed, &["commit", "-q", "-m", "seed"]);
-        sh(&seed, &["push", "-q", "-u", "origin", "main"]);
+        seeded(
+            &seed,
+            &[
+                ("cards/the-cure.toml", &card("The Cure", &["A Forest"])),
+                ("catalog.toml", "[proximity]\nsimilar = 4\n"),
+                ("learned/mbid.json", "{}\n"),
+                ("learned/artists/slowdive.toml", "plays = 2.0\n"),
+            ],
+        );
+        crate::git::set_remote(&seed, "origin", &reference.display().to_string()).unwrap();
+        push_main(&seed);
 
-        // the fork (bare) and its clone: origin = the fork, upstream = the reference
+        // the fork (bare, a copy of the reference) and its clone: origin =
+        // the fork, upstream = the reference
         let fork_bare = root.join("fork.git");
-        sh(&root, &["clone", "-q", "--bare", reference.to_str().unwrap(), fork_bare.to_str().unwrap()]);
+        crate::git::init_repo(&fork_bare, true).unwrap();
+        crate::git::set_remote(&seed, "fork", &fork_bare.display().to_string()).unwrap();
+        crate::git::push(&seed, "fork", &["refs/heads/main:refs/heads/main".to_string()]).unwrap();
         let clone = root.join("clone");
-        sh(&root, &["clone", "-q", fork_bare.to_str().unwrap(), clone.to_str().unwrap()]);
-        identity(&clone);
-        sh(&clone, &["remote", "add", "upstream", reference.to_str().unwrap()]);
+        signed_clone(&fork_bare, &clone);
+        crate::git::set_remote(&clone, "upstream", &reference.display().to_string()).unwrap();
         // not fetched yet: the reference is unknown, and origin — the fork
         // itself — never stands in for it
         assert!(base(&clone).unwrap_err().contains("not been fetched"));
 
         // what is mine: a new generated card, a top added, some learned
-        std::fs::write(clone.join("cards/codeine.toml"), card("Codeine", &["D"])).unwrap();
-        std::fs::write(clone.join("cards/the-cure.toml"), card("The Cure", &["A Forest", "Lullaby"])).unwrap();
-        std::fs::create_dir_all(clone.join("learned/artists")).unwrap();
-        std::fs::write(clone.join("learned/artists/the-cure.toml"), "plays = 3.0\n").unwrap();
-        std::fs::create_dir_all(clone.join("discography")).unwrap();
-        std::fs::write(clone.join("discography/codeine.toml"), "format = 1\n").unwrap();
-        sh(&clone, &["add", "-A"]);
-        sh(&clone, &["commit", "-q", "-m", "mine"]);
+        write(
+            &clone,
+            &[
+                ("cards/codeine.toml", &card("Codeine", &["D"])),
+                ("cards/the-cure.toml", &card("The Cure", &["A Forest", "Lullaby"])),
+                ("learned/artists/the-cure.toml", "plays = 3.0\n"),
+                ("discography/codeine.toml", "format = 1\n"),
+            ],
+        );
+        commit_all(&clone, "mine");
 
         // Cd fetches the reference on its own
         let diff = diff(&clone).expect("diff");
@@ -1037,65 +985,55 @@ mod tests {
         let proposal = propose(&clone).expect("propose");
         assert_eq!(proposal.count, 2);
         assert!(!proposal.through_gh || proposal.existing.is_none());
-        let files = sh(&fork_bare, &["ls-tree", "-r", "--name-only", PROPOSAL_BRANCH]);
-        assert!(files.contains("cards/codeine.toml"), "{files}");
-        assert!(files.contains("discography/codeine.toml"), "{files}");
+        let files = crate::git::list(&fork_bare, PROPOSAL_BRANCH, "cards");
+        assert!(files.contains(&"cards/codeine.toml".to_string()), "{files:?}");
+        assert_eq!(crate::git::list(&fork_bare, PROPOSAL_BRANCH, "discography"), vec!["discography/codeine.toml".to_string()]);
         // the fork's learned never leaves with a proposal
-        assert!(!files.contains("learned/artists/the-cure.toml"), "{files}");
-        let history = sh(&fork_bare, &["rev-list", "--count", &format!("upstream_main..{PROPOSAL_BRANCH}").replace("upstream_main", &sh(&clone, &["rev-parse", "upstream/main"]))]);
-        assert_eq!(history.trim(), "1");
-        let subject = sh(&fork_bare, &["log", "-1", "--format=%s", PROPOSAL_BRANCH]);
-        assert_eq!(subject, "Propose 2 cards (1 new, 1 edited) and 1 discography");
+        assert!(crate::git::show(&fork_bare, PROPOSAL_BRANCH, "learned/artists/the-cure.toml").is_none());
+        let upstream_main = crate::git::rev(&clone, "upstream/main").unwrap();
+        let proposed = crate::git::open(&fork_bare).unwrap();
+        let tip = proposed.revparse_single(PROPOSAL_BRANCH).unwrap().peel_to_commit().unwrap();
+        assert_eq!(tip.parent_id(0).unwrap().to_string(), upstream_main, "one commit on the reference");
+        assert_eq!(tip.summary(), Some("Propose 2 cards (1 new, 1 edited) and 1 discography"));
         // a second proposal rewrites the same branch
         let again = propose(&clone).expect("propose again");
         assert_eq!(again.count, 2);
-        // a worktree left by a clone that moved is rebuilt, not reused
-        std::fs::write(worktree_dir().join(".git"), "gitdir: /nowhere/.git/worktrees/proposal\n").unwrap();
-        assert!(!worktree_of(&worktree_dir(), &clone));
-        let rebuilt = propose(&clone).expect("propose after a stale worktree");
-        assert_eq!(rebuilt.count, 2);
-        assert!(worktree_of(&worktree_dir(), &clone));
-        assert_eq!(sh(&fork_bare, &["rev-list", "--count", &format!("{}..{PROPOSAL_BRANCH}", sh(&clone, &["rev-parse", "upstream/main"]))]).trim(), "1");
 
         // the reference moves on: a new card — the update merges it, and
-        // commits the learned first
-        std::fs::write(seed.join("cards/slowdive.toml"), card("Slowdive", &["Alison"])).unwrap();
-        // …and drops its learned: the fork's, untouched since, stays
-        sh(&seed, &["rm", "-q", "-r", "learned"]);
-        sh(&seed, &["add", "-A"]);
-        sh(&seed, &["commit", "-q", "-m", "slowdive"]);
-        sh(&seed, &["push", "-q"]);
-        std::fs::write(clone.join("learned/artists/codeine.toml"), "plays = 1.0\n").unwrap();
+        // commits the learned first; and it drops its learned: the fork's,
+        // untouched since, stays
+        write(&seed, &[("cards/slowdive.toml", &card("Slowdive", &["Alison"]))]);
+        std::fs::remove_dir_all(seed.join("learned")).unwrap();
+        commit_all(&seed, "slowdive");
+        push_main(&seed);
+        write(&clone, &[("learned/artists/codeine.toml", "plays = 1.0\n")]);
         let update = update_with(&clone, false).expect("update");
         assert_eq!(update.cards, 1, "{}", update.word);
         assert!(update.conflicts.is_empty());
         assert!(clone.join("cards/slowdive.toml").exists());
         assert!(clone.join("cards/codeine.toml").exists());
-        assert!(sh(&clone, &["status", "--porcelain"]).is_empty(), "clean after the update");
+        assert!(!crate::git::dirty(&clone, ""), "clean after the update");
         assert!(clone.join("learned/mbid.json").exists(), "the reference's removal does not reach the fork's learned");
         assert!(clone.join("learned/artists/slowdive.toml").exists());
         assert_eq!(std::fs::read_to_string(clone.join("learned/artists/codeine.toml")).unwrap(), "plays = 1.0\n");
-        assert!(sh(&clone, &["log", "--format=%s", "-3"]).contains("Update from the reference"));
+        assert_eq!(crate::git::open(&clone).unwrap().head().unwrap().peel_to_commit().unwrap().summary(), Some("Update from the reference"));
 
-        // both sides touch the same line of the same card: the update stops
-        std::fs::write(seed.join("cards/the-cure.toml"), card("The Cure", &["A Forest", "Boys Don't Cry"])).unwrap();
-        sh(&seed, &["add", "-A"]);
-        sh(&seed, &["commit", "-q", "-m", "tops upstream"]);
-        sh(&seed, &["push", "-q"]);
-        let stopped = update_with(&clone, false).expect("update stops, no error");
-        assert_eq!(stopped.conflicts.len(), 1, "{:?}", stopped.conflicts);
-        assert_eq!(stopped.conflicts[0].0, "the-cure");
-        assert!(stopped.conflicts[0].1.contains("tops"), "{}", stopped.conflicts[0].1);
-        assert!(clone.join(".git/MERGE_HEAD").exists());
-        assert!(status(&clone).merging);
-        // resolved by hand, added, then :catalog resumes
-        std::fs::write(clone.join("cards/the-cure.toml"), card("The Cure", &["A Forest", "Lullaby", "Boys Don't Cry"])).unwrap();
-        sh(&clone, &["add", "cards/the-cure.toml"]);
-        let resumed = resume_with(&clone, false).expect("resume");
-        assert_eq!(resumed.cards, 1, "{}", resumed.word);
+        // both sides touch the same line of the same card: mine stays, the
+        // reference's waits aside — the update goes through
+        write(&seed, &[("cards/the-cure.toml", &card("The Cure", &["A Forest", "Boys Don't Cry"]))]);
+        commit_all(&seed, "tops upstream");
+        push_main(&seed);
+        let kept = update_with(&clone, false).expect("update, mine kept");
+        assert_eq!(kept.conflicts.len(), 1, "{:?}", kept.conflicts);
+        assert_eq!(kept.conflicts[0].0, "the-cure");
+        assert!(kept.conflicts[0].1.contains("tops"), "{}", kept.conflicts[0].1);
+        assert!(!clone.join(".git/MERGE_HEAD").exists(), "nothing left half-way");
+        assert!(std::fs::read_to_string(clone.join("cards/the-cure.toml")).unwrap().contains("Lullaby"));
+        assert!(std::fs::read_to_string(aside_path("the-cure")).unwrap().contains("Boys Don't Cry"));
+        assert!(status(&clone).aside.contains(&"the-cure".to_string()));
+        settle_aside("the-cure");
+        assert!(!status(&clone).aside.contains(&"the-cure".to_string()));
         assert!(clone.join("learned/mbid.json").exists());
-        assert!(!clone.join(".git/MERGE_HEAD").exists());
-        assert!(!status(&clone).pending);
         let _ = std::fs::remove_dir_all(&root);
     }
 

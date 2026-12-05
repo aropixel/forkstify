@@ -281,6 +281,32 @@ pub fn write_vector(dir: &Path, slug: &str, text: &str, vector: &[f32]) -> Resul
     Ok(path)
 }
 
+/// Three-way merge of the index, line by slug (0046, 3): a line one side
+/// changed — added, replaced, removed — wins over the side that left it
+/// as it was; changed on both, ours. In slug order.
+pub fn merge_index_text(base: Option<&str>, ours: &str, theirs: &str) -> String {
+    let lines = |text: &str| -> std::collections::BTreeMap<String, String> {
+        text.lines()
+            .filter(|l| !l.trim().is_empty())
+            .filter_map(|l| serde_json::from_str::<Line>(l).ok().map(|parsed| (parsed.slug, l.to_string())))
+            .collect()
+    };
+    let (base, ours, theirs) = (lines(base.unwrap_or("")), lines(ours), lines(theirs));
+    let mut slugs: Vec<&String> = base.keys().chain(ours.keys()).chain(theirs.keys()).collect();
+    slugs.sort();
+    slugs.dedup();
+    let mut merged = Vec::new();
+    for slug in slugs {
+        let (was, a, b) = (base.get(slug), ours.get(slug), theirs.get(slug));
+        if let Some(line) = if a != was { a } else { b } {
+            merged.push(line.as_str());
+        }
+    }
+    let mut text = merged.join("\n");
+    text.push('\n');
+    text
+}
+
 fn write_index<'a>(path: &Path, lines: impl Iterator<Item = &'a str>) -> Result<(), String> {
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent).map_err(|e| format!("no vectors/ folder ({e})"))?;
