@@ -162,7 +162,10 @@ The detail is in `docs/decisions/`. In summary:
   reference catalog is the top of the pyramid — the service follows it
   and gives back discographies by a pull request every 50 files, the
   reference wins
-  ([0041](docs/decisions/0041-the-reference-is-the-top-of-the-pyramid.md)).
+  ([0041](docs/decisions/0041-the-reference-is-the-top-of-the-pyramid.md));
+  its tables, a file's history kept from v1, OAuth through
+  `league/oauth2-server-bundle`
+  ([0042](docs/decisions/0042-the-service-tables.md)).
 - **Repeat loops the track that plays**: a toggle, lapsing when another
   track plays, every pass a listen in the learned layer;
   `Command::Repeat { on }` and `State.repeat`, MPRIS's `LoopStatus`,

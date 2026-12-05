@@ -146,8 +146,12 @@ everyone's. **Direction**:
   the reference is the top; the service follows it down and opens a pull
   request every 50 files up; the reference wins; discographies only in
   v1.
-- The tables: accounts, machines (tokens), files and their revisions,
-  discographies and who sent each version.
+- ~~The tables~~ — settled by
+  [0042](../decisions/0042-the-service-tables.md): `account`, `device`,
+  OAuth's from `league/oauth2-server-bundle`, `file` and its history
+  `file_version` (from v1), `discography_version`, `discography`,
+  `proposal`, `reference_state`.
+- The history's retention, once real volumes are measured.
 - Deleting an account: what goes (everything personal), what stays (the
   discographies it shared, which are MusicBrainz's).
 - **Done** (2026-12-05): the docker-starter fetched into `service/`,
