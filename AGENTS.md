@@ -147,7 +147,7 @@ The detail is in `docs/decisions/`. In summary:
   and import both ways; 0008, 0016 and 0017 superseded for the service
   only ([0037](docs/decisions/0037-two-catalog-stores-git-or-the-service.md)).
 - **The service**: in this repository under `service/`, PHP and Symfony
-  with MySQL, on Aropixel's VPS (its address a setting of the app); v1 =
+  with MySQL, on a VPS Joel already runs (its address a setting of the app); v1 =
   accounts, my cards, the learned layer synced, the discographies shared;
   sign-in through the browser (PKCE), emails through Mailjet; the
   reference fetched from GitHub; no secret nor infrastructure detail in

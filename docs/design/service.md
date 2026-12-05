@@ -29,7 +29,8 @@ client.
 - **PHP and Symfony** (the current LTS), Doctrine, **MySQL**; JSON over
   HTTP; the contract described once in an OpenAPI file in `service/`,
   which the core's client follows.
-- **Hosted on Aropixel's VPS**, under an Aropixel subdomain — no domain to
+- **Hosted on a VPS Joel already runs**, under a subdomain of a domain he
+  already holds — no domain to
   buy before the name is settled. **The service's address is a setting of
   the app**, so moving it later breaks no installation.
 - **Version 1**: accounts; the cards I added or changed; the learned
@@ -69,8 +70,9 @@ of one's own.
 
 What it asks of the service and the app (**direction**):
 
-- **Nothing Aropixel-specific in the code**: every address, key and
-  setting comes from the environment; the defaults name no Aropixel host.
+- **Nothing specific to our hosting in the code**: every address, key
+  and setting comes from the environment; the defaults name no host of
+  ours.
 - **Hostable by someone who is not us**: a container (or a plain PHP and
   MySQL install), and a `service/README.md` that walks through it —
   database, Mailjet or any mailer Symfony knows, HTTPS, backups.
@@ -118,7 +120,7 @@ everyone's. **Direction**:
 ## To settle
 
 - How a discography's change is accepted (above).
-- Between two services — Aropixel's and someone's own — whether
+- Between two services — ours and someone's own — whether
   discographies can be exchanged, or each service keeps its own.
 - The shape of the API: resources, versions, the sync of the learned
   counters (deltas sent since the last sync?), the queue's replay.

@@ -1,4 +1,4 @@
-# 0038 — The service: Symfony, in this repository, on Aropixel's VPS
+# 0038 — The service: Symfony, in this repository, on a VPS of Joel's
 
 - **Date**: 2026-12-05
 - **Status**: accepted
@@ -20,7 +20,8 @@ questions are in [design/service.md](../design/service.md).
    infrastructure detail in the repository, ever.
 2. **How**: PHP and Symfony (the current LTS), Doctrine, MySQL, JSON over
    HTTP, the contract written once as OpenAPI in `service/`.
-3. **Hosted** on Aropixel's VPS under an Aropixel subdomain; the
+3. **Hosted** on a VPS Joel already runs, under a subdomain of a domain
+   he already holds; the
    service's address is a setting of the app.
 4. **Version 1**: accounts; my added and changed cards; the learned layer
    synced between machines; the discographies shared between every
