@@ -65,10 +65,11 @@ echo '127.0.0.1 service.forkstify.local' | sudo tee -a /etc/hosts
 ```
 
 > [!NOTE]
-> On a Linux where `/etc/nsswitch.conf` reads `hosts: … mdns_minimal
-> [NOTFOUND=return] … files …` (Avahi), `.local` names are asked of mDNS
-> first and `/etc/hosts` is never read for them: remove `[NOTFOUND=return]`
-> from that line for the name above to resolve.
+> On a Linux with Avahi (`mdns_minimal [NOTFOUND=return]` in
+> `/etc/nsswitch.conf`), a two-label name such as `forkstify.local` is
+> asked of mDNS only and `/etc/hosts` is never read for it. A name of
+> three labels or more, as this one, is left to `/etc/hosts` (nss-mdns
+> 0.15's default): keep the service on a subdomain.
 
 ### Starting the stack
 

@@ -144,8 +144,9 @@ everyone's. **Direction**:
 - **Done** (2026-12-05): the docker-starter fetched into `service/`,
   named `forkstify`, served locally on **its own subdomain,
   `https://service.forkstify.local`** — the main domain is kept for the
-  website (Joel; `.local` goes through mDNS first on a Linux with Avahi,
-  the README says how to let `/etc/hosts` answer) — PHP 8.4, **MySQL
+  website (Joel). Three labels matter: with Avahi, nss-mdns sends a
+  two-label `.local` name to mDNS only, never to `/etc/hosts`, and leaves
+  longer ones alone (checked with `getent` on Joel's machine) — PHP 8.4, **MySQL
   8.4** in place of its PostgreSQL (`castor mysql` instead of `castor pg`),
   the starter's own README, changelog and CI removed, its licence kept as
   `LICENSE.docker-starter`. Symfony (8.2) is not installed yet; the
