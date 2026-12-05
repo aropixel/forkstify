@@ -314,7 +314,7 @@ except the card's artist id.**
 - **Decided**: **free, funded by donations.**
 - **Decided** (2026-12-05,
   [0038](../decisions/0038-the-service-symfony-in-the-repository.md)):
-  **Symfony and MySQL on a VPS Joel already runs**, under a subdomain — the detail
+  **Symfony and MySQL on hosting Joel already has** — the detail
   in [service.md](service.md). Was the direction: Clever Cloud Prices read on 2026-11-28 in Clever Cloud's public API
   (`api.clever-cloud.com/v4/billing/price-system`, zone Paris, EUR per hour
   × 730 hours; very likely excluding VAT, to confirm):

@@ -29,8 +29,8 @@ client.
 - **PHP and Symfony** (the current LTS), Doctrine, **MySQL**; JSON over
   HTTP; the contract described once in an OpenAPI file in `service/`,
   which the core's client follows.
-- **Hosted on a VPS Joel already runs**, under a subdomain of a domain he
-  already holds — no domain to
+- **Hosted on hosting Joel already has**, under a domain he already
+  holds — no domain to
   buy before the name is settled. **The service's address is a setting of
   the app**, so moving it later breaks no installation.
 - **Version 1**: accounts; the cards I added or changed; the learned
@@ -92,7 +92,7 @@ hidden. What public code changes is that a mistake is easier to find, so:
   the signing key of the tokens, `APP_SECRET` — in environment variables
   or a `.env.local` ignored by git, on the server only. Symfony's
   `secrets:` vault, if used, keeps its decryption key off the repository.
-- **No infrastructure detail** either: the VPS's address, its users, its
+- **No infrastructure detail** either: the server's address, its users, its
   paths, the deployment's credentials stay out of the repository.
 - **The usual guards**, which matter more than hiding: Symfony's security
   component for authentication and access (each account sees only its own
@@ -129,7 +129,7 @@ everyone's. **Direction**:
   discographies.
 - Deleting an account: what goes (everything personal), what stays (the
   discographies it shared, which are MusicBrainz's).
-- The deployment on the VPS: how the code gets there (CI, or a pull on
+- The deployment: how the code gets there (CI, or a pull on
   the server), the PHP and MySQL versions available.
 - The privacy page's text (the learned layer is listening history:
   personal data under the GDPR), and the record of processing.
