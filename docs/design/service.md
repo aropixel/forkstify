@@ -134,11 +134,16 @@ everyone's. **Direction**:
 - How a discography's change is accepted (above).
 - Between two services — ours and someone's own — whether
   discographies can be exchanged, or each service keeps its own.
-- The shape of the API: resources, versions, the sync of the learned
-  counters (deltas sent since the last sync?), the queue's replay.
-- The tables: accounts, profiles (one account, several machines; one
-  machine, several profiles — 0034), cards, learned counters,
-  discographies.
+- ~~The shape of the API~~ — settled by
+  [0040](../decisions/0040-the-service-api-syncs-files.md): files with a
+  revision, two calls (`GET`/`POST /v1/changes`), the merge in the app
+  with `merge-learned`, an account per profile, a token per machine,
+  OAuth 2 with PKCE, discographies read with an account only.
+- **Giving back to the reference** the discographies harvested on the
+  service, so that the public way stays the reference repository (a
+  periodic pull request?) — or not.
+- The tables: accounts, machines (tokens), files and their revisions,
+  discographies and who sent each version.
 - Deleting an account: what goes (everything personal), what stays (the
   discographies it shared, which are MusicBrainz's).
 - **Done** (2026-12-05): the docker-starter fetched into `service/`,

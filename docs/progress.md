@@ -10,7 +10,8 @@ service is built now, in `service/`, PHP and Symfony with MySQL on
 hosting Joel already has; v1 = accounts, my cards, the learned layer synced, the
 discographies shared. Public **so that anyone can host their own
 service** (Joel, 2026-12-05): nothing specific to our hosting in the code, a
-README to host it, the app pointing at any service's address. The note
+README to host it, the app pointing at any service's address. The API is settled by
+[0040](decisions/0040-the-service-api-syncs-files.md). The note
 [design/service.md](design/service.md)
 holds what is decided and **what is left before code**: the API's shape,
 the tables, how a shared discography's change is accepted, the
