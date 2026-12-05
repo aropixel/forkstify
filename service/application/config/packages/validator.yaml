@@ -1,0 +1,6 @@
+# yaml-language-server: $schema=../schema.json
+when@test:
+    framework:
+        validation:
+            # no call to haveibeenpwned.com from the tests
+            not_compromised_password: false

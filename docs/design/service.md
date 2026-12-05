@@ -131,9 +131,11 @@ everyone's. **Direction**:
 
 ## To settle
 
-- How a discography's change is accepted (above) — narrowed by 0041: the
-  service takes in automatically only what adds, the reference's review
-  is the gate, the reference wins.
+- ~~How a discography's change is accepted~~ — settled by
+  [0044](../decisions/0044-how-the-service-accepts-a-discography.md):
+  checked on arrival, accepted when new or a pure addition, otherwise
+  `pending` until the reference's review; a reference file changed in the
+  reference comes into force.
 - Between two services — ours and someone's own — whether
   discographies can be exchanged, or each service keeps its own.
 - ~~The shape of the API~~ — settled by
@@ -165,7 +167,50 @@ everyone's. **Direction**:
   `LICENSE.docker-starter`. **Symfony 8.2 installed** (the skeleton,
   with its `AGENTS.md`); `castor start` brings the stack up, the
   welcome page answers on `https://service.forkstify.local`, MySQL
-  8.4.13 runs. Nothing of the service's own yet.
+  8.4.13 runs.
+- **Done** (2026-12-05, branch `service`): the first slice of the
+  service's own code — accounts (sign-up with the CC0 consent, sign-in,
+  the privacy page of 0043 with the operator from the configuration),
+  OAuth 2 with PKCE through `league/oauth2-server-bundle` (the app a
+  public client, `forkstify-app`, redirected to a loopback address; the
+  tokens issued to a `device`, so signing one machine out revokes its
+  tokens only), the sync (`GET`/`POST /v1/changes`, every write kept in
+  `file_version`), `GET`/`DELETE /v1/me`, `DELETE /v1/me/devices/{id}`,
+  the frame (`Forkstify-Version` and 426, 429 per device, errors as
+  `application/problem+json`), the contract in `service/openapi.yaml`,
+  12 end-to-end tests (`castor test`). Then the **emails**: a signed link
+  to check the address at sign-up (sent again from the account page),
+  a forgotten password through `symfonycasts/reset-password-bundle` (one
+  answer whether the address has an account or not, a link that works
+  once for an hour, which also confirms the address); Mailjet through
+  `MAILER_DSN`, **Mailpit** in the development stack
+  (`https://mail.service.forkstify.local`, Joel); 16 tests. An
+  unconfirmed address blocks nothing, and a new password signs no
+  machine out (Joel, 2026-12-05). Then the **shared discographies** of
+  [0044](../decisions/0044-how-the-service-accepts-a-discography.md):
+  the file checked (all 429 of Joel's pass), the rule (new or a pure
+  addition in force, anything else `pending`), `GET`/`PUT
+  /v1/discographies`, and `app:reference:pull`, which follows the
+  reference down (its 427 files taken in 10 s); 42 tests. Then the
+  account's life (0043): any call of a machine keeps the account alive;
+  `app:accounts:inactive`, daily, warns at eleven months and deletes a
+  month after the warning; the export (`GET /v1/me/export` and the
+  account page), a zip of the catalog's files at their paths, their
+  history and `account.toml`; the page that deletes the account,
+  behind the password; 46 tests. Then **the pull request up** (0041, 2):
+  `app:reference:propose` gathers the versions sent by accounts, in force
+  or `pending`, never proposed, not in the reference — the latest per
+  artist — and once there are 50, opens one pull request through GitHub's
+  API (a tree, a commit with the trailer `Forkstify: discography
+  service`, a branch `service/discographies-<commit>`), with no word of
+  who sent them; 51 tests. **Direction**, chosen while coding: **one pull
+  request open at a time** — the next waits for it; a pull request
+  **closed unmerged rejects** what it held as `pending`, and what was in
+  force stays in force on the service, never proposed again; a merged
+  one comes down through `app:reference:pull`; a token with *Contents*
+  and *Pull requests* in write, `none` proposing nothing, and
+  `REFERENCE_PROPOSE_FROM` to push from a fork for a service that cannot
+  write to the reference. Not yet: the app's client in the core.
 - A CI for the service, at the repository's root (its workflows only run
   from there), when there are tests to run.
 - The privacy page's text (the learned layer is listening history:

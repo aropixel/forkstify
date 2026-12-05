@@ -1,0 +1,22 @@
+# yaml-language-server: $schema=../schema.json
+framework:
+    http_client:
+        scoped_clients:
+            # proposes discographies to the reference catalog (0041, 2)
+            github.client:
+                base_uri: 'https://api.github.com'
+                auth_bearer: '%env(GITHUB_TOKEN)%'
+                headers:
+                    Accept: 'application/vnd.github+json'
+                    User-Agent: 'forkstify-service'
+                    X-GitHub-Api-Version: '2022-11-28'
+
+when@test:
+    framework:
+        http_client:
+            scoped_clients:
+                github.client:
+                    mock_response_factory: App\Tests\Discography\GitHubMock
+    services:
+        App\Tests\Discography\GitHubMock:
+            public: true

@@ -2,6 +2,7 @@
 
 use Castor\Attribute\AsTask;
 
+use function Castor\context;
 use function Castor\guard_min_version;
 use function Castor\import;
 use function Castor\io;
@@ -34,7 +35,8 @@ function create_default_variables(): array
         'project_name' => $projectName,
         // a subdomain of its own: the main domain is kept for the website
         'root_domain' => "service.{$projectName}.{$tld}",
-        'extra_domains' => [],
+        // Mailpit's inbox, in development
+        'extra_domains' => ["mail.service.{$projectName}.{$tld}"],
         'php_version' => '8.4',
         // Docker requires lowercase image names, but `${{ github.repository }}`
         // (GitHub Actions) keeps the case of the owner and of the repository
@@ -76,6 +78,8 @@ function install(): void
     if (is_file("{$basePath}/composer.json")) {
         io()->section('Installing PHP dependencies');
         docker_compose_run(['composer', 'install', '-n', '--prefer-dist', '--optimize-autoloader']);
+        // the key pair that signs the OAuth tokens, made once per machine
+        docker_compose_run(['bin/console', 'app:oauth:keys']);
     }
     if (is_file("{$basePath}/yarn.lock")) {
         io()->section('Installing Node.js dependencies');
@@ -102,7 +106,7 @@ function update(bool $withTools = false): void
 {
     io()->title('Updating dependencies...');
 
-    // docker_compose_run(['composer', 'update', '-o']);
+    docker_compose_run(['composer', 'update', '-o']);
 
     if ($withTools) {
         qa\update();
@@ -112,30 +116,39 @@ function update(bool $withTools = false): void
 #[AsTask(description: 'Clears the application cache', namespace: 'app', aliases: ['cache-clear'])]
 function cache_clear(bool $warm = true): void
 {
-    // io()->title('Clearing the application cache');
+    io()->title('Clearing the application cache');
 
-    // docker_compose_run(['rm', '-rf', 'var/cache/']);
+    docker_compose_run(['rm', '-rf', 'var/cache/']);
 
-    // if ($warm) {
-    //     cache_warmup();
-    // }
+    if ($warm) {
+        cache_warmup();
+    }
 }
 
 #[AsTask(description: 'Warms the application cache', namespace: 'app', aliases: ['cache-warmup'])]
 function cache_warmup(): void
 {
-    // io()->title('Warming the application cache');
+    io()->title('Warming the application cache');
 
-    // docker_compose_run(['bin/console', 'cache:warmup'], c: context()->withAllowFailure());
+    docker_compose_run(['bin/console', 'cache:warmup'], c: context()->withAllowFailure());
+}
+
+#[AsTask(description: 'Runs the tests, on their own database', namespace: 'app', aliases: ['test'])]
+function test(): void
+{
+    docker_compose_run(['bin/console', 'doctrine:database:create', '--if-not-exists', '--env=test']);
+    docker_compose_run(['bin/phpunit']);
 }
 
 #[AsTask(description: 'Migrates database schema', namespace: 'app:db', aliases: ['migrate'])]
 function migrate(): void
 {
-    // io()->title('Migrating the database schema');
+    io()->title('Migrating the database schema');
 
-    // docker_compose_run(['bin/console', 'doctrine:database:create', '--if-not-exists']);
-    // docker_compose_run(['bin/console', 'doctrine:migration:migrate', '-n', '--allow-no-migration', '--all-or-nothing']);
+    docker_compose_run(['bin/console', 'doctrine:database:create', '--if-not-exists']);
+    docker_compose_run(['bin/console', 'doctrine:migration:migrate', '-n', '--allow-no-migration', '--all-or-nothing']);
+    // the app's OAuth client, created once
+    docker_compose_run(['bin/console', 'app:oauth:client']);
 }
 
 #[AsTask(description: 'Loads fixtures', namespace: 'app:db', aliases: ['fixtures'])]

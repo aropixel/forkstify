@@ -1,0 +1,65 @@
+{% extends 'base.html.twig' %}
+{% block title %}Privacy · forkstify{% endblock %}
+{% block body %}
+{# The text of docs/design/service-privacy.md, settled by 0043: change both together. #}
+{% set contact_link %}{% if contact %}<a href="mailto:{{ contact }}">{{ contact }}</a>{% else %}the operator{% endif %}{% endset %}
+<h1>Privacy</h1>
+<p>forkstify's service keeps your catalog and syncs your computers, so that you need no git. This page says what it keeps, why, for how long, and what you can do about it. In short: <strong>it keeps what you would otherwise keep in your own repository, nothing from Spotify, and no tracking.</strong></p>
+
+<h2>Who is responsible</h2>
+<p>The service at {{ app.request.host }} is run by {{ operator }}, who is the data controller. Contact: {{ contact_link }}.</p>
+<p>The service's code is public, and anyone may host their own: if you use another service than this one, this page does not apply. Ask whoever runs it.</p>
+
+<h2>What the service keeps</h2>
+<table>
+<tr><th>What</th><th>Why</th><th>How long</th></tr>
+<tr><td>Your <strong>email address</strong> and a <strong>hash of your password</strong></td><td>To sign you in, to write to you about your account (checking your address, a forgotten password)</td><td>As long as your account</td></tr>
+<tr><td>Your <strong>computers</strong>: the name the app gives them, their system, the app's version, when they last synced</td><td>To sync them, to let you sign one out, to tell an app too old to update</td><td>As long as your account</td></tr>
+<tr><td><strong>Your catalog</strong>: the artist cards you added or changed, your marks</td><td>That is the service: keeping them and syncing them</td><td>As long as your account</td></tr>
+<tr><td><strong>What you listen to</strong>, as forkstify learns it: per artist and per track, a decayed play count, the last time played, your likes, "less often", bans, your connections between artists</td><td>To give your listening back to each of your computers</td><td>As long as your account</td></tr>
+<tr><td>The <strong>history</strong> of the above: every version written, and from which computer</td><td>To let you see what changed and go back</td><td>As long as your account (it may be thinned out with age; this page will say so first)</td></tr>
+<tr><td><strong>Discographies</strong> you send: albums and tracks from MusicBrainz</td><td>They are shared with every account and may be proposed to the public reference catalog (CC0)</td><td>Kept after your account is deleted, without your name: they are MusicBrainz's public data, not yours</td></tr>
+<tr><td><strong>Technical logs</strong>: IP address, date, the address requested</td><td>Security, and the legal obligations of a host</td><td>12 months</td></tr>
+</table>
+
+<h2>What it never keeps</h2>
+<ul>
+<li><strong>Nothing from Spotify.</strong> Your Spotify account, your library, your playlists, the match between tracks and Spotify stay on your computer. The service never talks to Spotify.</li>
+<li><strong>No tracking</strong>: no analytics, no advertising, no third-party script. The only cookie is the session cookie of the sign-in pages, which the service needs to sign you in.</li>
+<li>Your listening is <strong>never sold, never shared, never shown to anyone</strong>.</li>
+</ul>
+
+<h2>Who else sees it</h2>
+<ul>
+<li><strong>The hosting provider</strong>, which runs the server and its backups.</li>
+<li><strong>The email provider</strong>, which sends the service's emails: your address and the email, nothing else.</li>
+<li><strong>The public reference catalog on GitHub</strong> receives, in batches, the discographies sent to the service, <strong>without any information about who sent them</strong>.</li>
+</ul>
+<p>Nobody else. If the law obliges the operator to hand data to an authority, they will do it, and only what is required.</p>
+
+<h2>Why the service may keep it</h2>
+<ul>
+<li>Your account, your catalog, your listening and their history: the <strong>contract</strong> between you and the service. Signing up is asking for it (GDPR, art. 6.1.b).</li>
+<li>The technical logs: a <strong>legitimate interest</strong> in the service's security, and the <strong>legal obligation</strong> of a host.</li>
+<li>Discographies: they are <strong>public data</strong> (MusicBrainz, CC0); you send them knowing they are shared, as sign-up says.</li>
+</ul>
+
+<h2>Your rights</h2>
+<p>From the app or by writing to {{ contact_link }}, you can:</p>
+<ul>
+<li><strong>get everything</strong> the service holds about you, in TOML: the same files as a git catalog, so you can leave with them (access, portability);</li>
+<li><strong>correct</strong> your email address;</li>
+<li><strong>delete your account</strong>: everything personal goes at once, your catalog, your listening, its history, your computers. Backups follow within 30 days;</li>
+<li><strong>object</strong> to a processing, or ask for it to be <strong>limited</strong>.</li>
+</ul>
+<p>If you think your data is not handled as it should be, you can complain to your data protection authority (in France, the CNIL: cnil.fr).</p>
+
+<h2>Security</h2>
+<p>Passwords are hashed, never kept as they are; everything travels over HTTPS; each account sees only its own data; backups are encrypted. The service's code is public, so anyone can read how it does it.</p>
+
+<h2>Inactive accounts</h2>
+<p>An account none of whose computers has synced for <strong>a year</strong> is deleted, after an email warning a month before.</p>
+
+<h2>Changes</h2>
+<p>If this page changes in a way that matters, you will be told by email before it applies.</p>
+{% endblock %}

@@ -61,7 +61,7 @@ This IP is probably `127.0.0.1` unless you run Docker in a special VM (like dock
 > The router binds port 80 and 443, that's why it will work with `127.0.0.1`
 
 ```
-echo '127.0.0.1 service.forkstify.local' | sudo tee -a /etc/hosts
+echo '127.0.0.1 service.forkstify.local mail.service.forkstify.local' | sudo tee -a /etc/hosts
 ```
 
 > [!NOTE]
@@ -85,6 +85,75 @@ castor start
 The site is now accessible at the hostnames you have configured over HTTPS
 (you may need to accept self-signed SSL certificate if you do not have `mkcert`
 installed on your computer - see below).
+
+`castor start` also migrates the database, makes the key pair that signs
+the OAuth tokens (`application/config/jwt/`, ignored by git) and creates
+the app's OAuth client, `forkstify-app`.
+
+### What the service answers
+
+- The pages, in the browser: `/sign-in`, `/sign-up`, `/forgot-password`,
+  `/privacy`, `/account` (the data to download, the account to delete); the links of the emails, `/verify-email` and
+  `/reset-password`.
+- OAuth 2 with PKCE: `/oauth/authorize`, `/oauth/token`.
+- The API under `/v1`, described in [`openapi.yaml`](openapi.yaml):
+  `GET`/`POST /v1/changes` (the sync), `GET /v1/discographies` and
+  `PUT /v1/discographies/{slug}` (the shared discographies),
+  `GET`/`DELETE /v1/me`, `GET /v1/me/export`, `DELETE /v1/me/devices/{id}`.
+
+### Scheduled tasks
+
+A hosted service runs two commands on a schedule:
+
+| Command | When | What |
+|---|---|---|
+| `bin/console app:reference:pull` | every hour | takes in the reference catalog's discographies when it moved |
+| `bin/console app:reference:propose` | every hour, after the pull | opens a pull request on the reference once 50 discographies wait, one open at a time (0041) |
+| `bin/console app:accounts:inactive` | once a day | warns the accounts no computer has synced for eleven months, deletes those warned a month ago and still left alone (0043) |
+
+### Following the reference catalog
+
+```bash
+castor builder -- bin/console app:reference:pull
+```
+
+takes in the reference's discographies when it moved (one call to
+GitHub otherwise). A hosted service runs it on a schedule, every hour
+for instance.
+
+### Emails
+
+In development every email lands in [Mailpit](https://mailpit.axllent.org),
+whose inbox is at `https://mail.service.forkstify.local`; none leaves the
+machine. The tests send none (`null://null`) and check them with
+Symfony's mailer assertions.
+
+### Tests
+
+```bash
+castor test
+```
+
+They run on their own database, `app_test`.
+
+### Settings
+
+From the environment (`application/.env` holds the development values;
+a hosted service sets its own, never in the repository):
+
+| Variable | What |
+|---|---|
+| `APP_SECRET` | Symfony's secret |
+| `DATABASE_URL` | the MySQL database |
+| `OAUTH_ENCRYPTION_KEY` | encrypts the authorization codes and refresh tokens |
+| `OAUTH_PRIVATE_KEY`, `OAUTH_PUBLIC_KEY`, `OAUTH_PASSPHRASE` | the key pair that signs the access tokens |
+| `MAILER_DSN` | where the emails go: Mailpit in development, `mailjet+api://PUBLIC_KEY:PRIVATE_KEY@default` for Mailjet, or any transport Symfony knows |
+| `MAILER_FROM` | the address the emails come from (with Mailjet, a sender it has validated) |
+| `REFERENCE_REPOSITORY`, `REFERENCE_BRANCH` | the reference catalog the service follows, on GitHub |
+| `GITHUB_TOKEN` | a token that may push a branch and open a pull request: fine-grained, *Contents* and *Pull requests* in read and write, on the reference or on your fork of it; `none` proposes nothing |
+| `REFERENCE_PROPOSE_FROM` | empty to push the branches to the reference itself, or `you/forkstify-catalog`, a fork, if you cannot write to the reference |
+| `MIN_APP_VERSION` | an app older than this gets 426 |
+| `SERVICE_OPERATOR`, `SERVICE_CONTACT` | who runs the service, named on its privacy page (0043) |
 
 ### SSL certificates
 

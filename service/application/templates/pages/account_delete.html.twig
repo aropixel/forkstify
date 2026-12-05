@@ -1,0 +1,14 @@
+{% extends 'base.html.twig' %}
+{% block title %}Delete my account · forkstify{% endblock %}
+{% block body %}
+    <h1>Delete my account</h1>
+    <p>Your catalog, your listening, its history and your computers go at once, for good. The discographies you sent stay, without your name: they are MusicBrainz's public data.</p>
+    <p>Your computers keep their own copy of your catalog. To keep one from the service, <a href="{{ path('account_export') }}">download your data</a> first.</p>
+    {% if error %}<ul class="errors"><li>{{ error }}</li></ul>{% endif %}
+    <form method="post" action="{{ path('account_delete') }}">
+        <label for="password">Your password, to confirm</label>
+        <input type="password" id="password" name="password" autocomplete="current-password" required>
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token('account_delete') }}">
+        <button type="submit" class="danger">Delete my account</button>
+    </form>
+{% endblock %}

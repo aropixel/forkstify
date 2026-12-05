@@ -30,6 +30,7 @@ services:
             - MYSQL_DATABASE=app
         volumes:
             - mysql-data:/var/lib/mysql
+            - ./services/mysql/initdb:/docker-entrypoint-initdb.d:ro
         healthcheck:
             # over TCP: the server MySQL runs while it initializes listens on
             # the socket only, so it does not pass for ready

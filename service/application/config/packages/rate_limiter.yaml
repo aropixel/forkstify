@@ -1,0 +1,14 @@
+framework:
+    rate_limiter:
+        sign_up:
+            policy: sliding_window
+            limit: 5
+            interval: '1 hour'
+        email:
+            policy: sliding_window
+            limit: 3
+            interval: '1 hour'
+        sync:
+            policy: token_bucket
+            limit: 120
+            rate: { interval: '1 minute', amount: 60 }

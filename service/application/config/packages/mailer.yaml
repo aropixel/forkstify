@@ -1,0 +1,8 @@
+# yaml-language-server: $schema=../schema.json
+framework:
+    mailer:
+        dsn: '%env(MAILER_DSN)%'
+        envelope:
+            sender: '%env(MAILER_FROM)%'
+        headers:
+            From: 'forkstify <%env(MAILER_FROM)%>'

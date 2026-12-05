@@ -7,14 +7,29 @@
         "php": ">=8.4",
         "ext-ctype": "*",
         "ext-iconv": "*",
+        "devium/toml": "^1.1",
+        "doctrine/doctrine-bundle": "^3.4",
+        "doctrine/doctrine-migrations-bundle": "^4.0",
+        "doctrine/orm": "^3.8",
+        "league/oauth2-server-bundle": "^2.0",
         "symfony/console": "8.2.*",
         "symfony/dotenv": "8.2.*",
         "symfony/flex": "^2",
         "symfony/framework-bundle": "8.2.*",
+        "symfony/http-client": "8.2.*",
+        "symfony/mailer": "8.2.*",
+        "symfony/mailjet-mailer": "8.2.*",
+        "symfony/property-access": "8.2.*",
+        "symfony/rate-limiter": "8.2.*",
         "symfony/runtime": "8.2.*",
-        "symfony/yaml": "8.2.*"
-    },
-    "require-dev": {
+        "symfony/security-bundle": "8.2.*",
+        "symfony/serializer": "8.2.*",
+        "symfony/twig-bundle": "8.2.*",
+        "symfony/uid": "8.2.*",
+        "symfony/validator": "8.2.*",
+        "symfony/yaml": "8.2.*",
+        "symfonycasts/reset-password-bundle": "^1.26",
+        "symfonycasts/verify-email-bundle": "^1.18"
     },
     "config": {
         "allow-plugins": {
@@ -65,7 +80,13 @@
     "extra": {
         "symfony": {
             "allow-contrib": false,
-            "require": "8.2.*"
+            "require": "8.2.*",
+            "docker": false
         }
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^13.5",
+        "symfony/browser-kit": "8.2.*",
+        "symfony/css-selector": "8.2.*"
     }
 }

@@ -168,7 +168,10 @@ The detail is in `docs/decisions/`. In summary:
   ([0042](docs/decisions/0042-the-service-tables.md)); its privacy: the
   contract as legal basis, no tracking, logs 12 months, an account unsynced
   for a year deleted, the operator named in the configuration
-  ([0043](docs/decisions/0043-the-service-privacy.md)).
+  ([0043](docs/decisions/0043-the-service-privacy.md)); a shared
+  discography accepted at once when new or a pure addition, otherwise
+  held as `pending` for the reference's review, the reference's changes
+  in force ([0044](docs/decisions/0044-how-the-service-accepts-a-discography.md)).
 - **Repeat loops the track that plays**: a toggle, lapsing when another
   track plays, every pass a listen in the learned layer;
   `Command::Repeat { on }` and `State.repeat`, MPRIS's `LoopStatus`,

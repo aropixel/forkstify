@@ -1,0 +1,251 @@
+openapi: 3.1.0
+info:
+  title: forkstify service
+  version: '1'
+  description: |
+    The service store of 0037: it keeps a catalog's files with a revision
+    and syncs them between machines; merging is the app's (0040). Every
+    call under /v1 carries an OAuth access token and the app's version.
+servers:
+  - url: https://service.forkstify.local
+    description: local development
+security:
+  - oauth: [sync]
+components:
+  securitySchemes:
+    oauth:
+      type: oauth2
+      description: Authorization code with PKCE (S256), public client `forkstify-app`, redirect to a loopback address (http://127.0.0.1:<any port>/callback). The authorize request may name the machine with `device_name`, `platform`, `app_version`.
+      flows:
+        authorizationCode:
+          authorizationUrl: /oauth/authorize
+          tokenUrl: /oauth/token
+          refreshUrl: /oauth/token
+          scopes:
+            sync: keep and sync this account's catalog
+  parameters:
+    version:
+      name: Forkstify-Version
+      in: header
+      required: true
+      description: The app's version. One older than the service accepts gets 426.
+      schema: { type: string, example: 0.9.0 }
+  schemas:
+    Path:
+      type: string
+      pattern: '^(cards|learned/artists|learned/marks)/[a-z0-9][a-z0-9-]{0,199}\.toml$'
+      example: learned/artists/slowdive.toml
+    File:
+      type: object
+      required: [path, revision, content, based_on, deleted]
+      properties:
+        path: { $ref: '#/components/schemas/Path' }
+        revision: { type: integer, description: The account's counter at the file's last write. }
+        content: { type: [string, 'null'], description: The TOML as the app wrote it; null when deleted. }
+        based_on: { type: [string, 'null'], description: A card's reference commit. }
+        deleted: { type: boolean }
+    Discography:
+      type: object
+      required: [slug, revision, content]
+      properties:
+        slug: { type: string }
+        revision: { type: integer, description: The version's id, the feed's cursor. }
+        content: { type: string, description: The discography file's TOML. }
+    Problem:
+      type: object
+      description: RFC 9457, served as application/problem+json.
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+  responses:
+    Problem:
+      description: An error.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+paths:
+  /v1/changes:
+    get:
+      summary: The files changed since a cursor
+      parameters:
+        - $ref: '#/components/parameters/version'
+        - { name: since, in: query, schema: { type: integer, default: 0 } }
+      responses:
+        '200':
+          description: Up to 200 files in revision order; call again with `cursor` while `more` is true.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [files, cursor, more]
+                properties:
+                  files: { type: array, items: { $ref: '#/components/schemas/File' } }
+                  cursor: { type: integer }
+                  more: { type: boolean }
+        '401': { $ref: '#/components/responses/Problem' }
+        '426': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
+    post:
+      summary: Send files, each on the revision the app holds
+      description: |
+        Each file is applied (a new revision) or stale: the service changed
+        it since `base`, and answers with its current version for the app to
+        merge and send again. Sending what the service already holds is
+        applied with no new revision. `content: null` deletes the file.
+      parameters:
+        - $ref: '#/components/parameters/version'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [files]
+              properties:
+                files:
+                  type: array
+                  minItems: 1
+                  maxItems: 100
+                  items:
+                    type: object
+                    required: [path, base, content]
+                    properties:
+                      path: { $ref: '#/components/schemas/Path' }
+                      base: { type: integer, minimum: 0, description: The revision the app last got; 0 for none. }
+                      content: { type: [string, 'null'], maxLength: 262144 }
+                      based_on: { type: [string, 'null'], pattern: '^[0-9a-f]{7,64}$' }
+      responses:
+        '200':
+          description: One result per file, in the order sent.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  results:
+                    type: array
+                    items:
+                      oneOf:
+                        - type: object
+                          required: [path, status, revision]
+                          properties:
+                            path: { type: string }
+                            status: { const: applied }
+                            revision: { type: integer }
+                        - type: object
+                          required: [path, status, current]
+                          properties:
+                            path: { type: string }
+                            status: { const: stale }
+                            current: { oneOf: [{ $ref: '#/components/schemas/File' }, { type: 'null' }] }
+        '400': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /v1/discographies:
+    get:
+      summary: The shared discographies in force, since a cursor
+      parameters:
+        - $ref: '#/components/parameters/version'
+        - { name: since, in: query, schema: { type: integer, default: 0 } }
+      responses:
+        '200':
+          description: Up to 100 discographies in revision order; call again with `cursor` while `more` is true.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [discographies, cursor, more]
+                properties:
+                  discographies: { type: array, items: { $ref: '#/components/schemas/Discography' } }
+                  cursor: { type: integer }
+                  more: { type: boolean }
+  /v1/discographies/{slug}:
+    put:
+      summary: Send an artist's discography (0044)
+      description: |
+        Checked on arrival (422 otherwise). A new artist or a pure addition
+        to the version in force is applied and shared at once; any other
+        change is pending, held for the reference's review. `stale` when
+        the version in force is no longer `base`.
+      parameters:
+        - $ref: '#/components/parameters/version'
+        - { name: slug, in: path, required: true, schema: { type: string, pattern: '^[a-z0-9][a-z0-9-]{0,199}$' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [base, content]
+              properties:
+                base: { type: integer, minimum: 0, description: The revision of the version in force the app holds; 0 for none. }
+                content: { type: string, maxLength: 1048576 }
+      responses:
+        '200':
+          description: The outcome.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: object
+                    properties:
+                      status: { enum: [applied, pending] }
+                      revision: { type: integer }
+                  - type: object
+                    properties:
+                      status: { const: stale }
+                      current: { oneOf: [{ $ref: '#/components/schemas/Discography' }, { type: 'null' }] }
+        '422': { $ref: '#/components/responses/Problem' }
+  /v1/me:
+    get:
+      summary: The account and its machines
+      parameters: [{ $ref: '#/components/parameters/version' }]
+      responses:
+        '200':
+          description: The account.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  email: { type: string }
+                  email_verified: { type: boolean }
+                  created_at: { type: string, format: date-time }
+                  revision: { type: integer }
+                  devices:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: string, format: uuid }
+                        name: { type: string }
+                        platform: { type: string }
+                        app_version: { type: string }
+                        created_at: { type: string, format: date-time }
+                        last_sync_at: { type: [string, 'null'], format: date-time }
+                        this: { type: boolean, description: The machine making the call. }
+    delete:
+      summary: Delete the account and everything personal in it
+      parameters: [{ $ref: '#/components/parameters/version' }]
+      responses:
+        '204': { description: Deleted. }
+  /v1/me/export:
+    get:
+      summary: Everything the service holds about the account (0043)
+      description: A zip of the catalog's files at their paths (it imports as a git catalog), `account.toml` (the account, its machines, the history's list, the discographies sent) and `history/<revision>/<path>`.
+      parameters: [{ $ref: '#/components/parameters/version' }]
+      responses:
+        '200':
+          description: The zip.
+          content:
+            application/zip: {}
+  /v1/me/devices/{id}:
+    delete:
+      summary: Sign a machine out; its tokens stop working
+      parameters:
+        - $ref: '#/components/parameters/version'
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '204': { description: Signed out. }
+        '404': { $ref: '#/components/responses/Problem' }

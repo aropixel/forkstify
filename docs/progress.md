@@ -25,6 +25,24 @@ docker-starter, set to PHP 8.4 and MySQL 8.4, on `service.forkstify.local`, with
 first launch, the page of blocks (B) from the settings (mockups, page
 `setup` of the canvas).
 
+**First slice coded** (branch `service`, 2026-12-05): accounts and the
+sign-in pages, OAuth 2 with PKCE (tokens per machine), the sync
+(`GET`/`POST /v1/changes` with the history), `/v1/me`, the privacy page,
+the contract in `service/openapi.yaml`; `castor test` runs 12 end-to-end
+tests. Then the emails: checking the address, a forgotten password,
+Mailjet in production and **Mailpit** in the development stack
+(`https://mail.service.forkstify.local`); 16 tests. Then the shared
+discographies ([0044](decisions/0044-how-the-service-accepts-a-discography.md)):
+checked on arrival, a pure addition in force at once, any other change
+`pending`, the feed, and `app:reference:pull` following the reference
+down; 42 tests. Then the inactive accounts (warned at eleven months,
+deleted a month later), the export (a zip of TOML) and the page that
+deletes the account; 46 tests. Then the pull request up every 50
+discographies (`app:reference:propose`, one open at a time); 51 tests.
+**The service's v1 is complete on its branch**; to put it online, a
+GitHub token for the proposals and the three scheduled tasks. **Next**:
+the service store's client in the core.
+
 ## Two catalog stores (2026-12-04)
 
 Settled with Joel before working on installing forkstify for someone
