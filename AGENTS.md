@@ -158,7 +158,11 @@ The detail is in `docs/decisions/`. In summary:
   ([0039](docs/decisions/0039-the-service-on-symfony-8-2.md)); its API
   syncs files with a revision, two calls, the merge in the app with
   `merge-learned`, an account per profile, OAuth 2 with PKCE
-  ([0040](docs/decisions/0040-the-service-api-syncs-files.md)).
+  ([0040](docs/decisions/0040-the-service-api-syncs-files.md)); the
+  reference catalog is the top of the pyramid — the service follows it
+  and gives back discographies by a pull request every 50 files, the
+  reference wins
+  ([0041](docs/decisions/0041-the-reference-is-the-top-of-the-pyramid.md)).
 - **Repeat loops the track that plays**: a toggle, lapsing when another
   track plays, every pass a listen in the learned layer;
   `Command::Repeat { on }` and `State.repeat`, MPRIS's `LoopStatus`,

@@ -131,7 +131,9 @@ everyone's. **Direction**:
 
 ## To settle
 
-- How a discography's change is accepted (above).
+- How a discography's change is accepted (above) — narrowed by 0041: the
+  service takes in automatically only what adds, the reference's review
+  is the gate, the reference wins.
 - Between two services — ours and someone's own — whether
   discographies can be exchanged, or each service keeps its own.
 - ~~The shape of the API~~ — settled by
@@ -139,9 +141,11 @@ everyone's. **Direction**:
   revision, two calls (`GET`/`POST /v1/changes`), the merge in the app
   with `merge-learned`, an account per profile, a token per machine,
   OAuth 2 with PKCE, discographies read with an account only.
-- **Giving back to the reference** the discographies harvested on the
-  service, so that the public way stays the reference repository (a
-  periodic pull request?) — or not.
+- ~~Giving back to the reference~~ — settled by
+  [0041](../decisions/0041-the-reference-is-the-top-of-the-pyramid.md):
+  the reference is the top; the service follows it down and opens a pull
+  request every 50 files up; the reference wins; discographies only in
+  v1.
 - The tables: accounts, machines (tokens), files and their revisions,
   discographies and who sent each version.
 - Deleting an account: what goes (everything personal), what stays (the

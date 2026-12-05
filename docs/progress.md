@@ -14,8 +14,9 @@ README to host it, the app pointing at any service's address. The API is settled
 [0040](decisions/0040-the-service-api-syncs-files.md). The note
 [design/service.md](design/service.md)
 holds what is decided and **what is left before code**: the tables,
-how a shared discography's change is accepted, giving the discographies
-back to the reference, the privacy text. **`service/`** holds JoliCode's
+how a shared discography's change is accepted (narrowed by
+[0041](decisions/0041-the-reference-is-the-top-of-the-pyramid.md): the
+reference on top, a pull request every 50 files), the privacy text. **`service/`** holds JoliCode's
 docker-starter, set to PHP 8.4 and MySQL 8.4, on `service.forkstify.local`, with Symfony 8.2
 ([0039](decisions/0039-the-service-on-symfony-8-2.md)) installed: `castor start` from
 `service/` brings it up (Castor ≥ 1.9). Our deployment
