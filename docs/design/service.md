@@ -33,6 +33,10 @@ client.
   holds — no domain to
   buy before the name is settled. **The service's address is a setting of
   the app**, so moving it later breaks no installation.
+- **The stack** (Joel, 2026-12-05): **PHP 8.4**, started from **JoliCode's
+  docker-starter** (the containers and the `castor` tasks for working on
+  it), with **a deployment stack inside it, Castor and Ansible**. Joel sets
+  it up.
 - **Version 1**: accounts; the cards I added or changed; the learned
   layer synced between machines; the discographies, shared. Later:
   patches, public pages, proposing to the reference from the service.
@@ -73,9 +77,16 @@ What it asks of the service and the app (**direction**):
 - **Nothing specific to our hosting in the code**: every address, key
   and setting comes from the environment; the defaults name no host of
   ours.
-- **Hostable by someone who is not us**: a container (or a plain PHP and
-  MySQL install), and a `service/README.md` that walks through it —
-  database, Mailjet or any mailer Symfony knows, HTTPS, backups.
+- **Hostable by someone who is not us**: the docker-starter's containers,
+  and a `service/README.md` that walks through it — database, Mailjet or
+  any mailer Symfony knows, HTTPS, backups. **The Ansible playbook is
+  that path too**: generic in the repository, so that someone else deploys
+  with it on their own server, given their own inventory.
+- **What Ansible must never bring into the repository**: the inventory
+  (hosts, addresses, users), the host variables, the vault and its
+  password, the SSH keys. They live outside it — ignored by git, or in a
+  private repository of our own — and the repository keeps an example
+  inventory with placeholders.
 - **The app can point at any service**: at the catalog step, "the
   forkstify service" by default, and "another service" with its address.
 - **The MIT licence fits the goal**: anyone may run it, change it, even
@@ -129,7 +140,8 @@ everyone's. **Direction**:
   discographies.
 - Deleting an account: what goes (everything personal), what stays (the
   discographies it shared, which are MusicBrainz's).
-- The deployment: how the code gets there (CI, or a pull on
-  the server), the PHP and MySQL versions available.
+- The deployment: Castor and Ansible from the docker-starter (decided);
+  left — where the inventory and the vault live, whether a CI deploys or
+  Joel from his machine, MySQL's version (the containers choose it).
 - The privacy page's text (the learned layer is listening history:
   personal data under the GDPR), and the record of processing.
