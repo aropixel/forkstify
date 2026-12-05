@@ -20,7 +20,7 @@ function symfony(bool $webApp = false): void
     }
 
     build();
-    docker_compose_run(['composer', 'create-project', 'symfony/skeleton', 'sf']);
+    docker_compose_run(['composer', 'create-project', 'symfony/skeleton:8.2.*', 'sf']);
 
     fs()->mirror($base . '/sf/', $base, options: ['override' => true]);
     fs()->remove([$base . '/sf', $base . '/var']);

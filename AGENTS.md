@@ -32,7 +32,7 @@ here; `~/Work/chorizo/AGENTS.md` is authoritative on the machine.
 | `bin/dev-install`, `bin/release`, `bin/release-aur` | The maintainer's three: make this clone the forkstify that runs; cut a release (version, tag, push — the workflow does the rest); refresh the Arch package from a published archive and optionally push it to the AUR. |
 | `core/`           | The core library (`forkstify-core`): catalog, engine, learned layer, sound, services — everything but an interface ([0032](docs/decisions/0032-the-core-is-a-library-behind-commands.md)). `src/` keeps the terminal interface. |
 | `app/`            | The desktop app ([0035](docs/decisions/0035-the-desktop-app-svelte-on-the-frontier.md)): Tauri in `app/src`, the Svelte page in `app/ui`, the frontier's TypeScript types generated into `app/ui/src/lib/bindings`. `app/build` builds it in its own container (`app/Dockerfile`); the binary is `target/app/release/forkstify-app`. |
-| `service/`         | The service ([0038](docs/decisions/0038-the-service-symfony-in-the-repository.md)): Symfony on JoliCode's docker-starter, driven by `castor` from `service/` (PHP 8.4, MySQL 8.4). Its deployment lives elsewhere, privately. |
+| `service/`         | The service ([0038](docs/decisions/0038-the-service-symfony-in-the-repository.md)): Symfony on JoliCode's docker-starter, driven by `castor` from `service/` (Symfony 8.2, PHP 8.4, MySQL 8.4), served locally on `service.forkstify.local`. Its deployment lives elsewhere, privately. |
 | `spikes/desktop/`  | The desktop spike: Tauri and librespot on Linux, macOS and Windows. Its own project. |
 | `bin/build`, `bin/test` | Build and test in the `forkstify-build` container (mise puts `bin/` on the `PATH`: `build`, `test`). The binary lands in `target/release/forkstify` and runs on the host. The image has had `git` since 2026-09-20 (`fork.rs`'s tests): `docker build -t forkstify-build .` if it is older. |
 
@@ -153,7 +153,9 @@ The detail is in `docs/decisions/`. In summary:
   sign-in through the browser (PKCE), emails through Mailjet; the
   reference fetched from GitHub; no secret nor infrastructure detail in
   the public repository
-  ([0038](docs/decisions/0038-the-service-symfony-in-the-repository.md)).
+  ([0038](docs/decisions/0038-the-service-symfony-in-the-repository.md));
+  Symfony 8.2 rather than the LTS
+  ([0039](docs/decisions/0039-the-service-on-symfony-8-2.md)).
 - **Repeat loops the track that plays**: a toggle, lapsing when another
   track plays, every pass a listen in the learned layer;
   `Command::Repeat { on }` and `State.repeat`, MPRIS's `LoopStatus`,

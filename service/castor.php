@@ -28,11 +28,12 @@ import(__DIR__ . '/.castor');
 function create_default_variables(): array
 {
     $projectName = 'forkstify';
-    $tld = 'test';
+    $tld = 'local';
 
     return [
         'project_name' => $projectName,
-        'root_domain' => "{$projectName}.{$tld}",
+        // a subdomain of its own: the main domain is kept for the website
+        'root_domain' => "service.{$projectName}.{$tld}",
         'extra_domains' => [],
         'php_version' => '8.4',
         // Docker requires lowercase image names, but `${{ github.repository }}`

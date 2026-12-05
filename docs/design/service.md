@@ -26,7 +26,7 @@ client.
   and its client in the core; the decisions and the licence are shared.
   It has its own container and its own deployment, as `app/` has its own
   build. Splitting it out later stays possible without losing history.
-- **PHP and Symfony** (the current LTS), Doctrine, **MySQL**; JSON over
+- **PHP and Symfony** — **8.2** since [0039](../decisions/0039-the-service-on-symfony-8-2.md), not the LTS — Doctrine, **MySQL**; JSON over
   HTTP; the contract described once in an OpenAPI file in `service/`,
   which the core's client follows.
 - **Hosted on hosting Joel already has**, under a domain he already
@@ -142,11 +142,14 @@ everyone's. **Direction**:
 - Deleting an account: what goes (everything personal), what stays (the
   discographies it shared, which are MusicBrainz's).
 - **Done** (2026-12-05): the docker-starter fetched into `service/`,
-  named `forkstify` (`https://forkstify.test` locally), PHP 8.4, **MySQL
+  named `forkstify`, served locally on **its own subdomain,
+  `https://service.forkstify.local`** — the main domain is kept for the
+  website (Joel; `.local` goes through mDNS first on a Linux with Avahi,
+  the README says how to let `/etc/hosts` answer) — PHP 8.4, **MySQL
   8.4** in place of its PostgreSQL (`castor mysql` instead of `castor pg`),
   the starter's own README, changelog and CI removed, its licence kept as
-  `LICENSE.docker-starter`. Symfony is not installed yet; the starter
-  wants Castor ≥ 1.9.
+  `LICENSE.docker-starter`. Symfony (8.2) is not installed yet; the
+  starter wants Castor ≥ 1.9.
 - A CI for the service, at the repository's root (its workflows only run
   from there), when there are tests to run.
 - The privacy page's text (the learned layer is listening history:

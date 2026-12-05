@@ -8,7 +8,7 @@ git. Anyone may host their own; the design and what is left to settle are
 in [docs/design/service.md](../docs/design/service.md).
 
 Built on JoliCode's [docker-starter](https://github.com/jolicode/docker-starter)
-(MIT, see `LICENSE.docker-starter`): PHP 8.4, MySQL 8.4, Traefik, driven
+(MIT, see `LICENSE.docker-starter`): Symfony 8.2, PHP 8.4, MySQL 8.4, Traefik, driven
 by [Castor](https://castor.jolicode.com). Every command below runs from
 this `service/` directory.
 
@@ -61,8 +61,14 @@ This IP is probably `127.0.0.1` unless you run Docker in a special VM (like dock
 > The router binds port 80 and 443, that's why it will work with `127.0.0.1`
 
 ```
-echo '127.0.0.1 forkstify.test' | sudo tee -a /etc/hosts
+echo '127.0.0.1 service.forkstify.local' | sudo tee -a /etc/hosts
 ```
+
+> [!NOTE]
+> On a Linux where `/etc/nsswitch.conf` reads `hosts: … mdns_minimal
+> [NOTFOUND=return] … files …` (Avahi), `.local` names are asked of mDNS
+> first and `/etc/hosts` is never read for them: remove `[NOTFOUND=return]`
+> from that line for the name above to resolve.
 
 ### Starting the stack
 
