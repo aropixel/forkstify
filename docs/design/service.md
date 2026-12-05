@@ -114,6 +114,21 @@ hidden. What public code changes is that a mistake is easier to find, so:
 - **A way to report a flaw** privately: a `SECURITY.md` and GitHub's
   private vulnerability reporting.
 
+## The account's pages under the website's domain
+
+**Direction** (Joel, 2026-12-05): once the website exists, the account's
+pages — sign up, sign in, the account, privacy — are served under its
+domain; the service's own address keeps the API. Not two systems: the
+same application answers on both names. Nothing to build before the
+website, and nothing in the app to change for it: the app opens
+`<service>/oauth/authorize` in the browser, which follows a redirect to
+the website's domain, where the session lives; the code is exchanged at
+`<service>/oauth/token`, the same application behind it. A
+self-hosted service keeps everything under one name. If the accounts
+ever became a system apart, the app would read its endpoints from the
+service's `/.well-known/oauth-authorization-server` (RFC 8414) — not
+before.
+
 ## The shared discographies: trust
 
 A discography sent by one account reaches all of them, so the service
