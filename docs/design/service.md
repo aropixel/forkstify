@@ -169,5 +169,7 @@ everyone's. **Direction**:
 - A CI for the service, at the repository's root (its workflows only run
   from there), when there are tests to run.
 - The privacy page's text (the learned layer is listening history:
-  personal data under the GDPR), and the record of processing — a draft
-  and its choices in [service-privacy.md](service-privacy.md), to settle.
+  personal data under the GDPR) — settled by
+  [0043](../decisions/0043-the-service-privacy.md), the text in
+  [service-privacy.md](service-privacy.md). Still owed outside the code:
+  the record of processing, the processing agreements, the legal notice.

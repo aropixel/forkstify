@@ -165,7 +165,10 @@ The detail is in `docs/decisions/`. In summary:
   ([0041](docs/decisions/0041-the-reference-is-the-top-of-the-pyramid.md));
   its tables, a file's history kept from v1, OAuth through
   `league/oauth2-server-bundle`
-  ([0042](docs/decisions/0042-the-service-tables.md)).
+  ([0042](docs/decisions/0042-the-service-tables.md)); its privacy: the
+  contract as legal basis, no tracking, logs 12 months, an account unsynced
+  for a year deleted, the operator named in the configuration
+  ([0043](docs/decisions/0043-the-service-privacy.md)).
 - **Repeat loops the track that plays**: a toggle, lapsing when another
   track plays, every pass a listen in the learned layer;
   `Command::Repeat { on }` and `State.repeat`, MPRIS's `LoopStatus`,

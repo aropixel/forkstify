@@ -1,6 +1,7 @@
-# The service's privacy page — draft
+# The service's privacy page
 
-Working draft, opened on 2026-12-05. The text below is what the service
+Opened on 2026-12-05; its choices settled the same day by
+[0043](../decisions/0043-the-service-privacy.md). The text below is what the service
 will show at `/privacy`, and what sign-up links to. Placeholders in
 brackets are filled **from the service's configuration**, not in the
 repository: whoever hosts a service names themselves (the operator, the
@@ -50,8 +51,8 @@ it.
 
 ### Who else sees it
 
-- **Our hosting provider**, which runs the server and its backups,
-  [in the European Union].
+- **Our hosting provider**, which runs the server and its backups, in
+  the European Union.
 - **Mailjet**, which sends the service's emails — your address and the
   email, nothing else [in the European Union — to verify].
 - **The public reference catalog on GitHub** receives, in batches, the
@@ -80,7 +81,7 @@ From the app or by writing to [CONTACT EMAIL], you can:
 - **correct** your email address;
 - **delete your account**: everything personal goes at once — your
   catalog, your listening, its history, your computers. Backups follow
-  within [30] days;
+  within 30 days;
 - **object** to a processing, or ask for it to be **limited**.
 
 If you think your data is not handled as it should be, you can complain to
@@ -94,8 +95,8 @@ service's code is public, so anyone can read how it does it.
 
 ### Inactive accounts
 
-An account nobody has signed in to for [3 years] is deleted, after an email
-warning a month before.
+An account none of whose computers has synced for **a year** is deleted,
+after an email warning a month before.
 
 ### Changes
 
@@ -104,14 +105,14 @@ before it applies. Last updated: [DATE].
 
 ---
 
-## The choices behind the text
+## The choices behind the text — settled (Joel, 2026-12-05)
 
 1. **Legal bases**: the contract for the account, the catalog, the
    listening and the history; legitimate interest and the host's legal
    obligation for the logs. No consent to collect: nothing is collected
    that the service does not need.
-2. **Retention**: as long as the account; logs 12 months; backups [30]
-   days after a deletion; an inactive account deleted after [3 years],
+2. **Retention**: as long as the account; logs 12 months; backups 30
+   days after a deletion; an inactive account deleted after **one year**,
    warned a month before.
 3. **Discographies**: kept after an account is deleted, without its
    sender — public MusicBrainz data (0042); the pull requests towards the
@@ -119,8 +120,9 @@ before it applies. Last updated: [DATE].
 4. **No tracking**, the session cookie only — so no cookie banner.
 5. **Portability is the TOML export** (0037): the same files as a git
    catalog.
-6. **Processors named**: the hosting provider (by category, in the EU),
-   Mailjet; GitHub receives no personal data.
+6. **Processors named**: the hosting provider (by category; in the EU,
+   Joel, 2026-12-05), Mailjet (where it stores: to verify); GitHub
+   receives no personal data.
 7. **Languages**: English like the whole interface (0022); a French
    version beside it, since the operator and the first listeners are in
    France — the CNIL expects a text its readers understand.
