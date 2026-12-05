@@ -12,3 +12,21 @@ services:
             - default
         profiles:
             - default
+
+    # catches every email the service sends in development:
+    # https://mail.service.forkstify.local
+    mailpit:
+        image: axllent/mailpit:v1.27
+        environment:
+            - MP_SMTP_AUTH_ACCEPT_ANY=1
+            - MP_SMTP_AUTH_ALLOW_INSECURE=1
+        labels:
+            - "traefik.enable=true"
+            - "project-name=${PROJECT_NAME}"
+            - "traefik.http.routers.${PROJECT_NAME}-mailpit.rule=Host(`mail.${PROJECT_ROOT_DOMAIN}`)"
+            # the frontend's rule lists every domain, this one included: win over it
+            - "traefik.http.routers.${PROJECT_NAME}-mailpit.priority=1000"
+            - "traefik.http.routers.${PROJECT_NAME}-mailpit.tls=true"
+            - "traefik.http.services.${PROJECT_NAME}-mailpit.loadbalancer.server.port=8025"
+        profiles:
+            - default

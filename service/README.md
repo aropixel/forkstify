@@ -61,7 +61,7 @@ This IP is probably `127.0.0.1` unless you run Docker in a special VM (like dock
 > The router binds port 80 and 443, that's why it will work with `127.0.0.1`
 
 ```
-echo '127.0.0.1 service.forkstify.local' | sudo tee -a /etc/hosts
+echo '127.0.0.1 service.forkstify.local mail.service.forkstify.local' | sudo tee -a /etc/hosts
 ```
 
 > [!NOTE]
@@ -92,11 +92,20 @@ the app's OAuth client, `forkstify-app`.
 
 ### What the service answers
 
-- The pages, in the browser: `/sign-in`, `/sign-up`, `/privacy`.
+- The pages, in the browser: `/sign-in`, `/sign-up`, `/forgot-password`,
+  `/privacy`; the links of the emails, `/verify-email` and
+  `/reset-password`.
 - OAuth 2 with PKCE: `/oauth/authorize`, `/oauth/token`.
 - The API under `/v1`, described in [`openapi.yaml`](openapi.yaml):
   `GET`/`POST /v1/changes` (the sync), `GET`/`DELETE /v1/me`,
   `DELETE /v1/me/devices/{id}`.
+
+### Emails
+
+In development every email lands in [Mailpit](https://mailpit.axllent.org),
+whose inbox is at `https://mail.service.forkstify.local`; none leaves the
+machine. The tests send none (`null://null`) and check them with
+Symfony's mailer assertions.
 
 ### Tests
 
@@ -117,6 +126,8 @@ a hosted service sets its own, never in the repository):
 | `DATABASE_URL` | the MySQL database |
 | `OAUTH_ENCRYPTION_KEY` | encrypts the authorization codes and refresh tokens |
 | `OAUTH_PRIVATE_KEY`, `OAUTH_PUBLIC_KEY`, `OAUTH_PASSPHRASE` | the key pair that signs the access tokens |
+| `MAILER_DSN` | where the emails go: Mailpit in development, `mailjet+api://PUBLIC_KEY:PRIVATE_KEY@default` for Mailjet, or any transport Symfony knows |
+| `MAILER_FROM` | the address the emails come from (with Mailjet, a sender it has validated) |
 | `MIN_APP_VERSION` | an app older than this gets 426 |
 | `SERVICE_OPERATOR`, `SERVICE_CONTACT` | who runs the service, named on its privacy page (0043) |
 

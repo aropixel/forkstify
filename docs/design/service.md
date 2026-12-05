@@ -176,8 +176,15 @@ everyone's. **Direction**:
   `file_version`), `GET`/`DELETE /v1/me`, `DELETE /v1/me/devices/{id}`,
   the frame (`Forkstify-Version` and 426, 429 per device, errors as
   `application/problem+json`), the contract in `service/openapi.yaml`,
-  12 end-to-end tests (`castor test`). Not yet: emails (checking the
-  address, a forgotten password — Mailjet), the shared discographies,
+  12 end-to-end tests (`castor test`). Then the **emails**: a signed link
+  to check the address at sign-up (sent again from the account page),
+  a forgotten password through `symfonycasts/reset-password-bundle` (one
+  answer whether the address has an account or not, a link that works
+  once for an hour, which also confirms the address); Mailjet through
+  `MAILER_DSN`, **Mailpit** in the development stack
+  (`https://mail.service.forkstify.local`, Joel); 16 tests. An
+  unconfirmed address blocks nothing for now (**direction**). Not yet:
+  the shared discographies,
   the daily task of inactive accounts, the export, the app's client in
   the core.
 - A CI for the service, at the repository's root (its workflows only run

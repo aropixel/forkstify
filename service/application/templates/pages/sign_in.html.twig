@@ -3,6 +3,7 @@
 {% block body %}
     <h1>Sign in</h1>
     <p class="dim">Your forkstify catalog, synced between your computers.</p>
+    {% for message in app.flashes('notice') %}<p class="notice">{{ message }}</p>{% endfor %}
     {% if error %}<ul class="errors"><li>{{ error.messageKey|trans(error.messageData, 'security') }}</li></ul>{% endif %}
     <form method="post" action="{{ path('sign_in') }}">
         <label for="email">Email</label>
@@ -12,5 +13,6 @@
         <input type="hidden" name="_csrf_token" value="{{ csrf_token('authenticate') }}">
         <button type="submit">Sign in</button>
     </form>
+    <p><a href="{{ path('forgot_password') }}">Forgot your password?</a></p>
     <p>No account yet? <a href="{{ path('sign_up') }}">Create one</a>.</p>
 {% endblock %}

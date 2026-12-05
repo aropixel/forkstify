@@ -3,7 +3,9 @@
 namespace App\Controller;
 
 use App\Entity\Account;
+use App\Mail\Mails;
 use App\Repository\AccountRepository;
+use App\Security\PasswordRule;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Bundle\SecurityBundle\Security;
@@ -26,6 +28,7 @@ final class SignUpController extends AbstractController
         UserPasswordHasherInterface $hasher,
         ValidatorInterface $validator,
         Security $security,
+        Mails $mails,
         #[Autowire(service: 'limiter.sign_up')] RateLimiterFactoryInterface $limiter,
     ): Response {
         $email = trim((string) $request->request->get('email', ''));
@@ -40,7 +43,7 @@ final class SignUpController extends AbstractController
                 $password = (string) $request->request->get('password', '');
                 $violations = $validator->validate(['email' => $email, 'password' => $password], new Assert\Collection([
                     'email' => [new Assert\NotBlank(message: 'Give an email address.'), new Assert\Email(message: 'This is not an email address.'), new Assert\Length(max: 180)],
-                    'password' => [new Assert\Length(min: 10, max: 4096, minMessage: 'The password needs 10 characters at least.'), new Assert\NotCompromisedPassword(message: 'This password appeared in a data breach. Choose another.', skipOnError: true)],
+                    'password' => PasswordRule::constraints(),
                 ]));
                 foreach ($violations as $violation) {
                     $errors[] = (string) $violation->getMessage();
@@ -56,6 +59,7 @@ final class SignUpController extends AbstractController
                     $account->setPassword($hasher->hashPassword($account, $password));
                     $entities->persist($account);
                     $entities->flush();
+                    $mails->checkAddress($account);
                     // form_login's success handler sends back to the page that asked
                     // for a sign-in: the app's authorize request
                     return $security->login($account, 'form_login', 'main')

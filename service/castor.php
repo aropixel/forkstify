@@ -35,7 +35,8 @@ function create_default_variables(): array
         'project_name' => $projectName,
         // a subdomain of its own: the main domain is kept for the website
         'root_domain' => "service.{$projectName}.{$tld}",
-        'extra_domains' => [],
+        // Mailpit's inbox, in development
+        'extra_domains' => ["mail.service.{$projectName}.{$tld}"],
         'php_version' => '8.4',
         // Docker requires lowercase image names, but `${{ github.repository }}`
         // (GitHub Actions) keeps the case of the owner and of the repository

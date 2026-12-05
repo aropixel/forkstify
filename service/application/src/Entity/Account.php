@@ -81,6 +81,11 @@ class Account implements UserInterface, PasswordAuthenticatedUserInterface
         return $this->emailVerifiedAt;
     }
 
+    public function verifyEmail(\DateTimeImmutable $now): void
+    {
+        $this->emailVerifiedAt ??= $now;
+    }
+
     public function getRevision(): int
     {
         return (int) $this->revision;

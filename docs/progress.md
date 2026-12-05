@@ -29,8 +29,9 @@ first launch, the page of blocks (B) from the settings (mockups, page
 sign-in pages, OAuth 2 with PKCE (tokens per machine), the sync
 (`GET`/`POST /v1/changes` with the history), `/v1/me`, the privacy page,
 the contract in `service/openapi.yaml`; `castor test` runs 12 end-to-end
-tests. **Next**: the emails (address check, forgotten password, through
-Mailjet), the shared discographies, the daily task of inactive accounts
+tests. Then the emails: checking the address, a forgotten password,
+Mailjet in production and **Mailpit** in the development stack
+(`https://mail.service.forkstify.local`); 16 tests. **Next**: the shared discographies, the daily task of inactive accounts
 and the export; then the service store's client in the core.
 
 ## Two catalog stores (2026-12-04)

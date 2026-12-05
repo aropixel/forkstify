@@ -16,6 +16,8 @@
         "symfony/flex": "^2",
         "symfony/framework-bundle": "8.2.*",
         "symfony/http-client": "8.2.*",
+        "symfony/mailer": "8.2.*",
+        "symfony/mailjet-mailer": "8.2.*",
         "symfony/property-access": "8.2.*",
         "symfony/rate-limiter": "8.2.*",
         "symfony/runtime": "8.2.*",
@@ -24,7 +26,9 @@
         "symfony/twig-bundle": "8.2.*",
         "symfony/uid": "8.2.*",
         "symfony/validator": "8.2.*",
-        "symfony/yaml": "8.2.*"
+        "symfony/yaml": "8.2.*",
+        "symfonycasts/reset-password-bundle": "^1.26",
+        "symfonycasts/verify-email-bundle": "^1.18"
     },
     "config": {
         "allow-plugins": {
