@@ -116,6 +116,66 @@ struct Bridge {
     requests: mpsc::UnboundedSender<Request>,
 }
 
+/// The session waits behind the assistant while the profile has no
+/// catalog; `setup_done` lets it open.
+struct Gate {
+    open: std::sync::Mutex<Option<oneshot::Sender<()>>>,
+}
+
+/// Where the assistant stands (0045, slice 2).
+#[tauri::command]
+fn setup_state() -> forkstify_core::setup::SetupState {
+    forkstify_core::setup::state()
+}
+
+/// "check access" on a repository.
+#[tauri::command]
+async fn setup_check(url: String) -> Result<forkstify_core::setup::Access, String> {
+    tauri::async_runtime::spawn_blocking(move || forkstify_core::setup::check(&url))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+/// The service's sign-in page the assistant opened last: "open the page
+/// again" opens that one and no other address.
+static SIGN_IN_PAGE: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
+#[tauri::command]
+fn setup_reopen() -> Result<(), String> {
+    let page = SIGN_IN_PAGE.lock().map_err(|e| e.to_string())?.clone();
+    open_in_browser(&page.ok_or("no sign-in page open")?)
+}
+
+/// The catalog step, done: a clone or a sign-in, its progress told as
+/// `setup-progress` events.
+#[tauri::command]
+async fn setup_catalog(app: AppHandle, choice: forkstify_core::setup::CatalogChoice) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        forkstify_core::setup::catalog(&choice, |progress| {
+            if let forkstify_core::setup::SetupProgress::Browser { url } = &progress {
+                if let Ok(mut page) = SIGN_IN_PAGE.lock() {
+                    *page = Some(url.clone());
+                }
+            }
+            let _ = app.emit("setup-progress", progress);
+        })
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// The assistant is over: the session opens.
+#[tauri::command]
+fn setup_done(gate: tauri::State<'_, Gate>) -> Result<(), String> {
+    if forkstify_core::setup::needed() {
+        return Err("the catalog is not ready yet".to_string());
+    }
+    if let Some(open) = gate.open.lock().map_err(|e| e.to_string())?.take() {
+        let _ = open.send(());
+    }
+    Ok(())
+}
+
 /// One command to the session, and what it did.
 #[tauri::command]
 async fn send(bridge: tauri::State<'_, Bridge>, command: Command) -> Result<Applied, String> {
@@ -183,7 +243,7 @@ type Desktop = Option<(std::rc::Rc<forkstify_core::mediakeys::Player>, forkstify
 #[cfg(not(target_os = "linux"))]
 type Desktop = ();
 
-fn session_thread(app: AppHandle, mut requests: mpsc::UnboundedReceiver<Request>) {
+fn session_thread(app: AppHandle, mut requests: mpsc::UnboundedReceiver<Request>, setup: Option<oneshot::Receiver<()>>) {
     let runtime = match tokio::runtime::Builder::new_current_thread().enable_all().build() {
         Ok(runtime) => runtime,
         Err(e) => {
@@ -193,6 +253,12 @@ fn session_thread(app: AppHandle, mut requests: mpsc::UnboundedReceiver<Request>
     };
     let local = tokio::task::LocalSet::new();
     local.block_on(&runtime, async move {
+        // no catalog yet: the page walks the assistant first
+        if let Some(setup) = setup {
+            if setup.await.is_err() {
+                return;
+            }
+        }
         let (jobs_tx, mut jobs) = mpsc::unbounded_channel::<Job>();
         let mut session = match open(jobs_tx).await {
             Ok((session, synced)) => {
@@ -372,8 +438,15 @@ fn main() {
         .setup(|app| {
             let (requests, receiver) = mpsc::unbounded_channel();
             let handle = app.handle().clone();
-            std::thread::spawn(move || session_thread(handle, receiver));
+            let (open, setup) = if forkstify_core::setup::needed() {
+                let (open, wait) = oneshot::channel();
+                (Some(open), Some(wait))
+            } else {
+                (None, None)
+            };
+            std::thread::spawn(move || session_thread(handle, receiver, setup));
             app.manage(Bridge { requests });
+            app.manage(Gate { open: std::sync::Mutex::new(open) });
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -381,6 +454,11 @@ fn main() {
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                 api.prevent_close();
                 let app = window.app_handle().clone();
+                // closed during the assistant: the session never opens,
+                // its thread ends and with it the wait below
+                if let Ok(mut gate) = app.state::<Gate>().open.lock() {
+                    gate.take();
+                }
                 let (done, closed) = oneshot::channel();
                 if app.state::<Bridge>().requests.send(Request::Close(done)).is_err() {
                     return app.exit(0);
@@ -391,7 +469,7 @@ fn main() {
                 });
             }
         })
-        .invoke_handler(tauri::generate_handler![send, ask, profile_name, search_web, open_artist])
+        .invoke_handler(tauri::generate_handler![send, ask, profile_name, search_web, open_artist, setup_state, setup_check, setup_catalog, setup_done, setup_reopen])
         .run(tauri::generate_context!())
         .expect("the window did not start");
 }

@@ -28,6 +28,7 @@ pub mod screens;
 pub mod search;
 pub mod service;
 pub mod session;
+pub mod setup;
 pub mod sound;
 pub mod store;
 pub mod suggest;

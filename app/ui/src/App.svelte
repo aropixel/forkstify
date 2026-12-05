@@ -2,7 +2,8 @@
   // Listening, as the mockup "Mix 5" (0035, step 3.2): the header with the
   // comfort dial, what plays, the journey as a playlist, the next fork.
   import { onMount } from "svelte";
-  import { send, profileName, onState, onNotice, onFailure, onCardReady } from "./lib/frontier";
+  import { send, profileName, onState, onNotice, onFailure, onCardReady, setupState } from "./lib/frontier";
+  import Setup from "./components/Setup.svelte";
   import { notice as word } from "./lib/wording";
   import type { State } from "./lib/bindings/State";
   import Header from "./components/Header.svelte";
@@ -24,6 +25,8 @@
   let failure = $state<string | null>(null);
   let profile = $state("");
   let shortcuts = $state(false);
+  /** The profile has no catalog yet: the assistant comes first (0045). */
+  let setup = $state<boolean | null>(null);
   /** Listening's full player, and whether it has scrolled out from under
    * the header: the one-line bar takes its place there. */
   let full = $state<HTMLElement | null>(null);
@@ -39,6 +42,7 @@
 
   onMount(() => {
     profileName().then((name) => (profile = name));
+    setupState().then((s) => (setup = s.needed)).catch(() => (setup = false));
     const off = [
       onState((s) => {
         // the first state decides where the app opens: on what plays, or home
@@ -74,6 +78,9 @@
   });
 </script>
 
+{#if setup}
+  <Setup ondone={() => (setup = false)} />
+{:else if setup === false}
 <!-- --stick: where what sticks below the top block stops — the header and the bar -->
 <div class="app" style="--stick: {headerHeight + 56}px">
   <div class="top" bind:clientHeight={headerHeight}>
@@ -120,6 +127,7 @@
     {#each said as line, i}<span class:old={i > 0}>{line}</span>{/each}
   </footer>
 </div>
+{/if}
 
 <style>
   /* the way back, quiet: a word, not a button (Joel, 2026-12-04) */

@@ -63,8 +63,25 @@ local stack now answers plain HTTP too (no redirect, PHP told the
 scheme), the app's way in since the certificate is self-signed.
 **For Joel to try with his catalog**: a copy of his profile first, then
 `forkstify --profile <copy> service join http://service.forkstify.local`.
-**Next**: the catalog step of the desktop app's setup (slice 2), then
-settling a card changed on both sides (slice 3).
+**Slice 2, the desktop app's assistant** (2026-12-05, direction A of
+the mockups, Joel's scope "A"): with no catalog, the app opens the
+assistant instead of the session — the frame of ten steps, the welcome,
+**step 5 "where should your catalog live?"** (this computer: a clone of
+the reference in local mode; a git repository of yours: an address,
+"check access", an empty repository seeded with the shared catalog, or a
+fork made by `gh` when the address is left empty; a forkstify service:
+its address, the sign-in in the browser, "waiting for your browser…",
+"open the page again"), the git identity asked only when the computer has
+none, then "you're ready" and the session opens. `core/src/setup.rs`
+(types generated to TypeScript), `Setup.svelte`, the commands
+`setup_state`/`setup_check`/`setup_catalog`/`setup_reopen`/`setup_done`.
+The other steps say "later — for now, forkstify in a terminal". Git
+stays the command line (Joel, 2026-12-05): the choices that need it say
+so when it is absent. Checked: the build, svelte-check, a test of "check
+access", the assistant on screen on a fresh profile; **not yet walked
+click by click** — Joel's to try. **Next**: the embedded git (0046, then
+the migration), the assistant's sound and library steps, settling a card
+changed on both sides (slice 3).
 
 ## Two catalog stores (2026-12-04)
 

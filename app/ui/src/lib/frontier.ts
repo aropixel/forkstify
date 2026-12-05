@@ -11,6 +11,10 @@ import type { Question } from "./bindings/Question";
 import type { Reply } from "./bindings/Reply";
 import type { Found } from "./bindings/Found";
 import type { TailTrack } from "./bindings/TailTrack";
+import type { SetupState } from "./bindings/SetupState";
+import type { CatalogChoice } from "./bindings/CatalogChoice";
+import type { SetupProgress } from "./bindings/SetupProgress";
+import type { Access } from "./bindings/Access";
 
 export function send(command: Command): Promise<Applied> {
   return invoke<Applied>("send", { command });
@@ -80,4 +84,36 @@ export type SpotifyAlbum = { slug: string; carded: boolean; artist: string; titl
 /** An album as Spotify has it, outside the discography (`tA`). */
 export function onSpotifyAlbum(handler: (a: SpotifyAlbum) => void): Promise<UnlistenFn> {
   return listen<SpotifyAlbum>("spotify-album", (event) => handler(event.payload));
+}
+
+// --- the getting-started assistant (0045, slice 2) ---
+
+
+/** Where the assistant stands: `needed` while the profile has no catalog. */
+export function setupState(): Promise<SetupState> {
+  return invoke<SetupState>("setup_state");
+}
+
+/** "check access": a repository with a catalog, or an empty one. */
+export function setupCheck(url: string): Promise<Access> {
+  return invoke<Access>("setup_check", { url });
+}
+
+/** The catalog step, done; what it did, in a few words. */
+export function setupCatalog(choice: CatalogChoice): Promise<string> {
+  return invoke<string>("setup_catalog", { choice });
+}
+
+/** "open the page again": the service's sign-in page, in the browser. */
+export function setupReopen(): Promise<void> {
+  return invoke<void>("setup_reopen");
+}
+
+/** The assistant is over: the session opens. */
+export function setupDone(): Promise<void> {
+  return invoke<void>("setup_done");
+}
+
+export function onSetupProgress(handler: (p: SetupProgress) => void): Promise<UnlistenFn> {
+  return listen<SetupProgress>("setup-progress", (event) => handler(event.payload));
 }
