@@ -39,9 +39,32 @@ down; 42 tests. Then the inactive accounts (warned at eleven months,
 deleted a month later), the export (a zip of TOML) and the page that
 deletes the account; 46 tests. Then the pull request up every 50
 discographies (`app:reference:propose`, one open at a time); 51 tests.
-**The service's v1 is complete on its branch**; to put it online, a
-GitHub token for the proposals and the three scheduled tasks. **Next**:
-the service store's client in the core.
+**The service's v1 is complete**, merged into `main`; to put it online, a
+GitHub token for the proposals and the three scheduled tasks.
+
+**The core's client, first slice** (2026-12-05,
+[0045](decisions/0045-the-service-store-in-the-core.md)): `store.rs`
+decides per profile (`[catalog] store = "service"`, `service =
+"<address>"`) and every interface calls it where it called `sync` — at
+start, every ten minutes, on exit, `:sync`; the gestures that commit do
+nothing with the service (a harvested discography is sent at once).
+`core/src/service/`: the sign-in through the browser (PKCE, a listener on
+`127.0.0.1`, the tokens in `service.toml`, 0600), the rounds (the
+ancestor of each file in the state directory, the learned merged with
+`merge_artist`, a card changed on both sides kept aside, yours on disk),
+the discographies' feed and `PUT`, the reference as GitHub's archive with
+a pristine copy (`Cu` updates from it), the vectors made here for the
+cards received. The terminal: `forkstify service sign-in <address>` (a
+new profile), `join <address>` (a git profile moves to the account),
+`sync`, `status`, `sign-out`. 9 unit tests against a fake service; tried
+live against the local one — sign-up, sign-in, two "computers" on one
+account, the learned merged, a card in conflict, a git clone joined. The
+local stack now answers plain HTTP too (no redirect, PHP told the
+scheme), the app's way in since the certificate is self-signed.
+**For Joel to try with his catalog**: a copy of his profile first, then
+`forkstify --profile <copy> service join http://service.forkstify.local`.
+**Next**: the catalog step of the desktop app's setup (slice 2), then
+settling a card changed on both sides (slice 3).
 
 ## Two catalog stores (2026-12-04)
 

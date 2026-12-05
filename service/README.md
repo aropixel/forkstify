@@ -84,7 +84,16 @@ castor start
 
 The site is now accessible at the hostnames you have configured over HTTPS
 (you may need to accept self-signed SSL certificate if you do not have `mkcert`
-installed on your computer - see below).
+installed on your computer - see below), and over plain HTTP too: the app
+talks to the local service at `http://service.forkstify.local`, which it
+accepts for a development address only
+([0045](../docs/decisions/0045-the-service-store-in-the-core.md)).
+
+To try the app against it, with a profile of its own:
+
+```bash
+forkstify --profile try service sign-in http://service.forkstify.local
+```
 
 `castor start` also migrates the database, makes the key pair that signs
 the OAuth tokens (`application/config/jwt/`, ignored by git) and creates

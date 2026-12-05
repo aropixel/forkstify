@@ -86,6 +86,15 @@ pub fn commit_learned(dir: &Path) -> Result<Option<String>, String> {
 /// else — what is staged or modified elsewhere stays as it is. `Ok(false)`
 /// when the folder had nothing to commit.
 pub fn commit_folder(dir: &Path, folder: &str, subject: &str, body: Option<&str>, kind: &str) -> Result<bool, String> {
+    // the service store commits nothing; a harvested discography is sent
+    // at once, off the caller's thread (0045, 4)
+    if !crate::store::commits() {
+        if folder == "discography" {
+            let dir = dir.to_path_buf();
+            std::thread::spawn(move || crate::service::send_discographies(&dir));
+        }
+        return Ok(false);
+    }
     if git(dir, &["status", "--porcelain", "--", folder])?.is_empty() {
         return Ok(false);
     }

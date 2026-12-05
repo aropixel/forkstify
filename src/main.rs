@@ -35,6 +35,8 @@ mod setup;
 use forkstify_core::sound;
 use forkstify_core::search;
 use forkstify_core::session;
+use forkstify_core::service;
+use forkstify_core::store;
 use forkstify_core::sync;
 mod tui;
 mod wording;
@@ -274,8 +276,7 @@ fn accueil(path: Option<&String>, choose: bool) -> anyhow::Result<()> {
     }
     // 0017: what the other machine learned arrives before we read anything
     // — and what was learned here leaves first
-    sync::ensure_merge_driver(&dir);
-    let synced = sync::pull(&dir);
+    let synced = store::open(&dir);
     let catalog = Catalog::load(&dir)?;
     let comfort = engine::Comfort::new(config::comfort_at_start());
 
@@ -378,6 +379,49 @@ fn log_panics() {
     }));
 }
 
+/// `forkstify service …` (0045): signing in to a service, moving a git
+/// profile to it, a round by hand, where it stands, signing out.
+fn service_command(args: &[String]) -> anyhow::Result<()> {
+    let show = |url: &str| println!("The service's sign-in page opens in the browser — or open it by hand:\n  {url}\n");
+    let args: Vec<&str> = args.iter().map(String::as_str).collect();
+    let result = match args.as_slice() {
+        ["sign-in", address] => service::sign_in(address, show),
+        ["join", address] => service::join(address, show),
+        ["sync"] => store::resync(&service::catalog_dir()),
+        ["sign-out"] => service::sign_out(),
+        ["status"] => {
+            for line in service::status_lines(&service::catalog_dir()) {
+                println!("{line}");
+            }
+            if let store::Store::Service { address } = store::active() {
+                match service::client::Client::open(&address).and_then(|mut client| service::whoami(&mut client)) {
+                    Ok(me) => println!(
+                        "  account   {} — {} computer(s)",
+                        me["email"].as_str().unwrap_or("?"),
+                        me["devices"].as_array().map(Vec::len).unwrap_or(0)
+                    ),
+                    Err(why) => println!("  account   {why}"),
+                }
+            }
+            return Ok(());
+        }
+        _ => {
+            eprintln!("usage: forkstify service sign-in <address>   a new profile's catalog, on an account\n       forkstify service join <address>      this git profile moves to an account\n       forkstify service sync | status | sign-out");
+            std::process::exit(2);
+        }
+    };
+    match result {
+        Ok(word) => {
+            println!("✓ {word}");
+            Ok(())
+        }
+        Err(why) => {
+            eprintln!("⏹ {why}");
+            std::process::exit(1);
+        }
+    }
+}
+
 fn main() -> anyhow::Result<()> {
     let mut args: Vec<String> = std::env::args().skip(1).collect();
     // `--profile <name>`, anywhere (0034); git's merge driver and the
@@ -478,9 +522,11 @@ fn main() -> anyhow::Result<()> {
                 }
             };
         }
+        // the service store from the terminal (0045)
+        [command, rest @ ..] if command == "service" => return service_command(rest),
         [command, target, rest @ ..] => (command.as_str(), target, rest.first()),
         _ => {
-            eprintln!("usage: forkstify [journey|listen|check <seed>] [catalog]\n       forkstify import <catalog url> [catalog]\n       forkstify vectors [catalog] [--texts]\n       forkstify discography [catalog] [--artist <slug>]…\n       forkstify validate [catalog]\n       forkstify merge-learned <base> <ours> <theirs>   (git merge driver)");
+            eprintln!("usage: forkstify [journey|listen|check <seed>] [catalog]\n       forkstify import <catalog url> [catalog]\n       forkstify vectors [catalog] [--texts]\n       forkstify discography [catalog] [--artist <slug>]…\n       forkstify service sign-in|join <address> · sync · status · sign-out\n       forkstify validate [catalog]\n       forkstify merge-learned <base> <ours> <theirs>   (git merge driver)");
             std::process::exit(2);
         }
     };
@@ -506,8 +552,7 @@ fn main() -> anyhow::Result<()> {
             engine::Comfort::new(config::comfort_at_start()),
         ),
         "listen" => {
-            sync::ensure_merge_driver(&catalog_path(path));
-            match sync::pull(&catalog_path(path)) {
+            match store::open(&catalog_path(path)) {
                 Ok(word) => println!("⇅ {word}"),
                 Err(why) => println!("⇅ offline — {why}"),
             }

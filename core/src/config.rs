@@ -214,11 +214,18 @@ pub struct Catalogue {
     /// importing is cloning). Empty = `~/Work/forkstify-catalog`.
     #[serde(default)]
     pub path: String,
+    /// Where the catalog is kept (0037, 0045): `git` (the default) or
+    /// `service`.
+    #[serde(default)]
+    pub store: String,
+    /// The service's address, with the service store.
+    #[serde(default)]
+    pub service: String,
 }
 
 impl Default for Catalogue {
     fn default() -> Self {
-        Catalogue { path: String::new() }
+        Catalogue { path: String::new(), store: String::new(), service: String::new() }
     }
 }
 
@@ -276,6 +283,11 @@ comfort = 3
 # of it. Empty = ~/Work/forkstify-catalog. The command-line argument
 # overrides it.
 # path = \"/home/me/Work/forkstify-catalog\"
+# Where it is kept: \"git\" (the default) or \"service\", an account on a
+# forkstify service at the address below — `forkstify service sign-in`
+# writes both.
+# store = \"git\"
+# service = \"https://…\"
 
 [tuning]
 # Every number the engine reasons with. Taking back the algorithm goes
@@ -393,10 +405,15 @@ pub fn default_catalog_dir() -> PathBuf {
 /// file is the user's, its comments stay. A `path =` line of the section,
 /// commented or not, is replaced; otherwise one is added under the header.
 pub fn set_catalog_path(dir: &std::path::Path) -> Result<(), String> {
+    set_catalog_key("path", &dir.display().to_string())
+}
+
+/// Write one key of `[catalog]` the same way: `path`, `store`, `service`.
+pub fn set_catalog_key(key: &str, value: &str) -> Result<(), String> {
     let file = path();
     let _ = Config::load();
     let text = std::fs::read_to_string(&file).unwrap_or_default();
-    let line = format!("path = \"{}\"", dir.display());
+    let line = format!("{key} = \"{}\"", value.replace('\\', "\\\\").replace('"', "\\\""));
     let mut out: Vec<String> = Vec::new();
     let mut in_section = false;
     let mut written = false;
@@ -408,7 +425,7 @@ pub fn set_catalog_path(dir: &std::path::Path) -> Result<(), String> {
                 written = true;
             }
             in_section = trimmed == "[catalog]" || trimmed == "[catalogue]";
-        } else if in_section && !written && trimmed.trim_start_matches('#').trim_start().starts_with("path") {
+        } else if in_section && !written && is_key(trimmed.trim_start_matches('#').trim_start(), key) {
             out.push(line.clone());
             written = true;
             continue;
@@ -428,6 +445,11 @@ pub fn set_catalog_path(dir: &std::path::Path) -> Result<(), String> {
         let _ = std::fs::create_dir_all(parent);
     }
     std::fs::write(&file, joined).map_err(|e| format!("config not written ({e})"))
+}
+
+/// `path = …` or `path=…`, not `paths`.
+fn is_key(line: &str, key: &str) -> bool {
+    line.strip_prefix(key).is_some_and(|rest| rest.trim_start().starts_with('='))
 }
 
 /// Where the active profile's tokens and state live (0034):

@@ -24,7 +24,7 @@ use forkstify_core::journey::Seed;
 use forkstify_core::session::{After, Answer, Job, Session};
 use forkstify_core::sound::Sound;
 use forkstify_core::spotify::WebApi;
-use forkstify_core::sync;
+use forkstify_core::store;
 use forkstify_core::notice::Notice;
 use std::path::PathBuf;
 use tauri::{AppHandle, Emitter, Manager};
@@ -147,8 +147,8 @@ async fn open(jobs: mpsc::UnboundedSender<Job>) -> Result<(Session, Result<Strin
         path => PathBuf::from(path),
     };
     // 0017: what the other machine learned arrives before anything is read
-    sync::ensure_merge_driver(&dir);
-    let synced = sync::pull(&dir);
+    // — through git or the service (0045)
+    let synced = store::open(&dir);
     let mut catalog = Catalog::load(&dir)
         .map_err(|e| format!("no catalog at {} ({e}) — run the setup in the terminal first", dir.display()))?;
     let learned = Learned::load(&dir);
@@ -235,23 +235,17 @@ fn session_thread(app: AppHandle, mut requests: mpsc::UnboundedReceiver<Request>
             tokio::select! {
                 _ = autosave.tick() => {
                     let dir = session.catalog_dir().to_path_buf();
-                    if sync::dirty(&dir) {
-                        match sync::commit_learned(&dir) {
-                            Ok(Some(subject)) => {
-                                let tx = pushed_tx.clone();
-                                std::thread::spawn(move || {
-                                    let _ = tx.send(sync::push(&dir).map(|()| format!("learned pushed — {subject}")));
-                                });
-                            }
-                            Ok(None) => {}
-                            Err(why) => session.tell(Notice::SyncFailed { why }),
+                    let tx = pushed_tx.clone();
+                    std::thread::spawn(move || {
+                        if let Some(report) = store::save(&dir).transpose() {
+                            let _ = tx.send(report);
                         }
-                    }
+                    });
                 }
                 Some(report) = pushed.recv() => {
                     let report = match report {
                         Ok(word) => Ok(word),
-                        Err(_) => sync::resync(session.catalog_dir()),
+                        Err(_) => store::resync(session.catalog_dir()),
                     };
                     session.tell(match report {
                         Ok(word) => Notice::Synced { word },
@@ -275,7 +269,7 @@ fn session_thread(app: AppHandle, mut requests: mpsc::UnboundedReceiver<Request>
                     Request::Close(done) => {
                         session.save_journey();
                         session.close();
-                        if let Err(why) = sync::sync(session.catalog_dir()) {
+                        if let Err(why) = store::close(session.catalog_dir()) {
                             eprintln!("learned not pushed — {why} (next launch)");
                         }
                         let _ = done.send(());

@@ -157,6 +157,10 @@ pub fn vectorize_and_commit(dir: &Path, written: &[String], texts: &[String]) ->
         }
         Err(why) => failed = Some(why),
     }
+    if !crate::store::commits() {
+        // the service store: the next round sends the cards (0045)
+        return (vectorized, failed, Ok(()));
+    }
     let commit = git(Some(dir), &["add", "cards", "vectors"]).and_then(|_| {
         git(
             Some(dir),

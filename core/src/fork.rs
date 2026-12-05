@@ -117,6 +117,9 @@ fn base(dir: &Path) -> Result<String, String> {
 /// (a local catalog, or a fork never fetched). Read at once, no network:
 /// what the card marks as personal (3.3b).
 pub fn reference_card(dir: &Path, slug: &str) -> Result<Option<String>, String> {
+    if crate::store::is_service() {
+        return Ok(crate::service::reference::card(&crate::service::files::Places::of(dir), slug));
+    }
     let base = base(dir)?;
     Ok(git(dir, &["show", &format!("{base}:cards/{slug}.toml")]).ok())
 }
@@ -346,6 +349,20 @@ fn card_summary(text: &str) -> (String, String) {
 /// when there is no reference to compare with (the local mode).
 pub fn changed_cards(dir: &Path) -> std::collections::HashMap<String, bool> {
     let mut changed = std::collections::HashMap::new();
+    if crate::store::is_service() {
+        // against the reference's archive (0045): new, or changed
+        let places = crate::service::files::Places::of(dir);
+        for entry in std::fs::read_dir(dir.join("cards")).into_iter().flatten().flatten() {
+            let Some(name) = entry.file_name().to_str().map(String::from) else { continue };
+            let Some(slug) = name.strip_suffix(".toml") else { continue };
+            let reference = crate::service::reference::card(&places, slug);
+            let here = std::fs::read_to_string(entry.path()).ok();
+            if reference != here {
+                changed.insert(slug.to_string(), reference.is_none());
+            }
+        }
+        return changed;
+    }
     let Ok(base) = base(dir) else { return changed };
     let from = git(dir, &["merge-base", "HEAD", &base]).unwrap_or(base);
     for row in git(dir, &["diff", "--name-status", &from, "--", "cards/"]).unwrap_or_default().lines() {
@@ -360,7 +377,16 @@ pub fn changed_cards(dir: &Path) -> std::collections::HashMap<String, bool> {
     changed
 }
 
+/// Proposing to the reference from the service store is not in v1 (0038).
+fn git_only() -> Result<(), String> {
+    if crate::store::is_service() {
+        return Err("proposing to the reference goes through a git catalog — not yet from the service".to_string());
+    }
+    Ok(())
+}
+
 pub fn diff(dir: &Path) -> Result<Diff, String> {
+    git_only()?;
     fetch_reference(dir)?;
     let base = base(dir)?;
     let mut new = Vec::new();
@@ -569,6 +595,7 @@ fn worktree_of(wt: &Path, dir: &Path) -> bool {
 /// never changes branch, the learned goes on committing on `main` — one
 /// commit, pushed with force: one open proposal at a time, rewritten.
 pub fn propose(dir: &Path) -> Result<Proposal, String> {
+    git_only()?;
     if crate::sync::is_local(dir) {
         return Err("local mode — nothing to propose from: :catalog fork <url> first".to_string());
     }
@@ -711,6 +738,9 @@ fn conflict_reason(dir: &Path, base_commit: &str, path: &str) -> String {
 }
 
 pub fn update(dir: &Path) -> Result<Update, String> {
+    if crate::store::is_service() {
+        return crate::service::update(dir);
+    }
     update_with(dir, true)
 }
 

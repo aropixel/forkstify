@@ -272,7 +272,7 @@ async fn async_run(
     live.session.close();
     // what was learned leaves with the session (0017) — said on screen
     // long enough to be read
-    let report = match crate::sync::sync(&live.session.catalog_dir()) {
+    let report = match crate::store::close(&live.session.catalog_dir()) {
         Ok(word) => (format!("✓ {word}"), true),
         Err(why) => (format!("⏹ learned not pushed — {why} (next launch)"), false),
     };
@@ -1688,7 +1688,7 @@ impl Live<'_> {
     /// `:sync`, and a refused push: the learned committed, the fork's
     /// commits brought in, ours pushed.
     fn resync(&mut self) {
-        let (line, ok) = match crate::sync::resync(&self.session.catalog_dir()) {
+        let (line, ok) = match crate::store::resync(&self.session.catalog_dir()) {
             Ok(word) => {
                 say!(self, "✓ {word}");
                 (format!("⇅ {word}"), true)
@@ -1704,27 +1704,17 @@ impl Live<'_> {
         }
     }
 
-    /// Every ten minutes: commit what listening wrote, push in the
-    /// background. Nothing to say when nothing moved; a push that is
-    /// refused (the fork moved meanwhile) is followed by a `:sync`.
+    /// Every ten minutes, in the background: what listening wrote leaves —
+    /// committed and pushed, or sent to the service (0045). Nothing to say
+    /// when nothing moved; a refused push brings the fork in first.
     fn autosave(&mut self) {
-        if !crate::sync::dirty(&self.session.catalog_dir()) {
-            return;
-        }
-        match crate::sync::commit_learned(&self.session.catalog_dir()) {
-            Ok(Some(subject)) => {
-                let dir = self.session.catalog_dir().to_path_buf();
-                let tx = self.sync_tx.clone();
-                std::thread::spawn(move || {
-                    let _ = tx.send(match crate::sync::push(&dir) {
-                        Ok(()) => Ok(format!("learned pushed — {subject}")),
-                        Err(why) => Err(why),
-                    });
-                });
+        let dir = self.session.catalog_dir().to_path_buf();
+        let tx = self.sync_tx.clone();
+        std::thread::spawn(move || {
+            if let Some(report) = crate::store::save(&dir).transpose() {
+                let _ = tx.send(report);
             }
-            Ok(None) => {}
-            Err(why) => say!(self, "⏹ learned commit — {why}"),
-        }
+        });
     }
 
     /// What the TUI draws of the search modal.
@@ -3089,6 +3079,13 @@ impl Live<'_> {
     }
 
     fn catalog_status(&mut self) {
+        if crate::store::is_service() {
+            let mut lines = crate::service::status_lines(&self.session.catalog_dir());
+            lines.push(String::new());
+            lines.push("  Cu update from the reference · :sync".to_string());
+            self.overlay = Some(("C — the catalog".into(), lines));
+            return;
+        }
         let status = crate::fork::status(&self.session.catalog_dir());
         if status.merging || status.pending {
             // a stopped merge: resuming is what :catalog is for then

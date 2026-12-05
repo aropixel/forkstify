@@ -171,7 +171,14 @@ The detail is in `docs/decisions/`. In summary:
   ([0043](docs/decisions/0043-the-service-privacy.md)); a shared
   discography accepted at once when new or a pure addition, otherwise
   held as `pending` for the reference's review, the reference's changes
-  in force ([0044](docs/decisions/0044-how-the-service-accepts-a-discography.md)).
+  in force ([0044](docs/decisions/0044-how-the-service-accepts-a-discography.md));
+  the core's client: `[catalog] store = "service"` per profile, the
+  catalog's tree on disk with no `.git`, the reference as GitHub's
+  archive kept pristine, each file's ancestor in the state directory,
+  the learned merged and a card changed on both sides kept aside, the
+  vectors made on each machine, the tokens in a 0600 file, `forkstify
+  service join` to move a git profile
+  ([0045](docs/decisions/0045-the-service-store-in-the-core.md)).
 - **Repeat loops the track that plays**: a toggle, lapsing when another
   track plays, every pass a listen in the learned layer;
   `Command::Repeat { on }` and `State.repeat`, MPRIS's `LoopStatus`,

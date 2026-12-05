@@ -210,7 +210,16 @@ everyone's. **Direction**:
   one comes down through `app:reference:pull`; a token with *Contents*
   and *Pull requests* in write, `none` proposing nothing, and
   `REFERENCE_PROPOSE_FROM` to push from a fork for a service that cannot
-  write to the reference. Not yet: the app's client in the core.
+  write to the reference.
+- **The core's client** — settled by
+  [0045](../decisions/0045-the-service-store-in-the-core.md), first slice
+  done (2026-12-05): `store.rs`, `core/src/service/`, `forkstify service
+  sign-in|join|sync|status|sign-out`. **Direction**, chosen while
+  coding: a round's own writes come back through the feed and are
+  recognized as the ancestor, not as a change; the local stack serves
+  plain HTTP beside HTTPS (PHP's `HTTPS` follows `X-Forwarded-Proto`,
+  `on` by default). **To settle** with slice 3: how a card changed on
+  both sides is shown and settled.
 - A CI for the service, at the repository's root (its workflows only run
   from there), when there are tests to run.
 - The privacy page's text (the learned layer is listening history:

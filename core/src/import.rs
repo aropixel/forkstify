@@ -47,6 +47,9 @@ fn remote_name(url: &str) -> String {
 }
 
 pub fn run(dir: &Path, url: &str) -> Result<(), String> {
+    if !crate::store::commits() {
+        return Err("import takes cards from another git catalog — this profile keeps its catalog on the service".to_string());
+    }
     let remote = remote_name(url);
     println!("catalog: {}", dir.display());
     println!("source:  {url}  (remote \"{remote}\")");

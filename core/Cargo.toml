@@ -15,6 +15,10 @@ test-support = []
 
 [dependencies]
 anyhow = "1"
+# PKCE of the service's sign-in (0045)
+base64 = "0.22"
+# the reference catalog's archive, for the service store (0045)
+flate2 = "1"
 fastembed = { version = "6", default-features = false, features = ["hf-hub-rustls-tls", "ort-download-binaries-rustls-tls"] }
 futures-util = "0.3"
 libc = "0.2"
@@ -25,6 +29,8 @@ librespot-playback = { version = "0.8", default-features = false, features = ["r
 rand = "0.8"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+sha2 = "0.10"
+tar = "0.4"
 tokio = { version = "1", features = ["rt", "macros", "time"] }
 toml = "0.8"
 ureq = { version = "2", features = ["json"] }
