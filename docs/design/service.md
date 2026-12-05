@@ -131,9 +131,11 @@ everyone's. **Direction**:
 
 ## To settle
 
-- How a discography's change is accepted (above) — narrowed by 0041: the
-  service takes in automatically only what adds, the reference's review
-  is the gate, the reference wins.
+- ~~How a discography's change is accepted~~ — settled by
+  [0044](../decisions/0044-how-the-service-accepts-a-discography.md):
+  checked on arrival, accepted when new or a pure addition, otherwise
+  `pending` until the reference's review; a reference file changed in the
+  reference comes into force.
 - Between two services — ours and someone's own — whether
   discographies can be exchanged, or each service keeps its own.
 - ~~The shape of the API~~ — settled by
