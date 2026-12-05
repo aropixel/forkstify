@@ -185,8 +185,15 @@ everyone's. **Direction**:
   once for an hour, which also confirms the address); Mailjet through
   `MAILER_DSN`, **Mailpit** in the development stack
   (`https://mail.service.forkstify.local`, Joel); 16 tests. An
-  unconfirmed address blocks nothing for now (**direction**). Not yet:
-  the shared discographies,
+  unconfirmed address blocks nothing, and a new password signs no
+  machine out (Joel, 2026-12-05). Then the **shared discographies** of
+  [0044](../decisions/0044-how-the-service-accepts-a-discography.md):
+  the file checked (all 429 of Joel's pass), the rule (new or a pure
+  addition in force, anything else `pending`), `GET`/`PUT
+  /v1/discographies`, and `app:reference:pull`, which follows the
+  reference down (its 427 files taken in 10 s); 42 tests. Not yet: the
+  pull request up every 50 files (a GitHub account and token for the
+  service),
   the daily task of inactive accounts, the export, the app's client in
   the core.
 - A CI for the service, at the repository's root (its workflows only run

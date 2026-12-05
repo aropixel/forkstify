@@ -44,6 +44,13 @@ components:
         content: { type: [string, 'null'], description: The TOML as the app wrote it; null when deleted. }
         based_on: { type: [string, 'null'], description: A card's reference commit. }
         deleted: { type: boolean }
+    Discography:
+      type: object
+      required: [slug, revision, content]
+      properties:
+        slug: { type: string }
+        revision: { type: integer, description: The version's id, the feed's cursor. }
+        content: { type: string, description: The discography file's TOML. }
     Problem:
       type: object
       description: RFC 9457, served as application/problem+json.
@@ -134,6 +141,61 @@ paths:
                             status: { const: stale }
                             current: { oneOf: [{ $ref: '#/components/schemas/File' }, { type: 'null' }] }
         '400': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /v1/discographies:
+    get:
+      summary: The shared discographies in force, since a cursor
+      parameters:
+        - $ref: '#/components/parameters/version'
+        - { name: since, in: query, schema: { type: integer, default: 0 } }
+      responses:
+        '200':
+          description: Up to 100 discographies in revision order; call again with `cursor` while `more` is true.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [discographies, cursor, more]
+                properties:
+                  discographies: { type: array, items: { $ref: '#/components/schemas/Discography' } }
+                  cursor: { type: integer }
+                  more: { type: boolean }
+  /v1/discographies/{slug}:
+    put:
+      summary: Send an artist's discography (0044)
+      description: |
+        Checked on arrival (422 otherwise). A new artist or a pure addition
+        to the version in force is applied and shared at once; any other
+        change is pending, held for the reference's review. `stale` when
+        the version in force is no longer `base`.
+      parameters:
+        - $ref: '#/components/parameters/version'
+        - { name: slug, in: path, required: true, schema: { type: string, pattern: '^[a-z0-9][a-z0-9-]{0,199}$' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [base, content]
+              properties:
+                base: { type: integer, minimum: 0, description: The revision of the version in force the app holds; 0 for none. }
+                content: { type: string, maxLength: 1048576 }
+      responses:
+        '200':
+          description: The outcome.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: object
+                    properties:
+                      status: { enum: [applied, pending] }
+                      revision: { type: integer }
+                  - type: object
+                    properties:
+                      status: { const: stale }
+                      current: { oneOf: [{ $ref: '#/components/schemas/Discography' }, { type: 'null' }] }
         '422': { $ref: '#/components/responses/Problem' }
   /v1/me:
     get:

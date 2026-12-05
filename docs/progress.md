@@ -31,7 +31,12 @@ sign-in pages, OAuth 2 with PKCE (tokens per machine), the sync
 the contract in `service/openapi.yaml`; `castor test` runs 12 end-to-end
 tests. Then the emails: checking the address, a forgotten password,
 Mailjet in production and **Mailpit** in the development stack
-(`https://mail.service.forkstify.local`); 16 tests. **Next**: the shared discographies, the daily task of inactive accounts
+(`https://mail.service.forkstify.local`); 16 tests. Then the shared
+discographies ([0044](decisions/0044-how-the-service-accepts-a-discography.md)):
+checked on arrival, a pure addition in force at once, any other change
+`pending`, the feed, and `app:reference:pull` following the reference
+down; 42 tests. **Next**: the pull request up every 50 files (needs a
+GitHub account and a token for the service), the daily task of inactive accounts
 and the export; then the service store's client in the core.
 
 ## Two catalog stores (2026-12-04)

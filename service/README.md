@@ -97,8 +97,19 @@ the app's OAuth client, `forkstify-app`.
   `/reset-password`.
 - OAuth 2 with PKCE: `/oauth/authorize`, `/oauth/token`.
 - The API under `/v1`, described in [`openapi.yaml`](openapi.yaml):
-  `GET`/`POST /v1/changes` (the sync), `GET`/`DELETE /v1/me`,
-  `DELETE /v1/me/devices/{id}`.
+  `GET`/`POST /v1/changes` (the sync), `GET /v1/discographies` and
+  `PUT /v1/discographies/{slug}` (the shared discographies),
+  `GET`/`DELETE /v1/me`, `DELETE /v1/me/devices/{id}`.
+
+### Following the reference catalog
+
+```bash
+castor builder -- bin/console app:reference:pull
+```
+
+takes in the reference's discographies when it moved (one call to
+GitHub otherwise). A hosted service runs it on a schedule, every hour
+for instance.
 
 ### Emails
 
@@ -128,6 +139,7 @@ a hosted service sets its own, never in the repository):
 | `OAUTH_PRIVATE_KEY`, `OAUTH_PUBLIC_KEY`, `OAUTH_PASSPHRASE` | the key pair that signs the access tokens |
 | `MAILER_DSN` | where the emails go: Mailpit in development, `mailjet+api://PUBLIC_KEY:PRIVATE_KEY@default` for Mailjet, or any transport Symfony knows |
 | `MAILER_FROM` | the address the emails come from (with Mailjet, a sender it has validated) |
+| `REFERENCE_REPOSITORY`, `REFERENCE_BRANCH` | the reference catalog the service follows, on GitHub |
 | `MIN_APP_VERSION` | an app older than this gets 426 |
 | `SERVICE_OPERATOR`, `SERVICE_CONTACT` | who runs the service, named on its privacy page (0043) |
 
