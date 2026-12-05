@@ -83,6 +83,38 @@ click by click** — Joel's to try. **Next**: the embedded git (0046, then
 the migration), the assistant's sound and library steps, settling a card
 changed on both sides (slice 3).
 
+## The assistant's sound and library steps (2026-12-05)
+
+The desktop app's assistant now walks welcome → **sound (3)** → **reading
+the library (4)** → the catalog (5) → ready, the mockups' wording and
+states; a step already done on this computer is passed. It also opens
+when the profile has a catalog but no sound (`setup::needed`).
+
+- **Sound**: the phone's way starts as the step shows (`sound::discover`,
+  this computer announced as `forkstify · <profile>`); "my phone doesn't
+  show forkstify" explains Wi-Fi and the firewall; **the browser's way**
+  is new — Spotify's page for librespot's own client (`streaming`,
+  redirect `127.0.0.1:8898/login`, the one librespot-oauth's example
+  uses), the token signs the session in, which keeps credentials as the
+  phone's way does (`sound::connect_with_token`).
+- **Reading the library**: the Web API's seven scopes through the
+  browser, our own PKCE on the service's listener (`service::auth`,
+  generalized: a path, a "no" read as `declined`, a wait another attempt
+  stops), the refresh token kept where `WebApi::new` reads it; `/me` says
+  the name and whether the account is Premium — a Free account is told
+  so there. "You declined" lets the assistant go on.
+- One attempt at a time: a new one stops the one waiting (`setup::cancel`,
+  the phone's discovery dropped, the browser's listener released).
+
+Checked: the build, svelte-check, the tests (151, one new for the
+browser's return), the assistant on screen on a fresh profile. **Not
+walked live** — the phone, Spotify's two pages: Joel's to try, on a fresh
+profile (`forkstify-app --profile essai`). **Known limit**: librespot ends
+the whole process on a Free account once the session opens
+(`check_catalogue`, `exit(1)`): the sound step cannot say "Free" before
+that; the library step can. **Next**: the import of the library (6), the
+playlists (7), the comfort zone (8), the coverage (9).
+
 ## Git embedded (2026-12-05)
 
 [0046](decisions/0046-git-embedded-in-the-core.md), Joel's eight points:

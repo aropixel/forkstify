@@ -13,7 +13,7 @@ use std::time::{Duration, Instant};
 /// How long the browser has to come back.
 const WAIT: Duration = Duration::from_secs(300);
 
-fn random(length: usize) -> String {
+pub(crate) fn random(length: usize) -> String {
     const ALPHABET: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~";
     let mut rng = rand::thread_rng();
     (0..length).map(|_| ALPHABET[rng.gen_range(0..ALPHABET.len())] as char).collect()
@@ -88,7 +88,7 @@ fn device_name() -> String {
     }
 }
 
-fn answer(stream: &mut TcpStream, status: &str, text: &str) {
+pub(crate) fn answer(stream: &mut TcpStream, status: &str, text: &str) {
     let page = format!(
         "<!doctype html><meta charset=utf-8><title>forkstify</title>\
          <body style=\"font-family:sans-serif;background:#1a1b26;color:#c0caf5;padding:3em\"><p>{text}</p>"
@@ -100,12 +100,19 @@ fn answer(stream: &mut TcpStream, status: &str, text: &str) {
     );
 }
 
-/// Wait for the browser's return on the listener; the code, once the
-/// state matches.
-fn wait_for_code(listener: &TcpListener, state: &str) -> Result<String, String> {
+/// The browser refused on the other side: the user said no.
+pub const DECLINED: &str = "declined";
+
+/// Wait for the browser's return on the listener, at `path`; the code,
+/// once the state matches. `keep_going` stops the wait when it says no —
+/// another attempt has begun. A refusal on the other side is `DECLINED`.
+pub(crate) fn wait_for_code(listener: &TcpListener, path_wanted: &str, state: &str, keep_going: &dyn Fn() -> bool) -> Result<String, String> {
     listener.set_nonblocking(true).map_err(|e| e.to_string())?;
     let deadline = Instant::now() + WAIT;
     while Instant::now() < deadline {
+        if !keep_going() {
+            return Err("stopped".to_string());
+        }
         let mut stream = match listener.accept() {
             Ok((stream, _)) => stream,
             Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
@@ -131,7 +138,7 @@ fn wait_for_code(listener: &TcpListener, state: &str) -> Result<String, String> 
         }
         let request = String::from_utf8_lossy(&buffer[..read]).to_string();
         let Some((path, pairs)) = query_of(request.lines().next().unwrap_or("")) else { continue };
-        if path != "/callback" {
+        if path != path_wanted {
             answer(&mut stream, "404 Not Found", "Nothing here.");
             continue;
         }
@@ -143,7 +150,10 @@ fn wait_for_code(listener: &TcpListener, state: &str) -> Result<String, String> 
         if let Some(error) = get("error") {
             let said = get("error_description").unwrap_or_else(|| error.clone());
             answer(&mut stream, "200 OK", "The sign-in did not go through. You can close this tab.");
-            return Err(format!("the service refused the sign-in ({said})"));
+            if error == "access_denied" {
+                return Err(DECLINED.to_string());
+            }
+            return Err(format!("the sign-in was refused ({said})"));
         }
         let Some(code) = get("code") else {
             answer(&mut stream, "400 Bad Request", "No code came back.");
@@ -180,7 +190,7 @@ pub fn sign_in(address: &str, show: impl FnOnce(&str)) -> Result<Credentials, St
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())
         .spawn();
-    let code = wait_for_code(&listener, &state)?;
+    let code = wait_for_code(&listener, "/callback", &state, &|| true).map_err(|why| if why == DECLINED { "the sign-in was declined".to_string() } else { why })?;
     let credentials = token(
         &address,
         &[
@@ -211,5 +221,27 @@ mod tests {
         assert_eq!(path, "/callback");
         assert_eq!(pairs, vec![("code".to_string(), "a+b=".to_string()), ("state".to_string(), "xyz".to_string())]);
         assert_eq!(encode("http://127.0.0.1:5/callback"), "http%3A%2F%2F127.0.0.1%3A5%2Fcallback");
+    }
+
+    /// The browser's return: the code, a "no" on the other side, and a
+    /// wait stopped because another attempt began.
+    #[test]
+    fn the_browser_comes_back_with_a_code_or_a_no() {
+        let call = |query: &'static str| {
+            let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+            let port = listener.local_addr().unwrap().port();
+            std::thread::spawn(move || {
+                let mut stream = TcpStream::connect(("127.0.0.1", port)).unwrap();
+                write!(stream, "GET /login?{query} HTTP/1.1\r\nHost: x\r\n\r\n").unwrap();
+                let mut answer = String::new();
+                let _ = stream.read_to_string(&mut answer);
+            });
+            wait_for_code(&listener, "/login", "s1", &|| true)
+        };
+        assert_eq!(call("code=abc&state=s1"), Ok("abc".to_string()));
+        assert_eq!(call("error=access_denied&state=s1"), Err(DECLINED.to_string()));
+        assert!(call("code=abc&state=other").is_err());
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        assert_eq!(wait_for_code(&listener, "/login", "s1", &|| false), Err("stopped".to_string()));
     }
 }

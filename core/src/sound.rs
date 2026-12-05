@@ -90,6 +90,15 @@ pub async fn discover() -> Result<String, Box<dyn std::error::Error>> {
     Ok(session.username())
 }
 
+/// Sign the sound in with a token from the browser — the way that needs
+/// no phone. Opening the session is what keeps credentials for next time.
+pub async fn connect_with_token(token: &str) -> Result<String, Box<dyn std::error::Error>> {
+    let cache = Cache::new(Some(credentials_cache()), None, None, None)?;
+    let session = Session::new(SessionConfig::default(), Some(cache));
+    session.connect(librespot_core::authentication::Credentials::with_access_token(token), true).await?;
+    Ok(session.username())
+}
+
 /// A session on the cached credentials, and a player on that session.
 /// A lost session is opened again by building a whole fresh `Sound` and
 /// putting it in the old one's place (`listen::watch_sound`): the player

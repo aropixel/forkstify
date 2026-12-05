@@ -15,6 +15,7 @@ import type { SetupState } from "./bindings/SetupState";
 import type { CatalogChoice } from "./bindings/CatalogChoice";
 import type { SetupProgress } from "./bindings/SetupProgress";
 import type { Access } from "./bindings/Access";
+import type { LibraryAccess } from "./bindings/LibraryAccess";
 
 export function send(command: Command): Promise<Applied> {
   return invoke<Applied>("send", { command });
@@ -107,6 +108,28 @@ export function setupCatalog(choice: CatalogChoice): Promise<string> {
 /** "open the page again": the service's sign-in page, in the browser. */
 export function setupReopen(): Promise<void> {
   return invoke<void>("setup_reopen");
+}
+
+/** The sound, the phone's way: resolves once the phone picked this
+ * computer; rejects with "stopped" when another attempt began. */
+export function setupSoundPhone(): Promise<string> {
+  return invoke<string>("setup_sound_phone");
+}
+
+/** The sound, through Spotify's page in the browser. */
+export function setupSoundBrowser(): Promise<string> {
+  return invoke<string>("setup_sound_browser");
+}
+
+/** Reading the library, authorized in the browser; rejects with
+ * "declined" when the answer there was no. */
+export function setupLibrary(): Promise<LibraryAccess> {
+  return invoke<LibraryAccess>("setup_library");
+}
+
+/** Stop what waits — the phone, the browser. */
+export function setupCancel(): Promise<void> {
+  return invoke<void>("setup_cancel");
 }
 
 /** The assistant is over: the session opens. */

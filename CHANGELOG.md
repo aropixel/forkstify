@@ -12,6 +12,14 @@ the version it cuts, so this file cannot fall behind.
 
 ## Unreleased
 
+### Added
+
+- **The desktop app's first launch connects the sound and reads your
+  library**: pick forkstify from your phone's Spotify devices, or approve
+  Spotify's page in the browser when the phone does not see it; then one
+  authorization to read your liked tracks, albums, followed artists and
+  playlists — declining is allowed.
+
 ### Changed
 
 - **git is no longer needed on your computer**: forkstify carries its own.

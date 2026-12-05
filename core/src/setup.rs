@@ -1,8 +1,10 @@
 //! The desktop app's getting-started assistant (0045, slice 2): what its
-//! catalog step asks of the core — where the profile's catalog lives
-//! (the mockup's step 5: this computer, a git repository, the forkstify
-//! service) and the operations behind each choice, blocking, off the
-//! page's thread. The terminal's setup (`src/setup.rs`) keeps its own
+//! steps ask of the core — the sound (step 3: the phone, or the browser),
+//! reading the library (step 4: the Web API's authorization), where the
+//! profile's catalog lives (step 5: this computer, a git repository, the
+//! forkstify service) — and the operations behind each, blocking, off the
+//! page's thread. One attempt at a time: a new one stops the one that
+//! waits (a phone, a browser). The terminal's setup (`src/setup.rs`) keeps its own
 //! screens over the same operations (`install`, `service`).
 use crate::install::{self, Cloner, REFERENCE_URL};
 use std::path::Path;
@@ -22,6 +24,87 @@ pub struct SetupState {
     pub mail: Option<String>,
     /// The service's address by default — none until ours is online.
     pub service: Option<String>,
+    /// The sound has credentials on this computer.
+    pub sound: bool,
+    /// The library may be read: the Web API authorized with every scope.
+    pub library: bool,
+    /// What this computer is called among the Spotify devices.
+    pub device: String,
+    /// The profile has a catalog already.
+    pub catalog: bool,
+}
+
+/// What reading the library was authorized as.
+#[derive(Debug, Clone, serde::Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub struct LibraryAccess {
+    pub name: String,
+    /// A Free account cannot play through forkstify.
+    pub premium: bool,
+}
+
+/// The answer of a step stopped because another attempt began.
+pub const STOPPED: &str = "stopped";
+
+static ATTEMPT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// A new attempt: the one waiting, if any, stops.
+fn begin() -> u64 {
+    ATTEMPT.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1
+}
+
+fn current(attempt: u64) -> bool {
+    ATTEMPT.load(std::sync::atomic::Ordering::SeqCst) == attempt
+}
+
+/// Stop whatever waits — the phone, the browser.
+pub fn cancel() {
+    begin();
+}
+
+fn runtime() -> Result<tokio::runtime::Runtime, String> {
+    tokio::runtime::Builder::new_current_thread().enable_all().build().map_err(|e| e.to_string())
+}
+
+/// Step 3, the phone way: this computer announced on the network until the
+/// phone picks it, or until another attempt begins. Who signed in.
+pub fn sound_phone() -> Result<String, String> {
+    let mine = begin();
+    runtime()?.block_on(async {
+        let discovery = crate::sound::discover();
+        tokio::pin!(discovery);
+        loop {
+            tokio::select! {
+                found = &mut discovery => return found.map_err(|e| e.to_string()),
+                _ = tokio::time::sleep(std::time::Duration::from_millis(250)) => {
+                    if !current(mine) {
+                        return Err(STOPPED.to_string());
+                    }
+                }
+            }
+        }
+    })
+}
+
+/// Step 3, the browser way: Spotify's page, then the sound signed in with
+/// its token. Who signed in.
+pub fn sound_browser(progress: impl Fn(SetupProgress)) -> Result<String, String> {
+    let mine = begin();
+    let token = crate::spotify::sound_token(&|url| progress(SetupProgress::Browser { url: url.to_string() }), &|| current(mine))?;
+    runtime()?.block_on(crate::sound::connect_with_token(&token)).map_err(|e| e.to_string())
+}
+
+/// Step 4: reading the library authorized. `declined` when the answer on
+/// Spotify's page was no.
+pub fn library(progress: impl Fn(SetupProgress)) -> Result<LibraryAccess, String> {
+    let mine = begin();
+    let account = crate::spotify::authorize_library(&|url| progress(SetupProgress::Browser { url: url.to_string() }), &|| current(mine))?;
+    Ok(LibraryAccess { name: account.name, premium: account.premium })
+}
+
+/// The refusal on Spotify's page, as the page reads it.
+pub fn declined(why: &str) -> bool {
+    why == crate::service::auth::DECLINED
 }
 
 /// The catalog step's three ways (and the git one's two).
@@ -72,8 +155,14 @@ fn catalog_dir() -> std::path::PathBuf {
     crate::service::catalog_dir()
 }
 
+fn has_catalog() -> bool {
+    crate::catalog::Catalog::load(&catalog_dir()).is_ok()
+}
+
+/// The session cannot open without a catalog nor without sound: the
+/// assistant comes first.
 pub fn needed() -> bool {
-    crate::catalog::Catalog::load(&catalog_dir()).is_err()
+    !has_catalog() || !crate::sound::has_credentials()
 }
 
 pub fn state() -> SetupState {
@@ -85,6 +174,10 @@ pub fn state() -> SetupState {
         name,
         mail,
         service: None,
+        sound: crate::sound::has_credentials(),
+        library: crate::spotify::has_refresh() && !crate::spotify::needs_reauthorization(),
+        device: crate::sound::device_name(),
+        catalog: has_catalog(),
     }
 }
 

@@ -460,6 +460,14 @@ step-by-step assistant; B, one page of blocks done in any order.
 
 - **Decided** (Joel, 2026-12-05): **A for the first launch, B to come
   back to it later** — from the settings, every step redone on its own.
+- **Built**: the frame, the welcome, the sound (3: the phone, or the
+  browser through librespot's client), reading the library (4), the
+  catalog (5), ready. The steps 6 to 9 still in the terminal.
+- **To settle**: a Free account. librespot exits the process when the
+  session learns the account is not Premium, so the sound step cannot
+  show the mockup's "This account is on Spotify Free"; the library step
+  shows it (`/me`'s `product`). A way out: open the sound's session in a
+  child process, or check `/me` first with the sound's token.
 
 ### The player while scrolling, and on the other screens
 

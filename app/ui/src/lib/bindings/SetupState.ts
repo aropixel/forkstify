@@ -20,4 +20,20 @@ name: string | null, mail: string | null,
 /**
  * The service's address by default — none until ours is online.
  */
-service: string | null, };
+service: string | null, 
+/**
+ * The sound has credentials on this computer.
+ */
+sound: boolean, 
+/**
+ * The library may be read: the Web API authorized with every scope.
+ */
+library: boolean, 
+/**
+ * What this computer is called among the Spotify devices.
+ */
+device: string, 
+/**
+ * The profile has a catalog already.
+ */
+catalog: boolean, };

@@ -146,29 +146,62 @@ fn setup_reopen() -> Result<(), String> {
     open_in_browser(&page.ok_or("no sign-in page open")?)
 }
 
-/// The catalog step, done: a clone or a sign-in, its progress told as
-/// `setup-progress` events.
+/// A step's progress, told as `setup-progress`; a page opened in the
+/// browser is remembered for "open the page again".
+fn progress(app: &AppHandle) -> impl Fn(forkstify_core::setup::SetupProgress) + '_ {
+    move |progress| {
+        if let forkstify_core::setup::SetupProgress::Browser { url } = &progress {
+            if let Ok(mut page) = SIGN_IN_PAGE.lock() {
+                *page = Some(url.clone());
+            }
+        }
+        let _ = app.emit("setup-progress", progress);
+    }
+}
+
+/// The catalog step, done: a clone or a sign-in.
 #[tauri::command]
 async fn setup_catalog(app: AppHandle, choice: forkstify_core::setup::CatalogChoice) -> Result<String, String> {
-    tauri::async_runtime::spawn_blocking(move || {
-        forkstify_core::setup::catalog(&choice, |progress| {
-            if let forkstify_core::setup::SetupProgress::Browser { url } = &progress {
-                if let Ok(mut page) = SIGN_IN_PAGE.lock() {
-                    *page = Some(url.clone());
-                }
-            }
-            let _ = app.emit("setup-progress", progress);
-        })
-    })
-    .await
-    .map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(move || forkstify_core::setup::catalog(&choice, progress(&app)))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+/// The sound, the phone's way: waits until the phone picks this computer,
+/// or another attempt begins (`stopped`).
+#[tauri::command]
+async fn setup_sound_phone() -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(forkstify_core::setup::sound_phone).await.map_err(|e| e.to_string())?
+}
+
+/// The sound, the browser's way.
+#[tauri::command]
+async fn setup_sound_browser(app: AppHandle) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || forkstify_core::setup::sound_browser(progress(&app)))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+/// Reading the library, authorized in the browser; `declined` when the
+/// answer there was no.
+#[tauri::command]
+async fn setup_library(app: AppHandle) -> Result<forkstify_core::setup::LibraryAccess, String> {
+    tauri::async_runtime::spawn_blocking(move || forkstify_core::setup::library(progress(&app)))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+/// Stop what waits — the phone, the browser.
+#[tauri::command]
+fn setup_cancel() {
+    forkstify_core::setup::cancel();
 }
 
 /// The assistant is over: the session opens.
 #[tauri::command]
 fn setup_done(gate: tauri::State<'_, Gate>) -> Result<(), String> {
     if forkstify_core::setup::needed() {
-        return Err("the catalog is not ready yet".to_string());
+        return Err("the catalog or the sound is not ready yet".to_string());
     }
     if let Some(open) = gate.open.lock().map_err(|e| e.to_string())?.take() {
         let _ = open.send(());
@@ -469,7 +502,7 @@ fn main() {
                 });
             }
         })
-        .invoke_handler(tauri::generate_handler![send, ask, profile_name, search_web, open_artist, setup_state, setup_check, setup_catalog, setup_done, setup_reopen])
+        .invoke_handler(tauri::generate_handler![send, ask, profile_name, search_web, open_artist, setup_state, setup_check, setup_catalog, setup_done, setup_reopen, setup_sound_phone, setup_sound_browser, setup_library, setup_cancel])
         .run(tauri::generate_context!())
         .expect("the window did not start");
 }

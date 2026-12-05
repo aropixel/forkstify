@@ -81,6 +81,76 @@ fn remember_scopes() {
     let _ = std::fs::write(scopes_cache(), SCOPES.join(" "));
 }
 
+// --- through the browser, for the desktop app's assistant (0045) ---
+
+/// librespot's own client, the one the sound signs in with — and the
+/// redirect its OAuth example uses (librespot-oauth 0.8).
+const SOUND_CLIENT_ID: &str = "65b708073fc0480ea92a077233ca87bd";
+const SOUND_REDIRECT_URI: &str = "http://127.0.0.1:8898/login";
+
+/// Spotify's authorization page in the browser, the code back on a
+/// listener at the redirect's port, exchanged with PKCE. `show` gets the
+/// page's address, to open it again; `keep_going` stops the wait. A "no"
+/// on Spotify's page is `service::auth::DECLINED`. The token's answer.
+fn through_browser(client_id: &str, redirect: &str, scopes: &[&str], show: &dyn Fn(&str), keep_going: &dyn Fn() -> bool) -> Result<serde_json::Value, String> {
+    use crate::service::auth::{challenge, encode, random, wait_for_code};
+    let port = redirect.rsplit(':').next().and_then(|rest| rest.split('/').next()).unwrap_or("0");
+    let listener = std::net::TcpListener::bind(format!("127.0.0.1:{port}")).map_err(|e| format!("port {port} is taken on this computer ({e}) — close what uses it, then try again"))?;
+    let verifier = random(64);
+    let state = random(24);
+    let url = format!(
+        "https://accounts.spotify.com/authorize?client_id={client_id}&response_type=code&redirect_uri={}&code_challenge_method=S256&code_challenge={}&state={state}&scope={}",
+        encode(redirect),
+        challenge(&verifier),
+        encode(&scopes.join(" ")),
+    );
+    show(&url);
+    let _ = std::process::Command::new("xdg-open").arg(&url).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn();
+    let code = wait_for_code(&listener, "/login", &state, keep_going)?;
+    let answer = ureq::post("https://accounts.spotify.com/api/token")
+        .send_form(&[
+            ("grant_type", "authorization_code"),
+            ("code", &code),
+            ("redirect_uri", redirect),
+            ("client_id", client_id),
+            ("code_verifier", &verifier),
+        ])
+        .map_err(|e| format!("Spotify did not give the token ({e})"))?;
+    answer.into_json().map_err(|e| e.to_string())
+}
+
+/// The sound's token, through the browser: what the phone hands over
+/// otherwise. Blocking.
+pub fn sound_token(show: &dyn Fn(&str), keep_going: &dyn Fn() -> bool) -> Result<String, String> {
+    let answer = through_browser(SOUND_CLIENT_ID, SOUND_REDIRECT_URI, &["streaming"], show, keep_going)?;
+    answer["access_token"].as_str().map(str::to_string).ok_or_else(|| "Spotify gave no token".to_string())
+}
+
+/// Who authorized reading the library, and whether the account can play.
+pub struct Account {
+    pub name: String,
+    pub premium: bool,
+}
+
+/// The library's authorization — the Web API's seven scopes — through the
+/// browser, kept as `WebApi::new` keeps it. Blocking.
+pub fn authorize_library(show: &dyn Fn(&str), keep_going: &dyn Fn() -> bool) -> Result<Account, String> {
+    let answer = through_browser(CLIENT_ID, REDIRECT_URI, &SCOPES, show, keep_going)?;
+    let access = answer["access_token"].as_str().ok_or("Spotify gave no token")?.to_string();
+    if let Some(refresh) = answer["refresh_token"].as_str().filter(|r| !r.is_empty()) {
+        std::fs::write(refresh_cache(), refresh).map_err(|e| format!("the authorization is not saved ({e})"))?;
+    }
+    remember_scopes();
+    let me: serde_json::Value = ureq::get("https://api.spotify.com/v1/me")
+        .set("Authorization", &format!("Bearer {access}"))
+        .call()
+        .map_err(|e| format!("Spotify did not say who you are ({e})"))?
+        .into_json()
+        .map_err(|e| e.to_string())?;
+    let name = me["display_name"].as_str().filter(|n| !n.is_empty()).or_else(|| me["id"].as_str()).unwrap_or("you").to_string();
+    Ok(Account { name, premium: me["product"].as_str() == Some("premium") })
+}
+
 /// Forget the authorization, so the next `WebApi::new` goes through the
 /// browser — what the setup does when the scopes grew.
 pub fn forget_authorization() {
