@@ -446,6 +446,19 @@ card "C"**, and an album card.
   choice, and `learned` has no "undecline" yet); an `audience` line
   confirmed is not either (the app never writes `audience`).
 
+### Getting started (2026-12-05)
+
+Mockups "Getting started" (page `setup` of the canvas, 2026-12-04/05),
+from a brief on the whole path — download, profile, sound, library
+access, catalog store ([0037](../decisions/0037-two-catalog-stores-git-or-the-service.md)),
+library, playlists, comfort, coverage, ready — with its failure states
+(phone not seeing forkstify, not Premium, Spotify silent, access declined,
+session lost, coverage stopped) and a 900 px window. Two directions: A, a
+step-by-step assistant; B, one page of blocks done in any order.
+
+- **Decided** (Joel, 2026-12-05): **A for the first launch, B to come
+  back to it later** — from the settings, every step redone on its own.
+
 ### The player while scrolling, and on the other screens
 
 Joel, 2026-12-02: the header sticks (**done**); the player should stay in
