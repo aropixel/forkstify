@@ -14,7 +14,10 @@ README to host it, the app pointing at any service's address. The note
 [design/service.md](design/service.md)
 holds what is decided and **what is left before code**: the API's shape,
 the tables, how a shared discography's change is accepted, the
-deployment, the privacy text. Getting started: assistant (A) at the
+deployment, the privacy text. **`service/`** holds JoliCode's
+docker-starter, set to PHP 8.4 and MySQL 8.4; Symfony not installed yet
+(the starter wants Castor ≥ 1.9; this machine has 1.8.1). Our deployment
+(Ansible, Castor) stays in a private repository of Joel's. Getting started: assistant (A) at the
 first launch, the page of blocks (B) from the settings (mockups, page
 `setup` of the canvas).
 

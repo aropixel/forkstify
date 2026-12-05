@@ -1,0 +1,75 @@
+# Production images: self-contained (code baked in, no bind mounts), non-root,
+# see the "Production stages" of services/php/Dockerfile.
+#
+# This file is only meant for LOCAL TESTING of those images, through the "prod"
+# castor context: `castor build -c prod` and `castor docker:push -c prod --tag=...`
+# build and push the "php" and "nginx" images (the CI does it on every push to
+# main), `castor start -c prod` runs them in a minimal stack (dummy secrets, a
+# throwaway database). The real production is not run with this file: the
+# hosting orchestrator runs the images with its own database.
+
+x-php-build: &php-build
+    context: services/php
+    additional_contexts:
+        app: ../../application
+    args:
+        PHP_VERSION: "${PHP_VERSION:-8.4}"
+
+x-app-env: &app-env
+    APP_SECRET: "${APP_SECRET:-not-a-secret}"
+    DATABASE_URL: "mysql://app:app@mysql:3306/app?serverVersion=8.4.0&charset=utf8mb4"
+
+volumes:
+    mysql-data: {}
+    # php-fpm unix socket, shared between the php and nginx containers
+    php-socket: {}
+
+services:
+    mysql:
+        image: mysql:8.4
+        environment:
+            MYSQL_RANDOM_ROOT_PASSWORD: 1
+            MYSQL_USER: app
+            MYSQL_PASSWORD: app
+            MYSQL_DATABASE: app
+        volumes:
+            - mysql-data:/var/lib/mysql
+        healthcheck:
+            test: "mysqladmin ping -h 127.0.0.1"
+            interval: 5s
+            timeout: 5s
+            retries: 10
+
+    php:
+        build:
+            <<: *php-build
+            target: php
+            cache_from:
+                - "type=registry,ref=${REGISTRY:-}/php:cache"
+        image: "${REGISTRY:-${PROJECT_NAME}}/php:${TAG:-latest}"
+        environment: *app-env
+        env_file:
+            # Optional, gitignored: real credentials for a local test.
+            # Variables of the "environment" block above take precedence.
+            - path: ../../application/.env.prod.local
+              required: false
+        volumes:
+            - php-socket:/var/run/php
+        depends_on:
+            mysql:
+                condition: service_healthy
+
+    nginx:
+        build:
+            <<: *php-build
+            target: nginx
+            cache_from:
+                - "type=registry,ref=${REGISTRY:-}/nginx:cache"
+        image: "${REGISTRY:-${PROJECT_NAME}}/nginx:${TAG:-latest}"
+        ports:
+            - "${HTTP_PORT:-8000}:8080"
+        volumes:
+            - php-socket:/var/run/php
+        depends_on:
+            php:
+                condition: service_healthy

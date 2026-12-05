@@ -78,15 +78,16 @@ What it asks of the service and the app (**direction**):
   and setting comes from the environment; the defaults name no host of
   ours.
 - **Hostable by someone who is not us**: the docker-starter's containers,
-  and a `service/README.md` that walks through it — database, Mailjet or
-  any mailer Symfony knows, HTTPS, backups. **The Ansible playbook is
-  that path too**: generic in the repository, so that someone else deploys
-  with it on their own server, given their own inventory.
-- **What Ansible must never bring into the repository**: the inventory
-  (hosts, addresses, users), the host variables, the vault and its
-  password, the SSH keys. They live outside it — ignored by git, or in a
-  private repository of our own — and the repository keeps an example
-  inventory with placeholders.
+  its production images, and a `service/README.md` that walks through
+  hosting one — database, Mailjet or any mailer Symfony knows, HTTPS,
+  backups.
+- **Decided** (Joel, 2026-12-05): **our deployment stack stays private** —
+  the Ansible playbooks, the inventory, the vault, the Castor tasks that
+  deploy, in a private repository of Joel's. It is operations, not the
+  product: what someone needs to host their own service is the code, its
+  images and the README, not the way we run ours. Joel's habit, for the
+  record: Ansible where he runs the server himself, a CI on a managed
+  platform.
 - **The app can point at any service**: at the catalog step, "the
   forkstify service" by default, and "another service" with its address.
 - **The MIT licence fits the goal**: anyone may run it, change it, even
@@ -140,8 +141,13 @@ everyone's. **Direction**:
   discographies.
 - Deleting an account: what goes (everything personal), what stays (the
   discographies it shared, which are MusicBrainz's).
-- The deployment: Castor and Ansible from the docker-starter (decided);
-  left — where the inventory and the vault live, whether a CI deploys or
-  Joel from his machine, MySQL's version (the containers choose it).
+- **Done** (2026-12-05): the docker-starter fetched into `service/`,
+  named `forkstify` (`https://forkstify.test` locally), PHP 8.4, **MySQL
+  8.4** in place of its PostgreSQL (`castor mysql` instead of `castor pg`),
+  the starter's own README, changelog and CI removed, its licence kept as
+  `LICENSE.docker-starter`. Symfony is not installed yet; the starter
+  wants Castor ≥ 1.9.
+- A CI for the service, at the repository's root (its workflows only run
+  from there), when there are tests to run.
 - The privacy page's text (the learned layer is listening history:
   personal data under the GDPR), and the record of processing.
