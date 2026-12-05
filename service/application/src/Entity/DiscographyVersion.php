@@ -51,6 +51,11 @@ class DiscographyVersion
     #[ORM\Column(length: 12)]
     private string $status;
 
+    /** The pull request it went into (0041, 2). */
+    #[ORM\ManyToOne]
+    #[ORM\JoinColumn(onDelete: 'SET NULL')]
+    private ?Proposal $proposal = null;
+
     #[ORM\Column]
     private \DateTimeImmutable $createdAt;
 
@@ -121,6 +126,16 @@ class DiscographyVersion
     public function getReferenceCommit(): ?string
     {
         return $this->referenceCommit;
+    }
+
+    public function getProposal(): ?Proposal
+    {
+        return $this->proposal;
+    }
+
+    public function proposedIn(Proposal $proposal): void
+    {
+        $this->proposal = $proposal;
     }
 
     /** The reference now holds this content. */

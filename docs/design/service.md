@@ -197,11 +197,20 @@ everyone's. **Direction**:
   month after the warning; the export (`GET /v1/me/export` and the
   account page), a zip of the catalog's files at their paths, their
   history and `account.toml`; the page that deletes the account,
-  behind the password; 46 tests. Not yet: the
-  pull request up every 50 files (a GitHub account and token for the
-  service),
-  the daily task of inactive accounts, the export, the app's client in
-  the core.
+  behind the password; 46 tests. Then **the pull request up** (0041, 2):
+  `app:reference:propose` gathers the versions sent by accounts, in force
+  or `pending`, never proposed, not in the reference — the latest per
+  artist — and once there are 50, opens one pull request through GitHub's
+  API (a tree, a commit with the trailer `Forkstify: discography
+  service`, a branch `service/discographies-<commit>`), with no word of
+  who sent them; 51 tests. **Direction**, chosen while coding: **one pull
+  request open at a time** — the next waits for it; a pull request
+  **closed unmerged rejects** what it held as `pending`, and what was in
+  force stays in force on the service, never proposed again; a merged
+  one comes down through `app:reference:pull`; a token with *Contents*
+  and *Pull requests* in write, `none` proposing nothing, and
+  `REFERENCE_PROPOSE_FROM` to push from a fork for a service that cannot
+  write to the reference. Not yet: the app's client in the core.
 - A CI for the service, at the repository's root (its workflows only run
   from there), when there are tests to run.
 - The privacy page's text (the learned layer is listening history:

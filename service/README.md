@@ -108,6 +108,7 @@ A hosted service runs two commands on a schedule:
 | Command | When | What |
 |---|---|---|
 | `bin/console app:reference:pull` | every hour | takes in the reference catalog's discographies when it moved |
+| `bin/console app:reference:propose` | every hour, after the pull | opens a pull request on the reference once 50 discographies wait, one open at a time (0041) |
 | `bin/console app:accounts:inactive` | once a day | warns the accounts no computer has synced for eleven months, deletes those warned a month ago and still left alone (0043) |
 
 ### Following the reference catalog
@@ -149,6 +150,8 @@ a hosted service sets its own, never in the repository):
 | `MAILER_DSN` | where the emails go: Mailpit in development, `mailjet+api://PUBLIC_KEY:PRIVATE_KEY@default` for Mailjet, or any transport Symfony knows |
 | `MAILER_FROM` | the address the emails come from (with Mailjet, a sender it has validated) |
 | `REFERENCE_REPOSITORY`, `REFERENCE_BRANCH` | the reference catalog the service follows, on GitHub |
+| `GITHUB_TOKEN` | a token that may push a branch and open a pull request: fine-grained, *Contents* and *Pull requests* in read and write, on the reference or on your fork of it; `none` proposes nothing |
+| `REFERENCE_PROPOSE_FROM` | empty to push the branches to the reference itself, or `you/forkstify-catalog`, a fork, if you cannot write to the reference |
 | `MIN_APP_VERSION` | an app older than this gets 426 |
 | `SERVICE_OPERATOR`, `SERVICE_CONTACT` | who runs the service, named on its privacy page (0043) |
 

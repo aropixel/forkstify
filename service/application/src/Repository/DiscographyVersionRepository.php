@@ -43,4 +43,29 @@ class DiscographyVersionRepository extends ServiceEntityRepository
     {
         return $this->findBy(['slug' => $slug, 'sha256' => $sha256, 'status' => DiscographyVersion::PENDING]);
     }
+
+    /**
+     * What the service has to propose (0041, 5): versions sent by accounts,
+     * in force or held, never proposed, that the reference does not hold —
+     * the latest per artist.
+     *
+     * @return array<string, DiscographyVersion> by slug
+     */
+    public function toPropose(): array
+    {
+        $found = $this->createQueryBuilder('v')
+            ->where('v.source = :account AND v.status IN (:statuses) AND v.proposal IS NULL AND v.referenceCommit IS NULL')
+            ->setParameter('account', DiscographyVersion::FROM_ACCOUNT)
+            ->setParameter('statuses', [DiscographyVersion::CURRENT, DiscographyVersion::PENDING])
+            ->orderBy('v.id')
+            ->getQuery()->getResult();
+
+        $bySlug = [];
+        foreach ($found as $version) {
+            $bySlug[$version->getSlug()] = $version;
+        }
+        ksort($bySlug);
+
+        return $bySlug;
+    }
 }

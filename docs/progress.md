@@ -37,9 +37,11 @@ checked on arrival, a pure addition in force at once, any other change
 `pending`, the feed, and `app:reference:pull` following the reference
 down; 42 tests. Then the inactive accounts (warned at eleven months,
 deleted a month later), the export (a zip of TOML) and the page that
-deletes the account; 46 tests. **Next**: the pull request up every 50
-files (needs a GitHub account and a token for the service); then the
-service store's client in the core.
+deletes the account; 46 tests. Then the pull request up every 50
+discographies (`app:reference:propose`, one open at a time); 51 tests.
+**The service's v1 is complete on its branch**; to put it online, a
+GitHub token for the proposals and the three scheduled tasks. **Next**:
+the service store's client in the core.
 
 ## Two catalog stores (2026-12-04)
 
