@@ -13,7 +13,7 @@ service** (Joel, 2026-12-05): nothing specific to our hosting in the code, a
 README to host it, the app pointing at any service's address. The API is settled by
 [0040](decisions/0040-the-service-api-syncs-files.md). The note
 [design/service.md](design/service.md)
-holds what is decided and **what is left before code**: the API's shape,
+holds what is decided and **what is left before code**: (the API settled),
 the tables, how a shared discography's change is accepted, the
 deployment, the privacy text. **`service/`** holds JoliCode's
 docker-starter, set to PHP 8.4 and MySQL 8.4, on `service.forkstify.local`, with Symfony 8.2
