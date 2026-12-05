@@ -57,9 +57,31 @@ client.
   ([0028](../decisions/0028-the-discography-file-and-its-match.md)), so
   sharing them stores no Spotify Content.
 
-## The code is public
+## The code is public — so that anyone can host one
 
-The repository is open source, the service's code with it. That is not a
+**Decided** (Joel, 2026-12-05, after weighing a private repository): the
+service stays public, in this repository, as 0038 says — **so that anyone
+can take the code and host their own service, keeping their data in their
+own hands.** The service account is there to make forkstify easier to
+use, not to own anyone's catalog. It joins the git store of 0037: two
+ways to keep one's hand on one's data, one with git, one with a service
+of one's own.
+
+What it asks of the service and the app (**direction**):
+
+- **Nothing Aropixel-specific in the code**: every address, key and
+  setting comes from the environment; the defaults name no Aropixel host.
+- **Hostable by someone who is not us**: a container (or a plain PHP and
+  MySQL install), and a `service/README.md` that walks through it —
+  database, Mailjet or any mailer Symfony knows, HTTPS, backups.
+- **The app can point at any service**: at the catalog step, "the
+  forkstify service" by default, and "another service" with its address.
+- **The MIT licence fits the goal**: anyone may run it, change it, even
+  without giving their changes back. The AGPL would oblige a public
+  service's changes to be published (Mastodon's choice); not asked for —
+  the goal is not to hold on to anything.
+
+The repository being open source, the service's code is public with it. That is not a
 weakness in itself — Mastodon, Nextcloud, Symfony itself are public and
 hosted everywhere: a service's security must never rest on its code being
 hidden. What public code changes is that a mistake is easier to find, so:
@@ -96,6 +118,8 @@ everyone's. **Direction**:
 ## To settle
 
 - How a discography's change is accepted (above).
+- Between two services — Aropixel's and someone's own — whether
+  discographies can be exchanged, or each service keeps its own.
 - The shape of the API: resources, versions, the sync of the learned
   counters (deltas sent since the last sync?), the queue's replay.
 - The tables: accounts, profiles (one account, several machines; one

@@ -8,7 +8,10 @@ back up: what is done, what is waiting on Joel, what comes next.
 [0038](decisions/0038-the-service-symfony-in-the-repository.md): the
 service is built now, in `service/`, PHP and Symfony with MySQL on
 Aropixel's VPS; v1 = accounts, my cards, the learned layer synced, the
-discographies shared. The note [design/service.md](design/service.md)
+discographies shared. Public **so that anyone can host their own
+service** (Joel, 2026-12-05): nothing Aropixel-specific in the code, a
+README to host it, the app pointing at any service's address. The note
+[design/service.md](design/service.md)
 holds what is decided and **what is left before code**: the API's shape,
 the tables, how a shared discography's change is accepted, the
 deployment, the privacy text. Getting started: assistant (A) at the
