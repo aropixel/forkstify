@@ -149,8 +149,10 @@ everyone's. **Direction**:
   longer ones alone (checked with `getent` on Joel's machine) — PHP 8.4, **MySQL
   8.4** in place of its PostgreSQL (`castor mysql` instead of `castor pg`),
   the starter's own README, changelog and CI removed, its licence kept as
-  `LICENSE.docker-starter`. Symfony (8.2) is not installed yet; the
-  starter wants Castor ≥ 1.9.
+  `LICENSE.docker-starter`. **Symfony 8.2 installed** (the skeleton,
+  with its `AGENTS.md`); `castor start` brings the stack up, the
+  welcome page answers on `https://service.forkstify.local`, MySQL
+  8.4.13 runs. Nothing of the service's own yet.
 - A CI for the service, at the repository's root (its workflows only run
   from there), when there are tests to run.
 - The privacy page's text (the learned layer is listening history:
