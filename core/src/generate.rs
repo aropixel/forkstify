@@ -344,6 +344,70 @@ pub fn spotify_id(mbid: Option<&str>, name: &str) -> Result<Option<String>, Stri
         .find_map(|url| id_after(url, "open.spotify.com/artist/", false)))
 }
 
+/// The words of a query, folded.
+fn words(text: &str) -> Vec<String> {
+    text.split_whitespace().map(fold_text).filter(|w| !w.is_empty()).collect()
+}
+
+/// The free search's artists (0048): MusicBrainz's hits whose whole name
+/// the query holds — "genesis owusu gold chains" finds Genesis Owusu —
+/// best first: (MBID, name, the query's other words).
+pub fn search_artists(query: &str) -> Result<Vec<(String, String, Vec<String>)>, String> {
+    let Some(body) = musicbrainz(&format!("artist?query={}&limit=8&fmt=json", encode(query)))? else {
+        return Ok(Vec::new());
+    };
+    let asked = words(query);
+    let mut found = Vec::new();
+    for hit in body["artists"].as_array().map(Vec::as_slice).unwrap_or(&[]) {
+        let (Some(mbid), Some(name)) = (hit["id"].as_str(), hit["name"].as_str()) else { continue };
+        let named = words(name);
+        // every word of the name, in the query
+        if named.is_empty() || !named.iter().all(|w| asked.contains(w)) {
+            continue;
+        }
+        let rest = asked.iter().filter(|w| !named.contains(w)).cloned().collect();
+        found.push((mbid.to_string(), name.to_string(), rest));
+    }
+    Ok(found)
+}
+
+/// The free search's albums, when no artist is named (0048): MusicBrainz's
+/// release groups of a good score — an album, an EP or a single — with
+/// their artist: (the release, the artist's MBID, their name).
+pub fn search_albums(query: &str) -> Result<Vec<(crate::releases::Release, String, String)>, String> {
+    let Some(body) = musicbrainz(&format!("release-group?query={}&limit=8&fmt=json", encode(query)))? else {
+        return Ok(Vec::new());
+    };
+    let mut found = Vec::new();
+    for group in body["release-groups"].as_array().map(Vec::as_slice).unwrap_or(&[]) {
+        if group["score"].as_u64().unwrap_or(0) < 90 {
+            break;
+        }
+        let kind = match group["primary-type"].as_str() {
+            Some("Album") => "album",
+            Some("EP") => "ep",
+            Some("Single") => "single",
+            _ => continue,
+        };
+        let artist = &group["artist-credit"][0]["artist"];
+        let (Some(id), Some(title), Some(mbid), Some(name)) =
+            (group["id"].as_str(), group["title"].as_str(), artist["id"].as_str(), artist["name"].as_str())
+        else {
+            continue;
+        };
+        let release = crate::releases::Release {
+            mbid: id.to_string(),
+            title: title.to_string(),
+            kind: kind.to_string(),
+            date: group["first-release-date"].as_str().unwrap_or("").to_string(),
+            spotify: None,
+            tracks: Vec::new(),
+        };
+        found.push((release, mbid.to_string(), name.to_string()));
+    }
+    Ok(found)
+}
+
 /// A typed relation of the format (0010), and who it points at.
 struct Relation {
     kind: &'static str,

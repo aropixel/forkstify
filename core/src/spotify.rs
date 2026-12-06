@@ -146,6 +146,9 @@ struct Hit {
     /// (id, name), the main artist first.
     artists: Vec<(String, String)>,
     playable: bool,
+    /// The album's year, for the search's rows.
+    year: String,
+    duration_ms: u32,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -398,6 +401,50 @@ fn releases_of(artist: &metadata::Artist) -> Vec<String> {
         .collect()
 }
 
+/// An artist's catalogue: its top tracks first — the version people play
+/// — then its albums and singles, oldest first.
+async fn catalogue_of(session: &Session, id: &str) -> Result<Vec<Hit>, String> {
+    let artist = artist_of(session, id).await?;
+    let country = session.country();
+    let tops: Vec<String> = artist
+        .top_track
+        .iter()
+        .find(|t| t.country() == country)
+        .or_else(|| artist.top_track.first())
+        .map(|t| t.track.iter().filter_map(|t| base62(t.gid()).map(|id| format!("spotify:track:{id}"))).collect())
+        .unwrap_or_default();
+    let mut hits: Vec<Hit> = tracks_of(session, &tops)
+        .await?
+        .into_iter()
+        .map(|(uri, t)| Hit {
+            uri,
+            name: t.name().to_string(),
+            album: t.album.as_ref().map(|a| a.name().to_string()).unwrap_or_default(),
+            artists: t.artist.iter().filter_map(|a| Some((base62(a.gid())?, a.name().to_string()))).collect(),
+            playable: playable(&t, &country),
+            year: t.album.as_ref().map(|a| date_of(a).get(..4).unwrap_or("").to_string()).unwrap_or_default(),
+            duration_ms: t.duration().max(0) as u32,
+        })
+        .collect();
+    let mut albums = whole_albums(session, &releases_of(&artist)).await?;
+    albums.sort_by(|a, b| (a.single, &a.date).cmp(&(b.single, &b.date)));
+    for album in albums {
+        let year = album.date.get(..4).unwrap_or("").to_string();
+        for t in album.tracks {
+            hits.push(Hit {
+                uri: t.uri,
+                name: t.name,
+                album: album.name.clone(),
+                artists: vec![(id.to_string(), artist.name().to_string())],
+                playable: t.playable,
+                year: year.clone(),
+                duration_ms: t.duration_ms,
+            });
+        }
+    }
+    Ok(hits)
+}
+
 // --- the collection's paging: collection2v2's protobuf, not compiled into
 // librespot, four fields written and read by hand ---
 
@@ -511,6 +558,8 @@ pub struct Reader {
     catalogues: HashMap<String, Vec<Hit>>,
     /// The Spotify id found for a name, or not, once a run.
     ids: HashMap<String, Option<String>>,
+    /// The same, by MBID, for the search.
+    by_mbid: HashMap<String, Option<String>>,
     prefer_studio: bool,
 }
 
@@ -521,7 +570,7 @@ impl Reader {
             .ok()
             .and_then(|text| serde_json::from_str(&text).ok())
             .unwrap_or_default();
-        Reader { session: None, resolved, catalogues: HashMap::new(), ids: HashMap::new(), prefer_studio }
+        Reader { session: None, resolved, catalogues: HashMap::new(), ids: HashMap::new(), by_mbid: HashMap::new(), prefer_studio }
     }
 
     /// The session, opened if it is not or no longer holds.
@@ -606,47 +655,144 @@ impl Reader {
         }
     }
 
-    /// An artist's catalogue: its top tracks first — the version people
-    /// play — then its albums and singles, oldest first.
+    /// An artist's catalogue, read once a run (`catalogue_of`).
     async fn catalogue(&mut self, id: &str) -> Result<Vec<Hit>, String> {
         if let Some(hits) = self.catalogues.get(id) {
             return Ok(hits.clone());
         }
         let session = self.session().await?;
-        let artist = artist_of(&session, id).await?;
-        let country = session.country();
-        let tops: Vec<String> = artist
-            .top_track
-            .iter()
-            .find(|t| t.country() == country)
-            .or_else(|| artist.top_track.first())
-            .map(|t| t.track.iter().filter_map(|t| base62(t.gid()).map(|id| format!("spotify:track:{id}"))).collect())
-            .unwrap_or_default();
-        let mut hits: Vec<Hit> = tracks_of(&session, &tops)
-            .await?
-            .into_iter()
-            .map(|(uri, t)| Hit {
-                uri,
-                name: t.name().to_string(),
-                album: t.album.as_ref().map(|a| a.name().to_string()).unwrap_or_default(),
-                artists: t.artist.iter().filter_map(|a| Some((base62(a.gid())?, a.name().to_string()))).collect(),
-                playable: playable(&t, &country),
-            })
-            .collect();
-        let mut albums = whole_albums(&session, &releases_of(&artist)).await?;
-        albums.sort_by(|a, b| (a.single, &a.date).cmp(&(b.single, &b.date)));
-        for album in albums {
-            for t in album.tracks {
-                hits.push(Hit {
-                    uri: t.uri,
-                    name: t.name,
-                    album: album.name.clone(),
-                    artists: vec![(id.to_string(), artist.name().to_string())],
-                    playable: t.playable,
-                });
+        let hits = catalogue_of(&session, id).await?;
+        self.catalogues.insert(id.to_string(), hits.clone());
+        Ok(hits)
+    }
+
+    /// The same, the lock held only to look in the cache and keep the
+    /// answer: what the search reads with, so it never holds up a track.
+    async fn catalogue_shared(reader: &std::sync::Arc<tokio::sync::Mutex<Reader>>, id: &str) -> Result<Vec<Hit>, String> {
+        let session = {
+            let mut me = reader.lock().await;
+            if let Some(hits) = me.catalogues.get(id) {
+                return Ok(hits.clone());
+            }
+            me.session().await?
+        };
+        let hits = catalogue_of(&session, id).await?;
+        reader.lock().await.catalogues.insert(id.to_string(), hits.clone());
+        Ok(hits)
+    }
+
+    /// The Spotify id MusicBrainz links an artist's MBID to, checked
+    /// against Spotify's name for them — once a run, the lock not held
+    /// while MusicBrainz answers.
+    async fn spotify_of(reader: &std::sync::Arc<tokio::sync::Mutex<Reader>>, mbid: &str, name: &str) -> Result<Option<String>, String> {
+        if let Some(known) = reader.lock().await.by_mbid.get(mbid) {
+            return Ok(known.clone());
+        }
+        let (owned, who) = (mbid.to_string(), name.to_string());
+        let found = tokio::task::spawn_blocking(move || crate::generate::spotify_id(Some(&owned), &who))
+            .await
+            .map_err(|e| e.to_string())??;
+        let checked = match found {
+            Some(id) => {
+                let session = reader.lock().await.session().await?;
+                let artist = artist_of(&session, &id).await?;
+                (crate::generate::fold_text(artist.name()) == crate::generate::fold_text(name)).then_some(id)
+            }
+            None => None,
+        };
+        reader.lock().await.by_mbid.insert(mbid.to_string(), checked.clone());
+        Ok(checked)
+    }
+
+    /// The free search (0048) — Spotify has none for forkstify: the
+    /// artists MusicBrainz finds whose name the query holds, read on
+    /// Spotify through the ids it links — their top tracks, or the titles
+    /// the query's other words name; when no artist is named, the albums
+    /// MusicBrainz finds, matched in their artist's on Spotify — and so
+    /// too when the artists named give nothing. `latest`
+    /// says whether this query is still the one asked: a later one stops
+    /// it between two calls.
+    pub async fn search(
+        reader: &std::sync::Arc<tokio::sync::Mutex<Reader>>,
+        query: &str,
+        latest: &dyn Fn() -> bool,
+    ) -> Result<Vec<SearchHit>, String> {
+        let asked = query.to_string();
+        let artists = tokio::task::spawn_blocking(move || crate::generate::search_artists(&asked))
+            .await
+            .map_err(|e| e.to_string())??;
+        let mut hits = Vec::new();
+        if !artists.is_empty() {
+            for (mbid, name, rest) in artists.into_iter().take(3) {
+                if !latest() {
+                    break;
+                }
+                let Some(id) = Self::spotify_of(reader, &mbid, &name).await? else { continue };
+                let mut seen = std::collections::HashSet::new();
+                let tracks: Vec<Hit> = Self::catalogue_shared(reader, &id)
+                    .await?
+                    .into_iter()
+                    .filter(|h| h.playable)
+                    .filter(|h| {
+                        let title = crate::generate::fold_text(&h.name);
+                        rest.iter().all(|w| title.contains(w.as_str()))
+                    })
+                    .filter(|h| seen.insert(title_key(&h.name)))
+                    .take(8)
+                    .collect();
+                hits.extend(tracks.into_iter().map(|h| SearchHit {
+                    title: h.name,
+                    artist: name.clone(),
+                    artist_id: id.clone(),
+                    uri: h.uri,
+                    album: h.album,
+                    year: h.year,
+                    duration_ms: u64::from(h.duration_ms),
+                }));
+            }
+            // an artist of that name with nothing on Spotify is not an
+            // answer: the albums are asked then
+            if !hits.is_empty() {
+                return Ok(hits);
             }
         }
-        self.catalogues.insert(id.to_string(), hits.clone());
+        let asked = query.to_string();
+        let albums = tokio::task::spawn_blocking(move || crate::generate::search_albums(&asked))
+            .await
+            .map_err(|e| e.to_string())??;
+        for (release, mbid, name) in albums.into_iter().take(3) {
+            if !latest() {
+                break;
+            }
+            let Some(id) = Self::spotify_of(reader, &mbid, &name).await? else { continue };
+            let session = reader.lock().await.session().await?;
+            let artist = artist_of(&session, &id).await?;
+            let listed: Vec<crate::discography::SpotifyAlbum> = albums_of(&session, &releases_of(&artist))
+                .await?
+                .iter()
+                .map(|(uri, album)| crate::discography::SpotifyAlbum {
+                    id: uri.strip_prefix("spotify:album:").unwrap_or(uri).to_string(),
+                    name: album.name().to_string(),
+                    date: date_of(album),
+                    single: !matches!(album.type_(), metadata::album::Type::ALBUM | metadata::album::Type::COMPILATION),
+                })
+                .collect();
+            let Some((_, album_id)) = crate::discography::match_albums(std::slice::from_ref(&release), &listed).into_iter().next() else {
+                continue;
+            };
+            for album in whole_albums(&session, &[format!("spotify:album:{album_id}")]).await? {
+                let year = release.date.get(..4).unwrap_or("").to_string();
+                hits.extend(album.tracks.into_iter().filter(|t| t.playable).map(|t| SearchHit {
+                    title: t.name,
+                    artist: name.clone(),
+                    artist_id: id.clone(),
+                    uri: t.uri,
+                    album: release.title.clone(),
+                    year: year.clone(),
+                    duration_ms: u64::from(t.duration_ms),
+                }));
+            }
+        }
         Ok(hits)
     }
 

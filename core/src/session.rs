@@ -374,6 +374,9 @@ pub struct Session {
     pub(crate) warming: Option<String>,
     pub(crate) warm_next: std::time::Instant,
     pub(crate) spotify_used: std::cell::Cell<std::time::Instant>,
+    /// The free search's last query, by number: a search behind stops
+    /// when another was typed since.
+    searching: Arc<std::sync::atomic::AtomicU64>,
 }
 
 impl Session {
@@ -499,6 +502,7 @@ impl Session {
             warming: None,
             warm_next: std::time::Instant::now() + std::time::Duration::from_secs(60),
             spotify_used: std::cell::Cell::new(std::time::Instant::now()),
+            searching: Arc::new(std::sync::atomic::AtomicU64::new(0)),
         }
     }
 
@@ -2292,11 +2296,52 @@ impl Session {
         });
     }
 
-    /// The tracks of the discographies harvested on this computer that
-    /// the query names — every word in the title or the artist. Spotify
-    /// has no search for forkstify (0048): this is what stands in for it.
-    /// The answer comes back as a job, as Spotify's did.
+    /// The free search's second half — Spotify has none for forkstify
+    /// (0048): first, at once, the tracks of the discographies harvested
+    /// on this computer that the query names; then, behind and only for
+    /// the last query typed, what MusicBrainz finds — an artist, else an
+    /// album — read on Spotify through the session (`Reader::search`).
+    /// Each answer comes back as a job and replaces the one before.
     pub fn search_spotify(&self, query: String) {
+        let local = self.search_harvested(&query);
+        let _ = self.jobs_tx.send(Job::Searched { query: query.clone(), result: Ok(local.clone()) });
+        let mine = self.searching.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
+        if query.trim().chars().count() < 3 {
+            return;
+        }
+        self.spotify_used.set(std::time::Instant::now());
+        let (reader, tx, searching) = (self.reader.clone(), self.jobs_tx.clone(), self.searching.clone());
+        tokio::task::spawn_local(async move {
+            let latest = || searching.load(std::sync::atomic::Ordering::SeqCst) == mine;
+            // typing goes on: MusicBrainz is asked once it pauses
+            tokio::time::sleep(std::time::Duration::from_millis(600)).await;
+            if !latest() {
+                return;
+            }
+            let result = match crate::spotify::Reader::search(&reader, &query, &latest).await {
+                Ok(found) => {
+                    let mut all = local;
+                    for hit in found {
+                        if !all.iter().any(|h| h.uri == hit.uri) {
+                            all.push(hit);
+                        }
+                    }
+                    all.truncate(30);
+                    Ok(all)
+                }
+                // what is here stays shown; a failure says itself only alone
+                Err(_) if !local.is_empty() => Ok(local),
+                Err(why) => Err(why),
+            };
+            if latest() {
+                let _ = tx.send(Job::Searched { query, result });
+            }
+        });
+    }
+
+    /// The tracks of the discographies harvested on this computer that the
+    /// query names — every word in the title or the artist.
+    fn search_harvested(&self, query: &str) -> Vec<crate::spotify::SearchHit> {
         let words: Vec<String> = query.split_whitespace().map(crate::generate::fold_text).filter(|w| !w.is_empty()).collect();
         let mut hits = Vec::new();
         if !words.is_empty() {
@@ -2324,7 +2369,7 @@ impl Session {
         let mut seen = HashSet::new();
         hits.retain(|h| seen.insert((h.artist.clone(), crate::discography::normalize(&h.title))));
         hits.truncate(6);
-        let _ = self.jobs_tx.send(Job::Searched { query, result: Ok(hits) });
+        hits
     }
 
     /// A background job's answer. `watching`: the artist whose discography

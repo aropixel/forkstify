@@ -33,8 +33,11 @@ the version it cuts, so this file cannot fall behind.
   library, the albums and the tracks with the sound's sign-in, and no
   longer opens the browser at launch. Importing a library takes seconds
   instead of minutes.
-- **The search no longer asks Spotify**: beside the catalog, it looks in
-  the discographies already harvested on your computer. A track plays
+- **The search no longer asks Spotify, but MusicBrainz**: beside the
+  catalog, it shows the discographies already harvested on your
+  computer, then the artist you name — their top tracks, or the title you
+  add after their name — or else the album you name, played from
+  Spotify. A title alone is not enough: give the artist or the album. A track plays
   when its artist's Spotify page holds it; an artist without a Spotify
   id gets one through MusicBrainz, or from the link you paste on its card.
 - **git is no longer needed on your computer**: forkstify carries its own.

@@ -209,7 +209,10 @@ The detail is in `docs/decisions/`. In summary:
   free search looks in the harvested discographies; the assistant's step 4
   removed; a Web API with one's own client id stays a possible way out,
   unwritten
-  ([0048](docs/decisions/0048-spotify-read-through-the-session.md)).
+  ([0048](docs/decisions/0048-spotify-read-through-the-session.md));
+  the free search asks MusicBrainz — artists, else albums — then reads
+  their tracks on Spotify through the session
+  ([0049](docs/decisions/0049-the-free-search-through-musicbrainz.md)).
 - **The application does its own vectorizing**: a generated card is born
   with its vector, in the same commit; `forkstify vectors` regenerates the
   index and replaces the Python script; same model, 128 tokens, normalized

@@ -151,9 +151,19 @@ out), the assistant's step 4 removed. Built:
   four titles resolved and one absent, ids found by name and by MBID.
   MusicBrainz was slow that day (503s, its back-off): 15–30 s for an id
   looked up by name. 158 tests, the app built, svelte-check clean.
+- **The free search through MusicBrainz** (Joel, the same day,
+  [0049](decisions/0049-the-free-search-through-musicbrainz.md)): 0048
+  had left the search with the harvested discographies only, and the app
+  with no way to an artist without a card. Now: the harvested tracks at
+  once, then MusicBrainz's artists whose name the query holds (their top
+  tracks, or the titles the other words name), else its albums, matched
+  on Spotify. Tried: "Genesis Owusu" (8 tracks), "genesis owusu gold
+  chains" (the one track, 2.8 s), "Smiling With No Teeth" (the album, 15
+  tracks), "Struggler" (the band, before any album). **Not verified**:
+  "Disintegration", MusicBrainz answering 503 for an hour that day (30 to
+  60 s for a query, then "busy").
 - **To verify by Joel**: a real listening session in the app and the
-  terminal (rebuild `target/release` first — the binary there still
-  carries 0047); the free search's new content.
+  terminal; the search, once MusicBrainz is quiet again.
 
 ## Page B: the setup page, from the app (2026-12-06)
 
