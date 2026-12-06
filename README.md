@@ -48,10 +48,10 @@ is the leader and shows what you can type. The whole table is in
 
 - **Linux.** Built and used on [Omarchy](https://omarchy.org); anything
   with ALSA should do.
-- **Spotify Premium.** forkstify is a Spotify Connect device (librespot)
-  and reads your library through the Web API. It is not affiliated with
-  Spotify, and it uses an unofficial client the way the free ecosystem
-  does — see [`docs/design/spotify.md`](docs/design/spotify.md).
+- **Spotify Premium.** forkstify is a Spotify Connect device (librespot),
+  and reads your library with that same sign-in. It is not affiliated
+  with Spotify, and it uses an unofficial client the way the free
+  ecosystem does — see [`docs/design/spotify.md`](docs/design/spotify.md).
 - **git**, and a GitHub account if you want your catalog to be a fork
   you can propose from (`gh` makes that one keystroke).
 - **Nothing to build.** Each release carries a Linux x86_64 binary, so
@@ -108,8 +108,8 @@ type you do not already know, each one skippable and replayable later
    [forkstify-catalog](https://github.com/aropixel/forkstify-catalog),
    let `gh` fork it for you, or clone the reference in local mode.
 2. **The git identity**, only if your machine has none.
-3. **The connection** — the phone announces the device over zeroconf,
-   the browser grants the Web API.
+3. **The connection** — the phone hands its Spotify sign-in to the
+   device over zeroconf: it plays, and reads your library.
 4. **The library** — liked tracks, liked albums, followed artists.
 5. **The playlists** to count, ticked and remembered.
 6. **The comfort** dial.

@@ -14,22 +14,29 @@ the version it cuts, so this file cannot fall behind.
 
 ### Added
 
-- **The desktop app's first launch connects the sound and reads your
-  library**: pick forkstify from your phone's Spotify devices, or approve
-  Spotify's page in the browser when the phone does not see it; then one
-  authorization to read your liked tracks, albums, followed artists and
-  playlists — declining is allowed.
+- **The desktop app's first launch connects the sound**: pick forkstify
+  from your phone's Spotify devices, or approve Spotify's page in the
+  browser when the phone does not see it. That one sign-in also reads
+  your library: nothing else to authorize.
 - **The whole first launch happens in the desktop app**: import your
   library, tick the playlists that count as known, set the comfort zone,
   and create the cards of the artists you play most — each step can be
   skipped and stopped.
 - **A setup page in the desktop app** (header › setup): reconnect the
-  sound, authorize again, re-import your library, pick your playlists
+  sound, re-import your library, pick your playlists
   again, change the comfort zone, create the missing cards — each step
   on its own.
 
 ### Changed
 
+- **No more Spotify authorization in the browser**: forkstify reads your
+  library, the albums and the tracks with the sound's sign-in, and no
+  longer opens the browser at launch. Importing a library takes seconds
+  instead of minutes.
+- **The search no longer asks Spotify**: beside the catalog, it looks in
+  the discographies already harvested on your computer. A track plays
+  when its artist's Spotify page holds it; an artist without a Spotify
+  id gets one through MusicBrainz, or from the link you paste on its card.
 - **git is no longer needed on your computer**: forkstify carries its own.
   Your SSH agent or key signs you in as before; for an HTTPS repository,
   git's credential helper, `gh`, or an access token typed in the desktop

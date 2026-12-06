@@ -1,6 +1,6 @@
 //! A listening session: everything a journey needs that is not a screen
 //! (0033, slice 1) — the catalog it reads and edits, the learned layer, the
-//! harvested discographies, the web API, the sound, the timeline, the
+//! harvested discographies, the Spotify reader, the sound, the timeline, the
 //! branches on offer and the comfort.
 //!
 //! The terminal used to hold all of it beside its own screen state. It now
@@ -12,7 +12,7 @@ use crate::discography::Tail;
 use crate::engine::{Branch, Comfort, Missing};
 use crate::learned::Learned;
 use crate::sound::Sound;
-use crate::spotify::{Resolved, WebApi};
+use crate::spotify::{Reader, Resolved};
 use crate::notice::{Notice, Short, Skip};
 use crate::reason::Reason;
 use librespot_core::SpotifyUri;
@@ -173,7 +173,7 @@ pub enum After {
 pub enum Job {
     Resolved { title: String, artist: String, result: Resolved },
     /// `tA` outside the discography: the Spotify album of a recording.
-    Album { stop: crate::engine::Stop, uri: String, result: Result<serde_json::Value, String> },
+    Album { stop: crate::engine::Stop, uri: String, result: Result<crate::spotify::Album, String> },
     Searched { query: String, result: Result<Vec<crate::spotify::SearchHit>, String> },
     /// `quiet`: fetched behind for a proposed branch, nobody asked —
     /// nothing to say, whatever comes back.
@@ -272,9 +272,9 @@ pub struct Session {
     /// The long tail, harvested on demand (0012 §1, fourth source).
     pub(crate) tail: Tail,
     pub(crate) sound: Sound,
-    /// The web API, shared with the background tasks: a lock serializes
-    /// the calls, which is also what Spotify's quota asks for.
-    pub(crate) web: Arc<Mutex<WebApi>>,
+    /// What forkstify reads from Spotify, through the session (0048),
+    /// shared with the background tasks: a lock serializes the searches.
+    pub(crate) reader: Arc<Mutex<Reader>>,
     pub(crate) rng: ThreadRng,
     pub(crate) rounds: Vec<Round>,
     pub(crate) timeline: Timeline,
@@ -283,7 +283,7 @@ pub struct Session {
     pub(crate) paused: bool,
     /// The comfort dial (0001).
     pub(crate) comfort: Comfort,
-    /// What the Web API last answered. A file on disk cannot say it.
+    /// What Spotify's reading last answered. A file on disk cannot say it.
     pub(crate) web_ok: bool,
     /// The current track ended **while paused**, and the end was not acted
     /// on — a paused player has no business moving on (Joel, 2026-09-23).
@@ -440,7 +440,7 @@ impl Session {
     }
 
     /// A session on a catalog, its learned layer and its tail, with the
-    /// sound and the web API opened, at this comfort. Background jobs answer
+    /// sound opened and the reader ready, at this comfort. Background jobs answer
     /// on `jobs_tx`, whose other end the owner reads.
     #[allow(clippy::too_many_arguments)]
     pub fn new(
@@ -449,7 +449,7 @@ impl Session {
         learned: Learned,
         tail: Tail,
         sound: Sound,
-        web: WebApi,
+        reader: Reader,
         comfort: Comfort,
         jobs_tx: tokio::sync::mpsc::UnboundedSender<Job>,
     ) -> Session {
@@ -459,7 +459,7 @@ impl Session {
             learned,
             tail,
             sound,
-            web: Arc::new(Mutex::new(web)),
+            reader: Arc::new(Mutex::new(reader)),
             rng: rand::thread_rng(),
             rounds: Vec::new(),
             timeline: Timeline::default(),
@@ -839,7 +839,7 @@ impl Session {
         let known = match stop.uri.clone().or_else(|| self.tail_uri(&stop.slug, &stop.title)) {
             Some(uri) => Some(Resolved::Track(uri)),
             None => self
-                .web
+                .reader
                 .try_lock()
                 .ok()
                 .and_then(|web| web.cached(&stop.title, &stop.artist, artist_id.as_deref())),
@@ -886,10 +886,10 @@ impl Session {
     }
 
     /// Ask Spotify for a track's address, off the loop. The cache inside
-    /// `WebApi` remembers the answer; the loop hears of it as a job.
+    /// `Reader` remembers the answer; the loop hears of it as a job.
     pub fn spawn_resolve(&self, title: &str, artist: &str, artist_id: Option<String>) {
         self.spotify_used.set(std::time::Instant::now());
-        let web = self.web.clone();
+        let web = self.reader.clone();
         let tx = self.jobs_tx.clone();
         let (title, artist) = (title.to_string(), artist.to_string());
         tokio::task::spawn_local(async move {
@@ -1111,7 +1111,7 @@ impl Session {
         }
         // already known, or lock held by a call in flight: nothing to launch
         let known = self
-            .web
+            .reader
             .try_lock()
             .map(|web| web.cached(&title, &artist, artist_id.as_deref()).is_some())
             .unwrap_or(true);
@@ -1403,11 +1403,11 @@ impl Session {
             self.spotify_used.set(std::time::Instant::now());
         }
         self.harvesting.insert(slug.to_string(), quiet);
-        let web = self.web.clone();
+        let web = self.reader.clone();
         let tx = self.jobs_tx.clone();
         let slug = slug.to_string();
         tokio::task::spawn_local(async move {
-            let result = crate::spotify::WebApi::discography(&web, &spotify_id, &releases)
+            let result = Reader::discography(&web, &spotify_id, &releases)
                 .await
                 .map_err(|why| format!("unreachable ({why})"));
             let _ = tx.send(Job::Harvested { slug, result, quiet });
@@ -2292,15 +2292,39 @@ impl Session {
         });
     }
 
-    /// Ask Spotify behind; the answer comes back as a job, for this query.
+    /// The tracks of the discographies harvested on this computer that
+    /// the query names — every word in the title or the artist. Spotify
+    /// has no search for forkstify (0048): this is what stands in for it.
+    /// The answer comes back as a job, as Spotify's did.
     pub fn search_spotify(&self, query: String) {
-        self.spotify_used.set(std::time::Instant::now());
-        let web = self.web.clone();
-        let tx = self.jobs_tx.clone();
-        tokio::task::spawn_local(async move {
-            let result = web.lock().await.search_tracks(&query, 6).await;
-            let _ = tx.send(Job::Searched { query, result });
-        });
+        let words: Vec<String> = query.split_whitespace().map(crate::generate::fold_text).filter(|w| !w.is_empty()).collect();
+        let mut hits = Vec::new();
+        if !words.is_empty() {
+            let mut cards: Vec<(&String, &crate::catalog::Card)> = self.catalog.cards.iter().collect();
+            cards.sort_by(|a, b| a.0.cmp(b.0));
+            for (slug, card) in cards {
+                let artist = crate::generate::fold_text(&card.name);
+                for track in self.tail.of(slug) {
+                    let text = format!("{artist} {}", crate::generate::fold_text(&track.title));
+                    if words.iter().all(|w| text.contains(w.as_str())) {
+                        hits.push(crate::spotify::SearchHit {
+                            title: track.title.clone(),
+                            artist: card.name.clone(),
+                            artist_id: card.spotify.clone().unwrap_or_default(),
+                            uri: track.uri.clone(),
+                            album: track.album.clone(),
+                            year: track.released.get(..4).unwrap_or("").to_string(),
+                            duration_ms: u64::from(track.duration_ms),
+                        });
+                    }
+                }
+            }
+        }
+        // one copy of a title by an artist: the first harvested
+        let mut seen = HashSet::new();
+        hits.retain(|h| seen.insert((h.artist.clone(), crate::discography::normalize(&h.title))));
+        hits.truncate(6);
+        let _ = self.jobs_tx.send(Job::Searched { query, result: Ok(hits) });
     }
 
     /// A background job's answer. `watching`: the artist whose discography
@@ -2328,7 +2352,7 @@ impl Session {
                 let name = self.name_of(&slug);
                 match result {
                     Ok(Some(id)) => {
-                        if self.set_spotify_id(&slug, &id, "found from its tops") {
+                        if self.set_spotify_id(&slug, &id, "found through MusicBrainz") {
                             return Some(Answer::Discography { slug, loading: true });
                         }
                     }
@@ -2806,8 +2830,8 @@ impl Session {
         true
     }
 
-    /// Look for the Spotify id a card lacks, from its tops, in the
-    /// background — once a session. False when there is nothing to look
+    /// Look for the Spotify id a card lacks, through MusicBrainz (0048),
+    /// in the background — once a session. False when there is nothing to look
     /// for, or it was already looked for.
     pub fn seek_spotify(&mut self, slug: &str) -> bool {
         let Some(card) = self.catalog.cards.get(slug) else { return false };
@@ -2819,10 +2843,10 @@ impl Session {
         }
         self.seeking_spotify.insert(slug.to_string());
         self.spotify_used.set(std::time::Instant::now());
-        let (name, tops) = (card.name.clone(), card.tops.clone());
-        let (web, tx, slug) = (self.web.clone(), self.jobs_tx.clone(), slug.to_string());
+        let (name, mbid) = (card.name.clone(), card.mbid.clone());
+        let (web, tx, slug) = (self.reader.clone(), self.jobs_tx.clone(), slug.to_string());
         tokio::task::spawn_local(async move {
-            let result = web.lock().await.find_artist(&name, &tops).await;
+            let result = web.lock().await.find_artist(mbid.as_deref(), &name).await;
             let _ = tx.send(Job::SpotifyFound { slug, result });
         });
         true
@@ -2934,7 +2958,7 @@ impl Session {
             return Some(uri.clone());
         }
         let artist_id = self.artist_id_of(&stop.slug);
-        match self.web.try_lock().ok()?.cached(&stop.title, &stop.artist, artist_id.as_deref())? {
+        match self.reader.try_lock().ok()?.cached(&stop.title, &stop.artist, artist_id.as_deref())? {
             Resolved::Track(uri) => Some(uri),
             _ => None,
         }
@@ -2961,15 +2985,10 @@ impl Session {
     /// behind.
     pub fn fetch_album(&self, stop: crate::engine::Stop, uri: String, id: String) {
         self.spotify_used.set(std::time::Instant::now());
-        let web = self.web.clone();
+        let web = self.reader.clone();
         let tx = self.jobs_tx.clone();
         tokio::task::spawn_local(async move {
-            let result = async {
-                let track = web.lock().await.get_json(&format!("https://api.spotify.com/v1/tracks/{id}?market=from_token")).await?;
-                let album = track["album"]["id"].as_str().ok_or("the track carries no album")?.to_string();
-                web.lock().await.get_json(&format!("https://api.spotify.com/v1/albums/{album}?market=from_token")).await
-            }
-            .await;
+            let result = Reader::album_of_track(&web, &format!("spotify:track:{id}")).await;
             let _ = tx.send(Job::Album { stop, uri, result });
         });
     }
@@ -3053,7 +3072,7 @@ impl Session {
                 None => {
                     let artist_id = self.artist_id_of(&slug);
                     // a search in flight holds the lock: the next round
-                    let Ok(web) = self.web.try_lock() else { continue };
+                    let Ok(web) = self.reader.try_lock() else { continue };
                     match web.cached(&key.0, &key.1, artist_id.as_deref()) {
                         Some(Resolved::Track(uri)) => {
                             drop(web);
@@ -3079,10 +3098,10 @@ impl Session {
             return;
         }
         self.spotify_used.set(std::time::Instant::now());
-        let web = self.web.clone();
+        let web = self.reader.clone();
         let tx = self.jobs_tx.clone();
         tokio::task::spawn_local(async move {
-            let result = WebApi::art(&web, &wanted).await;
+            let result = Reader::art(&web, &wanted).await;
             let _ = tx.send(Job::Art(result));
         });
     }

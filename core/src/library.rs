@@ -21,9 +21,6 @@ const LIKED_TRACK: u32 = 1;
 const LIKED_ALBUM: u32 = 3;
 const FOLLOWED: u32 = 8;
 const PLAYLIST_TRACK: u32 = 1;
-/// Liked tracks are read up to here: a library beyond that says nothing
-/// more about taste, and every page is a call.
-const MAX_TRACKS: usize = 5000;
 /// The coverage step (7): the score from which an artist without a card is
 /// worth generating, and how many at most in one go.
 pub const COVERAGE_FLOOR: u32 = 5;
@@ -181,16 +178,14 @@ pub enum Progress {
 
 type Report = tokio::sync::mpsc::UnboundedSender<Progress>;
 
-/// The main artist of a track or album object: the first one, only.
-fn main_artist(object: &serde_json::Value) -> Option<(String, String)> {
-    let artist = object["artists"].as_array()?.first()?;
-    Some((artist["id"].as_str()?.to_string(), artist["name"].as_str()?.to_string()))
-}
+pub use crate::spotify::PlaylistInfo;
 
 /// Liked tracks, liked albums, followed artists — the three sources that
-/// need no choice. The playlists' counts are kept as they were: they are
-/// harvested apart (`harvest_playlists`), once ticked.
-pub async fn harvest(web: &mut crate::spotify::WebApi, previous: Option<&Library>, report: &Report) -> Result<Library, String> {
+/// need no choice, read through the session (0048): the collection by
+/// pages, then the main artist of each item in batches. The playlists'
+/// counts are kept as they were: they are harvested apart
+/// (`harvest_playlists`), once ticked.
+pub async fn harvest(reader: &mut crate::spotify::Reader, previous: Option<&Library>, report: &Report) -> Result<Library, String> {
     let mut library = Library { format: FORMAT, ..Library::default() };
     if let Some(previous) = previous {
         library.playlists = previous.playlists.clone();
@@ -202,132 +197,49 @@ pub async fn harvest(web: &mut crate::spotify::WebApi, previous: Option<&Library
         }
     }
 
-    // liked tracks, paged by 50, the main artist only
-    let mut offset = 0;
-    let mut total = 0;
-    loop {
-        let page = web
-            .get_json(&format!("https://api.spotify.com/v1/me/tracks?limit=50&offset={offset}"))
-            .await?;
-        total = page["total"].as_u64().unwrap_or(total as u64) as usize;
-        let items = page["items"].as_array().cloned().unwrap_or_default();
-        if items.is_empty() {
-            break;
-        }
-        for item in &items {
-            if let Some((id, name)) = main_artist(&item["track"]) {
-                library.entry(&id, &name).liked_tracks += 1;
-            }
-        }
-        offset += items.len();
-        let _ = report.send(Progress::Tracks { done: offset, total: total.min(MAX_TRACKS) });
-        if page["next"].is_null() || offset >= MAX_TRACKS {
-            break;
-        }
+    let (tracks, albums) = reader.liked(|_| {}).await?;
+    let (track_total, album_total) = (tracks.len(), albums.len());
+    let _ = report.send(Progress::Tracks { done: 0, total: track_total });
+    for (_, id, name) in reader
+        .credits(&tracks, |done| {
+            let _ = report.send(Progress::Tracks { done, total: track_total });
+        })
+        .await?
+    {
+        library.entry(&id, &name).liked_tracks += 1;
     }
+    let _ = report.send(Progress::Tracks { done: track_total, total: track_total });
+    for (_, id, name) in reader
+        .credits(&albums, |done| {
+            let _ = report.send(Progress::Albums { done, total: album_total });
+        })
+        .await?
+    {
+        library.entry(&id, &name).liked_albums += 1;
+    }
+    let _ = report.send(Progress::Albums { done: album_total, total: album_total });
 
-    // liked albums
-    let mut offset = 0;
-    let mut total = 0;
-    loop {
-        let page = web
-            .get_json(&format!("https://api.spotify.com/v1/me/albums?limit=50&offset={offset}"))
-            .await?;
-        total = page["total"].as_u64().unwrap_or(total as u64) as usize;
-        let items = page["items"].as_array().cloned().unwrap_or_default();
-        if items.is_empty() {
-            break;
-        }
-        for item in &items {
-            if let Some((id, name)) = main_artist(&item["album"]) {
-                library.entry(&id, &name).liked_albums += 1;
-            }
-        }
-        offset += items.len();
-        let _ = report.send(Progress::Albums { done: offset, total });
-        if page["next"].is_null() {
-            break;
-        }
+    let followed = reader.followed().await?;
+    for (id, name) in &followed {
+        library.entry(id, name).followed = true;
     }
-
-    // followed artists, a cursor rather than an offset
-    let mut after: Option<String> = None;
-    let mut done = 0;
-    loop {
-        let mut url = "https://api.spotify.com/v1/me/following?type=artist&limit=50".to_string();
-        if let Some(cursor) = &after {
-            url.push_str("&after=");
-            url.push_str(cursor);
-        }
-        let page = web.get_json(&url).await?;
-        let block = &page["artists"];
-        let items = block["items"].as_array().cloned().unwrap_or_default();
-        for artist in &items {
-            if let (Some(id), Some(name)) = (artist["id"].as_str(), artist["name"].as_str()) {
-                library.entry(id, name).followed = true;
-                done += 1;
-            }
-        }
-        let _ = report.send(Progress::Followed { done });
-        after = block["cursors"]["after"].as_str().map(str::to_string);
-        if after.is_none() || items.is_empty() {
-            break;
-        }
-    }
+    let _ = report.send(Progress::Followed { done: followed.len() });
 
     library.harvested = crate::learned::today_iso();
     library.rescore();
     Ok(library)
 }
 
-/// One of the listener's playlists, as the step lists them.
-#[derive(Clone, Debug)]
-pub struct PlaylistInfo {
-    pub id: String,
-    pub name: String,
-    pub tracks: usize,
-    /// "you", "spotify", or "someone else".
-    pub owner: String,
-}
-
 /// The listener's playlists, theirs first.
-pub async fn list_playlists(web: &mut crate::spotify::WebApi, me: &str) -> Result<Vec<PlaylistInfo>, String> {
-    let mut out = Vec::new();
-    let mut url = Some("https://api.spotify.com/v1/me/playlists?limit=50".to_string());
-    while let Some(next) = url.take() {
-        let page = web.get_json(&next).await?;
-        for item in page["items"].as_array().cloned().unwrap_or_default() {
-            let (Some(id), Some(name)) = (item["id"].as_str(), item["name"].as_str()) else { continue };
-            let owner_id = item["owner"]["id"].as_str().unwrap_or("");
-            let owner = if owner_id == me {
-                "you"
-            } else if owner_id == "spotify" {
-                "spotify"
-            } else {
-                "someone else"
-            };
-            out.push(PlaylistInfo {
-                id: id.to_string(),
-                name: name.to_string(),
-                tracks: item["tracks"]["total"].as_u64().unwrap_or(0) as usize,
-                owner: owner.to_string(),
-            });
-        }
-        url = page["next"].as_str().map(str::to_string);
-    }
-    let rank = |p: &PlaylistInfo| match p.owner.as_str() {
-        "you" => 0,
-        "someone else" => 1,
-        _ => 2,
-    };
-    out.sort_by(|a, b| rank(a).cmp(&rank(b)).then(a.name.to_lowercase().cmp(&b.name.to_lowercase())));
-    Ok(out)
+pub async fn list_playlists(reader: &mut crate::spotify::Reader) -> Result<Vec<PlaylistInfo>, String> {
+    reader.playlists().await
 }
 
 /// The tracks of the ticked playlists, counted to their main artist. The
 /// previous counts are dropped first: a playlist unticked no longer counts.
+/// A playlist Spotify no longer gives (deleted since) is passed over.
 pub async fn harvest_playlists(
-    web: &mut crate::spotify::WebApi,
+    reader: &mut crate::spotify::Reader,
     library: &mut Library,
     ticked: &[PlaylistInfo],
     report: &Report,
@@ -337,31 +249,18 @@ pub async fn harvest_playlists(
     }
     library.playlists = ticked.iter().map(|p| Playlist { id: p.id.clone(), name: p.name.clone() }).collect();
     for playlist in ticked {
-        let mut done = 0;
-        let base = format!("https://api.spotify.com/v1/playlists/{}", playlist.id);
-        // the newer path first, the older one when Spotify answers nothing
-        let mut url = Some(format!("{base}/items?limit=50"));
-        let mut fell_back = false;
-        while let Some(next) = url.take() {
-            let page = match web.get_json(&next).await {
-                Ok(page) => page,
-                Err(_) if !fell_back => {
-                    fell_back = true;
-                    url = Some(format!("{base}/tracks?limit=50"));
-                    continue;
-                }
-                Err(why) => return Err(why),
-            };
-            for item in page["items"].as_array().cloned().unwrap_or_default() {
-                let track = if item["track"].is_null() { &item["item"] } else { &item["track"] };
-                if let Some((id, name)) = main_artist(track) {
-                    library.entry(&id, &name).playlist_tracks += 1;
-                    done += 1;
-                }
-            }
-            let _ = report.send(Progress::Playlist { name: playlist.name.clone(), done, total: playlist.tracks });
-            url = page["next"].as_str().map(str::to_string);
+        let Ok(tracks) = reader.playlist_tracks(&playlist.id).await else { continue };
+        let total = tracks.len();
+        let name = playlist.name.clone();
+        for (_, id, artist) in reader
+            .credits(&tracks, |done| {
+                let _ = report.send(Progress::Playlist { name: name.clone(), done, total });
+            })
+            .await?
+        {
+            library.entry(&id, &artist).playlist_tracks += 1;
         }
+        let _ = report.send(Progress::Playlist { name, done: total, total });
     }
     library.harvested = crate::learned::today_iso();
     library.rescore();
@@ -521,12 +420,5 @@ mod tests {
         assert_eq!(missing, vec![("Odezenne", 71), ("Guilhem Valayé", 8)]);
         assert_eq!(coverage.missing[0].2, library.artists.iter().find(|a| a.name == "Odezenne").unwrap().spotify);
         assert_eq!(coverage.missing_total, 2);
-    }
-
-    #[test]
-    fn the_main_artist_only() {
-        let track = serde_json::json!({"artists": [{"id": "a", "name": "Bosh"}, {"id": "b", "name": "Guest"}]});
-        assert_eq!(main_artist(&track), Some(("a".to_string(), "Bosh".to_string())));
-        assert_eq!(main_artist(&serde_json::json!({})), None);
     }
 }

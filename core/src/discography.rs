@@ -306,54 +306,33 @@ pub fn match_albums(releases: &[crate::releases::Release], albums: &[SpotifyAlbu
 
 /// The tracks of one matched release, as the tail keeps them: the whole
 /// Spotify edition plays (0028 §5), dated and titled by the release.
-pub fn tail_of(release: &crate::releases::Release, album: &serde_json::Value) -> Vec<TailTrack> {
+pub fn tail_of(release: &crate::releases::Release, album: &crate::spotify::Album) -> Vec<TailTrack> {
     tracks_of(album, &release.title, &release.date, release.kind != "album")
 }
 
 /// A Spotify album the discography does not hold — what `tA` shows alone —
 /// titled, dated and kinded by Spotify, since nothing else knows it.
-pub fn tail_of_album(album: &serde_json::Value) -> Vec<TailTrack> {
-    tracks_of(
-        album,
-        album["name"].as_str().unwrap_or(""),
-        album["release_date"].as_str().unwrap_or(""),
-        album["album_type"].as_str() != Some("album"),
-    )
+pub fn tail_of_album(album: &crate::spotify::Album) -> Vec<TailTrack> {
+    tracks_of(album, &album.name, &album.date, album.single)
 }
 
-/// The album's cover: the image nearest 300 px wide, the one a row or a
-/// mosaic cell needs.
-pub fn cover_of(album: &serde_json::Value) -> Option<String> {
-    album["images"]
-        .as_array()?
-        .iter()
-        .min_by_key(|image| (image["width"].as_i64().unwrap_or(0) - 300).abs())
-        .and_then(|image| image["url"].as_str())
-        .map(String::from)
-}
-
-fn tracks_of(album: &serde_json::Value, title: &str, date: &str, single: bool) -> Vec<TailTrack> {
-    let cover = cover_of(album);
-    album["tracks"]["items"]
-        .as_array()
-        .map(Vec::as_slice)
-        .unwrap_or(&[])
+fn tracks_of(album: &crate::spotify::Album, title: &str, date: &str, single: bool) -> Vec<TailTrack> {
+    album
+        .tracks
         .iter()
         // the tail goes to the queue without being resolved, so an
         // unplayable track here is a silence later
-        .filter(|t| t["is_playable"].as_bool() != Some(false))
-        .filter_map(|t| {
-            Some(TailTrack {
-                title: t["name"].as_str()?.to_string(),
-                uri: t["uri"].as_str()?.to_string(),
-                album: title.to_string(),
-                released: date.to_string(),
-                number: t["track_number"].as_u64().unwrap_or(0) as u32,
-                duration_ms: t["duration_ms"].as_u64().unwrap_or(0) as u32,
-                single,
-                disc: t["disc_number"].as_u64().unwrap_or(1) as u32,
-                cover: cover.clone(),
-            })
+        .filter(|t| t.playable)
+        .map(|t| TailTrack {
+            title: t.name.clone(),
+            uri: t.uri.clone(),
+            album: title.to_string(),
+            released: date.to_string(),
+            number: t.number,
+            duration_ms: t.duration_ms,
+            single,
+            disc: t.disc,
+            cover: album.cover.clone(),
         })
         .collect()
 }
@@ -545,11 +524,22 @@ mod tests {
     /// The whole edition plays, dated and titled by the release.
     #[test]
     fn a_matched_album_gives_its_whole_edition() {
-        let album = serde_json::json!({ "tracks": { "items": [
-            { "name": "Sweet Jane", "uri": "spotify:track:a", "track_number": 1, "disc_number": 1, "is_playable": true },
-            { "name": "Sweet Jane - Demo", "uri": "spotify:track:b", "track_number": 1, "disc_number": 2 },
-            { "name": "Gone", "uri": "spotify:track:c", "track_number": 2, "disc_number": 2, "is_playable": false },
-        ]}});
+        let track = |name: &str, uri: &str, number, disc, playable| crate::spotify::AlbumTrack {
+            name: name.into(),
+            uri: uri.into(),
+            number,
+            disc,
+            duration_ms: 0,
+            playable,
+        };
+        let album = crate::spotify::Album {
+            tracks: vec![
+                track("Sweet Jane", "spotify:track:a", 1, 1, true),
+                track("Sweet Jane - Demo", "spotify:track:b", 1, 2, true),
+                track("Gone", "spotify:track:c", 2, 2, false),
+            ],
+            ..Default::default()
+        };
         let tail = tail_of(&release("Loaded", "album", "1970-11"), &album);
         assert_eq!(tail.len(), 2);
         assert!(tail.iter().all(|t| t.album == "Loaded" && t.released == "1970-11" && !t.single));

@@ -1,9 +1,10 @@
 //! The desktop app's getting-started assistant (0045, slice 2): what its
 //! steps ask of the core — the sound (step 3: the phone, or the browser),
-//! reading the library (step 4: the Web API's authorization), where the
-//! profile's catalog lives (step 5: this computer, a git repository, the
-//! forkstify service), the library imported (6), the playlists that count
-//! (7), the comfort zone (8), the cards of the artists played most (9) —
+//! where the profile's catalog lives (step 4: this computer, a git
+//! repository, the forkstify service), the library imported (5), the
+//! playlists that count (6), the comfort zone (7), the cards of the
+//! artists played most (8) — the library read through the sound's
+//! session, with nothing more to authorize (0048) —
 //! and the operations behind each, blocking, off the page's thread. One
 //! attempt at a time: a new one stops the one that waits or works (a
 //! phone, a browser, a harvest, a card after the other). The terminal's
@@ -27,10 +28,9 @@ pub struct SetupState {
     pub mail: Option<String>,
     /// The service's address by default — none until ours is online.
     pub service: Option<String>,
-    /// The sound has credentials on this computer.
+    /// The sound has credentials on this computer — what the library is
+    /// read with too (0048).
     pub sound: bool,
-    /// The library may be read: the Web API authorized with every scope.
-    pub library: bool,
     /// What this computer is called among the Spotify devices.
     pub device: String,
     /// The profile has a catalog already.
@@ -46,15 +46,6 @@ pub struct SetupState {
     pub playlists: usize,
     /// The comfort zone forkstify opens with.
     pub comfort: u8,
-}
-
-/// What reading the library was authorized as.
-#[derive(Debug, Clone, serde::Serialize)]
-#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
-pub struct LibraryAccess {
-    pub name: String,
-    /// A Free account cannot play through forkstify.
-    pub premium: bool,
 }
 
 /// The answer of a step stopped because another attempt began.
@@ -108,26 +99,9 @@ pub fn sound_browser(progress: impl Fn(SetupProgress)) -> Result<String, String>
     runtime()?.block_on(crate::sound::connect_with_token(&token)).map_err(|e| e.to_string())
 }
 
-/// Step 4: reading the library authorized. `declined` when the answer on
-/// Spotify's page was no.
-pub fn library(progress: impl Fn(SetupProgress)) -> Result<LibraryAccess, String> {
-    let mine = begin();
-    let account = crate::spotify::authorize_library(&|url| progress(SetupProgress::Browser { url: url.to_string() }), &|| current(mine))?;
-    Ok(LibraryAccess { name: account.name, premium: account.premium })
-}
-
-/// The refusal on Spotify's page, as the page reads it.
-pub fn declined(why: &str) -> bool {
-    why == crate::service::auth::DECLINED
-}
-
-/// The Web API, opened with the refresh token step 4 kept.
-async fn web() -> Result<crate::spotify::WebApi, String> {
-    if !crate::spotify::has_refresh() || crate::spotify::needs_reauthorization() {
-        return Err("reading your library is not authorized — step 4".to_string());
-    }
-    let prefer_studio = crate::config::Config::load().playback.prefer_studio;
-    crate::spotify::WebApi::new(prefer_studio).await.map_err(|e| e.to_string())
+/// The reader, on the sound's session (0048).
+fn reader() -> crate::spotify::Reader {
+    crate::spotify::Reader::new(crate::config::Config::load().playback.prefer_studio)
 }
 
 fn harvest_told(progress: crate::library::Progress) -> SetupProgress {
@@ -168,7 +142,7 @@ async fn told<T>(
 }
 
 fn library_here() -> Result<crate::library::Library, String> {
-    crate::library::Library::load(&catalog_dir()).ok_or_else(|| "your library is not imported yet — step 6".to_string())
+    crate::library::Library::load(&catalog_dir()).ok_or_else(|| "your library is not imported yet — step 5".to_string())
 }
 
 /// What the import found.
@@ -181,16 +155,16 @@ pub struct Imported {
     pub followed: usize,
 }
 
-/// Step 6: liked tracks, liked albums, followed artists, harvested and
+/// Step 5: liked tracks, liked albums, followed artists, harvested and
 /// kept on this computer (0030). Stopped, nothing is written: the
 /// previous import, if any, stays.
 pub fn import_library(progress: impl Fn(SetupProgress)) -> Result<Imported, String> {
     let mine = begin();
     let previous = crate::library::Library::load(&catalog_dir());
     let library = runtime()?.block_on(async {
-        let mut web = web().await?;
+        let mut reader = reader();
         let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
-        told(mine, crate::library::harvest(&mut web, previous.as_ref(), &tx), rx, &progress).await
+        told(mine, crate::library::harvest(&mut reader, previous.as_ref(), &tx), rx, &progress).await
     })?;
     library.save()?;
     Ok(Imported {
@@ -213,16 +187,12 @@ pub struct PlaylistChoice {
     pub ticked: bool,
 }
 
-/// Step 7: the listener's playlists, theirs first. Ticked: the ones
+/// Step 6: the listener's playlists, theirs first. Ticked: the ones
 /// remembered from last time, or, the first time, the listener's own.
 pub fn playlists() -> Result<Vec<PlaylistChoice>, String> {
     let library = library_here()?;
     let remembered: std::collections::HashSet<String> = library.playlists.iter().map(|p| p.id.clone()).collect();
-    let all = runtime()?.block_on(async {
-        let mut web = web().await?;
-        let me = web.me().await?;
-        crate::library::list_playlists(&mut web, &me).await
-    })?;
+    let all = runtime()?.block_on(async { crate::library::list_playlists(&mut reader()).await })?;
     Ok(all
         .into_iter()
         .map(|p| {
@@ -232,7 +202,7 @@ pub fn playlists() -> Result<Vec<PlaylistChoice>, String> {
         .collect())
 }
 
-/// Step 7, done: the ticked playlists' tracks counted to their artists,
+/// Step 6, done: the ticked playlists' tracks counted to their artists,
 /// the choice remembered. How many count.
 pub fn count_playlists(chosen: Vec<PlaylistChoice>, progress: impl Fn(SetupProgress)) -> Result<usize, String> {
     let mine = begin();
@@ -243,20 +213,20 @@ pub fn count_playlists(chosen: Vec<PlaylistChoice>, progress: impl Fn(SetupProgr
         .map(|p| crate::library::PlaylistInfo { id: p.id, name: p.name, tracks: p.tracks, owner: p.owner })
         .collect();
     runtime()?.block_on(async {
-        let mut web = web().await?;
+        let mut reader = reader();
         let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
-        told(mine, crate::library::harvest_playlists(&mut web, &mut library, &ticked, &tx), rx, &progress).await
+        told(mine, crate::library::harvest_playlists(&mut reader, &mut library, &ticked, &tx), rx, &progress).await
     })?;
     library.save()?;
     Ok(ticked.len())
 }
 
-/// Step 8: the comfort zone forkstify opens with (0001).
+/// Step 7: the comfort zone forkstify opens with (0001).
 pub fn set_comfort(value: u8) {
     crate::config::remember_comfort(value.min(5));
 }
 
-/// Step 9, what it proposes: how much of the top has a card, and who
+/// Step 8, what it proposes: how much of the top has a card, and who
 /// would get one.
 #[derive(Debug, Clone, serde::Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
@@ -290,7 +260,7 @@ pub fn coverage() -> Result<CoverageView, String> {
     })
 }
 
-/// What step 9 made.
+/// What step 8 made.
 #[derive(Debug, Clone, serde::Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub struct Covered {
@@ -302,7 +272,7 @@ pub struct Covered {
     pub note: Option<String>,
 }
 
-/// Step 9: a card for each artist proposed, one after the other
+/// Step 8: a card for each artist proposed, one after the other
 /// (MusicBrainz's pace, about three seconds each), born with its vector,
 /// one commit for the batch (0019). Another attempt stops it after the
 /// card being made; what is made is kept.
@@ -442,7 +412,6 @@ pub fn state() -> SetupState {
         mail,
         service: None,
         sound: crate::sound::has_credentials(),
-        library: crate::spotify::has_refresh() && !crate::spotify::needs_reauthorization(),
         device: crate::sound::device_name(),
         catalog: catalog.is_some(),
         catalog_where: catalog.as_ref().map(|c| catalog_where(&dir, c.cards.len())),

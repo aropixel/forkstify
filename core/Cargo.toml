@@ -26,7 +26,10 @@ git2 = { version = "0.20", default-features = false, features = ["https", "ssh",
 libc = "0.2"
 librespot-core = { version = "0.8", default-features = false, features = ["rustls-tls-webpki-roots"] }
 librespot-discovery = { version = "0.8", default-features = false, features = ["with-libmdns", "rustls-tls-webpki-roots"] }
-librespot-oauth = { version = "0.8", default-features = false, features = ["rustls-tls-webpki-roots"] }
+# the session's own endpoints: what forkstify reads from Spotify (0048)
+librespot-protocol = "0.8"
+protobuf = "3"
+http = "1"
 librespot-playback = { version = "0.8", default-features = false, features = ["rodio-backend", "rustls-tls-webpki-roots"] }
 rand = "0.8"
 serde = { version = "1", features = ["derive"] }

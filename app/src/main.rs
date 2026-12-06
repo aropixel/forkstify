@@ -23,7 +23,7 @@ use forkstify_core::screens::{Question, Reply};
 use forkstify_core::journey::Seed;
 use forkstify_core::session::{After, Answer, Job, Session};
 use forkstify_core::sound::Sound;
-use forkstify_core::spotify::WebApi;
+use forkstify_core::spotify::Reader;
 use forkstify_core::store;
 use forkstify_core::notice::Notice;
 use std::path::PathBuf;
@@ -182,16 +182,7 @@ async fn setup_sound_browser(app: AppHandle) -> Result<String, String> {
         .map_err(|e| e.to_string())?
 }
 
-/// Reading the library, authorized in the browser; `declined` when the
-/// answer there was no.
-#[tauri::command]
-async fn setup_library(app: AppHandle) -> Result<forkstify_core::setup::LibraryAccess, String> {
-    tauri::async_runtime::spawn_blocking(move || forkstify_core::setup::library(progress(&app)))
-        .await
-        .map_err(|e| e.to_string())?
-}
-
-/// Step 6: the library imported; `stopped` when cancelled.
+/// Step 5: the library imported; `stopped` when cancelled.
 #[tauri::command]
 async fn setup_import(app: AppHandle) -> Result<forkstify_core::setup::Imported, String> {
     tauri::async_runtime::spawn_blocking(move || forkstify_core::setup::import_library(progress(&app)))
@@ -199,13 +190,13 @@ async fn setup_import(app: AppHandle) -> Result<forkstify_core::setup::Imported,
         .map_err(|e| e.to_string())?
 }
 
-/// Step 7: the playlists to tick.
+/// Step 6: the playlists to tick.
 #[tauri::command]
 async fn setup_playlists() -> Result<Vec<forkstify_core::setup::PlaylistChoice>, String> {
     tauri::async_runtime::spawn_blocking(forkstify_core::setup::playlists).await.map_err(|e| e.to_string())?
 }
 
-/// Step 7, done: the ticked ones counted.
+/// Step 6, done: the ticked ones counted.
 #[tauri::command]
 async fn setup_count_playlists(app: AppHandle, chosen: Vec<forkstify_core::setup::PlaylistChoice>) -> Result<usize, String> {
     tauri::async_runtime::spawn_blocking(move || forkstify_core::setup::count_playlists(chosen, progress(&app)))
@@ -213,19 +204,19 @@ async fn setup_count_playlists(app: AppHandle, chosen: Vec<forkstify_core::setup
         .map_err(|e| e.to_string())?
 }
 
-/// Step 8: the comfort zone.
+/// Step 7: the comfort zone.
 #[tauri::command]
 fn setup_comfort(value: u8) {
     forkstify_core::setup::set_comfort(value);
 }
 
-/// Step 9: what it would cover.
+/// Step 8: what it would cover.
 #[tauri::command]
 async fn setup_coverage() -> Result<forkstify_core::setup::CoverageView, String> {
     tauri::async_runtime::spawn_blocking(forkstify_core::setup::coverage).await.map_err(|e| e.to_string())?
 }
 
-/// Step 9: the cards made, one after the other; `setup_cancel` stops after
+/// Step 8: the cards made, one after the other; `setup_cancel` stops after
 /// the one being made.
 #[tauri::command]
 async fn setup_cover(app: AppHandle) -> Result<forkstify_core::setup::Covered, String> {
@@ -293,7 +284,7 @@ async fn open(jobs: mpsc::UnboundedSender<Job>) -> Result<(Session, Result<Strin
     let sound = Sound::connect()
         .await
         .map_err(|e| format!("no sound ({e}) — connect from the phone in the terminal first"))?;
-    let web = WebApi::new(config.playback.prefer_studio).await.map_err(|e| format!("web api: {e}"))?;
+    let web = Reader::new(config.playback.prefer_studio);
     Ok((Session::new(catalog, dir, learned, tail, sound, web, Comfort::new(config::comfort_at_start()), jobs), synced))
 }
 
@@ -545,7 +536,7 @@ fn main() {
                 });
             }
         })
-        .invoke_handler(tauri::generate_handler![send, ask, profile_name, search_web, open_artist, setup_state, setup_check, setup_catalog, setup_done, setup_reopen, setup_sound_phone, setup_sound_browser, setup_library, setup_cancel, setup_import, setup_playlists, setup_count_playlists, setup_comfort, setup_coverage, setup_cover])
+        .invoke_handler(tauri::generate_handler![send, ask, profile_name, search_web, open_artist, setup_state, setup_check, setup_catalog, setup_done, setup_reopen, setup_sound_phone, setup_sound_browser, setup_cancel, setup_import, setup_playlists, setup_count_playlists, setup_comfort, setup_coverage, setup_cover])
         .run(tauri::generate_context!())
         .expect("the window did not start");
 }

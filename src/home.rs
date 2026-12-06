@@ -121,34 +121,33 @@ fn collection(
         .collect()
 }
 
-/// What is authorized, read from disk without opening anything.
+/// What is authorized, read from disk without opening anything: the
+/// sound's sign-in, which reads the tracks and the library too (0048).
 pub struct Status {
     pub librespot: bool,
-    pub web: bool,
 }
 
 impl Status {
     pub fn read() -> Status {
-        Status { librespot: crate::sound::has_credentials(), web: crate::spotify::has_refresh() }
+        Status { librespot: crate::sound::has_credentials() }
     }
     pub fn connected(&self) -> bool {
-        self.librespot && self.web
+        self.librespot
     }
 }
 
 
-/// The not-connected screen. Two situations that look nothing alike: never
-/// authorized, where both gestures need explaining; authorization lost,
-/// which is a passage, not a wall.
+/// The not-connected screen: the phone has not handed its credentials
+/// over — the one sign-in, which plays and reads (0048).
 pub fn disconnected_rows(status: &Status, catalog: &Catalog) -> Vec<Row> {
     let mut rows = Vec::new();
-    if !status.librespot && !status.web {
+    if !status.librespot {
         rows.push(Row::Rule("first launch".into()));
         rows.push(Row::Text(
-            "no authorization given yet. two are needed, and they are independent.".into(),
+            "no authorization given yet. one is needed: it plays, and reads the tracks.".into(),
         ));
         rows.push(Row::Text(String::new()));
-        rows.push(Row::Text("  1 librespot — sound".into()));
+        rows.push(Row::Text("  librespot — sound and tracks".into()));
         rows.push(Row::Dim(
             "     credentials come from the phone over zeroconf — nothing to type here.".into(),
         ));
@@ -160,28 +159,6 @@ pub fn disconnected_rows(status: &Status, catalog: &Catalog) -> Vec<Row> {
             "     not in the list? a firewall may drop the phone: allow tcp port {} from the local network.",
             crate::sound::DISCOVERY_PORT
         )));
-        rows.push(Row::Text(String::new()));
-        rows.push(Row::Text("  2 the web api — tracks".into()));
-        rows.push(Row::Dim(
-            "     an oauth authorization in the browser (ncspot client id, five scopes).".into(),
-        ));
-    } else {
-        rows.push(Row::Rule("incomplete authorization".into()));
-        if !status.librespot {
-            rows.push(Row::Text("the phone credentials are missing.".into()));
-            rows.push(Row::Text(format!(
-                "on spotify: \"available devices\", then \"{}\".",
-                crate::sound::device_name()
-            )));
-        }
-        if !status.web {
-            rows.push(Row::Text(
-                "the web api token has expired — forkstify will ask for it again on its own.".into(),
-            ));
-            rows.push(Row::Dim(
-                "sound is not cut off; only tracks no longer resolve.".into(),
-            ));
-        }
     }
     rows.push(Row::Rule("meanwhile".into()));
     rows.push(Row::Dim(format!(

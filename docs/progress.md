@@ -1,6 +1,6 @@
 # Progress
 
-Updated on **2026-12-05**. This file is the entry point for picking the work
+Updated on **2026-12-06**. This file is the entry point for picking the work
 back up: what is done, what is waiting on Joel, what comes next.
 
 ## The service, now (2026-12-05)
@@ -119,9 +119,41 @@ minutes) — 0047 does not hold; to supersede. Then, asked by Joel, the
 librespot session's internal endpoints, tried: metadata (top tracks,
 albums, tracks), liked tracks, the playlists' list and a search (the web
 player's GraphQL) all answer — the detail in `docs/design/spotify.md`,
-"The session's internal endpoints". Joel's call between that route and
-his own client id. His terminal (`target/release`) carries 0047: not to
-relaunch until then.
+"The session's internal endpoints".
+
+## Spotify read through the session, with no search (2026-12-06, 0048)
+
+Joel's call: the session by default, no Web API strategy (noted as a way
+out), the assistant's step 4 removed. Built:
+
+- `core/src/spotify.rs` is a `Reader` on its own librespot session (the
+  sound's credentials, opened on first need, again when dropped): batched
+  metadata (500 a call), the collection by pages (its protobuf written by
+  hand), the playlists, whole albums with their tracks, covers
+  (`i.scdn.co`), a track's playability read from its restrictions.
+  `library.rs`, `discography.rs` (typed `spotify::Album` instead of the
+  Web API's JSON), the session, the terminal and the app use it.
+  `librespot-oauth` left the core.
+- **The search did not hold**: the web player's GraphQL answered in the
+  probe only because its HTTP client sent no name; forkstify's gets 403
+  "Client/request not allowed". Passing as a browser was refused (going
+  around a refusal, not a grey area). librespot's channels have none
+  (mercury 404, spclient 400/404). Hence: a title resolves in its
+  artist's catalogue (top tracks, albums, singles), the artist's id comes
+  through MusicBrainz (`generate::spotify_id`, checked against Spotify's
+  name), and the free search looks in the harvested discographies.
+- Step 4 gone: the assistant has nine steps, the setup page lost its
+  "read your library" row, the terminal's connection step is the phone
+  alone and the launch opens no browser.
+- **Verified** with the test profile's credentials in isolated XDG
+  folders: library imported in 1.7 s (290 artists), 70 playlists, The
+  Cure's discography matched (268 tracks, covers) in 0.4 s, `tA`, covers,
+  four titles resolved and one absent, ids found by name and by MBID.
+  MusicBrainz was slow that day (503s, its back-off): 15–30 s for an id
+  looked up by name. 158 tests, the app built, svelte-check clean.
+- **To verify by Joel**: a real listening session in the app and the
+  terminal (rebuild `target/release` first — the binary there still
+  carries 0047); the free search's new content.
 
 ## Page B: the setup page, from the app (2026-12-06)
 

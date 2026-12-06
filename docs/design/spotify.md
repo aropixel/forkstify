@@ -269,7 +269,24 @@ answers' shapes are Spotify's private ones; quotas unknown. **To
 settle** with Joel: this route, the user's own client id, or both (the
 session's route by default, one's own id as a way out).
 
-### Direction: one reader, two strategies (proposed 2026-12-06, to settle)
+### Decided: one reader, the session's (2026-12-06, [0048](../decisions/0048-spotify-read-through-the-session.md))
+
+Joel chose the session alone, the Web API with one's own id kept as a
+possible way out, unwritten; the search fell through (below). What
+follows is the proposal as it was.
+
+### The search, tried and closed (2026-12-06)
+
+The probe's GraphQL search answered because its HTTP client sent no
+name. forkstify's client gets 403 "Client/request not allowed" from
+`api-partner.spotify.com`: only the web player is allowed. Passing
+forkstify off as a browser would go around that refusal — not done.
+librespot's own channels have no search left: mercury's
+`hm://searchview/km/v2|v3|v4/search/…` answer 404, spclient's
+`/searchview/…` 400 or 404. Hence 0048: titles resolve in the artist's
+catalogue, ids come from MusicBrainz.
+
+### The proposal (2026-12-06)
 
 Joel: "can the core's Web API part be an abstraction, to switch from one
 strategy to another?" What the core asks of Spotify, inventoried:

@@ -320,6 +320,30 @@ fn mbids_among(name: &str) -> Result<Vec<String>, String> {
     Ok(found)
 }
 
+/// The Spotify id MusicBrainz links an artist to — by its MBID, or by
+/// its name when exactly one artist bears it: how a card without one gets
+/// it, Spotify having no search for forkstify (0048). `None`: no link, or
+/// several artists of that name.
+pub fn spotify_id(mbid: Option<&str>, name: &str) -> Result<Option<String>, String> {
+    let mbid = match mbid {
+        Some(mbid) => mbid.to_string(),
+        None => match mbids_among(name)?.as_slice() {
+            [one] => one.clone(),
+            _ => return Ok(None),
+        },
+    };
+    let Some(body) = musicbrainz(&format!("artist/{mbid}?inc=url-rels&fmt=json"))? else {
+        return Ok(None);
+    };
+    Ok(body["relations"]
+        .as_array()
+        .map(Vec::as_slice)
+        .unwrap_or(&[])
+        .iter()
+        .filter_map(|r| r["url"]["resource"].as_str())
+        .find_map(|url| id_after(url, "open.spotify.com/artist/", false)))
+}
+
 /// A typed relation of the format (0010), and who it points at.
 struct Relation {
     kind: &'static str,

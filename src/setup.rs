@@ -65,7 +65,6 @@ pub fn run(
         tui,
         dir,
         web: None,
-        me: None,
         library: None,
         toast: None,
         generated: 0,
@@ -81,8 +80,7 @@ struct Setup<'a> {
     rx: &'a mut UnboundedReceiver<Cmd>,
     tui: &'a mut Tui,
     dir: Option<PathBuf>,
-    web: Option<crate::spotify::WebApi>,
-    me: Option<String>,
+    web: Option<crate::spotify::Reader>,
     library: Option<Library>,
     toast: Option<(String, Instant)>,
     generated: usize,
@@ -111,18 +109,7 @@ impl Setup<'_> {
 
     fn status(&self) -> Vec<(String, bool)> {
         let status = crate::home::Status::read();
-        let reauth = crate::spotify::needs_reauthorization();
-        let mut out = vec![
-            (if status.librespot { "✓ librespot" } else { "⏹ no sound" }.to_string(), status.librespot),
-            (
-                match (status.web, reauth) {
-                    (true, false) => "✓ api web".to_string(),
-                    (true, true) => "↻ api web — authorize again".to_string(),
-                    (false, _) => "⏹ no api web".to_string(),
-                },
-                status.web && !reauth,
-            ),
-        ];
+        let mut out = vec![(if status.librespot { "✓ librespot" } else { "⏹ no sound" }.to_string(), status.librespot)];
         out.push(match &self.dir {
             Some(dir) if crate::sync::is_local(dir) => ("⇅ local".to_string(), true),
             Some(dir) if remote_url(dir, "origin").is_some() => ("⇅ fork".to_string(), true),
@@ -433,34 +420,22 @@ impl Setup<'_> {
     // --- step 3: the connection ---
 
     async fn step_connection(&mut self) -> Flow {
-        let prefer_studio = crate::config::Config::load().playback.prefer_studio;
         let mut discovering: Option<std::pin::Pin<Box<dyn std::future::Future<Output = Result<String, Box<dyn std::error::Error>>>>>> = None;
         loop {
             let status = crate::home::Status::read();
-            let reauth = crate::spotify::needs_reauthorization();
             if !status.librespot && discovering.is_none() {
                 discovering = Some(Box::pin(crate::sound::discover()));
             }
-            let mut rows = vec![
+            let rows = vec![
                 SetupRow::Title("the connection".into()),
-                SetupRow::Text("two independent authorizations, nothing to type: the phone announces the device, the browser grants the api.".into()),
+                SetupRow::Text("one sign-in, nothing to type: the phone hands its credentials to the device. it plays, and reads the tracks and your library (0048).".into()),
                 SetupRow::Blank,
-                SetupRow::Choice { n: 1, label: "librespot — the sound".into(), note: String::new(), selected: !status.librespot },
+                SetupRow::Choice { n: 1, label: "librespot — the sound, the tracks, the library".into(), note: String::new(), selected: !status.librespot },
                 SetupRow::Dim(format!("the credentials come from the phone over zeroconf. open spotify on the phone, \"available devices\", then pick \"{}\".", crate::sound::device_name())),
                 SetupRow::Dim(format!("not in the list? a firewall may drop the phone: allow tcp port {} from the local network (ufw: sudo ufw allow from 192.168.0.0/16 to any port {} proto tcp).", crate::sound::DISCOVERY_PORT, crate::sound::DISCOVERY_PORT)),
                 SetupRow::Notice(if status.librespot { "✓ device announced".into() } else { "… waiting for the phone".into() }),
-                SetupRow::Blank,
-                SetupRow::Choice { n: 2, label: "the web api — the tracks, the library, the playlists".into(), note: String::new(), selected: !status.web || reauth },
-                SetupRow::Dim("an oauth authorization in the browser — seven scopes now.".into()),
-                SetupRow::Muted("✓ the five of before — playback, state, tracks".into()),
-                SetupRow::Muted("↻ user-follow-read — the followed artists (step 4)".into()),
-                SetupRow::Muted("↻ playlist-read-private — your playlists, private ones included (step 5)".into()),
             ];
-            if reauth {
-                rows.push(SetupRow::Notice("↻ authorized before these two: the browser once more. this is not a failure.".into()));
-            }
-            rows.push(SetupRow::Notice(if status.web && !reauth { "✓ authorized".into() } else { "o  open the authorization page".into() }));
-            let prompt = "[o authorize · ⏎ continue · esc skip — steps 4, 5 and 7 skipped · q]";
+            let prompt = "[⏎ continue · esc skip — steps 4, 5 and 7 skipped · q]";
             self.draw(3, &rows, prompt);
 
             let cmd = match discovering.as_mut() {
@@ -480,26 +455,11 @@ impl Setup<'_> {
                 None => self.key().await,
             };
             match cmd {
-                Cmd::Open => {
-                    if reauth {
-                        crate::spotify::forget_authorization();
-                    }
-                    self.say("… the browser opens — authorize forkstify there");
-                    let rows_wait = vec![SetupRow::Title("the connection".into()), SetupRow::Blank, SetupRow::Notice("… waiting for the browser's answer".into())];
-                    self.draw(3, &rows_wait, "[authorizing in the browser…]");
-                    match crate::spotify::WebApi::new(prefer_studio).await {
-                        Ok(web) => {
-                            self.web = Some(web);
-                            self.say("✓ api web authorized — seven scopes");
-                        }
-                        Err(why) => self.say(format!("⏹ authorization: {why}")),
-                    }
-                }
                 Cmd::Auto => {
-                    if status.web && !reauth {
+                    if status.librespot {
                         return Flow::Next;
                     }
-                    self.say("(the api is not authorized — o to open the browser, esc to skip)");
+                    self.say("(the phone has not handed its credentials yet — esc to skip)");
                 }
                 Cmd::Escape => return Flow::Skip,
                 Cmd::Quit => return Flow::Quit,
@@ -508,27 +468,20 @@ impl Setup<'_> {
         }
     }
 
-    /// The api, opened once and kept across the steps. None when it is not
-    /// authorized — the caller says so and skips.
+    /// The reader, kept across the steps, on the sound's sign-in (0048).
+    /// False when the phone has not handed it over — the caller says so
+    /// and skips.
     async fn api(&mut self) -> bool {
         if self.web.is_some() {
             return true;
         }
-        if !crate::spotify::has_refresh() || crate::spotify::needs_reauthorization() {
-            self.say("(the api is not authorized — step 3 first)");
+        if !crate::sound::has_credentials() {
+            self.say("(spotify is not signed in — step 3 first)");
             return false;
         }
         let prefer_studio = crate::config::Config::load().playback.prefer_studio;
-        match crate::spotify::WebApi::new(prefer_studio).await {
-            Ok(web) => {
-                self.web = Some(web);
-                true
-            }
-            Err(why) => {
-                self.say(format!("⏹ api: {why}"));
-                false
-            }
-        }
+        self.web = Some(crate::spotify::Reader::new(prefer_studio));
+        true
     }
 
     // --- step 4: the library ---
@@ -543,7 +496,7 @@ impl Setup<'_> {
         }
         let previous = Library::load(&dir);
         let (progress_tx, mut progress_rx) = tokio::sync::mpsc::unbounded_channel::<library::Progress>();
-        let (done_tx, mut done_rx) = tokio::sync::mpsc::unbounded_channel::<(crate::spotify::WebApi, Result<Library, String>)>();
+        let (done_tx, mut done_rx) = tokio::sync::mpsc::unbounded_channel::<(crate::spotify::Reader, Result<Library, String>)>();
         let mut web = self.web.take().expect("api opened");
         let task = tokio::task::spawn_local(async move {
             let result = library::harvest(&mut web, previous.as_ref(), &progress_tx).await;
@@ -560,7 +513,7 @@ impl Setup<'_> {
                 SetupRow::Bar { label: "liked albums".into(), done: albums.0, total: albums.1, note: "×3 in the ranking".into() },
                 SetupRow::Bar { label: "followed artists".into(), done: followed, total: 0, note: "+8 in the ranking".into() },
                 SetupRow::Blank,
-                SetupRow::Dim("/me/tracks · /me/albums · /me/following?type=artist — paged, ~2 min for 5 000 tracks".into()),
+                SetupRow::Dim("the collection, paged, then the main artists in batches — through the session, seconds for 5 000 tracks".into()),
             ];
             if let Some(library) = &done {
                 rows.push(SetupRow::Blank);
@@ -637,20 +590,7 @@ impl Setup<'_> {
         };
         let rows_wait = vec![SetupRow::Title("the playlists".into()), SetupRow::Blank, SetupRow::Notice("… listing your playlists".into())];
         self.draw(5, &rows_wait, "[listing…]");
-        let me = match self.me.clone() {
-            Some(me) => me,
-            None => match self.web.as_mut().expect("api opened").me().await {
-                Ok(me) => {
-                    self.me = Some(me.clone());
-                    me
-                }
-                Err(why) => {
-                    self.say(format!("⏹ {why}"));
-                    return Flow::Skip;
-                }
-            },
-        };
-        let all = match library::list_playlists(self.web.as_mut().expect("api opened"), &me).await {
+        let all = match library::list_playlists(self.web.as_mut().expect("api opened")).await {
             Ok(list) => list,
             Err(why) => {
                 self.say(format!("⏹ {why}"));
@@ -718,7 +658,7 @@ impl Setup<'_> {
                 Cmd::Auto => {
                     let chosen: Vec<library::PlaylistInfo> = all.iter().filter(|p| ticked.contains(&p.id)).cloned().collect();
                     let (progress_tx, mut progress_rx) = tokio::sync::mpsc::unbounded_channel::<library::Progress>();
-                    let (done_tx, mut done_rx) = tokio::sync::mpsc::unbounded_channel::<(crate::spotify::WebApi, Library, Result<(), String>)>();
+                    let (done_tx, mut done_rx) = tokio::sync::mpsc::unbounded_channel::<(crate::spotify::Reader, Library, Result<(), String>)>();
                     let mut web = self.web.take().expect("api opened");
                     let mut harvesting = library.clone();
                     let chosen_for_task = chosen.clone();
@@ -1054,7 +994,6 @@ impl Setup<'_> {
             };
             let library = self.library.clone().or_else(|| Library::load(&dir));
             let status = crate::home::Status::read();
-            let reauth = crate::spotify::needs_reauthorization();
             let (local_name, _) = identity(Some(&dir));
             let (global_name, global_mail) = identity(None);
             let comfort = crate::config::comfort_at_start();
@@ -1078,8 +1017,8 @@ impl Setup<'_> {
                     String::new(),
                 ),
                 (
-                    status.connected() && !reauth,
-                    format!("the connection — {}", if reauth { "two scopes more: the browser once again" } else if status.connected() { "both tokens, seven scopes" } else { "incomplete" }),
+                    status.connected(),
+                    format!("the connection — {}", if status.connected() { "signed in from the phone" } else { "not signed in" }),
                     String::new(),
                 ),
                 (

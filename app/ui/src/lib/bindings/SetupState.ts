@@ -22,13 +22,10 @@ name: string | null, mail: string | null,
  */
 service: string | null, 
 /**
- * The sound has credentials on this computer.
+ * The sound has credentials on this computer — what the library is
+ * read with too (0048).
  */
 sound: boolean, 
-/**
- * The library may be read: the Web API authorized with every scope.
- */
-library: boolean, 
 /**
  * What this computer is called among the Spotify devices.
  */

@@ -12,8 +12,8 @@
 
   let { comfort }: { comfort: number } = $props();
 
-  type Key = "sound" | "data" | "catalog" | "import" | "playlists" | "comfort" | "coverage";
-  const STEP = { sound: "sound", data: "library", import: "import", playlists: "playlists", comfort: "comfort", coverage: "coverage" } as const;
+  type Key = "sound" | "catalog" | "import" | "playlists" | "comfort" | "coverage";
+  const STEP = { sound: "sound", import: "import", playlists: "playlists", comfort: "comfort", coverage: "coverage" } as const;
 
   let setup = $state<SetupState | null>(null);
   let cov = $state<CoverageView | null>(null);
@@ -54,25 +54,21 @@
         { key: "sound", title: "Connect Spotify for sound", done: s.sound,
           line: s.sound ? `connected · ${s.device}` : "forkstify becomes one of your Spotify devices. Needs Spotify Premium.",
           action: s.sound ? "reconnect" : "connect", blocked: null,
-          detail: `Open Spotify on your phone, tap the devices icon, choose ${s.device}. Nothing to type, and no password goes through forkstify. If your phone doesn't show it, the browser way works too.` },
+          detail: `Open Spotify on your phone, tap the devices icon, choose ${s.device}. Nothing to type, and no password goes through forkstify. If your phone doesn't show it, the browser way works too. The same sign-in reads your library: there is nothing else to authorize.` },
       ] },
       { title: "recommended", note: "so it knows what you know", items: [
-        { key: "data", title: "Let forkstify read your library", done: s.library,
-          line: s.library ? "authorized" : "One authorization in your browser. It only reads: it never posts or changes anything.",
-          action: s.library ? "authorize again" : "open my browser", blocked: null,
-          detail: "forkstify reads your liked tracks, liked albums, followed artists and playlists to know what you already know. You can withdraw this at any time from your Spotify account page." },
         { key: "catalog", title: "Where your catalog lives", done: s.catalog,
           line: s.catalog_where ?? "no catalog yet", action: null, blocked: null,
           detail: "Your catalog is the artist cards and the links between them. Moving it elsewhere is not in the app yet: from a terminal, `forkstify service join <address>` moves a git catalog to a service account." },
         { key: "import", title: "Import your Spotify library", done: !!s.harvested,
-          line: s.harvested ? `${fmt(s.artists)} artists known · imported on ${s.harvested} · stays on this computer` : "Liked tracks, liked albums, followed artists. About 2 minutes for 5,000 tracks.",
-          action: s.harvested ? "re-import my library" : "import", blocked: s.library ? null : needs("let forkstify read your library"),
-          detail: "What comes from Spotify stays on this computer and is never published. You can stop at any time: nothing is changed then." },
+          line: s.harvested ? `${fmt(s.artists)} artists known · imported on ${s.harvested} · stays on this computer` : "Liked tracks, liked albums, followed artists. Usually under a minute.",
+          action: s.harvested ? "re-import my library" : "import", blocked: s.sound ? null : needs("connect Spotify for sound"),
+          detail: "It only reads, with the sound's Spotify sign-in. What comes from Spotify stays on this computer and is never published. You can stop at any time: nothing is changed then." },
       ] },
       { title: "when you want", note: "each has a sensible default", items: [
         { key: "playlists", title: "Pick the playlists that count as known", done: s.playlists > 0,
           line: s.playlists > 0 ? `${s.playlists} playlists` : "Tracks in the playlists you check count as music you know.",
-          action: s.playlists > 0 ? "pick again" : "pick", blocked: s.harvested && s.library ? null : needs("import your Spotify library"),
+          action: s.playlists > 0 ? "pick again" : "pick", blocked: s.harvested ? null : needs("import your Spotify library"),
           detail: "Your own playlists come first. Your choice is remembered for next time." },
         { key: "comfort", title: "Set your comfort zone", done: true,
           line: `${comfort} · ${COMFORT[comfort]}`, action: "change", blocked: null,

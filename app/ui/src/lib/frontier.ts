@@ -15,7 +15,6 @@ import type { SetupState } from "./bindings/SetupState";
 import type { CatalogChoice } from "./bindings/CatalogChoice";
 import type { SetupProgress } from "./bindings/SetupProgress";
 import type { Access } from "./bindings/Access";
-import type { LibraryAccess } from "./bindings/LibraryAccess";
 import type { Imported } from "./bindings/Imported";
 import type { PlaylistChoice } from "./bindings/PlaylistChoice";
 import type { CoverageView } from "./bindings/CoverageView";
@@ -125,43 +124,37 @@ export function setupSoundBrowser(): Promise<string> {
   return invoke<string>("setup_sound_browser");
 }
 
-/** Reading the library, authorized in the browser; rejects with
- * "declined" when the answer there was no. */
-export function setupLibrary(): Promise<LibraryAccess> {
-  return invoke<LibraryAccess>("setup_library");
-}
-
 /** Stop what waits — the phone, the browser. */
 export function setupCancel(): Promise<void> {
   return invoke<void>("setup_cancel");
 }
 
-/** Step 6: the library imported; rejects with "stopped" when cancelled. */
+/** Step 5: the library imported; rejects with "stopped" when cancelled. */
 export function setupImport(): Promise<Imported> {
   return invoke<Imported>("setup_import");
 }
 
-/** Step 7: the playlists to tick. */
+/** Step 6: the playlists to tick. */
 export function setupPlaylists(): Promise<PlaylistChoice[]> {
   return invoke<PlaylistChoice[]>("setup_playlists");
 }
 
-/** Step 7, done: the ticked ones counted. */
+/** Step 6, done: the ticked ones counted. */
 export function setupCountPlaylists(chosen: PlaylistChoice[]): Promise<number> {
   return invoke<number>("setup_count_playlists", { chosen });
 }
 
-/** Step 8: the comfort zone forkstify opens with. */
+/** Step 7: the comfort zone forkstify opens with. */
 export function setupComfort(value: number): Promise<void> {
   return invoke<void>("setup_comfort", { value });
 }
 
-/** Step 9: what it would cover. */
+/** Step 8: what it would cover. */
 export function setupCoverage(): Promise<CoverageView> {
   return invoke<CoverageView>("setup_coverage");
 }
 
-/** Step 9: the cards made; `setupCancel` stops after the one being made. */
+/** Step 8: the cards made; `setupCancel` stops after the one being made. */
 export function setupCover(): Promise<Covered> {
   return invoke<Covered>("setup_cover");
 }

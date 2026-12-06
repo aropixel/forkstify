@@ -13,8 +13,9 @@ use librespot_playback::player::{Player, PlayerEvent, PlayerEventChannel};
 use std::sync::Arc;
 
 /// librespot's cache: the credentials the phone handed over. Taken over
-/// from `target/spike-cache` once, like the other state files.
-fn credentials_cache() -> std::path::PathBuf {
+/// from `target/spike-cache` once, like the other state files. The
+/// reader opens its own session with them (`spotify::Reader`, 0048).
+pub(crate) fn credentials_dir() -> std::path::PathBuf {
     let dir = crate::config::state_dir().join("librespot");
     let _ = std::fs::create_dir_all(&dir);
     let file = dir.join("credentials.json");
@@ -56,7 +57,7 @@ fn lan_ip() -> Option<std::net::IpAddr> {
 /// Are there credentials on disk? Asked before anything is opened, so the
 /// home screen can say what is connected without connecting.
 pub fn has_credentials() -> bool {
-    Cache::new(Some(credentials_cache()), None, None, None)
+    Cache::new(Some(credentials_dir()), None, None, None)
         .ok()
         .and_then(|cache| cache.credentials())
         .is_some()
@@ -68,7 +69,7 @@ pub fn has_credentials() -> bool {
 /// product, not a setup step run once by hand.
 pub async fn discover() -> Result<String, Box<dyn std::error::Error>> {
     let config = SessionConfig::default();
-    let cache = Cache::new(Some(credentials_cache()), None, None, None)?;
+    let cache = Cache::new(Some(credentials_dir()), None, None, None)?;
     let mut builder = Discovery::builder(config.device_id.clone(), config.client_id.clone())
         .name(device_name())
         .device_type(DeviceType::Computer)
@@ -93,7 +94,7 @@ pub async fn discover() -> Result<String, Box<dyn std::error::Error>> {
 /// Sign the sound in with a token from the browser — the way that needs
 /// no phone. Opening the session is what keeps credentials for next time.
 pub async fn connect_with_token(token: &str) -> Result<String, Box<dyn std::error::Error>> {
-    let cache = Cache::new(Some(credentials_cache()), None, None, None)?;
+    let cache = Cache::new(Some(credentials_dir()), None, None, None)?;
     let session = Session::new(SessionConfig::default(), Some(cache));
     session.connect(librespot_core::authentication::Credentials::with_access_token(token), true).await?;
     Ok(session.username())
@@ -104,7 +105,7 @@ pub async fn connect_with_token(token: &str) -> Result<String, Box<dyn std::erro
 /// putting it in the old one's place (`listen::watch_sound`): the player
 /// belongs to its session, and the two go together.
 async fn open() -> Result<(Session, Arc<Player>), Box<dyn std::error::Error>> {
-    let cache = Cache::new(Some(credentials_cache()), None, None, None)?;
+    let cache = Cache::new(Some(credentials_dir()), None, None, None)?;
     let credentials = cache
         .credentials()
         .ok_or("no librespot credentials — the home screen asks the phone for them")?;

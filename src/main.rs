@@ -292,10 +292,6 @@ fn accueil(path: Option<&String>, choose: bool) -> anyhow::Result<()> {
                         status.librespot,
                     ),
                     (
-                        if status.web { "✓ api web" } else { "⏹ no track resolved" }.into(),
-                        status.web,
-                    ),
-                    (
                         match &synced {
                             Ok(word) => format!("⇅ {word}"),
                             Err(why) => sync::failed(why),

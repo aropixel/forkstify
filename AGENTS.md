@@ -202,10 +202,14 @@ The detail is in `docs/decisions/`. In summary:
   theirs aside; SSH by the agent or a key, HTTPS by the credential helper,
   a typed token or `gh`'s; the proposal built in memory
   ([0046](docs/decisions/0046-git-embedded-in-the-core.md)).
-- **The Web API through librespot's client** (`65b708…`, redirect
-  `127.0.0.1:8898/login`), no longer ncspot's id, whose owner asks that it
-  is not used; a token granted to another client is asked again
-  ([0047](docs/decisions/0047-the-web-api-through-librespot-s-client.md)).
+- **Spotify read through the librespot session, with no search**: the
+  sound's sign-in reads the metadata, the library and the playlists — no
+  client id, no Web API (0047 superseded); a title resolves in its
+  artist's catalogue, the artist's Spotify id comes from MusicBrainz, the
+  free search looks in the harvested discographies; the assistant's step 4
+  removed; a Web API with one's own client id stays a possible way out,
+  unwritten
+  ([0048](docs/decisions/0048-spotify-read-through-the-session.md)).
 - **The application does its own vectorizing**: a generated card is born
   with its vector, in the same commit; `forkstify vectors` regenerates the
   index and replaces the Python script; same model, 128 tokens, normalized
@@ -244,16 +248,19 @@ Verified on 2026-08-30 in the official documentation and in librespot's and
 spotify-player's READMEs, unless stated otherwise. Detail and sources in
 [`docs/design/spotify.md`](docs/design/spotify.md).
 
-- **Spotify Premium** required, for the Web API as for librespot.
+- **Spotify Premium** required, for librespot.
 - **Web API**: every application needs a *client id* registered on the
   developer dashboard. An application in **development mode** is limited to
   **5 users** declared by hand. **Extended mode** has only been granted
   since May 2025 to established **organizations** with at least **250,000
   monthly active users**. A free project therefore cannot obtain a shareable
-  client id. forkstify reads the Web API through librespot's client, the
-  official desktop client's id, the sound's too — ncspot's, used until
-  2026-12-06, is its owner's and he asks that it is not
-  ([0047](docs/decisions/0047-the-web-api-through-librespot-s-client.md)).
+  client id. forkstify no longer reads the Web API: ncspot's id, used until
+  2026-12-06, is its owner's, who asks that it is not used, and librespot's
+  is throttled on it (0047). It reads through the librespot session
+  instead ([0048](docs/decisions/0048-spotify-read-through-the-session.md)).
+- **The web player's search** (`api-partner.spotify.com`) answers 403
+  "Client/request not allowed" to any other client (verified 2026-12-06):
+  forkstify does not pass itself off as a browser, and has no search.
 - **Recommendations, related artists, audio features**: closed to new
   applications since late 2024. The project does not depend on them by
   design ([0002](docs/decisions/0002-shared-forkable-catalog.md)).

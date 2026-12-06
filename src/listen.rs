@@ -49,7 +49,7 @@ use crate::session::{After, Answer, Job, Session};
 #[cfg(test)]
 use crate::session::{next_attempt, RECONNECT_FIRST_WAIT, RECONNECT_MAX_WAIT};
 use crate::sound::Sound;
-use crate::spotify::WebApi;
+use crate::spotify::Reader;
 use crate::session::state_of;
 use std::collections::HashMap;
 
@@ -108,11 +108,8 @@ async fn async_run(
     let config = crate::config::Config::load();
     let sound = Sound::connect().await?;
     steps[1] = ("sound: librespot connected".to_string(), true);
-    steps.push(("web api authorization — the browser opens if needed…".to_string(), false));
-    let _ = tui.splash(&steps);
-    let web = WebApi::new(config.playback.prefer_studio).await?;
-    steps[2] = ("tracks: web api authorized".to_string(), true);
-    let _ = tui.splash(&steps);
+    // the tracks are read through the same sign-in, on first need (0048)
+    let web = Reader::new(config.playback.prefer_studio);
 
     // MPRIS: let the desktop's media keys (⏮ ⏭ ⏯) drive us
     let (ctrl_tx, mut ctrl_rx) = tokio::sync::mpsc::unbounded_channel::<Control>();

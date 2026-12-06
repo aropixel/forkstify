@@ -1,18 +1,18 @@
 <script lang="ts">
   // The getting-started assistant, direction A of the mockups (0045): the
-  // rail of ten steps, the welcome, the sound (step 3), reading the
-  // library (step 4), where the catalog lives (step 5), the library
-  // imported (6), the playlists that count (7), the comfort zone (8), the
-  // cards of the artists played most (9), and ready — the mockup's frame:
+  // rail of nine steps, the welcome, the sound (step 3), where the catalog
+  // lives (step 4), the library imported (5), the playlists that count
+  // (6), the comfort zone (7), the cards of the artists played most (8),
+  // and ready — the mockup's frame, less its step "library access": the
+  // library is read with the sound's sign-in (0048).
   // a kicker, the step, a footer with back, skip and continue. A step done
   // before shows as done. With `only`, one step redone on its own from the
   // settings' setup page (B), the session open.
   import { onMount } from "svelte";
   import { setupState, setupCheck, setupCatalog, setupDone, setupReopen, onSetupProgress,
-    setupSoundPhone, setupSoundBrowser, setupLibrary, setupCancel, setupImport, setupPlaylists,
+    setupSoundPhone, setupSoundBrowser, setupCancel, setupImport, setupPlaylists,
     setupCountPlaylists, setupComfort, setupCoverage, setupCover, send } from "../lib/frontier";
   import { COMFORT } from "../lib/wording";
-  import type { LibraryAccess } from "../lib/bindings/LibraryAccess";
   import type { PlaylistChoice } from "../lib/bindings/PlaylistChoice";
   import type { CoverageView } from "../lib/bindings/CoverageView";
   import type { Covered } from "../lib/bindings/Covered";
@@ -20,7 +20,7 @@
   import type { CatalogChoice } from "../lib/bindings/CatalogChoice";
   import type { Signature } from "../lib/bindings/Signature";
 
-  type Step = "welcome" | "sound" | "library" | "catalog" | "import" | "playlists" | "comfort" | "coverage" | "ready";
+  type Step = "welcome" | "sound" | "catalog" | "import" | "playlists" | "comfort" | "coverage" | "ready";
   let { ondone = () => {}, only = null, onback = () => {} }: { ondone?: () => void; only?: Step | null; onback?: () => void } = $props();
 
   let setup = $state<SetupState | null>(null);
@@ -31,12 +31,8 @@
   let sound = $state<"waiting" | "browser" | "hidden" | "failed" | "connected">("waiting");
   let soundWho = $state<string | null>(null);
   let soundWhy = $state<string | null>(null);
-  // step 4, reading the library
-  let data = $state<"idle" | "waiting" | "ok" | "denied" | "failed">("idle");
-  let account = $state<LibraryAccess | null>(null);
-  let dataWhy = $state<string | null>(null);
 
-  // step 5, the catalog
+  // step 4, the catalog
   let where = $state<"local" | "git" | "service">("local");
   let url = $state("");
   let token = $state("");
@@ -50,21 +46,21 @@
   let failed = $state<string | null>(null);
   let done = $state<string | null>(null);
 
-  // step 6, the import
+  // step 5, the import
   let imp = $state<"idle" | "running" | "cancelled" | "failed" | "done">("idle");
   let bars = $state<Record<string, { done: number; total: number }>>({});
   let artists = $state<number | null>(null);
   let before = $state<string | null>(null);
   let impWhy = $state<string | null>(null);
-  // step 7, the playlists
+  // step 6, the playlists
   let lists = $state<PlaylistChoice[]>([]);
   let pl = $state<"idle" | "loading" | "choosing" | "counting" | "failed">("idle");
   let plWhy = $state<string | null>(null);
   let counting = $state<{ source: string; done: number; total: number } | null>(null);
   let counted = $state<number | null>(null);
-  // step 8, the comfort zone
+  // step 7, the comfort zone
   let comfort = $state(3);
-  // step 9, the coverage
+  // step 8, the coverage
   let cov = $state<CoverageView | null>(null);
   let covState = $state<"idle" | "loading" | "ready" | "running" | "vectorizing" | "stopped" | "done" | "failed">("idle");
   let covDone = $state(0);
@@ -72,15 +68,13 @@
   let covered = $state<Covered | null>(null);
   let covWhy = $state<string | null>(null);
 
-  const TITLES = ["welcome", "your profile", "sound", "library access", "your catalog", "your library", "your playlists", "comfort zone", "coverage", "first listen"];
-  const ORDER: Step[] = ["welcome", "sound", "library", "catalog", "import", "playlists", "comfort", "coverage", "ready"];
-  const AT: Record<Step, number> = { welcome: 1, sound: 3, library: 4, catalog: 5, import: 6, playlists: 7, comfort: 8, coverage: 9, ready: 10 };
-  const OF: Record<number, Step> = { 1: "welcome", 3: "sound", 4: "library", 5: "catalog", 6: "import", 7: "playlists", 8: "comfort", 9: "coverage", 10: "ready" };
+  const TITLES = ["welcome", "your profile", "sound", "your catalog", "your library", "your playlists", "comfort zone", "coverage", "first listen"];
+  const ORDER: Step[] = ["welcome", "sound", "catalog", "import", "playlists", "comfort", "coverage", "ready"];
+  const AT: Record<Step, number> = { welcome: 1, sound: 3, catalog: 4, import: 5, playlists: 6, comfort: 7, coverage: 8, ready: 9 };
+  const OF: Record<number, Step> = { 1: "welcome", 3: "sound", 4: "catalog", 5: "import", 6: "playlists", 7: "comfort", 8: "coverage", 9: "ready" };
   const at = $derived(AT[step]);
 
   const fmt = (n: number) => n.toLocaleString("en-US");
-  /** Reading the library is authorized: steps 6, 7 and 9 can work. */
-  const readable = $derived(data === "ok" || !!setup?.library);
   /** The library is imported, now or before. */
   const harvested = $derived(imp === "done" || !!setup?.harvested);
 
@@ -97,33 +91,31 @@
       note: n === 2 && setup ? `profile ${setup.profile}` : skip ? "skipped" : n === 3 ? "required" : "",
       cls: cur ? "cur" : isDone ? "done" : skip ? "skip" : "",
       // back to a step already passed; the profile is not a step here yet
-      can: n < at && n !== 2 && !(n === 5 && setup?.catalog && !done),
+      can: n < at && n !== 2 && !(n === 4 && setup?.catalog && !done),
     };
   }));
 
-  const kicker = $derived(`step ${at} of 10 · ` + (at === 3 || at === 5 ? "required" : at === 1 || at === 10 ? TITLES[at - 1] : "can be skipped"));
+  const kicker = $derived(`step ${at} of 9 · ` + (at === 3 || at === 4 ? "required" : at === 1 || at === 9 ? TITLES[at - 1] : "can be skipped"));
 
   /** What lets a step go on. */
   const complete = $derived.by((): boolean => {
     switch (step) {
       case "sound": return sound === "connected";
-      case "library": return data === "ok" || data === "denied";
       case "catalog": return !!done;
       case "import": return imp === "done";
-      case "playlists": return readable && harvested && pl === "choosing";
+      case "playlists": return harvested && pl === "choosing";
       case "coverage": return covState === "done" || covState === "stopped" || (!!cov && cov.missing.length === 0 && covState === "ready");
       default: return true;
     }
   });
   const NEED: Partial<Record<Step, string>> = {
     sound: "connect sound to continue",
-    library: "authorize, or skip for now",
     catalog: "get the catalog to continue",
     import: "import, or skip for now",
     playlists: "nothing to pick yet: skip for now",
     coverage: "create the cards, or skip for now",
   };
-  const canSkip = $derived(!only && [4, 6, 7, 9].includes(at) && !complete);
+  const canSkip = $derived(!only && [5, 6, 8].includes(at) && !complete);
   const busy = $derived(!!working || imp === "running" || pl === "counting" || covState === "running" || covState === "vectorizing");
 
   /** A step shows: a step done before shows as done; what it starts on its own. */
@@ -133,14 +125,13 @@
       if (setup?.sound && !only && sound !== "connected") sound = "connected";
       else if (sound !== "connected" || only) listenForPhone();
     }
-    if (next === "library" && setup?.library && !only && data === "idle") data = "ok";
     if (next === "catalog" && setup?.catalog && !done) done = setup.catalog_where ?? "ready";
     if (next === "import" && setup?.harvested && !only && imp === "idle") {
       imp = "done";
       artists = setup.artists;
       before = setup.harvested;
     }
-    if (next === "playlists" && readable && harvested && pl === "idle") listPlaylists();
+    if (next === "playlists" && harvested && pl === "idle") listPlaylists();
     if (next === "coverage" && harvested && covState === "idle") readCoverage();
   }
 
@@ -204,22 +195,6 @@
 
   // --- step 4 ---
 
-  function askLibrary() {
-    if (data === "waiting") { setupReopen(); return; }
-    data = "waiting";
-    dataWhy = null;
-    setupLibrary()
-      .then((a) => { account = a; data = "ok"; })
-      .catch((why) => {
-        if (String(why) === "stopped") return;
-        if (String(why) === "declined") { data = "denied"; return; }
-        data = "failed";
-        dataWhy = String(why);
-      });
-  }
-
-  // --- step 5 ---
-
   // git signs the catalog's commits: asked only when this computer has no
   // identity of its own
   const unsigned = $derived(!!setup && (!setup.name || !setup.mail) && where !== "service");
@@ -265,7 +240,7 @@
     }
   }
 
-  // --- step 6 ---
+  // --- step 5 ---
 
   function importLibrary() {
     imp = "running";
@@ -295,7 +270,7 @@
     return { text: full ? `✓ ${fmt(b.total)}` : `${fmt(b.done)} of ${fmt(b.total)}`, pct: Math.round((100 * b.done) / b.total), full };
   }
 
-  // --- step 7 ---
+  // --- step 6 ---
 
   function listPlaylists() {
     pl = "loading";
@@ -320,7 +295,7 @@
       });
   }
 
-  // --- step 8 ---
+  // --- step 7 ---
 
   const LINES = [
     "Anything in the catalog can come up, known or not.",
@@ -338,7 +313,7 @@
     advance();
   }
 
-  // --- step 9 ---
+  // --- step 8 ---
 
   function readCoverage() {
     covState = "loading";
@@ -368,18 +343,17 @@
     return i === covDone && covState === "running" ? "…" : "·";
   }
 
-  // --- step 10 ---
+  // --- step 9 ---
 
   const summary = $derived.by((): { label: string; value: string; off: boolean }[] => {
     const sk = (n: number) => (skipped[n] ? "skipped · redo it from setup, in the header" : null);
     return [
       { label: "profile", value: setup?.profile ?? "", off: false },
       { label: "sound", value: soundWho ? `connected as ${soundWho}` : "connected", off: false },
-      { label: "library access", value: sk(4) ?? (data === "denied" ? "declined" : account ? `authorized · ${account.name}` : "authorized"), off: !!skipped[4] || data === "denied" },
       { label: "catalog", value: done ?? "ready", off: false },
-      { label: "what you know", value: sk(6) ?? (artists !== null ? `${fmt(artists)} artists` + (counted !== null ? ` · ${counted} playlists` : sk(7) ? "" : "") : "nothing imported"), off: !!skipped[6] || artists === null },
+      { label: "what you know", value: sk(5) ?? (artists !== null ? `${fmt(artists)} artists` + (counted !== null ? ` · ${counted} playlists` : "") : "nothing imported"), off: !!skipped[5] || artists === null },
       { label: "comfort zone", value: `${comfort} · ${COMFORT[comfort]}`, off: false },
-      { label: "coverage", value: sk(9) ?? (covered ? `${covered.made} cards created for your most played artists` : cov && cov.missing.length === 0 ? "every artist you play often has a card" : "nothing created"), off: !!skipped[9] || !covered },
+      { label: "coverage", value: sk(8) ?? (covered ? `${covered.made} cards created for your most played artists` : cov && cov.missing.length === 0 ? "every artist you play often has a card" : "nothing created"), off: !!skipped[8] || !covered },
     ];
   });
 
@@ -500,29 +474,6 @@
           </div>
         </div>
 
-      {:else if step === "library"}
-        <h1 class="h">let forkstify read your library</h1>
-        <p class="p">One authorization, in your browser. forkstify reads your liked tracks, liked albums, followed artists and playlists <span class="b">to know what you already know</span>. That is what lets it tell familiar from new.</p>
-        <p class="p row top">{@render lock()}<span class="grow">It only reads. It never posts, never follows, never changes a playlist.</span></p>
-        {#if data === "idle"}
-          <div class="row"><button class="btn pri" onclick={askLibrary}>open my browser</button></div>
-        {:else if data === "waiting"}
-          <div class="box" role="status"><h2 class="box-t">{@render pulse()}waiting for your browser…</h2><p class="p">A Spotify page has opened. Approve it there, then come back here.</p>
-            <div class="row"><button class="lnk" onclick={() => setupReopen()}>open the page again</button></div></div>
-        {:else if data === "ok"}
-          <div class="box ok" role="status"><h2 class="box-t">✓ authorized{account ? ` · ${account.name}` : ""}</h2><p class="p">forkstify can read your library. You can withdraw this at any time from your Spotify account page.</p></div>
-          {#if account && !account.premium}
-            <div class="box bad" role="alert"><h2 class="box-t">This account is on Spotify Free</h2><p class="p">Spotify only lets apps like forkstify play music with Premium. Nothing is wrong on your side, and nothing was changed on your account.</p></div>
-          {/if}
-        {:else if data === "denied"}
-          <div class="box bad" role="alert"><h2 class="box-t">You declined on Spotify's page</h2><p class="p">That's allowed. Without it forkstify can't tell what you already know, so every artist will count as new and the comfort zone will have little to work with. Sound is not affected.</p>
-            <div class="row"><button class="btn" onclick={askLibrary}>ask again</button></div></div>
-        {:else}
-          <div class="box bad" role="alert"><h2 class="box-t">Spotify didn't answer</h2><p class="p">Nothing was changed. Check that this computer is online, then try again.</p>
-            {#if dataWhy}<p class="p small meta mono">{dataWhy}</p>{/if}
-            <div class="row"><button class="btn" onclick={askLibrary}>try again</button></div></div>
-        {/if}
-
       {:else if step === "catalog"}
         <h1 class="h">where should your catalog live?</h1>
         <p class="p">Your catalog is the artist cards and the links between them: what branches are built from. It starts as a copy of the shared catalog, and it is yours to edit.</p>
@@ -581,12 +532,8 @@
 
       {:else if step === "import"}
         <h1 class="h">import your Spotify library</h1>
-        <p class="p">What you liked and who you follow become “what you know”. About 2 minutes for 5,000 tracks. You can stop at any time.</p>
-        <p class="p row top">{@render lock()}<span class="grow"><span class="b">Stays on this computer.</span> What comes from Spotify is never published, not even if you share your catalog later.</span></p>
-        {#if !readable}
-          <div class="box bad" role="alert"><h2 class="box-t">Reading your library is not authorized</h2><p class="p">There is nothing to import without it: go back to step 4, or skip. Every artist will count as new until then.</p>
-            {#if !only}<div class="row"><button class="btn" onclick={() => { setupCancel(); enter("library"); }}>back to step 4</button></div>{/if}</div>
-        {:else}
+        <p class="p">What you liked and who you follow become “what you know”. It is read with the Spotify sign-in of the sound: nothing more to authorize. Usually under a minute; you can stop at any time.</p>
+        <p class="p row top">{@render lock()}<span class="grow"><span class="b">It only reads, and it stays on this computer.</span> forkstify never posts, never follows, never changes a playlist. What comes from Spotify is never published, not even if you share your catalog later.</span></p>
           <div class="box">
             {#each SOURCES as source}
               {@const b = bar(source)}
@@ -611,13 +558,12 @@
               <p class="p">forkstify {before ? "knows" : "now knows"} {fmt(artists ?? 0)} artists from your library{before ? `, imported on ${before}` : ""}.</p>
               {#if before}<div class="row"><button class="btn" onclick={importLibrary}>import again</button></div>{/if}</div>
           {/if}
-        {/if}
 
       {:else if step === "playlists"}
         <h1 class="h">which playlists count as known?</h1>
         <p class="p">Tracks in the playlists you check count as music you know, like your liked tracks. Leave out the ones you only follow out of curiosity.</p>
-        {#if !readable || !harvested}
-          <div class="box"><p class="p">{readable ? "Import your library first (step 6): the playlists add to it." : "Reading your library is not authorized (step 4): there is nothing to pick."}</p></div>
+        {#if !harvested}
+          <div class="box"><p class="p">Import your library first (step 5): the playlists add to it.</p></div>
         {:else if pl === "loading" || pl === "idle"}
           <div class="row" role="status">{@render pulse()}<span>listing your playlists…</span></div>
         {:else if pl === "failed" && lists.length === 0}
@@ -660,7 +606,7 @@
       {:else if step === "coverage"}
         <h1 class="h">cover the artists you play most</h1>
         {#if !harvested}
-          <div class="box"><p class="p">Import your library first (step 6): the cards to make come from it.</p></div>
+          <div class="box"><p class="p">Import your library first (step 5): the cards to make come from it.</p></div>
         {:else if covState === "loading" || covState === "idle"}
           <div class="row" role="status">{@render pulse()}<span>looking at your catalog…</span></div>
         {:else if covState === "failed" && !cov}
