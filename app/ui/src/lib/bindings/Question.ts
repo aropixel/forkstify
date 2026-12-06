@@ -3,4 +3,4 @@
 /**
  * What a screen asks.
  */
-export type Question = "Home" | { "Collection": { filter: string, } } | "Catalog" | "Connections" | { "Preview": { slug: string, } } | { "Artist": { slug: string, } } | { "Album": { slug: string, title: string, } } | "Tuning";
+export type Question = "Home" | { "Collection": { filter: string, } } | "Catalog" | "Connections" | { "Preview": { slug: string, } } | { "Artist": { slug: string, } } | { "Album": { slug: string, title: string, } } | "Tuning" | { "Proposals": { slug: string, } };

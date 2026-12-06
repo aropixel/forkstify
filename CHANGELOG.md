@@ -19,7 +19,9 @@ the version it cuts, so this file cannot fall behind.
   and its ties; far away the artists are dots, the most familiar keep
   their cover; "known at least" keeps only the artists you know so well;
   the artists with no link leave the map, and "few links" lists those
-  with none, one or a few, circled on the map, ready to be linked.
+  with none, one or a few, circled on the map, ready to be linked. The
+  artist picked shows what is proposed for it — guessed, or asked of
+  Claude right there — to keep or dismiss.
 
 - **The desktop app's first launch connects the sound**: pick forkstify
   from your phone's Spotify devices, or approve Spotify's page in the

@@ -14,9 +14,12 @@
   // artists with no link wait in a list beside the map, and the map can
   // keep only those known at least so well. Then (the same day): the
   // hover follows the steps, what a click leaves out nearly vanishes,
-  // and the side panel finds the artists with no link or few.
+  // and the side panel finds the artists with no link or few. And the
+  // artist picked shows what is proposed for it — guessed in the vectors
+  // or by Claude, on demand — to keep or dismiss, as on its card.
   import { onMount } from "svelte";
-  import { ask, profileName, send } from "../lib/frontier";
+  import { ask, onNotice, profileName, send } from "../lib/frontier";
+  import type { Proposals } from "../lib/bindings/Proposals";
   import { go } from "../lib/route.svelte";
   import { label } from "../lib/wording";
   import { layout, type Point } from "../lib/layout";
@@ -44,7 +47,10 @@
   let linking = $state(false);
   /** A link being dragged out with shift: from whom, to where the pointer is. */
   let band = $state<{ from: string; at: Point } | null>(null);
-  let editing = $state<{ from: string; to: string } | null>(null);
+  /** A link to write; `initial` and `lean` when it comes from a proposal. */
+  let editing = $state<{ from: string; to: string; initial?: { kind: string; proximity: number; note: string }; lean?: "link" | "mine"; name?: string } | null>(null);
+  /** What is guessed and proposed for the artist picked. */
+  let card = $state<Proposals | null>(null);
   /** A line clicked: the tie it draws, told in the side panel. */
   let tie = $state<Edge | null>(null);
   let find = $state("");
@@ -142,6 +148,26 @@
     if (fresh) requestAnimationFrame(fit);
   }
 
+  // what is proposed for the artist picked, read again when it changes
+  async function readCard(slug: string | null) {
+    if (!slug) { card = null; return; }
+    const r = await ask({ Proposals: { slug } });
+    if (sel === slug) card = typeof r === "object" && "Proposals" in r ? r.Proposals : null;
+  }
+  $effect(() => { readCard(sel); });
+  // on demand only: each call costs the listener's tokens (Joel, 2026-12-02)
+  async function askClaude() {
+    const slug = sel!;
+    await send({ Suggest: { slug } });
+    readCard(slug);
+  }
+  async function dismiss(to: string) {
+    await send({ Decline: { from: sel!, to } });
+    readCard(sel);
+  }
+  const why = (g: { closeness: number; shared: string[] }) =>
+    `close in the vectors (${Math.round(g.closeness * 100)}%)${g.shared.length ? ` · shares ${g.shared.join(", ")}` : ""}`;
+
   // the map's filters are kept on this machine, per profile, as the places
   const keepFilters = () => localStorage.setItem(`${key}.filters`, JSON.stringify({ steps, least }));
   onMount(() => {
@@ -154,7 +180,9 @@
     });
     const esc = (e: KeyboardEvent) => { if (e.key === "Escape" && !editing) { linking = false; band = null; } };
     window.addEventListener("keydown", esc);
-    return () => window.removeEventListener("keydown", esc);
+    // Claude answered: what it proposes shows
+    const off = onNotice((n) => { if (typeof n === "object" && "Suggested" in n) readCard(sel); });
+    return () => { window.removeEventListener("keydown", esc); off.then((u) => u()); };
   });
 
   // --- the view: zoom about a point, fit, centre on one
@@ -270,6 +298,7 @@
     await send(w.as === "mine" ? { Connect: { from, to: w.to, proximity: w.proximity } }
       : { Link: { from, to: w.to, kind: w.kind, proximity: w.proximity, note: w.note } });
     load();
+    readCard(sel);
   }
   async function untie(e: Edge) {
     tie = null;
@@ -454,6 +483,36 @@
             </div>
           {/if}
         {/each}
+        {#if card && card.slug === picked.slug}
+          {@const c = card}
+          <div class="col ties">
+            <h3 class="vec">proposed</h3>
+            <span class="small meta">near in the vectors{c.agent ? ", or proposed by Claude" : ""}, linked by nothing yet</span>
+            {#each c.proposed as p (p.slug)}
+              <div class="prop">
+                <button class="nb" onclick={() => (editing = { from: c.slug, to: p.slug, name: p.name, initial: { kind: p.kind, proximity: p.proximity, note: p.reason }, lean: p.lean === "card" ? "link" : "mine" })}>
+                  <span class="mono bright"><span class="ai small">claude</span> {p.name}</span>
+                  <span class="small meta">{label(p.kind)} — {p.reason}</span>
+                </button>
+                <button class="lnk small" title="it will not be proposed again" onclick={() => dismiss(p.slug)}>dismiss</button>
+              </div>
+            {/each}
+            {#each c.guessed as g (g.slug)}
+              <div class="prop">
+                <button class="nb" onclick={() => (editing = { from: c.slug, to: g.slug, name: g.name })}>
+                  <span class="mono bright">{g.name}</span>
+                  <span class="small meta">{why(g)}</span>
+                </button>
+                <button class="lnk small" title="it will not be guessed again" onclick={() => dismiss(g.slug)}>dismiss</button>
+              </div>
+            {:else}
+              {#if !c.proposed.length}<span class="small meta">nothing near that is not linked already</span>{/if}
+            {/each}
+            {#if c.asking}<span class="small meta asking">asking Claude… the music goes on</span>
+            {:else if c.agent}<button class="btn s start" title="Claude Code reads your liked artists and proposes links — it uses your Claude account" onclick={askClaude}>{c.proposed.length ? "ask Claude again" : "ask Claude"}</button>{/if}
+            <span class="small meta">click one to keep it as a link or a connection</span>
+          </div>
+        {/if}
         <button class="btn start" class:on={linking} aria-pressed={linking} onclick={() => (linking = !linking)}>
           <Icon name="plus" size={16} /> {linking ? "now click the other artist" : "connect to another artist"}</button>
       {/if}
@@ -497,12 +556,12 @@
 
   {#if editing}
     {@const from = bySlug.get(editing.from)!}
-    {@const to = bySlug.get(editing.to)!}
+    {@const to = bySlug.get(editing.to) ?? { slug: editing.to, name: editing.name ?? editing.to }}
     {@const link = between(editing.from, editing.to, false)}
     {@const mine = between(editing.from, editing.to, true)}
     <LinkEditor from={from.slug} fromName={from.name} {kinds} target={{ slug: to.slug, name: to.name }}
-      initial={link ? { kind: link.kind, proximity: link.proximity, note: link.note ?? "" } : mine ? { kind: "similar", proximity: mine.proximity, note: "" } : null}
-      lean={mine && !link ? "mine" : "link"} onsubmit={written} oncancel={() => (editing = null)} />
+      initial={editing.initial ?? (link ? { kind: link.kind, proximity: link.proximity, note: link.note ?? "" } : mine ? { kind: "similar", proximity: mine.proximity, note: "" } : null)}
+      lean={editing.lean ?? (mine && !link ? "mine" : "link")} onsubmit={written} oncancel={() => (editing = null)} />
   {/if}
 </main>
 
@@ -585,6 +644,12 @@
   .alone { gap: var(--space-3); padding-top: var(--space-6); border-top: 1px solid var(--rule-color); }
   .alone .list { max-height: 280px; overflow-y: auto; display: flex; flex-direction: column; }
   .nb.on { background: var(--surface-raised); }
+  h3.vec { color: var(--role-vector); }
+  .prop { display: flex; align-items: center; gap: var(--space-3); }
+  .prop .nb { flex: 1; min-width: 0; }
+  .ai { color: var(--role-vector); }
+  .asking { font-style: italic; }
+  .lnk { color: var(--text-bright); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--text-dim); }
   .gestures { margin-top: var(--space-6); padding-top: var(--space-6); border-top: 1px solid var(--rule-color); }
   h3.how { color: var(--text-bright); }
   dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: var(--space-2) var(--space-5); font-size: var(--text-term); }

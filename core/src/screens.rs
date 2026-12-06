@@ -26,6 +26,10 @@ pub enum Question {
     Album { slug: String, title: String },
     /// The engine's numbers, for the settings' page (0050).
     Tuning,
+    /// What is proposed for an artist — guessed, or by the agent — as
+    /// the map's side panel shows it: the card's part, without what
+    /// opening the card sets going (its Spotify id, its tail, its covers).
+    Proposals { slug: String },
 }
 
 /// What the core answers.
@@ -45,6 +49,20 @@ pub enum Reply {
     /// No such card, or no such album.
     Unknown,
     Tuning(TuningView),
+    Proposals(Proposals),
+}
+
+/// What is proposed for an artist and waits, kept or dismissed.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub struct Proposals {
+    pub slug: String,
+    pub guessed: Vec<Guess>,
+    pub proposed: Vec<Proposed>,
+    /// The agent is being asked about this artist right now.
+    pub asking: bool,
+    /// An agent can be asked: Claude Code is on the `PATH`.
+    pub agent: bool,
 }
 
 /// The engine's numbers three ways (0050): as the file holds them, as
@@ -370,6 +388,20 @@ impl Session {
                 Some(album) => Reply::Album(album),
                 None => self.no_album(&slug),
             },
+            Question::Proposals { slug } => {
+                if !self.catalog.cards.contains_key(&slug) {
+                    return Reply::Unknown;
+                }
+                let proposed = self.proposed(&slug);
+                let guessed = self.guesses(&slug).into_iter().filter(|g| !proposed.iter().any(|p| p.slug == g.slug)).collect();
+                Reply::Proposals(Proposals {
+                    asking: self.suggesting.contains(&slug),
+                    agent: crate::suggest::agent_on_path(),
+                    slug,
+                    guessed,
+                    proposed,
+                })
+            }
             Question::Tuning => Reply::Tuning(TuningView {
                 file: crate::config::tuning_on_disk(),
                 defaults: crate::config::Tuning::default(),

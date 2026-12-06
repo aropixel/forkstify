@@ -6,9 +6,10 @@ import type { CatalogRow } from "./CatalogRow";
 import type { Connections } from "./Connections";
 import type { Home } from "./Home";
 import type { Preview } from "./Preview";
+import type { Proposals } from "./Proposals";
 import type { TuningView } from "./TuningView";
 
 /**
  * What the core answers.
  */
-export type Reply = { "Home": Home } | { "Collection": Array<Artist> } | { "Catalog": Array<CatalogRow> } | { "Connections": Connections } | { "Preview": Preview } | { "Artist": ArtistCard } | { "NoAlbum": { why: string, loading: boolean, } } | { "Album": AlbumCard } | "Unknown" | { "Tuning": TuningView };
+export type Reply = { "Home": Home } | { "Collection": Array<Artist> } | { "Catalog": Array<CatalogRow> } | { "Connections": Connections } | { "Preview": Preview } | { "Artist": ArtistCard } | { "NoAlbum": { why: string, loading: boolean, } } | { "Album": AlbumCard } | "Unknown" | { "Tuning": TuningView } | { "Proposals": Proposals };

@@ -29,6 +29,12 @@ core unchanged):
   with its count, the fewest first, those listed circled on the map.
 - The engine page's graphs now sit **below** their settings, as in the
   mockup (the two columns are gone).
+- The artist picked shows **proposed**: Claude's proposals and the
+  vectors' guesses, clicked to keep (the link editor, prefilled as on
+  the card), dismissed, and **ask Claude** on demand; read through a new
+  `Question::Proposals { slug }`, the card's part only — asking for the
+  whole card would set its Spotify id, tail and covers going at each
+  click on the map. Claude's answer (`Notice::Suggested`) reads it again.
 - **To verify by Joel**: on his map (built, not looked at by me).
 - Weighed and left for later: the last journey drawn on the map (next),
   the link-type filter and a proximity threshold, the shortest path,
