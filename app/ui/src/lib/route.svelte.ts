@@ -7,6 +7,8 @@ export type Screen =
   | { name: "connections" }
   /** The settings' setup page: every step redone on its own (0045, B). */
   | { name: "setup" }
+  /** The settings' engine page: the numbers of `[tuning]` (0050). */
+  | { name: "engine" }
   /** `hint`: the artist's name, for one without a card — what its
    * preview asks MusicBrainz for. */
   | { name: "artist"; slug: string; hint?: string }
@@ -64,6 +66,7 @@ export function whereBack(): string | null {
     case "catalog": return "my catalog";
     case "connections": return "my connections";
     case "setup": return "setup";
+    case "engine": return "the engine";
     case "artist": return names[left.slug] ?? "the card";
     case "album": return left.title || "the album";
   }

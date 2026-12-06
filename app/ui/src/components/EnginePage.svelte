@@ -1,0 +1,502 @@
+<script lang="ts">
+  // The settings' engine page (0050), Joel's mockup "Settings · the
+  // engine": every number of `[tuning]` in plain words, a bar of steps to
+  // set it, − and + for a fine step, a small graph that follows. Each
+  // change is written to config.toml at once, when the whole stays sane;
+  // the engine takes it at the next launch (0023).
+  import { onMount } from "svelte";
+  import { ask, send } from "../lib/frontier";
+  import type { Tuning } from "../lib/bindings/Tuning";
+  import type { TuningView } from "../lib/bindings/TuningView";
+  import { COMFORT } from "../lib/wording";
+  import SettingsNav from "./SettingsNav.svelte";
+
+  let { comfort }: { comfort: number } = $props();
+
+  type Key = keyof Tuning;
+  /** min, max, min excluded, step, decimals, prefix, suffix, the range in words. */
+  type Spec = [number, number, boolean, number, number, string, string, string];
+  const P: Record<Key, Spec> = {
+    track_cooldown_floor: [0, 1, false, 0.05, 2, "", "", "0 to 1"],
+    track_cooldown_half_life: [0, 9999, true, 1, 0, "", " days", "above 0"],
+    artist_cooldown_floor: [0, 1, false, 0.05, 2, "", "", "0 to 1"],
+    artist_cooldown_half_life: [0, 9999, true, 1, 0, "", " days", "above 0"],
+    less_often: [0, 1, true, 0.05, 2, "×", "", "above 0, up to 1"],
+    more_often: [1, 99, false, 0.05, 2, "×", "", "0 for the mirror, or 1 and above"],
+    weight_floor: [0, 99, true, 0.05, 2, "", "", "above 0"],
+    weight_ceiling: [0, 99, true, 0.25, 2, "", "", "above 0"],
+    plays_reference: [0, 9999, true, 1, 0, "", " plays", "above 0"],
+    plays_half_life: [0, 9999, true, 10, 1, "", " days", "above 0"],
+    top_weight: [0, 99, true, 0.25, 2, "", "", "above 0"],
+    liked_weight_cocoon: [0, 99, true, 0.5, 1, "", "", "above 0"],
+    liked_weight_open: [0, 99, true, 0.5, 1, "", "", "above 0"],
+    tail_weight: [0, 99, true, 0.05, 2, "", "", "above 0"],
+    universe_half_life: [0, 999, true, 1, 0, "", " artists", "above 0"],
+    regulars_pool: [2, 999, false, 1, 0, "", " artists", "2 and above"],
+    leap_floor_cocoon: [-1, 1, false, 0.01, 2, "", "", "−1 to 1"],
+    leap_floor_open: [-1, 1, false, 0.01, 2, "", "", "−1 to 1"],
+    leap_trust_cocoon: [-1, 1, false, 0.01, 2, "", "", "−1 to 1"],
+    leap_trust_open: [-1, 1, false, 0.01, 2, "", "", "−1 to 1"],
+    spotify_match_days: [1, 9999, false, 1, 0, "", " days", "1 and above"],
+    door_weight: [0, 99, true, 0.05, 2, "", "", "above 0"],
+    door_bonus: [0, 99, true, 0.25, 2, "×", "", "above 0"],
+    warm_pause_seconds: [20, 9999, false, 10, 0, "", " s", "20 and above"],
+  };
+  /** The bar: from, to, how many steps. */
+  const SL: Record<Key, [number, number, number]> = {
+    track_cooldown_floor: [0, 1, 20], track_cooldown_half_life: [0, 30, 30], artist_cooldown_floor: [0, 1, 20], artist_cooldown_half_life: [0, 30, 30],
+    less_often: [0, 1, 20], more_often: [1, 3, 20], weight_floor: [0, 1, 20], weight_ceiling: [0, 10, 20], plays_reference: [0, 20, 20], plays_half_life: [0, 730, 20],
+    top_weight: [0, 5, 20], liked_weight_cocoon: [0, 20, 20], liked_weight_open: [0, 20, 20], tail_weight: [0, 1, 20], universe_half_life: [0, 20, 20], regulars_pool: [0, 40, 20],
+    leap_floor_cocoon: [0, 1, 20], leap_floor_open: [0, 1, 20], leap_trust_cocoon: [0, 1, 20], leap_trust_open: [0, 1, 20], spotify_match_days: [0, 90, 18],
+    door_weight: [0, 1, 20], door_bonus: [0, 5, 20], warm_pause_seconds: [0, 300, 15],
+  };
+
+  type Row = { label: string; keys: Key[]; help: string };
+  type Section = { n: number; title: string; note: string; rows: Row[]; vec?: boolean; old?: boolean; fig?: "rest" | "taste" | "fam" | "leap" };
+  const SECTIONS: Section[] = [
+    { n: 1, title: "rest", note: "what you just heard steps back for a while", fig: "rest", rows: [
+      { label: "How much a track is held back once played", keys: ["track_cooldown_floor"], help: "Right after it plays, a track keeps only this share of its chances to come up again. 0.1 means one chance in ten." },
+      { label: "How fast a track comes back", keys: ["track_cooldown_half_life"], help: "After this many days, a track has won back half of what it lost." },
+      { label: "How much an artist is held back once heard", keys: ["artist_cooldown_floor"], help: "Right after you hear an artist, they keep only this share of their chances to open a new branch." },
+      { label: "How fast an artist comes back", keys: ["artist_cooldown_half_life"], help: "After this many days, an artist has won back half of what they lost." },
+    ] },
+    { n: 2, title: "taste", note: "what “more often” and “less often” do", fig: "taste", rows: [
+      { label: "Strength of “less often”", keys: ["less_often"], help: "Each time you say “less often”, the artist's chances are multiplied by this. ×0.7 means 30% fewer." },
+      { label: "Strength of “more often”", keys: ["more_often"], help: "" },
+      { label: "How low an artist can sink", keys: ["weight_floor"], help: "However often you say “less often”, an artist never drops under this. Nobody vanishes for good." },
+      { label: "How high an artist can climb", keys: ["weight_ceiling"], help: "However often you say “more often”, an artist never rises above this. Nobody takes over." },
+    ] },
+    { n: 3, title: "familiarity", note: "how well forkstify thinks you know an artist", fig: "fam", rows: [
+      { label: "Plays it takes to half-know an artist", keys: ["plays_reference"], help: "After this many plays, forkstify considers you know an artist halfway. Later plays still count, less and less." },
+      { label: "How fast old plays are forgotten", keys: ["plays_half_life"], help: "A play this many days old counts half as much as one from today. 182.5 days is six months." },
+    ] },
+    { n: 4, title: "the draw", note: "which of an artist's tracks get picked", rows: [
+      { label: "An artist's top tracks", keys: ["top_weight"], help: "The reference: the two below are read against it." },
+      { label: "Tracks you liked", keys: ["liked_weight_cocoon", "liked_weight_open"], help: "How many times more likely than a top. Two values: one for comfort 5 (cocoon), one for comfort 0 (exploration). In between, it slides from one to the other." },
+      { label: "The rest of the discography", keys: ["tail_weight"], help: "The chances of any other track, the deep cuts. 0.25 means four times less likely than a top." },
+    ] },
+    { n: 5, title: "the journey", note: "how the branches read where you have been", rows: [
+      { label: "How far back “stay in the universe” looks", keys: ["universe_half_life"], help: "That branch looks at the artists you just went through. One played this many artists ago counts half as much as the latest." },
+      { label: "How many favourites “your regulars” picks from", keys: ["regulars_pool"], help: "That branch offers two artists, drawn among the ones you know best. A bigger group means more variety." },
+    ] },
+    { n: 6, title: "the adventurous leap", note: "jumping to an artist no card links to", vec: true, fig: "leap", rows: [
+      { label: "How alike two artists must sound for a leap", keys: ["leap_floor_cocoon", "leap_floor_open"], help: "forkstify scores how alike two artists sound, from 0 (nothing in common) to 1 (identical). Under this score it never leaps. Two values: comfort 5 and comfort 0." },
+      { label: "How alike to leap with no genre in common", keys: ["leap_trust_cocoon", "leap_trust_open"], help: "Between the two scores, a leap is allowed only if the artists share a genre. Above this one, sounding alike is enough." },
+    ] },
+    { n: 7, title: "Spotify", note: "what is kept from Spotify, and for how long", rows: [
+      { label: "How long a Spotify match is kept", keys: ["spotify_match_days"], help: "forkstify matches each artist's albums with Spotify, then does it again after this many days. Spotify's terms forbid keeping its content for good." },
+    ] },
+    { n: 8, title: "legacy", note: "under review · these may be withdrawn", old: true, rows: [
+      { label: "Door weight", keys: ["door_weight"], help: "A door's weight on its own. Doors were withdrawn from the card format." },
+      { label: "Door bonus", keys: ["door_bonus"], help: "What a door is multiplied by when the branch heads its way." },
+      { label: "Warm-up pause", keys: ["warm_pause_seconds"], help: "The pause between two artists the background warm-up prepares. Sized for the old Web API." },
+    ] },
+  ];
+
+  let view = $state<TuningView | null>(null);
+  /** What the page shows: the file's numbers, changed here. */
+  let vals = $state<Tuning | null>(null);
+  let legacy = $state(false);
+  let leapComfort = $state(3);
+  let failed = $state<string | null>(null);
+
+  async function load() {
+    const r = await ask("Tuning");
+    if (typeof r === "object" && "Tuning" in r) {
+      view = r.Tuning;
+      vals = { ...r.Tuning.file };
+    }
+  }
+  onMount(() => { load(); leapComfort = comfort; });
+
+  const round = (x: number, dec: number) => parseFloat(x.toFixed(dec));
+  const num = (x: number, dec: number) => String(parseFloat(x.toFixed(dec)));
+  const show = (k: Key, x: number) => P[k][5] + num(x, P[k][4]) + P[k][6];
+  const lo = (k: Key) => (P[k][2] ? P[k][0] + P[k][3] : P[k][0]);
+  const ok = (k: Key, x: number) =>
+    Number.isFinite(x) && (k === "more_often" && x === 0 ? true : (P[k][2] ? x > P[k][0] : x >= P[k][0]) && x <= P[k][1]);
+
+  const v = (k: Key) => vals![k];
+  const one = (k: Key, x: number) => ({ [k]: x }) as Partial<Tuning>;
+  const mirror = $derived(vals ? vals.more_often === 0 : true);
+  const moreEff = $derived(vals ? (vals.more_often > 0 ? vals.more_often : 1 / vals.less_often) : 1);
+  const crossed = $derived(vals ? vals.weight_floor > vals.weight_ceiling : false);
+  const sane = $derived(vals ? !crossed && (Object.keys(P) as Key[]).every((k) => ok(k, vals![k])) : false);
+  const nChanged = $derived(view && vals ? (Object.keys(P) as Key[]).filter((k) => vals![k] !== view!.defaults[k]).length : 0);
+  /** Written, not yet what the engine runs with. */
+  const waiting = $derived(view ? (Object.keys(P) as Key[]).filter((k) => view!.file[k] !== view!.in_force[k]).length : 0);
+
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  /** Set numbers, and write them shortly after — once the whole is sane. */
+  function put(changes: Partial<Tuning>) {
+    if (!vals) return;
+    vals = { ...vals, ...changes };
+    failed = null;
+    clearTimeout(timer);
+    timer = setTimeout(save, 350);
+  }
+  async function save() {
+    if (!vals || !view || !sane) return;
+    const values: [string, number][] = (Object.keys(P) as Key[]).filter((k) => vals![k] !== view!.file[k]).map((k) => [k, vals![k]]);
+    if (!values.length) return;
+    const done = await send({ SetTuning: { values } });
+    if (done === "Refused") failed = "not written: the file refused it";
+    const r = await ask("Tuning");
+    if (typeof r === "object" && "Tuning" in r) view = r.Tuning;
+  }
+  const resetAll = () => view && put({ ...view.defaults });
+
+  function field(k: Key, tag: string) {
+    const p = P[k], locked = k === "more_often" && mirror, x = locked ? moreEff : v(k);
+    const [s0, s1, n] = SL[k], span = s1 - s0, frac = (x - s0) / span;
+    const dseg = k === "more_often" ? -1 : Math.max(1, Math.round((view!.defaults[k] - s0) / span * n));
+    const lit = Math.round(frac * n);
+    const segs = Array.from({ length: n }, (_, i) => ({
+      on: i + 1 <= lit || (i === 0 && frac > 0),
+      def: dseg === i + 1,
+      value: Math.max(lo(k), Math.min(p[1], round(s0 + (i + 1) / n * span, p[4]))),
+    }));
+    const atLo = locked || x <= lo(k) + 1e-9, atHi = locked || x >= p[1] - 1e-9;
+    return { k, tag, segs, locked, text: locked ? "×" + num(moreEff, 2) : show(k, x), loText: show(k, s0), hiText: show(k, s1),
+      dec: () => !atLo && put(one(k, Math.max(lo(k), round(x - p[3], 2)))), inc: () => !atHi && put(one(k, Math.min(p[1], round(x + p[3], 2)))), atLo, atHi };
+  }
+  function rowOf(r: Row) {
+    const isMore = r.keys[0] === "more_often";
+    const changed = r.keys.some((k) => v(k) !== view!.defaults[k]);
+    const out = r.keys.find((k) => !ok(k, v(k)));
+    const err = crossed && (r.keys[0] === "weight_floor" || r.keys[0] === "weight_ceiling")
+      ? "floor above ceiling: the lowest is higher than the highest" : out ? `out of range: ${P[out][7]}` : "";
+    const help = isMore
+      ? (mirror ? "Set as the exact opposite of “less often”: one “more often” cancels one “less often”." : "Each time you say “more often”, the artist's chances are multiplied by this.")
+      : r.help;
+    const defText = isMore ? "the exact opposite" : r.keys.map((k) => show(k, view!.defaults[k])).join(" and ");
+    const reset = () => put(Object.fromEntries(r.keys.map((k) => [k, view!.defaults[k]])) as Partial<Tuning>);
+    return { ...r, help, isMore, changed, err, defText, reset, fields: r.keys.map((k, i) => field(k, r.keys.length === 2 ? (i === 0 ? "cocoon · 5" : "exploration · 0") : "")) };
+  }
+
+  // --- the graphs, as in the mockup ---
+  const f1 = (x: number) => x.toFixed(1);
+  const curve = (fn: (x: number) => number, x0: number, x1: number, X: (x: number) => number, Y: (y: number) => number) => {
+    let d = "";
+    for (let i = 0; i <= 60; i++) { const x = x0 + (x1 - x0) * i / 60; d += (i ? "L" : "M") + f1(X(x)) + " " + f1(Y(fn(x))); }
+    return d;
+  };
+  const X30 = (d: number) => 40 + d / 30 * 332, Y1 = (w: number) => 130 - w * 115;
+  const cool = (fl: number, hl: number) => (t: number) => 1 - (1 - fl) * Math.pow(0.5, t / hl);
+  const g1 = $derived(vals ? {
+    track: curve(cool(vals.track_cooldown_floor, vals.track_cooldown_half_life), 0, 30, X30, Y1),
+    artist: curve(cool(vals.artist_cooldown_floor, vals.artist_cooldown_half_life), 0, 30, X30, Y1),
+  } : null);
+  const g2 = $derived.by(() => {
+    if (!vals) return null;
+    const fl = vals.weight_floor, ce = vals.weight_ceiling, le = vals.less_often;
+    const labels: { x: string; y: number; t: string }[] = [];
+    let less = "", more = "", ends = "", one = "";
+    if (!crossed && ce > fl) {
+      const L = Math.log(ce / fl), X = (w: number) => 20 + Math.log(w / fl) / L * 340;
+      const tick = (w: number, h: number) => "M" + f1(X(w)) + " " + (44 - h) + "V" + (44 + h);
+      const add = (w: number, t: string, y: number, force = false) => {
+        const x = X(w);
+        if (force || labels.every((q) => q.y !== y || Math.abs(parseFloat(q.x) - x) > 34)) labels.push({ x: f1(x), y, t });
+      };
+      ends = tick(fl, 12) + tick(ce, 12); add(fl, "floor " + num(fl, 2), 74, true); add(ce, "ceiling " + num(ce, 2), 74, true);
+      if (fl <= 1 && ce >= 1) { one = tick(1, 10); add(1, "×1", 24, true); }
+      let w = le, n = 0;
+      while (le < 1 && w > fl && n < 12) { less += tick(w, 6); add(w, "×" + num(w, 2), 24); w *= le; n++; }
+      w = moreEff; n = 0;
+      while (moreEff > 1 && w < ce && n < 12) { more += tick(w, 6); add(w, "×" + num(w, 2), 24); w *= moreEff; n++; }
+    }
+    return { less: less || "M0 0", more: more || "M0 0", ends: ends || "M0 0", one: one || "M0 0", labels: labels.slice(0, 14) };
+  });
+  const g3 = $derived.by(() => {
+    if (!vals) return null;
+    const ref = vals.plays_reference, phl = vals.plays_half_life, pmax = Math.max(20, ref * 4);
+    const XP = (p: number) => 40 + p / pmax * 332, XD = (d: number) => 40 + d / 730 * 332, Y2 = (w: number) => 80 - w * 65;
+    return {
+      fam: curve((p) => p / (p + ref), 0, pmax, XP, Y1), mark: "M" + f1(XP(ref)) + " 130V" + f1(Y1(0.5)) + "H40", rx: f1(XP(ref)), rt: num(ref, 0), maxT: num(pmax, 0) + " plays",
+      fade: curve((d) => Math.pow(0.5, d / phl), 0, 730, XD, Y2), mark2: phl <= 730 ? "M" + f1(XD(phl)) + " 80V" + f1(Y2(0.5)) + "H40" : "M0 0",
+    };
+  });
+  const mix = (a: number, b: number, c: number) => b + (a - b) * c / 5;
+  const g4 = $derived.by(() => {
+    if (!vals) return null;
+    const top = vals.top_weight, liked = mix(vals.liked_weight_cocoon, vals.liked_weight_open, comfort), tail = vals.tail_weight, tot = top + liked + tail;
+    return { w1: top / tot * 400, w2: liked / tot * 400, w3: tail / tot * 400, t2: num(liked / top, 2), t3: num(tail / top, 2) };
+  });
+  const c01 = (x: number) => Math.max(0, Math.min(1, x));
+  const g6 = $derived.by(() => {
+    if (!vals) return null;
+    const lf = c01(mix(vals.leap_floor_cocoon, vals.leap_floor_open, leapComfort));
+    const lt = Math.max(lf, c01(mix(vals.leap_trust_cocoon, vals.leap_trust_open, leapComfort)));
+    const XR = (x: number) => 10 + x * 360;
+    return { w0: lf * 360, x1: XR(lf), w1: (lt - lf) * 360, x2: XR(lt), w2: (1 - lt) * 360,
+      ticks: "M" + f1(XR(lf)) + " 34V42M" + f1(XR(lt)) + " 34V42", t1: num(lf, 2), t2: num(lt, 2), y2: XR(lt) - XR(lf) < 36 ? 68 : 56 };
+  });
+</script>
+
+<SettingsNav />
+{#if !view || !vals}
+  <p class="meta pad">reading the numbers…</p>
+{:else}
+  <main>
+    <div class="intro">
+      <div class="col">
+        <h1>the engine, laid bare</h1>
+        <p>Every number forkstify uses to choose a track or build a branch. Each one says what it does in plain words. Click a bar to change it, or use − and + for a fine step; the small mark under a bar is the default. They are the <span class="mono">[tuning]</span> section of <span class="mono">config.toml</span>: this page writes there, nothing else, and the engine takes them at the next launch.</p>
+      </div>
+      <div class="line">
+        <div class="col right">
+          <span class={nChanged ? "chg" : "meta"}>{nChanged ? `${nChanged} changed from the defaults` : "all at their defaults"}</span>
+          {#if waiting}<span class="small meta">{waiting} written, in force at the next launch</span>{/if}
+          {#if failed}<span class="small err" role="alert">{failed}</span>{/if}
+        </div>
+        <button class="btn" class:off={!nChanged} aria-disabled={!nChanged} onclick={() => nChanged && resetAll()}>reset all to defaults</button>
+      </div>
+    </div>
+
+    {#each SECTIONS as s}
+      <section class="sec" class:vec={s.vec} class:old={s.old} aria-labelledby="sec-{s.n}">
+        <div class="sec-h">
+          <span class="mono meta" aria-hidden="true">{s.n}</span>
+          <h2 id="sec-{s.n}" class="mono">{s.title}</h2>
+          <span class="meta">{s.note}</span>
+          {#if s.old}
+            <span class="grow"></span>
+            <button class="btn sbtn" aria-expanded={legacy} onclick={() => (legacy = !legacy)}>{legacy ? "hide" : `show ${s.rows.length} settings`}</button>
+          {/if}
+        </div>
+        {#if s.n === 4 && g4}
+          <div class="mixbar">
+            <div class="line between">
+              <span class="b">for 1 top, a draw weighs…</span>
+              <span class="small meta">liked is read at comfort {comfort}, the one set at the top of the window</span>
+            </div>
+            <svg viewBox="0 0 400 14" preserveAspectRatio="none" class="svg" style="height: 14px"
+              role="img" aria-label="for 1 top track, a liked track weighs {g4.t2} and a discography track {g4.t3}">
+              <rect class="f-top" x="0" y="0" height="14" width={g4.w1}></rect>
+              <rect class="f-liked" x={g4.w1} y="0" height="14" width={g4.w2}></rect>
+              <rect class="f-tail" x={g4.w1 + g4.w2} y="0" height="14" width={g4.w3}></rect>
+            </svg>
+            <div class="cap">
+              <span class="key"><span class="sw sq sw-top"></span>top <span class="mono b">1</span></span>
+              <span class="key"><span class="sw sq sw-liked"></span>liked <span class="mono b">{g4.t2}</span></span>
+              <span class="key"><span class="sw sq sw-tail"></span>discography <span class="mono b">{g4.t3}</span></span>
+            </div>
+          </div>
+        {/if}
+        {#if !s.old || legacy}
+          <div class="rows">
+            {#each s.rows.map(rowOf) as r}
+              <div class="tr" class:ch={r.changed && !r.err} class:er={!!r.err} class:auto={r.isMore && mirror}>
+                <div class="col gap2">
+                  <span class="b">{r.label}</span>
+                  <span>{r.help}</span>
+                  <span class="small meta"><span class="mono">{r.keys.join(" · ")}</span> · {P[r.keys[0]][7]}{#if r.changed} · <span class="chg">changed</span> · <button class="lnk small" onclick={r.reset}>back to {r.defText}</button>{/if}</span>
+                  {#if r.err}<span class="small err" role="alert">{r.err}</span>{/if}
+                </div>
+                <div class="col gap5">
+                  {#each r.fields as f}
+                    <div class="sl">
+                      {#if f.tag}<span class="sl-tag">{f.tag}</span>{/if}
+                      <div class="sl-bar" role="group" aria-label="{f.k} {f.text}">
+                        {#each f.segs as g}
+                          <button class="sl-s" class:on={g.on} class:def={g.def} tabindex="-1" aria-label="{f.k} {g.value}"
+                            onclick={() => !f.locked && put(one(f.k, g.value))}></button>
+                        {/each}
+                      </div>
+                      <div class="sl-ctl">
+                        <button class="stp" class:off={f.atLo} aria-label="lower {f.k}" aria-disabled={f.atLo} onclick={f.dec}>−</button>
+                        <span class="sl-v mono" role="status">{f.text}</span>
+                        <button class="stp" class:off={f.atHi} aria-label="raise {f.k}" aria-disabled={f.atHi} onclick={f.inc}>+</button>
+                      </div>
+                      <div class="sl-ends mono" aria-hidden="true"><span>{f.loText}</span><span>{f.hiText}</span></div>
+                    </div>
+                  {/each}
+                  {#if r.isMore}
+                    <button role="checkbox" aria-checked={mirror} class="mir" class:mir-on={mirror}
+                      onclick={() => put({ more_often: mirror ? round(1 / vals!.less_often, 2) : 0 })}>
+                      <span class="chk" aria-hidden="true">✓</span>exact opposite of “less often”</button>
+                  {/if}
+                </div>
+              </div>
+            {/each}
+          </div>
+          <figure class="fig">
+            {#if s.fig === "rest" && g1}
+              <svg viewBox="0 0 380 160" class="svg" role="img" aria-label="after playing, a track restarts at {vals.track_cooldown_floor} of its weight and an artist at {vals.artist_cooldown_floor}, then both climb back to 1">
+                <path class="ax" d="M40 10V130H372"></path><path class="mk" d="M40 15H372"></path>
+                <text class="gl" x="34" y="19" text-anchor="end">1</text><text class="gl" x="34" y="76" text-anchor="end">0.5</text><text class="gl" x="34" y="134" text-anchor="end">0</text>
+                <text class="gl" x="40" y="146">today</text><text class="gl" x="117" y="146" text-anchor="middle">7</text><text class="gl" x="194" y="146" text-anchor="middle">14</text>
+                <text class="gl" x="271" y="146" text-anchor="middle">21</text><text class="gl" x="372" y="146" text-anchor="end">30 days</text>
+                <path class="c c-art" d={g1.artist}></path><path class="c c-trk" d={g1.track}></path>
+              </svg>
+              <figcaption class="cap">
+                <span class="key"><span class="sw sw-trk"></span>a track</span>
+                <span class="key"><span class="sw sw-art"></span>an artist</span>
+                <span>share of weight kept, day after day</span>
+              </figcaption>
+            {:else if s.fig === "taste" && g2}
+              <svg viewBox="0 0 380 92" class="svg" role="img" aria-label="notches from the floor to the ceiling">
+                <path class="ax" d="M20 44H360"></path>
+                <path class="c c-less" d={g2.less}></path><path class="c c-more" d={g2.more}></path>
+                <path class="c c-one" d={g2.one}></path><path class="c c-end" d={g2.ends}></path>
+                {#each g2.labels as q}<text class="gl" x={q.x} y={q.y} text-anchor="middle">{q.t}</text>{/each}
+              </svg>
+              <figcaption class="cap"><span>each “less often” moves an artist one notch left, each “more often” one notch right, between the floor and the ceiling</span></figcaption>
+            {:else if s.fig === "fam" && g3}
+              <svg viewBox="0 0 380 160" class="svg" role="img" aria-label="familiarity rises with plays and reaches one half at {g3.rt} plays">
+                <path class="ax" d="M40 10V130H372"></path>
+                <text class="gl" x="34" y="19" text-anchor="end">1</text><text class="gl" x="34" y="76" text-anchor="end">0.5</text><text class="gl" x="34" y="134" text-anchor="end">0</text>
+                <path class="mk" d={g3.mark}></path><path class="c c-art" d={g3.fam}></path>
+                <text class="gl" x="40" y="146">0</text><text class="gl" x={g3.rx} y="146" text-anchor="middle">{g3.rt}</text><text class="gl" x="372" y="146" text-anchor="end">{g3.maxT}</text>
+              </svg>
+              <figcaption class="cap"><span>familiarity, by number of plays still counted</span></figcaption>
+              <svg viewBox="0 0 380 110" class="svg" style="margin-top: var(--space-6)" role="img" aria-label="a play counts for half after {vals.plays_half_life} days">
+                <path class="ax" d="M40 10V80H372"></path>
+                <text class="gl" x="34" y="19" text-anchor="end">1</text><text class="gl" x="34" y="84" text-anchor="end">0</text>
+                <path class="mk" d={g3.mark2}></path><path class="c c-trk" d={g3.fade}></path>
+                <text class="gl" x="40" y="96">today</text><text class="gl" x="206" y="96" text-anchor="middle">1 year</text><text class="gl" x="372" y="96" text-anchor="end">2 years</text>
+              </svg>
+              <figcaption class="cap"><span>what one play still counts for, as it ages</span></figcaption>
+            {:else if s.fig === "leap" && g6}
+              <div class="line" role="group" aria-label="comfort used for the diagram">
+                <span class="small meta">at comfort</span>
+                <div class="cells">
+                  {#each COMFORT as word, n}
+                    <button class="cz mono" class:fill={n <= leapComfort} class:cur={n === leapComfort} class:first={n === 0} class:last={n === 5}
+                      aria-label="diagram at comfort {n}, {word}" aria-pressed={n === leapComfort} onclick={() => (leapComfort = n)}>
+                      <span class="bar" aria-hidden="true"></span><span class="n">{n}</span>
+                    </button>
+                  {/each}
+                </div>
+              </div>
+              <svg viewBox="0 0 380 70" class="svg" style="margin-top: var(--space-5)" role="img"
+                aria-label="at comfort {leapComfort}: no leap under {g6.t1}, leap if a genre is shared up to {g6.t2}, free leap above">
+                <rect class="z0" x="10" y="14" height="18" width={g6.w0}></rect>
+                <rect class="z1" x={g6.x1} y="14" height="18" width={g6.w1}></rect>
+                <rect class="z2" x={g6.x2} y="14" height="18" width={g6.w2}></rect>
+                <path class="ax" d="M10 38H370M10 34V42M370 34V42"></path><path class="c c-one" d={g6.ticks}></path>
+                <text class="gl" x="10" y="56">0</text><text class="gl" x="370" y="56" text-anchor="end">1</text>
+                <text class="gl gl-b" x={g6.x1} y="56" text-anchor="middle">{g6.t1}</text>
+                <text class="gl gl-b" x={g6.x2} y={g6.y2} text-anchor="middle">{g6.t2}</text>
+              </svg>
+              <figcaption class="cap column">
+                <span class="key"><span class="sw sq sw-z0"></span>under {g6.t1} · no leap</span>
+                <span class="key"><span class="sw sq sw-z1"></span>{g6.t1} to {g6.t2} · leap if a genre is shared</span>
+                <span class="key"><span class="sw sq sw-z2"></span>above {g6.t2} · leap</span>
+              </figcaption>
+            {/if}
+          </figure>
+        {/if}
+      </section>
+    {/each}
+  </main>
+{/if}
+
+<style>
+  .pad { padding: var(--space-9); }
+  main { display: flex; flex-direction: column; }
+  .intro { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-6) var(--space-9); padding: var(--space-9); }
+  .intro > .col { flex: 1 1 520px; gap: var(--space-5); }
+  h1 { margin: 0; font-family: var(--font-mono); font-size: var(--text-2xl); line-height: var(--leading-tight); color: var(--text-bright); font-weight: normal; }
+  p { margin: 0; max-width: 72ch; }
+  .col { display: flex; flex-direction: column; min-width: 0; }
+  .right { align-items: flex-end; }
+  .gap2 { gap: var(--space-2); }
+  .gap5 { gap: var(--space-5); }
+  .line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-5) var(--space-6); }
+  .between { justify-content: space-between; }
+  .grow { flex-grow: 1; }
+  .b { color: var(--text-bright); font-weight: 700; }
+  .chg { color: var(--role-edit); font-weight: 700; }
+  .err { color: var(--role-danger); font-weight: 700; }
+  .off, .off:hover { opacity: .35; cursor: not-allowed; }
+  .lnk { color: var(--text-bright); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--text-dim); }
+  .lnk:hover { opacity: .5; }
+  .sbtn { min-height: 32px; }
+
+  .sec { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: var(--space-6) var(--space-10); align-items: start;
+    padding: var(--space-9); border-top: var(--border-panel); }
+  .sec:nth-of-type(even) { background: var(--surface-panel); }
+  .sec-h { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-3) var(--space-6); }
+  h2 { margin: 0; font-size: var(--text-lg); color: var(--text-bright); font-weight: 700; }
+  .vec h2, .vec .sec-h .mono { color: var(--role-vector); }
+  .old { opacity: .75; }
+  .mixbar { grid-column: 1 / -1; display: flex; flex-direction: column; gap: var(--space-5); padding: var(--space-6) var(--space-8);
+    border: 1px solid var(--rule-color); border-radius: 8px; }
+
+  .tr { display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: var(--space-3) var(--space-8); align-items: start;
+    padding: var(--space-6) 0; border-bottom: 1px solid var(--rule-color); }
+  .rows .tr:last-child { border-bottom: 0; }
+  .sl { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px var(--space-5); align-items: center; }
+  .sl-tag { grid-column: 1 / -1; font-size: 12px; color: var(--text-meta); }
+  .sl-bar { display: flex; gap: 2px; height: 26px; }
+  .sl-s { flex: 1 1 0; min-width: 0; height: 100%; border-radius: 2px; background: var(--text-dim); opacity: .5;
+    border-bottom: 3px solid transparent; box-sizing: border-box; }
+  .sl-s:hover { opacity: 1; background: var(--text-primary); }
+  .sl-s.on { background: var(--text-bright); opacity: 1; }
+  .sl-s.def { border-bottom-color: var(--role-playing); }
+  .ch .sl-s.on { background: var(--role-edit); }
+  .er .sl-s.on { background: var(--role-danger); }
+  .vec .sl-s.on { background: var(--role-vector); }
+  .auto .sl-s.on { background: var(--text-meta); }
+  .auto .sl-s { cursor: default; }
+  .sl-ctl { display: flex; align-items: center; gap: 2px; }
+  .stp { flex: none; width: 28px; height: 28px; border: 1px solid var(--text-dim); border-radius: 6px; font-family: var(--font-mono);
+    font-size: var(--text-cell); line-height: 1; color: var(--text-bright); }
+  .stp:hover { background: var(--surface-raised); }
+  .sl-v { min-width: 86px; text-align: center; font-weight: 700; color: var(--text-bright); white-space: nowrap; }
+  .ch .sl-v { color: var(--role-edit); }
+  .er .sl-v { color: var(--role-danger); }
+  .vec .sl-v { color: var(--role-vector); }
+  .auto .sl-v { color: var(--text-meta); font-weight: 400; }
+  .sl-ends { display: flex; justify-content: space-between; font-size: 11px; color: var(--text-meta); }
+  .mir { display: flex; align-items: center; gap: var(--space-5); min-height: 32px; text-align: left; font-size: var(--text-term); }
+  .chk { flex: none; width: 18px; height: 18px; box-sizing: border-box; border-radius: 4px; border: 1.5px solid var(--text-dim);
+    display: inline-flex; align-items: center; justify-content: center; font-size: 12px; line-height: 1; color: transparent; }
+  .mir-on .chk { background: var(--text-bright); border-color: var(--text-bright); color: var(--term-bg); }
+
+  .fig { margin: 0; display: flex; flex-direction: column; }
+  .svg { display: block; width: 100%; height: auto; overflow: visible; }
+  .cap { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-8); margin-top: var(--space-3); font-size: var(--text-term); color: var(--text-meta); }
+  .mixbar .cap { margin: 0; }
+  .cap.column { flex-direction: column; gap: var(--space-2); }
+  .key { display: inline-flex; align-items: center; gap: var(--space-3); }
+  .sw { flex: none; width: 16px; height: 3px; border-radius: 2px; background: var(--text-dim); }
+  .sw.sq { width: 12px; height: 12px; }
+  .sw-trk, .sw-top { background: var(--role-playing); }
+  .sw-art { background: var(--role-catalog); }
+  .sw-liked { background: var(--text-bright); }
+  .sw-tail, .sw-z2 { background: var(--role-vector); }
+  .sw-z0 { background: none; border: 1px dashed var(--text-dim); box-sizing: border-box; }
+  .sw-z1 { background: color-mix(in oklab, var(--role-vector) 35%, var(--surface-terminal)); }
+  .ax { fill: none; stroke: var(--text-dim); stroke-width: 1; }
+  .mk { fill: none; stroke: var(--text-dim); stroke-width: 1; stroke-dasharray: 3 3; }
+  .gl { fill: var(--text-meta); font-family: var(--font-mono); font-size: 11px; }
+  .gl-b { fill: var(--role-vector); font-weight: 700; }
+  .c { fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .c-trk { stroke: var(--role-playing); }
+  .c-art { stroke: var(--role-catalog); }
+  .c-less, .c-more { stroke: var(--text-primary); }
+  .c-one { stroke: var(--text-bright); }
+  .c-end { stroke: var(--role-edit); stroke-width: 3; }
+  .f-top { fill: var(--role-playing); }
+  .f-liked { fill: var(--text-bright); }
+  .f-tail { fill: var(--role-vector); }
+  .z0 { fill: none; stroke: var(--text-dim); stroke-dasharray: 3 3; }
+  .z1 { fill: color-mix(in oklab, var(--role-vector) 35%, var(--surface-terminal)); }
+  .z2 { fill: var(--role-vector); }
+
+  .cells { display: flex; gap: 2px; }
+  .cz { display: flex; flex-direction: column; width: 24px; font-size: var(--text-term); line-height: 18px; color: var(--text-meta); }
+  .cz:hover { opacity: .5; }
+  .bar { display: block; height: 6px; margin: 6px 0; background: var(--text-dim); }
+  .fill .bar { background: var(--role-comfort); }
+  .first .bar { border-radius: 3px 0 0 3px; }
+  .last .bar { border-radius: 0 3px 3px 0; }
+  .n { text-align: center; }
+  .cur .n { color: var(--role-comfort); font-weight: 700; }
+
+  @media (max-width: 1180px) { .sec { grid-template-columns: minmax(0, 1fr); } .fig { max-width: 420px; } }
+  @media (max-width: 820px) { .tr { grid-template-columns: minmax(0, 1fr); } }
+</style>

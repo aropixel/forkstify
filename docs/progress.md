@@ -3,6 +3,22 @@
 Updated on **2026-12-06**. This file is the entry point for picking the work
 back up: what is done, what is waiting on Joel, what comes next.
 
+## The engine page (2026-12-06, 0050)
+
+- From Joel's mockup "Settings · the engine": a settings icon in the
+  header (setup left the screens' list) opens **setup** and **engine**
+  side by side (`SettingsNav`). `EnginePage.svelte` shows the 24 numbers
+  of `[tuning]` in eight groups, in Joel's plain words, with the
+  mockup's bars, − / +, "back to" the default, the mirror of "more
+  often", the floor-above-ceiling error and the four graphs.
+- Each change is written at once when the whole is sane
+  (`Command::SetTuning`, `config::set_tuning`, line by line, comments
+  kept); `Question::Tuning` gives the file, the defaults and the numbers
+  in force; the page counts those waiting for the next launch.
+- **To verify by Joel**: the page in the app (built, not looked at by
+  me); then whether the legacy three are withdrawn, and whether the
+  numbers should apply at once rather than at the next launch.
+
 ## The service, now (2026-12-05)
 
 [0038](decisions/0038-the-service-symfony-in-the-repository.md): the

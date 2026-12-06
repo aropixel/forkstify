@@ -3,7 +3,7 @@
 //! to defaults; a commented default file is written on first run so the
 //! options are discoverable.
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use std::sync::OnceLock;
 
@@ -28,7 +28,8 @@ pub struct Config {
 /// `[tuning]` of the configuration overrides any of them. Read through
 /// [`tuning()`]: the file is loaded once, at start, and the values do not
 /// move during a journey.
-#[derive(Deserialize, Clone, Debug, PartialEq)]
+#[derive(Deserialize, Serialize, Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[serde(default)]
 pub struct Tuning {
     // --- the cooldowns (0012 §2) ---
@@ -147,16 +148,22 @@ impl Tuning {
     /// it would make it absurd (a negative weight, a share above one).
     /// Each odd value is said and put back to its default — the others
     /// stay as written.
-    fn sane(mut self) -> Tuning {
+    fn sane(self) -> Tuning {
+        self.checked(true)
+    }
+
+    /// The same, said or not: the settings' page checks a value before
+    /// writing it, and says nothing on the terminal.
+    fn checked(mut self, say: bool) -> Tuning {
         let default = Tuning::default();
         macro_rules! check {
             ($field:ident, $ok:expr, $range:literal) => {
                 let value = self.$field;
                 if !$ok(value) {
-                    eprintln!(
+                    if say { eprintln!(
                         "config: tuning.{} = {} is out of range ({}), using {}",
                         stringify!($field), value, $range, default.$field
-                    );
+                    ); }
                     self.$field = default.$field;
                 }
             };
@@ -191,7 +198,9 @@ impl Tuning {
         check!(spotify_match_days, |v: f32| v.is_finite() && v >= 1.0, "days, 1 and above");
         check!(warm_pause_seconds, |v: f32| v.is_finite() && v >= 20.0, "seconds, 20 and above");
         if self.weight_floor > self.weight_ceiling {
-            eprintln!("config: tuning.weight_floor is above weight_ceiling, using the defaults for both");
+            if say {
+                eprintln!("config: tuning.weight_floor is above weight_ceiling, using the defaults for both");
+            }
             self.weight_floor = default.weight_floor;
             self.weight_ceiling = default.weight_ceiling;
         }
@@ -410,10 +419,61 @@ pub fn set_catalog_path(dir: &std::path::Path) -> Result<(), String> {
 
 /// Write one key of `[catalog]` the same way: `path`, `store`, `service`.
 pub fn set_catalog_key(key: &str, value: &str) -> Result<(), String> {
-    let file = path();
     let _ = Config::load();
-    let text = std::fs::read_to_string(&file).unwrap_or_default();
     let line = format!("{key} = \"{}\"", value.replace('\\', "\\\\").replace('"', "\\\""));
+    let text = std::fs::read_to_string(path()).unwrap_or_default();
+    write(set_line(&text, &["[catalog]", "[catalogue]"], key, line))
+}
+
+/// The numbers the file holds now, checked as at launch — what the
+/// settings' page shows; `tuning()` keeps those in force since launch.
+pub fn tuning_on_disk() -> Tuning {
+    let text = std::fs::read_to_string(path()).unwrap_or_default();
+    toml::from_str::<Config>(&text).map(|c| c.tuning.checked(false)).unwrap_or_default()
+}
+
+/// Write numbers of `[tuning]` (the settings' page), each line in place,
+/// the file's comments kept. Refused whole when a name is unknown or a
+/// value out of its range: nothing absurd is written. They are in force
+/// at the next launch (0023).
+pub fn set_tuning(values: &[(String, f64)]) -> Result<(), String> {
+    let _ = Config::load();
+    let mut text = std::fs::read_to_string(path()).unwrap_or_default();
+    let mut table = toml::from_str::<toml::Table>(&text).map_err(|e| format!("config unreadable ({e})"))?;
+    let section = table.entry("tuning").or_insert_with(|| toml::Value::Table(toml::Table::new()));
+    let toml::Value::Table(section) = section else { return Err("config: [tuning] is not a section".to_string()) };
+    let known = toml::Value::try_from(Tuning::default()).map_err(|e| e.to_string())?;
+    for (key, value) in values {
+        if known.get(key).is_none() {
+            return Err(format!("no such setting: {key}"));
+        }
+        section.insert(key.clone(), toml::Value::Float(*value));
+    }
+    let tuning: Tuning = toml::Value::Table(section.clone()).try_into().map_err(|e: toml::de::Error| e.to_string())?;
+    if tuning.clone().checked(false) != tuning {
+        return Err("a value is out of its range".to_string());
+    }
+    for (key, value) in values {
+        let mut shown = format!("{value}");
+        if !shown.contains(['.', 'e', 'i', 'N']) {
+            shown.push_str(".0");
+        }
+        text = set_line(&text, &["[tuning]"], key, format!("{key} = {shown}"));
+    }
+    write(text)
+}
+
+fn write(text: String) -> Result<(), String> {
+    let file = path();
+    if let Some(parent) = file.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    std::fs::write(&file, text).map_err(|e| format!("config not written ({e})"))
+}
+
+/// The file with `key`'s line of one of `sections` replaced — commented
+/// or not — or added at the section's end, the section made if missing.
+fn set_line(text: &str, sections: &[&str], key: &str, line: String) -> String {
     let mut out: Vec<String> = Vec::new();
     let mut in_section = false;
     let mut written = false;
@@ -424,7 +484,7 @@ pub fn set_catalog_key(key: &str, value: &str) -> Result<(), String> {
                 out.push(line.clone());
                 written = true;
             }
-            in_section = trimmed == "[catalog]" || trimmed == "[catalogue]";
+            in_section = sections.contains(&trimmed);
         } else if in_section && !written && is_key(trimmed.trim_start_matches('#').trim_start(), key) {
             out.push(line.clone());
             written = true;
@@ -435,16 +495,13 @@ pub fn set_catalog_key(key: &str, value: &str) -> Result<(), String> {
     if !written {
         if !in_section {
             out.push(String::new());
-            out.push("[catalog]".to_string());
+            out.push(sections[0].to_string());
         }
         out.push(line);
     }
     let mut joined = out.join("\n");
     joined.push('\n');
-    if let Some(parent) = file.parent() {
-        let _ = std::fs::create_dir_all(parent);
-    }
-    std::fs::write(&file, joined).map_err(|e| format!("config not written ({e})"))
+    joined
 }
 
 /// `path = …` or `path=…`, not `paths`.
@@ -514,5 +571,18 @@ mod tests {
         assert_eq!(tuning.top_weight, 2.0);
         let tuning = Tuning { more_often: 1.5, ..Tuning::default() }.sane();
         assert_eq!(tuning.more_often(), 1.5, "a value of its own is kept");
+    }
+
+    /// A line is replaced where it stands, commented or not, in its own
+    /// section only; a missing one is added at the section's end.
+    #[test]
+    fn a_line_is_set_in_its_section() {
+        let text = "# head\n[catalog]\n# path = \"x\"\n\n[tuning]\n# the cooldowns\nless_often = 0.7\ntop_weight = 1.0\n";
+        let set = set_line(text, &["[tuning]"], "less_often", "less_often = 0.5".to_string());
+        assert_eq!(set, "# head\n[catalog]\n# path = \"x\"\n\n[tuning]\n# the cooldowns\nless_often = 0.5\ntop_weight = 1.0\n");
+        let added = set_line(text, &["[tuning]"], "tail_weight", "tail_weight = 0.3".to_string());
+        assert!(added.ends_with("top_weight = 1.0\ntail_weight = 0.3\n"));
+        let path = set_line(text, &["[catalog]"], "path", "path = \"y\"".to_string());
+        assert!(path.contains("[catalog]\npath = \"y\"\n"));
     }
 }

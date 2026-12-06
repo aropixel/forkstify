@@ -4,7 +4,10 @@ Every number the engine uses to decide what plays is a setting, in the
 `[tuning]` section of `~/.config/forkstify/config.toml`
 ([0023](decisions/0023-engine-numbers-are-tunable.md)). This page says, for
 each one, **what it does, its default value, and what raising or lowering
-it does**. The file is read at launch: you edit, you relaunch.
+it does**. The file is read at launch: you edit, you relaunch. The desktop
+app's engine page (the settings icon of the header) shows and writes the
+same numbers, in plain words
+([0050](decisions/0050-the-engine-page-writes-the-tuning.md)).
 
 Three rules for all of them:
 

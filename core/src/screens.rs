@@ -24,6 +24,8 @@ pub enum Question {
     Preview { slug: String },
     Artist { slug: String },
     Album { slug: String, title: String },
+    /// The engine's numbers, for the settings' page (0050).
+    Tuning,
 }
 
 /// What the core answers.
@@ -42,6 +44,17 @@ pub enum Reply {
     Album(AlbumCard),
     /// No such card, or no such album.
     Unknown,
+    Tuning(TuningView),
+}
+
+/// The engine's numbers three ways (0050): as the file holds them, as
+/// they are by default, as the engine runs with them since launch.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub struct TuningView {
+    pub file: crate::config::Tuning,
+    pub defaults: crate::config::Tuning,
+    pub in_force: crate::config::Tuning,
 }
 
 /// The home: the journey to resume, the doors in, the collection.
@@ -357,6 +370,11 @@ impl Session {
                 Some(album) => Reply::Album(album),
                 None => self.no_album(&slug),
             },
+            Question::Tuning => Reply::Tuning(TuningView {
+                file: crate::config::tuning_on_disk(),
+                defaults: crate::config::Tuning::default(),
+                in_force: crate::config::tuning().clone(),
+            }),
         }
     }
 

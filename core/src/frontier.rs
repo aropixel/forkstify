@@ -123,6 +123,9 @@ pub enum Command {
     Comfort { value: u8 },
     /// How many tracks a branch holds, 1 to 9 (`:size`).
     Size { n: usize },
+    /// Write numbers of `[tuning]`, by name (0050): in force at the next
+    /// launch. Refused whole when one is unknown or out of its range.
+    SetTuning { values: Vec<(String, f64)> },
     /// Ask Spotify for tracks; the answer comes back for this query. What
     /// the catalog knows is asked directly (`search::catalog`), at every
     /// keystroke.
@@ -437,6 +440,12 @@ impl Session {
                 crate::config::remember_comfort(value.min(5));
                 if !self.rounds.is_empty() {
                     self.recompute();
+                }
+            }
+            Command::SetTuning { values } => {
+                if let Err(why) = crate::config::set_tuning(&values) {
+                    self.tell(crate::notice::Notice::Failed { why });
+                    return Applied::Refused;
                 }
             }
             Command::Size { n } => {

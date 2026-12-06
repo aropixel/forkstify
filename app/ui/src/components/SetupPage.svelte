@@ -7,6 +7,7 @@
   import { COMFORT } from "../lib/wording";
   import { back, route } from "../lib/route.svelte";
   import Setup from "./Setup.svelte";
+  import SettingsNav from "./SettingsNav.svelte";
   import type { SetupState } from "../lib/bindings/SetupState";
   import type { CoverageView } from "../lib/bindings/CoverageView";
 
@@ -87,8 +88,8 @@
 {#if doing}
   {#key doing}<Setup only={STEP[doing]} onback={done} />{/key}
 {:else}
+  <SettingsNav />
   <main class="page">
-    <p class="mono meta small">settings › setup</p>
     <h1>setup</h1>
     <p class="meta">Redo any step on its own. Nothing else is touched.</p>
     {#if !setup}

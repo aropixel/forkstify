@@ -3,7 +3,9 @@
   import { send } from "../lib/frontier";
   import { COMFORT } from "../lib/wording";
   import { go, route } from "../lib/route.svelte";
+  import Icon from "./Icon.svelte";
   let { comfort, profile, onkeys }: { comfort: number; profile: string; onkeys: () => void } = $props();
+  const settings = $derived(route.screen.name === "setup" || route.screen.name === "engine");
 </script>
 
 <header>
@@ -17,11 +19,12 @@
       onclick={() => go({ name: "catalog" })}>my catalog</button>
     <button class:on={route.screen.name === "connections"} aria-current={route.screen.name === "connections" ? "page" : undefined}
       onclick={() => go({ name: "connections" })}>my connections</button>
-    <button class:on={route.screen.name === "setup"} aria-current={route.screen.name === "setup" ? "page" : undefined}
-      title="redo any step of the getting started" onclick={() => go({ name: "setup" })}>setup</button>
     <span class="meta small">profile {profile}</span>
     <button class="small" aria-haspopup="dialog" title="the keyboard's shortcuts" onclick={onkeys}>shortcuts <kbd class="mono">?</kbd></button>
   </nav>
+  <!-- the settings: setup and the engine, one door (Joel's mockup, 2026-12-06) -->
+  <button class="gear" class:on={settings} aria-current={settings ? "page" : undefined} aria-label="settings" title="settings"
+    onclick={() => go({ name: "engine" })}><Icon name="settings" stroke={1.5} /></button>
   <div class="dial" role="group" aria-label="comfort zone">
     <div class="words">
       <span class="meta">comfort zone</span>
@@ -47,6 +50,10 @@
   nav button { color: var(--text-meta); }
   nav button:hover { opacity: .5; }
   nav button.on { color: var(--text-bright); font-weight: 700; }
+  .gear { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px;
+    border-radius: 6px; color: var(--text-meta); }
+  .gear:hover { background: var(--surface-raised); }
+  .gear.on { color: var(--text-bright); background: var(--surface-raised); }
   kbd { padding: 0 var(--space-2); border: 1px solid var(--text-dim); border-radius: 4px; }
   .dial { display: flex; align-items: center; gap: var(--space-9); }
   .words { display: flex; flex-direction: column; line-height: 1.3; }

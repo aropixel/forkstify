@@ -22,7 +22,11 @@ the version it cuts, so this file cannot fall behind.
   library, tick the playlists that count as known, set the comfort zone,
   and create the cards of the artists you play most — each step can be
   skipped and stopped.
-- **A setup page in the desktop app** (header › setup): reconnect the
+- **An engine page in the desktop app** (the settings icon of the header):
+  every number forkstify chooses with, told in plain words, set with a
+  bar, a small graph where it helps. Written to `config.toml` at once, in
+  force at the next launch.
+- **A setup page in the desktop app** (the settings icon › setup): reconnect the
   sound, re-import your library, pick your playlists
   again, change the comfort zone, create the missing cards — each step
   on its own.

@@ -19,6 +19,7 @@
   import MyCatalog from "./components/MyCatalog.svelte";
   import Connections from "./components/Connections.svelte";
   import SetupPage from "./components/SetupPage.svelte";
+  import EnginePage from "./components/EnginePage.svelte";
   import { back, go, route, whereBack } from "./lib/route.svelte";
 
   let view = $state<State | null>(null);
@@ -107,6 +108,8 @@
     <Connections />
   {:else if route.screen.name === "setup"}
     <SetupPage comfort={view.journey.comfort} />
+  {:else if route.screen.name === "engine"}
+    <EnginePage comfort={view.journey.comfort} />
   {:else if route.screen.name === "artist"}
     {#key route.screen.slug}<ArtistCard slug={route.screen.slug} hint={route.screen.hint ?? null} />{/key}
   {:else if route.screen.name === "album"}
