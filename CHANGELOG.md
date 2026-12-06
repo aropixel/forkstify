@@ -19,6 +19,10 @@ the version it cuts, so this file cannot fall behind.
   Spotify's page in the browser when the phone does not see it; then one
   authorization to read your liked tracks, albums, followed artists and
   playlists — declining is allowed.
+- **The whole first launch happens in the desktop app**: import your
+  library, tick the playlists that count as known, set the comfort zone,
+  and create the cards of the artists you play most — each step can be
+  skipped and stopped.
 
 ### Changed
 

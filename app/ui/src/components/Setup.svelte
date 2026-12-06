@@ -1,12 +1,19 @@
 <script lang="ts">
   // The getting-started assistant, direction A of the mockups (0045): the
   // frame of ten steps, the welcome, the sound (step 3), reading the
-  // library (step 4), where the catalog lives (step 5), and ready. The
-  // other steps come next; until then the terminal's setup does them.
+  // library (step 4), where the catalog lives (step 5), the library
+  // imported (6), the playlists that count (7), the comfort zone (8), the
+  // cards of the artists played most (9), and ready.
   import { onMount } from "svelte";
   import { setupState, setupCheck, setupCatalog, setupDone, setupReopen, onSetupProgress,
-    setupSoundPhone, setupSoundBrowser, setupLibrary, setupCancel } from "../lib/frontier";
+    setupSoundPhone, setupSoundBrowser, setupLibrary, setupCancel, setupImport, setupPlaylists,
+    setupCountPlaylists, setupComfort, setupCoverage, setupCover } from "../lib/frontier";
+  import { COMFORT } from "../lib/wording";
   import type { LibraryAccess } from "../lib/bindings/LibraryAccess";
+  import type { Imported } from "../lib/bindings/Imported";
+  import type { PlaylistChoice } from "../lib/bindings/PlaylistChoice";
+  import type { CoverageView } from "../lib/bindings/CoverageView";
+  import type { Covered } from "../lib/bindings/Covered";
   import type { SetupState } from "../lib/bindings/SetupState";
   import type { CatalogChoice } from "../lib/bindings/CatalogChoice";
   import type { Signature } from "../lib/bindings/Signature";
@@ -14,7 +21,9 @@
   let { ondone }: { ondone: () => void } = $props();
 
   let setup = $state<SetupState | null>(null);
-  let step = $state<"welcome" | "sound" | "library" | "catalog" | "ready">("welcome");
+  type Step = "welcome" | "sound" | "library" | "catalog" | "import" | "playlists" | "comfort" | "coverage" | "ready";
+  let step = $state<Step>("welcome");
+  let skipped = $state<Record<number, boolean>>({});
 
   // step 3, the sound: the phone's way runs as soon as the step shows
   let sound = $state<"waiting" | "browser" | "hidden" | "failed" | "connected">("waiting");
@@ -39,27 +48,53 @@
   let failed = $state<string | null>(null);
   let done = $state<string | null>(null);
 
+  // step 6, the import
+  let imp = $state<"idle" | "running" | "cancelled" | "failed" | "done">("idle");
+  let bars = $state<Record<string, { done: number; total: number }>>({});
+  let imported = $state<Imported | null>(null);
+  let impWhy = $state<string | null>(null);
+  // step 7, the playlists
+  let lists = $state<PlaylistChoice[]>([]);
+  let pl = $state<"loading" | "choosing" | "counting" | "failed">("loading");
+  let plWhy = $state<string | null>(null);
+  let counting = $state<{ source: string; done: number; total: number } | null>(null);
+  let counted = $state<number | null>(null);
+  // step 8, the comfort zone
+  let comfort = $state(3);
+  // step 9, the coverage
+  let cov = $state<CoverageView | null>(null);
+  let covState = $state<"loading" | "idle" | "running" | "vectorizing" | "stopped" | "done" | "failed">("loading");
+  let covDone = $state(0);
+  let covFailed = $state<{ at: number; why: string }[]>([]);
+  let covered = $state<Covered | null>(null);
+  let covWhy = $state<string | null>(null);
+
   const STEPS = [
     { title: "welcome", now: true },
     { title: "your profile", now: false },
     { title: "sound", now: true },
     { title: "your library, read", now: true },
     { title: "where your catalog lives", now: true },
-    { title: "import your library", now: false },
-    { title: "playlists you know", now: false },
-    { title: "comfort zone", now: false },
-    { title: "cover your artists", now: false },
+    { title: "import your library", now: true },
+    { title: "playlists you know", now: true },
+    { title: "comfort zone", now: true },
+    { title: "cover your artists", now: true },
     { title: "ready", now: true },
   ];
-  const AT = { welcome: 1, sound: 3, library: 4, catalog: 5, ready: 10 };
+  const AT: Record<Step, number> = { welcome: 1, sound: 3, library: 4, catalog: 5, import: 6, playlists: 7, comfort: 8, coverage: 9, ready: 10 };
   const at = $derived(AT[step]);
 
   function mark(n: number): { mark: string; note: string } {
     if (n === 2) return { mark: "✓", note: setup ? `profile ${setup.profile}` : "" };
     if (!STEPS[n - 1].now) return { mark: "·", note: "later — for now, forkstify in a terminal" };
+    if (skipped[n] && n !== at) return { mark: "–", note: "skipped" };
     if (n === 3 && sound === "connected") return { mark: "✓", note: soundWho ?? "" };
     if (n === 4 && (data === "ok" || data === "denied")) return { mark: data === "ok" ? "✓" : "–", note: data === "ok" ? "authorized" : "declined" };
     if (n === 5 && done) return { mark: "✓", note: done };
+    if (n === 6 && imported) return { mark: "✓", note: `${fmt(imported.artists)} artists` };
+    if (n === 7 && counted !== null) return { mark: "✓", note: `${counted} playlists` };
+    if (n === 8 && n < at) return { mark: "✓", note: `${comfort} · ${COMFORT[comfort]}` };
+    if (n === 9 && covered) return { mark: "✓", note: `${covered.made} cards` };
     if (n < at) return { mark: "✓", note: "" };
     return { mark: n === at ? "●" : "○", note: "" };
   }
@@ -106,14 +141,123 @@
       });
   }
 
+  const fmt = (n: number) => n.toLocaleString("en-US");
+  /** Reading the library is authorized: steps 6, 7 and 9 can work. */
+  const readable = $derived(data === "ok" || !!setup?.library);
+  /** The library is imported, now or before. */
+  const harvested = $derived(imp === "done" || !!setup?.harvested);
+
+  // --- step 6 ---
+
+  function importLibrary() {
+    imp = "running";
+    impWhy = null;
+    bars = {};
+    setupImport()
+      .then((i) => { imported = i; imp = "done"; })
+      .catch((why) => {
+        if (String(why) === "stopped") { if (imp === "running") imp = "cancelled"; return; }
+        imp = "failed";
+        impWhy = String(why);
+      });
+  }
+
+  function stopImport() {
+    imp = "cancelled";
+    setupCancel();
+  }
+
+  const SOURCES = ["liked tracks", "liked albums", "followed artists"];
+  function bar(source: string): { text: string; pct: number; full: boolean } {
+    const b = bars[source];
+    if (!b) return { text: imp === "done" ? "✓" : "", pct: imp === "done" ? 100 : 0, full: imp === "done" };
+    const full = imp === "done" || (b.total > 0 && b.done >= b.total);
+    if (b.total === 0) return { text: (full ? "✓ " : "") + fmt(b.done), pct: full ? 100 : 50, full };
+    return { text: full ? `✓ ${fmt(b.total)}` : `${fmt(b.done)} of ${fmt(b.total)}`, pct: Math.round((100 * b.done) / b.total), full };
+  }
+
+  // --- step 7 ---
+
+  function listPlaylists() {
+    pl = "loading";
+    plWhy = null;
+    setupPlaylists()
+      .then((found) => { lists = found; pl = "choosing"; })
+      .catch((why) => { pl = "failed"; plWhy = String(why); });
+  }
+
+  const ticked = $derived(lists.filter((p) => p.ticked));
+  const OWNER: Record<string, string> = { you: "you", spotify: "Spotify", "someone else": "someone else" };
+
+  function countPlaylists() {
+    pl = "counting";
+    counting = null;
+    setupCountPlaylists(lists)
+      .then((n) => { counted = n; pl = "choosing"; go_to("comfort"); })
+      .catch((why) => {
+        pl = "choosing";
+        if (String(why) === "stopped") return;
+        plWhy = String(why);
+      });
+  }
+
+  // --- step 8 ---
+
+  const LINES = [
+    "Anything in the catalog can come up, known or not.",
+    "Almost everything it picks will be new to you.",
+    "Mostly new, anchored by names you know.",
+    "As much familiar as new.",
+    "Mostly what you know, with a new name now and then.",
+    "It stays inside what you already know.",
+  ];
+
+  // --- step 9 ---
+
+  function readCoverage() {
+    covState = "loading";
+    covWhy = null;
+    setupCoverage()
+      .then((c) => { cov = c; covState = "idle"; })
+      .catch((why) => { covState = "failed"; covWhy = String(why); });
+  }
+
+  function makeCards() {
+    covState = "running";
+    covWhy = null;
+    covered = null;
+    setupCover()
+      .then((c) => { covered = c; covState = c.stopped ? "stopped" : "done"; })
+      .catch((why) => { covState = "failed"; covWhy = String(why); });
+  }
+
+  function cardMark(i: number): string {
+    if (covFailed.some((f) => f.at === i)) return "✕";
+    if (i < covDone) return "✓";
+    return i === covDone && covState === "running" ? "…" : "·";
+  }
+
   /** Move on: what waits stops, the steps already done are passed. */
-  function go_to(next: typeof step) {
+  function go_to(next: Step) {
     setupCancel();
     if (next === "sound" && setup?.sound) next = "library";
     if (next === "library" && setup?.library) next = "catalog";
-    if (next === "catalog" && setup?.catalog) next = "ready";
+    if (next === "catalog" && setup?.catalog) next = "import";
     step = next;
     if (next === "sound") listenForPhone();
+    if (next === "playlists" && readable && harvested) listPlaylists();
+    if (next === "coverage" && harvested) readCoverage();
+  }
+
+  const NEXT: Record<Step, Step> = { welcome: "sound", sound: "library", library: "catalog", catalog: "import", import: "playlists", playlists: "comfort", comfort: "coverage", coverage: "ready", ready: "ready" };
+  function skip() {
+    skipped = { ...skipped, [at]: true };
+    go_to(NEXT[step]);
+  }
+
+  function setComfort() {
+    setupComfort(comfort);
+    go_to("coverage");
   }
 
   // git signs the catalog's commits: asked only when this computer has no
@@ -176,10 +320,22 @@
       name = s.name ?? "";
       mail = s.mail ?? "";
       address = s.service ?? "";
+      comfort = s.comfort;
     });
     const off = onSetupProgress((p) => {
       if (p === "Fetching") working = "fetching";
-      else if (step === "catalog") { working = "browser"; browserUrl = p.Browser.url; }
+      else if (p === "Vectorizing") covState = "vectorizing";
+      else if ("Browser" in p) { if (step === "catalog") { working = "browser"; browserUrl = p.Browser.url; } }
+      else if ("Harvest" in p) {
+        if (step === "import") bars = { ...bars, [p.Harvest.source]: { done: p.Harvest.done, total: p.Harvest.total } };
+        else counting = p.Harvest;
+      }
+      else if ("Card" in p) {
+        covDone = p.Card.done;
+        if (p.Card.done === 0) covFailed = [];
+        const why = p.Card.failed;
+        if (why) covFailed = [...covFailed, { at: p.Card.done - 1, why }];
+      }
     });
     return () => { setupCancel(); off.then((unlisten) => unlisten()); };
   });
@@ -206,7 +362,6 @@
       <p>You start from an artist, it plays a few tracks, then offers several directions. You pick one, or let it pick. Either way it tells you why, in one sentence.</p>
       <h2>You need Spotify Premium</h2>
       <p class="meta">forkstify plays through your own Spotify account. A free account can't be used: better to know now than after ten minutes of setup.</p>
-      <p class="meta">This first version of the assistant connects the sound, lets forkstify read your library and sets up where your catalog lives. Importing your library, your playlists and the comfort zone are still set up from forkstify in a terminal.</p>
       <div class="actions"><button class="btn" onclick={() => go_to("sound")}>start</button></div>
 
     {:else if step === "sound"}
@@ -294,7 +449,156 @@
           <p><button class="btn" onclick={askLibrary}>try again</button></p>
         </div>
       {/if}
-      <div class="actions"><button class="btn" onclick={() => go_to("catalog")} disabled={data !== "ok" && data !== "denied"}>continue</button></div>
+      <div class="actions">
+        {#if data !== "ok" && data !== "denied"}<button class="link" onclick={skip}>skip for now</button>{/if}
+        <button class="btn" onclick={() => go_to("catalog")} disabled={data !== "ok" && data !== "denied"}>continue</button>
+      </div>
+
+    {:else if step === "import"}
+      <h1>import your Spotify library</h1>
+      <p>What you liked and who you follow become “what you know”. About 2 minutes for 5,000 tracks. You can stop at any time.</p>
+      <p class="meta"><strong>Stays on this computer.</strong> What comes from Spotify is never published, not even if you share your catalog later.</p>
+      {#if !readable}
+        <div class="status" role="alert">
+          <h2 class="warn">Reading your library is not authorized</h2>
+          <p class="meta">There is nothing to import without it: go back to step 4, or skip. Every artist will count as new until then.</p>
+          <p><button class="btn" onclick={() => go_to("library")}>back to step 4</button></p>
+        </div>
+      {:else}
+        <div class="box">
+          {#each SOURCES as source}
+            {@const b = bar(source)}
+            <div class="bar-row">
+              <div class="row between"><span>{source}</span><span class="mono small">{b.text}</span></div>
+              <div class="bar" class:full={b.full}><span style="width: {b.pct}%"></span></div>
+            </div>
+          {/each}
+        </div>
+        {#if imp === "idle"}
+          {#if setup?.harvested}<p class="meta small">Imported before, on {setup.harvested}. Importing again replaces it.</p>{/if}
+          <div class="actions"><button class="btn" onclick={importLibrary}>import my library</button></div>
+        {:else if imp === "running"}
+          <p class="row" role="status"><span class="mono">importing…</span><button class="btn" onclick={stopImport}>stop</button></p>
+        {:else if imp === "cancelled"}
+          <p class="row" role="status"><span>Stopped. Nothing was changed{setup?.harvested ? ": your previous import stays" : ""}.</span><button class="btn" onclick={importLibrary}>start again</button></p>
+        {:else if imp === "failed"}
+          <div class="status" role="alert">
+            <h2 class="warn">Spotify stopped answering on the way</h2>
+            <p class="meta">Nothing was changed. Check that this computer is online, then try again.</p>
+            {#if impWhy}<p class="meta small mono">{impWhy}</p>{/if}
+            <p><button class="btn" onclick={importLibrary}>try again</button></p>
+          </div>
+        {:else if imported}
+          <div class="status" role="status">
+            <p class="mono ok">✓ imported</p>
+            <p class="meta small">forkstify now knows {fmt(imported.artists)} artists from your library.</p>
+          </div>
+        {/if}
+      {/if}
+      <div class="actions">
+        {#if imp !== "done"}<button class="link" onclick={skip}>skip for now</button>{/if}
+        <button class="btn" onclick={() => go_to("playlists")} disabled={imp !== "done"}>continue</button>
+      </div>
+
+    {:else if step === "playlists"}
+      <h1>which playlists count as known?</h1>
+      <p>Tracks in the playlists you check count as music you know, like your liked tracks. Leave out the ones you only follow out of curiosity.</p>
+      {#if !readable || !harvested}
+        <p class="meta">{readable ? "Import your library first (step 6): the playlists add to it." : "Reading your library is not authorized (step 4)."}</p>
+      {:else if pl === "loading"}
+        <p class="mono" role="status">listing your playlists…</p>
+      {:else if pl === "failed" && lists.length === 0}
+        <div class="status" role="alert">
+          <h2 class="warn">Spotify didn't answer</h2>
+          {#if plWhy}<p class="meta small mono">{plWhy}</p>{/if}
+          <p><button class="btn" onclick={listPlaylists}>try again</button></p>
+        </div>
+      {:else}
+        <div class="lists" role="group" aria-label="your playlists">
+          <div class="pl head meta small" aria-hidden="true"><span></span><span>playlist</span><span>tracks</span><span>by</span></div>
+          {#each lists as p}
+            <button role="checkbox" aria-checked={p.ticked} class="pl" class:on={p.ticked} disabled={pl === "counting"} onclick={() => (p.ticked = !p.ticked)}>
+              <span class="chk mono" aria-hidden="true">{p.ticked ? "✓" : ""}</span><span class="mono name">{p.name}</span><span class="mono small">{fmt(p.tracks)}</span><span class="small meta">{OWNER[p.owner] ?? p.owner}</span>
+            </button>
+          {:else}
+            <p class="meta">You have no playlists.</p>
+          {/each}
+        </div>
+        <p><strong>{ticked.length} playlists count as known · {fmt(ticked.reduce((n, p) => n + p.tracks, 0))} tracks</strong> <span class="meta">· your choice is remembered for next time.</span></p>
+        {#if pl === "counting"}
+          <p class="mono" role="status">counting{counting ? ` ${counting.source} · ${fmt(counting.done)} of ${fmt(counting.total)}` : "…"}</p>
+        {/if}
+        {#if plWhy}<p class="warn small">{plWhy}</p>{/if}
+      {/if}
+      <div class="actions">
+        <button class="link" onclick={skip}>skip for now</button>
+        <button class="btn" onclick={countPlaylists} disabled={!readable || !harvested || pl !== "choosing"}>continue</button>
+      </div>
+
+    {:else if step === "comfort"}
+      <h1>how far may it go on its own?</h1>
+      <p>When a fork comes and you don't choose, <strong>forkstify chooses on its own</strong>. The comfort zone says how close to what you know it has to stay. You can change it at any moment while listening.</p>
+      <div class="box" role="group" aria-label="comfort zone">
+        <div class="row between"><span class="meta">comfort zone</span><span class="mono dial-word">{comfort} · {COMFORT[comfort]}</span></div>
+        <div class="cells">
+          {#each COMFORT as word, n}
+            <button class="cell mono" class:fill={n <= comfort} class:cur={n === comfort} aria-label="comfort {n}, {word}" aria-pressed={n === comfort} onclick={() => (comfort = n)}><span class="cbar"></span>{n}</button>
+          {/each}
+        </div>
+        <div class="row between small meta"><span>0 · {COMFORT[0]}</span><span>5 · {COMFORT[5]}</span></div>
+        <p>{LINES[comfort]}</p>
+      </div>
+      <div class="actions"><button class="btn" onclick={setComfort}>continue</button></div>
+
+    {:else if step === "coverage"}
+      <h1>cover the artists you play most</h1>
+      {#if !harvested}
+        <p class="meta">Import your library first (step 6): the cards to make come from it.</p>
+      {:else if covState === "loading"}
+        <p class="mono" role="status">looking at your catalog…</p>
+      {:else if covState === "failed" && !cov}
+        <div class="status" role="alert">
+          <h2 class="warn">That didn't work</h2>
+          {#if covWhy}<p class="meta small mono">{covWhy}</p>{/if}
+          <p><button class="btn" onclick={readCoverage}>try again</button></p>
+        </div>
+      {:else if cov}
+        {@const n = cov.missing.length}
+        <p>A branch can only start from an artist that has a card. <strong>{cov.top_with} of your {cov.top} most present artists already have one.</strong>
+          {#if n > 0}forkstify can create {n} more cards to cover the rest, about 3 seconds each.{/if}</p>
+        {#if n === 0}
+          <p class="mono ok">✓ every artist you play often has a card</p>
+        {:else if covState === "idle"}
+          {#if cov.more > 0}<p class="meta small">{cov.more} more after these, for another time.</p>{/if}
+          <div class="actions"><button class="btn" onclick={makeCards}>create {n} cards</button></div>
+        {:else}
+          <div class="box">
+            <div class="row between">
+              <h2 class="box-t">{covState === "running" ? "creating cards…" : covState === "vectorizing" ? `vectorizing${cov.model_cached ? "…" : " — the first time, the model downloads (241 MB)"}` : covState === "stopped" ? `stopped · ${covered?.made ?? 0} cards kept` : covState === "done" ? `✓ ${covered?.made ?? 0} cards created` : "stopped"}</h2>
+              <span class="mono small">{covDone} of {n}</span>
+            </div>
+            <div class="bar" class:full={covDone >= n}><span style="width: {Math.round((100 * covDone) / n)}%"></span></div>
+            <div class="names">
+              {#each cov.missing as name, i}
+                <span class="mono small" class:ok={cardMark(i) === "✓"} class:warn={cardMark(i) === "✕"}><span aria-hidden="true">{cardMark(i)}</span> {name}</span>
+              {/each}
+            </div>
+            {#if covState === "running"}
+              <p class="row"><button class="btn" onclick={() => setupCancel()}>stop here</button><span class="meta small">cards already created are kept</span></p>
+            {:else if covState === "stopped"}
+              <p class="row"><button class="btn" onclick={makeCards}>create the rest</button><span class="meta small">or continue: <span class="mono">:library</span> in the terminal proposes them again</span></p>
+            {/if}
+            {#each covFailed as f}<p class="meta small">✕ {f.why}</p>{/each}
+            {#if covered?.note}<p class="warn small">{covered.note}</p>{/if}
+            {#if covWhy}<p class="warn small">{covWhy}</p>{/if}
+          </div>
+        {/if}
+      {/if}
+      <div class="actions">
+        {#if covState !== "done" && covState !== "stopped" && (cov?.missing.length ?? 1) > 0}<button class="link" onclick={skip}>skip for now</button>{/if}
+        <button class="btn" onclick={() => go_to("ready")}
+          disabled={covState === "running" || covState === "vectorizing" || (harvested && covState !== "done" && covState !== "stopped" && (cov?.missing.length ?? 1) > 0)}>continue</button>
+      </div>
 
     {:else if step === "catalog"}
       <h1>where should your catalog live?</h1>
@@ -373,7 +677,7 @@
 
       <div class="actions">
         {#if done}
-          <button class="btn" onclick={() => go_to("ready")}>continue</button>
+          <button class="btn" onclick={() => go_to("import")}>continue</button>
         {:else}
           <button class="btn" onclick={go} disabled={!ready}>use this and get the shared catalog</button>
         {/if}
@@ -383,10 +687,13 @@
       <h1>you're ready</h1>
       <dl class="summary">
         <dt class="meta">sound</dt><dd>{soundWho ? `connected · ${soundWho}` : "connected"}</dd>
-        <dt class="meta">library access</dt><dd>{data === "denied" ? "declined" : account ? `authorized · ${account.name}` : "authorized"}</dd>
+        <dt class="meta">library access</dt><dd class:meta={!readable}>{data === "denied" ? "declined" : skipped[4] ? "skipped" : account ? `authorized · ${account.name}` : "authorized"}</dd>
         <dt class="meta">catalog</dt><dd>{done ?? "ready"}</dd>
+        <dt class="meta">what you know</dt><dd class:meta={!harvested}>{imported ? `${fmt(imported.artists)} artists` : harvested ? `imported on ${setup?.harvested}` : "skipped"}{counted !== null ? ` · ${counted} playlists` : ""}</dd>
+        <dt class="meta">comfort zone</dt><dd>{comfort} · {COMFORT[comfort]}</dd>
+        <dt class="meta">coverage</dt><dd class:meta={!covered}>{covered ? `${covered.made} cards created for your most played artists` : cov && cov.missing.length === 0 ? "every artist you play often has a card" : "skipped"}</dd>
       </dl>
-      <p class="meta">Importing your library, your playlists and the comfort zone: from forkstify in a terminal for now (<span class="mono">:setup</span>).</p>
+      <p class="meta small">Anything skipped can be done again from forkstify in a terminal (<span class="mono">:setup</span>, <span class="mono">:library</span>).</p>
       {#if failed}<p class="warn">{failed}</p>{/if}
       <div class="actions"><button class="btn" onclick={finish}>open forkstify</button></div>
     {/if}
@@ -429,7 +736,29 @@
   .how .n { display: inline-block; width: 1.6em; color: var(--role-catalog); }
   .summary { display: grid; grid-template-columns: max-content 1fr; gap: var(--space-2) var(--space-6); margin: 0; }
   .summary dd { margin: 0; }
-  .actions { margin-top: var(--space-5); }
+  .actions { margin-top: var(--space-5); display: flex; gap: var(--space-6); align-items: center; justify-content: flex-end; }
+  .between { justify-content: space-between; }
+  .box { display: flex; flex-direction: column; gap: var(--space-5); padding: var(--space-6); border: 1px solid var(--text-dim); border-radius: 6px; }
+  .box-t { margin: 0; font-size: var(--text-cell); }
+  .bar-row { display: flex; flex-direction: column; gap: var(--space-2); }
+  .bar { height: 4px; background: var(--surface-raised); border-radius: 2px; overflow: hidden; }
+  .bar span { display: block; height: 100%; background: var(--role-catalog); transition: width .3s; }
+  .bar.full span { background: var(--role-playing); }
+  .lists { display: flex; flex-direction: column; max-height: 360px; overflow-y: auto; }
+  .pl { display: grid; grid-template-columns: 2em 1fr 5em 8em; gap: var(--space-3); align-items: center; min-height: 40px;
+    padding: 0 var(--space-3); text-align: left; background: none; border: none; border-bottom: 1px solid var(--surface-raised); color: var(--text-meta); cursor: pointer; }
+  .pl.head { cursor: default; min-height: 32px; }
+  .pl.on { color: var(--text-primary); }
+  .pl .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chk { width: 1.2em; height: 1.2em; border: 1px solid var(--text-dim); border-radius: 3px; display: inline-flex; align-items: center; justify-content: center; }
+  .pl.on .chk { background: var(--role-comfort); border-color: var(--role-comfort); color: var(--text-on-accent); }
+  .dial-word { font-size: var(--text-lg); font-weight: 700; color: var(--role-comfort); }
+  .cells { display: grid; grid-template-columns: repeat(6, 1fr); gap: var(--space-2); }
+  .cell { display: flex; flex-direction: column; gap: var(--space-2); align-items: center; min-height: 44px; background: none; border: none; color: var(--text-meta); cursor: pointer; }
+  .cbar { width: 100%; height: 10px; border-radius: 3px; background: var(--surface-raised); }
+  .cell.fill .cbar { background: var(--role-comfort); }
+  .cell.cur { color: var(--role-comfort); font-weight: 700; }
+  .names { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: var(--space-2) var(--space-5); color: var(--text-meta); }
   .btn:disabled { opacity: .4; cursor: default; }
   .link { color: var(--role-catalog); }
   .link:hover { opacity: .5; }

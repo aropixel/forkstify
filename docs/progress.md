@@ -83,6 +83,44 @@ click by click** — Joel's to try. **Next**: the embedded git (0046, then
 the migration), the assistant's sound and library steps, settling a card
 changed on both sides (slice 3).
 
+## The assistant's steps 6 to 9 (2026-12-06)
+
+The desktop app's assistant now walks all ten steps of the mockups'
+direction A; nothing is left to the terminal on a first launch. Each
+step is an operation of `core::setup`, blocking, off the page's thread,
+its progress told as `setup-progress`, stopped by the next attempt
+(`setup::cancel`):
+
+- **6, import your library** (`import_library`): `library::harvest`
+  with three bars (liked tracks, liked albums, followed artists), "stop"
+  at any time. Stopped or failed, **nothing is written** — the previous
+  import stays. The mockup says "what is already imported is kept" and
+  "picks up where it stopped": not so, the harvest writes its file at the
+  end only; the page says "Nothing was changed".
+- **7, which playlists count** (`playlists`, `count_playlists`): the
+  list, theirs first; ticked = the ones remembered, or the first time the
+  listener's own (the terminal ticked none). "continue" counts the ticked
+  ones, then moves on.
+- **8, the comfort zone** (`set_comfort`): the six cells, the app's
+  words (`COMFORT`, the header's — not the mockup's "wide open … only
+  what I know"), the mockup's one line per level.
+- **9, cover your artists** (`coverage`, `cover`): the top's coverage,
+  the artists proposed (30 at most), a card after the other, "stop here"
+  after the card being made, the vectors and one commit at the end
+  (`install::vectorize_and_commit`, nothing committed on the service
+  store, as before).
+- **Skip for now** on 4, 6, 7 and 9, as the mockups; 6, 7 and 9 say so
+  when reading the library was not authorized or nothing is imported.
+  Ready sums up the seven lines.
+
+Checked: the build, svelte-check, the tests (146 in the core, 34 in the
+binary), the rail on a fresh profile. **Not walked live** — it needs the
+sound first, so Joel's to try (`forkstify-app --profile essai`); steps
+6, 7 and 9 read his Spotify library (reading only) and 9 writes cards
+into that profile's catalog. **Next**: page B from the settings (every
+step redone on its own); slice 3 (the screen to settle a card changed on
+both sides).
+
 ## The assistant's sound and library steps (2026-12-05)
 
 The desktop app's assistant now walks welcome → **sound (3)** → **reading

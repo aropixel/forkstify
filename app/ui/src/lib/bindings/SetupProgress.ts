@@ -3,4 +3,4 @@
 /**
  * What the step says while it works.
  */
-export type SetupProgress = { "Browser": { url: string, } } | "Fetching";
+export type SetupProgress = { "Browser": { url: string, } } | "Fetching" | { "Harvest": { source: string, done: number, total: number, } } | { "Card": { done: number, total: number, failed: string | null, } } | "Vectorizing";

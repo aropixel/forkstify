@@ -462,7 +462,13 @@ step-by-step assistant; B, one page of blocks done in any order.
   back to it later** — from the settings, every step redone on its own.
 - **Built**: the frame, the welcome, the sound (3: the phone, or the
   browser through librespot's client), reading the library (4), the
-  catalog (5), ready. The steps 6 to 9 still in the terminal.
+  catalog (5), ready (2026-12-05); the import (6), the playlists (7), the
+  comfort zone (8), the coverage (9) (2026-12-06).
+- **At integration**, three departures from the mockups: a stopped
+  import keeps nothing (the harvest writes at the end — "picks up where
+  it stopped" would need it to write as it goes); the comfort zone's
+  words are the app's (`exploration … cocoon`); "you can do it later
+  from settings" says `:library` until page B exists.
 - **To settle**: a Free account. librespot exits the process when the
   session learns the account is not Premium, so the sound step cannot
   show the mockup's "This account is on Spotify Free"; the library step

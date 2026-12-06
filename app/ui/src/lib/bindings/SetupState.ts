@@ -36,4 +36,12 @@ device: string,
 /**
  * The profile has a catalog already.
  */
-catalog: boolean, };
+catalog: boolean, 
+/**
+ * When this computer's library was last imported, if ever.
+ */
+harvested: string | null, 
+/**
+ * The comfort zone forkstify opens with.
+ */
+comfort: number, };
