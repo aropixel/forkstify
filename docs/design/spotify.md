@@ -238,6 +238,25 @@ the test profile's sound credentials, librespot 0.8:
 | Liked albums, followed artists, a playlist's tracks | `get_user_following`, `get_playlist`, … | not tried |
 | The Web API itself with the login5 token | `api.spotify.com/v1/search` | ✗ 429, as in September |
 
+**The full probe, the same day** (test profile: 936 liked tracks, 248
+liked albums, 70 playlists):
+
+- the collection, paged (`/collection/v2/paging`, set `collection` and
+  `artist`; its protobuf is not compiled into librespot, four fields by
+  hand): 936 tracks and 248 albums in 4 calls, 0.7 s; 7 followed artists
+  in 1 call;
+- their main artists, by batched metadata (`extended-metadata`, 500 per
+  call): 287 artists, 3 calls, 0.8 s, nothing failed — the Web API's
+  harvest takes about two minutes for 5,000 tracks;
+- every playlist read (`rootlist`, then `Playlist::get`): 4,757 tracks in
+  8.5 s; one answered 404 (gone);
+- **100 searches in a row** (`searchDesktop`): 60 s, 100 × 200, a track
+  in each — no throttling seen;
+- **the search's hash can be followed**: the web player's page → its
+  main bundle → the chunk map → `xpui-routes-search` holds
+  `"searchDesktop","query","<hash>"` (today `dd4baf2c…`; two older
+  hashes still answer).
+
 **What it means.** Everything forkstify reads from the Web API has an
 internal counterpart the session reaches, with no client id of ours:
 it is the official desktop client's protocol, the one librespot speaks
@@ -249,6 +268,23 @@ hashes answered today), so it would need a way to follow it; the
 answers' shapes are Spotify's private ones; quotas unknown. **To
 settle** with Joel: this route, the user's own client id, or both (the
 session's route by default, one's own id as a way out).
+
+### Direction: one reader, two strategies (proposed 2026-12-06, to settle)
+
+Joel: "can the core's Web API part be an abstraction, to switch from one
+strategy to another?" What the core asks of Spotify, inventoried:
+resolving a title to a track (`resolve`, with its cache), the search
+screen (`search_tracks`), an artist's id (`find_artist`), the releases
+for the discography match (`discography`, 0028), an album and a track's
+album (`tA`), covers (`art`), who is signed in (`me`), and the library's
+harvest (liked tracks, liked albums, followed artists, playlists and
+their tracks). **Proposal**: a `Reader` with those operations, at
+forkstify's level (never URLs), two implementations —
+`Web` (the Web API with a client id: the user's own) and `Session` (the
+librespot session's internal endpoints) — an enum rather than a trait
+object (async methods, two cases), the caches above it, shared. Chosen
+per profile in `config.toml`. The session's way needs no authorization
+of its own: the assistant's step 4 would only remain for `Web`.
 
 ## Directions
 
