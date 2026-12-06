@@ -113,6 +113,16 @@ that the Web API answers this client's token without lasting 429s (the
 September spike's 429 was with its session token). If not: the user's
 own client id, as a setting.
 
+**Verified the same day**: librespot's client is blocked on the Web API
+(429 from the first call, `Retry-After` stuck near 58 s for five
+minutes) — 0047 does not hold; to supersede. Then, asked by Joel, the
+librespot session's internal endpoints, tried: metadata (top tracks,
+albums, tracks), liked tracks, the playlists' list and a search (the web
+player's GraphQL) all answer — the detail in `docs/design/spotify.md`,
+"The session's internal endpoints". Joel's call between that route and
+his own client id. His terminal (`target/release`) carries 0047: not to
+relaunch until then.
+
 ## Page B: the setup page, from the app (2026-12-06)
 
 A **setup** screen in the header's nav (route `setup`, `SetupPage`):

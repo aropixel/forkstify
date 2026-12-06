@@ -218,6 +218,38 @@ librespot's client instead ([0047](../decisions/0047-the-web-api-through-libresp
 Whether the Web API carries that client's browser-granted tokens at our
 pace is **to verify** (the spike above only tried its session token).
 
+## The session's internal endpoints, tried (2026-12-06)
+
+librespot's client turned out blocked on the Web API: a browser-granted
+token answers 429 from the first call, `Retry-After` stuck near 58 s for
+five minutes — a restricted quota, not a passing throttle. So, asked by
+Joel: what does the **librespot session itself** reach, the one the
+sound already opens? A throwaway probe (not in the repository), with
+the test profile's sound credentials, librespot 0.8:
+
+| What forkstify needs | Through the session | Result |
+|---|---|---|
+| An artist's top tracks, albums, singles | `librespot-metadata` `Artist::get` (spclient extended metadata) | ✓ The Cure: 10 top tracks for the country, 32 albums, 31 singles |
+| A track, an album and its tracks | `Track::get`, `Album::get` | ✓ |
+| Search (a title → `spotify:track:`) | the web player's GraphQL, `api-partner.spotify.com/pathfinder/v1/query`, `searchDesktop`, with the session's login5 token and client token | ✓ 200, tracks and albums |
+| — the same | spclient `searchview` (two forms tried) | ✗ 400 |
+| Liked tracks | context `spotify:user:<me>:collection` | ✓ 936 in the first page |
+| The playlists' list | spclient `rootlist` | ✓ |
+| Liked albums, followed artists, a playlist's tracks | `get_user_following`, `get_playlist`, … | not tried |
+| The Web API itself with the login5 token | `api.spotify.com/v1/search` | ✗ 429, as in September |
+
+**What it means.** Everything forkstify reads from the Web API has an
+internal counterpart the session reaches, with no client id of ours:
+it is the official desktop client's protocol, the one librespot speaks
+to play. **The costs**: it is undocumented and unsupported — the same
+grey area as librespot itself, one step further (librespot plays; this
+reads the catalog as the official app does); the GraphQL search rests on
+a *persisted query hash* the web player changes when it updates (two
+hashes answered today), so it would need a way to follow it; the
+answers' shapes are Spotify's private ones; quotas unknown. **To
+settle** with Joel: this route, the user's own client id, or both (the
+session's route by default, one's own id as a way out).
+
 ## Directions
 
 ### Forkstify is itself the Connect device
