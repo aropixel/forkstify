@@ -202,6 +202,10 @@ The detail is in `docs/decisions/`. In summary:
   theirs aside; SSH by the agent or a key, HTTPS by the credential helper,
   a typed token or `gh`'s; the proposal built in memory
   ([0046](docs/decisions/0046-git-embedded-in-the-core.md)).
+- **The Web API through librespot's client** (`65b708…`, redirect
+  `127.0.0.1:8898/login`), no longer ncspot's id, whose owner asks that it
+  is not used; a token granted to another client is asked again
+  ([0047](docs/decisions/0047-the-web-api-through-librespot-s-client.md)).
 - **The application does its own vectorizing**: a generated card is born
   with its vector, in the same commit; `forkstify vectors` regenerates the
   index and replaces the Python script; same model, 128 tokens, normalized
@@ -246,8 +250,10 @@ spotify-player's READMEs, unless stated otherwise. Detail and sources in
   **5 users** declared by hand. **Extended mode** has only been granted
   since May 2025 to established **organizations** with at least **250,000
   monthly active users**. A free project therefore cannot obtain a shareable
-  client id. The free ecosystem (spotify-player, ncspot) reuses a historical
-  client id already in extended mode.
+  client id. forkstify reads the Web API through librespot's client, the
+  official desktop client's id, the sound's too — ncspot's, used until
+  2026-12-06, is its owner's and he asks that it is not
+  ([0047](docs/decisions/0047-the-web-api-through-librespot-s-client.md)).
 - **Recommendations, related artists, audio features**: closed to new
   applications since late 2024. The project does not depend on them by
   design ([0002](docs/decisions/0002-shared-forkable-catalog.md)).

@@ -210,6 +210,14 @@ and the Spotify app on the phone (plus Omarchy-Spotify installed).
   client: respect `Retry-After` and retry** (the spike does), and do not
   chain useless calls.
 
+## The client id moved (2026-12-06)
+
+ncspot's id now answers only on `127.0.0.1:<port>/ncspot_login`, and its
+source asks that nobody else uses it. The Web API goes through
+librespot's client instead ([0047](../decisions/0047-the-web-api-through-librespot-s-client.md)).
+Whether the Web API carries that client's browser-granted tokens at our
+pace is **to verify** (the spike above only tried its session token).
+
 ## Directions
 
 ### Forkstify is itself the Connect device

@@ -102,7 +102,16 @@ registered with `http://127.0.0.1:<port>/ncspot_login`, no longer
 `/login` — the terminal only works on an old refresh token. And ncspot's
 source now says of that id: "issued specifically for ncspot tied to my
 personal Spotify account. Please do not use it without my permission."
-Joel's call (see the decision to come).
+**Decided** (Joel, 2026-12-06): librespot's client,
+[0047](decisions/0047-the-web-api-through-librespot-s-client.md) — the
+sound's id and redirect (`127.0.0.1:8898/login`); the stored token
+remembers its client, so the old one is asked again once (the
+assistant's step 4, or the terminal's next launch, which rebuilt
+`target/release`). **To verify by Joel**: that Spotify accepts the
+redirect after sign-in (it only checks it then — curl cannot tell), and
+that the Web API answers this client's token without lasting 429s (the
+September spike's 429 was with its session token). If not: the user's
+own client id, as a setting.
 
 ## Page B: the setup page, from the app (2026-12-06)
 

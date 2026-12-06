@@ -11,8 +11,11 @@ use librespot_oauth::OAuthClientBuilder;
 use std::collections::HashMap;
 use std::time::Instant;
 
-const CLIENT_ID: &str = "d420a117a32841c2b3474932e49fb54b"; // ncspot, extended quota
-const REDIRECT_URI: &str = "http://127.0.0.1:8989/login";
+/// librespot's client — the official desktop client's id, the one the
+/// sound signs in with — and the redirect its OAuth example uses (0047).
+/// ncspot's id is no longer used: its owner asks that it is not.
+const CLIENT_ID: &str = "65b708073fc0480ea92a077233ca87bd";
+const REDIRECT_URI: &str = "http://127.0.0.1:8898/login";
 /// Seven scopes since the setup (workstream A, 20/09/2026): the five of
 /// playing, plus the followed artists and the private playlists the
 /// library harvest reads. A token granted with fewer is asked again.
@@ -72,21 +75,23 @@ fn scopes_cache() -> std::path::PathBuf {
     crate::config::state_dir().join("web-scopes")
 }
 
-/// Is the stored token short of the scopes the product needs now?
+/// What the stored token was granted to: the client, then its scopes. A
+/// token of another client (ncspot's, before 0047) is asked again.
+fn granted() -> String {
+    format!("{CLIENT_ID} {}", SCOPES.join(" "))
+}
+
+/// Is the stored token short of the scopes the product needs now, or
+/// granted to another client?
 pub fn needs_reauthorization() -> bool {
-    has_refresh() && std::fs::read_to_string(scopes_cache()).map_or(true, |t| t.trim() != SCOPES.join(" "))
+    has_refresh() && std::fs::read_to_string(scopes_cache()).map_or(true, |t| t.trim() != granted())
 }
 
 fn remember_scopes() {
-    let _ = std::fs::write(scopes_cache(), SCOPES.join(" "));
+    let _ = std::fs::write(scopes_cache(), granted());
 }
 
 // --- through the browser, for the desktop app's assistant (0045) ---
-
-/// librespot's own client, the one the sound signs in with — and the
-/// redirect its OAuth example uses (librespot-oauth 0.8).
-const SOUND_CLIENT_ID: &str = "65b708073fc0480ea92a077233ca87bd";
-const SOUND_REDIRECT_URI: &str = "http://127.0.0.1:8898/login";
 
 /// Spotify's authorization page in the browser, the code back on a
 /// listener at the redirect's port, exchanged with PKCE. `show` gets the
@@ -122,7 +127,7 @@ fn through_browser(client_id: &str, redirect: &str, scopes: &[&str], show: &dyn 
 /// The sound's token, through the browser: what the phone hands over
 /// otherwise. Blocking.
 pub fn sound_token(show: &dyn Fn(&str), keep_going: &dyn Fn() -> bool) -> Result<String, String> {
-    let answer = through_browser(SOUND_CLIENT_ID, SOUND_REDIRECT_URI, &["streaming"], show, keep_going)?;
+    let answer = through_browser(CLIENT_ID, REDIRECT_URI, &["streaming"], show, keep_going)?;
     answer["access_token"].as_str().map(str::to_string).ok_or_else(|| "Spotify gave no token".to_string())
 }
 

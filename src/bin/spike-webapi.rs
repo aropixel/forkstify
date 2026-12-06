@@ -10,10 +10,10 @@
 use librespot_oauth::OAuthClientBuilder;
 use std::time::Instant;
 
-// ncspot's client id, in Spotify's extended quota mode — the de-facto
-// standard of the Linux libre ecosystem (spotify-player, Omarchy-Spotify).
-const CLIENT_ID: &str = "d420a117a32841c2b3474932e49fb54b";
-const REDIRECT_URI: &str = "http://127.0.0.1:8989/login";
+// Was ncspot's client id until 2026-12-06; its owner asks that it is not
+// used (0047).
+const CLIENT_ID: &str = "65b708073fc0480ea92a077233ca87bd"; // librespot's (0047)
+const REDIRECT_URI: &str = "http://127.0.0.1:8898/login";
 const SCOPES: [&str; 5] = [
     "user-read-private",
     "user-library-read",
