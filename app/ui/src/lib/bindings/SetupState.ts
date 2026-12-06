@@ -38,9 +38,22 @@ device: string,
  */
 catalog: boolean, 
 /**
+ * Where the catalog lives and how many cards it holds, in a few
+ * words (the settings' page, B).
+ */
+catalog_where: string | null, 
+/**
  * When this computer's library was last imported, if ever.
  */
 harvested: string | null, 
+/**
+ * How many artists the import knows.
+ */
+artists: number, 
+/**
+ * How many playlists count as known.
+ */
+playlists: number, 
 /**
  * The comfort zone forkstify opens with.
  */

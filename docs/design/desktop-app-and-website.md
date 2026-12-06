@@ -464,11 +464,19 @@ step-by-step assistant; B, one page of blocks done in any order.
   browser through librespot's client), reading the library (4), the
   catalog (5), ready (2026-12-05); the import (6), the playlists (7), the
   comfort zone (8), the coverage (9) (2026-12-06).
+- **Built** (2026-12-06): page B, a **setup** screen in the header —
+  each step's action opens that step alone (the assistant's screen),
+  rather than the mockup's inline block; the comfort zone and new cards
+  reach the open session, the sound, the import and the playlists at
+  the next launch.
+- **To settle**: changing where the catalog lives from the app (page B
+  shows it only). And whether the setup screen stays in the header's
+  nav or goes under a settings screen when there is one.
 - **At integration**, three departures from the mockups: a stopped
   import keeps nothing (the harvest writes at the end — "picks up where
   it stopped" would need it to write as it goes); the comfort zone's
   words are the app's (`exploration … cocoon`); "you can do it later
-  from settings" says `:library` until page B exists.
+  from settings" says "from setup, in the header".
 - **To settle**: a Free account. librespot exits the process when the
   session learns the account is not Premium, so the sound step cannot
   show the mockup's "This account is on Spotify Free"; the library step

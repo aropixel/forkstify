@@ -23,6 +23,10 @@ the version it cuts, so this file cannot fall behind.
   library, tick the playlists that count as known, set the comfort zone,
   and create the cards of the artists you play most — each step can be
   skipped and stopped.
+- **A setup page in the desktop app** (header › setup): reconnect the
+  sound, authorize again, re-import your library, pick your playlists
+  again, change the comfort zone, create the missing cards — each step
+  on its own.
 
 ### Changed
 

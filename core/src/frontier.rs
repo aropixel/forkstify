@@ -93,6 +93,9 @@ pub enum Command {
     SetTops { slug: String, add: Vec<String>, remove: Vec<String> },
     /// The card was edited by hand on disk: read it again and commit it.
     CardEdited { slug: String },
+    /// The catalog changed on disk behind the session (cards made from
+    /// the settings' setup page): read it again.
+    ReloadCatalog,
     /// A catalog gesture, run in the background.
     Catalog(CatalogGesture),
     /// The album of the track on this row — what plays when `None` — as
@@ -398,6 +401,11 @@ impl Session {
             Command::CardEdited { slug } => {
                 if !self.card_edited(&slug) {
                     return Applied::Refused;
+                }
+            }
+            Command::ReloadCatalog => {
+                if let Err(why) = self.reload_catalog() {
+                    self.tell(crate::notice::Notice::CatalogNotReloaded { why });
                 }
             }
             Command::Catalog(gesture) => self.catalog_gesture(gesture),

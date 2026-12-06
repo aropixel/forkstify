@@ -3,11 +3,12 @@
   // frame of ten steps, the welcome, the sound (step 3), reading the
   // library (step 4), where the catalog lives (step 5), the library
   // imported (6), the playlists that count (7), the comfort zone (8), the
-  // cards of the artists played most (9), and ready.
+  // cards of the artists played most (9), and ready. With `only`, one step
+  // redone on its own from the settings' setup page (B), the session open.
   import { onMount } from "svelte";
   import { setupState, setupCheck, setupCatalog, setupDone, setupReopen, onSetupProgress,
     setupSoundPhone, setupSoundBrowser, setupLibrary, setupCancel, setupImport, setupPlaylists,
-    setupCountPlaylists, setupComfort, setupCoverage, setupCover } from "../lib/frontier";
+    setupCountPlaylists, setupComfort, setupCoverage, setupCover, send } from "../lib/frontier";
   import { COMFORT } from "../lib/wording";
   import type { LibraryAccess } from "../lib/bindings/LibraryAccess";
   import type { Imported } from "../lib/bindings/Imported";
@@ -18,10 +19,10 @@
   import type { CatalogChoice } from "../lib/bindings/CatalogChoice";
   import type { Signature } from "../lib/bindings/Signature";
 
-  let { ondone }: { ondone: () => void } = $props();
+  type Step = "welcome" | "sound" | "library" | "catalog" | "import" | "playlists" | "comfort" | "coverage" | "ready";
+  let { ondone = () => {}, only = null, onback = () => {} }: { ondone?: () => void; only?: Step | null; onback?: () => void } = $props();
 
   let setup = $state<SetupState | null>(null);
-  type Step = "welcome" | "sound" | "library" | "catalog" | "import" | "playlists" | "comfort" | "coverage" | "ready";
   let step = $state<Step>("welcome");
   let skipped = $state<Record<number, boolean>>({});
 
@@ -227,7 +228,12 @@
     covWhy = null;
     covered = null;
     setupCover()
-      .then((c) => { covered = c; covState = c.stopped ? "stopped" : "done"; })
+      .then((c) => {
+        covered = c;
+        covState = c.stopped ? "stopped" : "done";
+        // the session open behind reads the new cards
+        if (only && c.made > 0) send("ReloadCatalog");
+      })
       .catch((why) => { covState = "failed"; covWhy = String(why); });
   }
 
@@ -237,16 +243,28 @@
     return i === covDone && covState === "running" ? "…" : "·";
   }
 
-  /** Move on: what waits stops, the steps already done are passed. */
-  function go_to(next: Step) {
-    setupCancel();
-    if (next === "sound" && setup?.sound) next = "library";
-    if (next === "library" && setup?.library) next = "catalog";
-    if (next === "catalog" && setup?.catalog) next = "import";
+  /** A step shows: what it starts on its own. */
+  function enter(next: Step) {
     step = next;
     if (next === "sound") listenForPhone();
     if (next === "playlists" && readable && harvested) listPlaylists();
     if (next === "coverage" && harvested) readCoverage();
+  }
+
+  /** One step redone: back to the setup page, what waits stopped. */
+  function leave() {
+    setupCancel();
+    onback();
+  }
+
+  /** Move on: what waits stops, the steps already done are passed. */
+  function go_to(next: Step) {
+    if (only) { leave(); return; }
+    setupCancel();
+    if (next === "sound" && setup?.sound) next = "library";
+    if (next === "library" && setup?.library) next = "catalog";
+    if (next === "catalog" && setup?.catalog) next = "import";
+    enter(next);
   }
 
   const NEXT: Record<Step, Step> = { welcome: "sound", sound: "library", library: "catalog", catalog: "import", import: "playlists", playlists: "comfort", comfort: "coverage", coverage: "ready", ready: "ready" };
@@ -256,7 +274,9 @@
   }
 
   function setComfort() {
-    setupComfort(comfort);
+    // the session is open behind the setup page: it takes the dial itself
+    if (only) send({ Comfort: { value: comfort } });
+    else setupComfort(comfort);
     go_to("coverage");
   }
 
@@ -321,6 +341,7 @@
       mail = s.mail ?? "";
       address = s.service ?? "";
       comfort = s.comfort;
+      if (only) enter(only);
     });
     const off = onSetupProgress((p) => {
       if (p === "Fetching") working = "fetching";
@@ -341,7 +362,8 @@
   });
 </script>
 
-<div class="setup">
+<div class="setup" class:only>
+  {#if !only}
   <aside>
     <p class="mono meta small">step {at} of 10</p>
     <ol>
@@ -354,8 +376,10 @@
       {/each}
     </ol>
   </aside>
+  {/if}
 
   <main>
+    {#if only}<p><button class="link small" onclick={leave}>← back to setup</button></p>{/if}
     {#if step === "welcome"}
       <p class="mono meta">let's get forkstify playing</p>
       <h1>forkstify plays music <em>by branches</em></h1>
@@ -411,7 +435,7 @@
           <p class="meta small">{setup?.device} is now one of your Spotify devices. You can put your phone down.</p>
         </div>
       {/if}
-      <div class="actions"><button class="btn" onclick={() => go_to("library")} disabled={sound !== "connected"}>continue</button></div>
+      <div class="actions"><button class="btn" onclick={() => go_to("library")} disabled={sound !== "connected"}>{only ? "done" : "continue"}</button></div>
 
     {:else if step === "library"}
       <h1>let forkstify read your library</h1>
@@ -450,8 +474,8 @@
         </div>
       {/if}
       <div class="actions">
-        {#if data !== "ok" && data !== "denied"}<button class="link" onclick={skip}>skip for now</button>{/if}
-        <button class="btn" onclick={() => go_to("catalog")} disabled={data !== "ok" && data !== "denied"}>continue</button>
+        {#if data !== "ok" && data !== "denied"}{#if !only}<button class="link" onclick={skip}>skip for now</button>{/if}{/if}
+        <button class="btn" onclick={() => go_to("catalog")} disabled={data !== "ok" && data !== "denied"}>{only ? "done" : "continue"}</button>
       </div>
 
     {:else if step === "import"}
@@ -496,8 +520,8 @@
         {/if}
       {/if}
       <div class="actions">
-        {#if imp !== "done"}<button class="link" onclick={skip}>skip for now</button>{/if}
-        <button class="btn" onclick={() => go_to("playlists")} disabled={imp !== "done"}>continue</button>
+        {#if imp !== "done"}{#if !only}<button class="link" onclick={skip}>skip for now</button>{/if}{/if}
+        <button class="btn" onclick={() => go_to("playlists")} disabled={imp !== "done"}>{only ? "done" : "continue"}</button>
       </div>
 
     {:else if step === "playlists"}
@@ -531,8 +555,8 @@
         {#if plWhy}<p class="warn small">{plWhy}</p>{/if}
       {/if}
       <div class="actions">
-        <button class="link" onclick={skip}>skip for now</button>
-        <button class="btn" onclick={countPlaylists} disabled={!readable || !harvested || pl !== "choosing"}>continue</button>
+        {#if !only}<button class="link" onclick={skip}>skip for now</button>{/if}
+        <button class="btn" onclick={countPlaylists} disabled={!readable || !harvested || pl !== "choosing"}>{only ? "done" : "continue"}</button>
       </div>
 
     {:else if step === "comfort"}
@@ -548,7 +572,7 @@
         <div class="row between small meta"><span>0 · {COMFORT[0]}</span><span>5 · {COMFORT[5]}</span></div>
         <p>{LINES[comfort]}</p>
       </div>
-      <div class="actions"><button class="btn" onclick={setComfort}>continue</button></div>
+      <div class="actions"><button class="btn" onclick={setComfort}>{only ? "done" : "continue"}</button></div>
 
     {:else if step === "coverage"}
       <h1>cover the artists you play most</h1>
@@ -586,7 +610,7 @@
             {#if covState === "running"}
               <p class="row"><button class="btn" onclick={() => setupCancel()}>stop here</button><span class="meta small">cards already created are kept</span></p>
             {:else if covState === "stopped"}
-              <p class="row"><button class="btn" onclick={makeCards}>create the rest</button><span class="meta small">or continue: <span class="mono">:library</span> in the terminal proposes them again</span></p>
+              <p class="row"><button class="btn" onclick={makeCards}>create the rest</button><span class="meta small">or continue: you can do it later from setup, in the header</span></p>
             {/if}
             {#each covFailed as f}<p class="meta small">✕ {f.why}</p>{/each}
             {#if covered?.note}<p class="warn small">{covered.note}</p>{/if}
@@ -595,9 +619,9 @@
         {/if}
       {/if}
       <div class="actions">
-        {#if covState !== "done" && covState !== "stopped" && (cov?.missing.length ?? 1) > 0}<button class="link" onclick={skip}>skip for now</button>{/if}
+        {#if covState !== "done" && covState !== "stopped" && (cov?.missing.length ?? 1) > 0}{#if !only}<button class="link" onclick={skip}>skip for now</button>{/if}{/if}
         <button class="btn" onclick={() => go_to("ready")}
-          disabled={covState === "running" || covState === "vectorizing" || (harvested && covState !== "done" && covState !== "stopped" && (cov?.missing.length ?? 1) > 0)}>continue</button>
+          disabled={covState === "running" || covState === "vectorizing" || (harvested && covState !== "done" && covState !== "stopped" && (cov?.missing.length ?? 1) > 0)}>{only ? "done" : "continue"}</button>
       </div>
 
     {:else if step === "catalog"}
@@ -677,7 +701,7 @@
 
       <div class="actions">
         {#if done}
-          <button class="btn" onclick={() => go_to("import")}>continue</button>
+          <button class="btn" onclick={() => go_to("import")}>{only ? "done" : "continue"}</button>
         {:else}
           <button class="btn" onclick={go} disabled={!ready}>use this and get the shared catalog</button>
         {/if}
@@ -693,7 +717,7 @@
         <dt class="meta">comfort zone</dt><dd>{comfort} · {COMFORT[comfort]}</dd>
         <dt class="meta">coverage</dt><dd class:meta={!covered}>{covered ? `${covered.made} cards created for your most played artists` : cov && cov.missing.length === 0 ? "every artist you play often has a card" : "skipped"}</dd>
       </dl>
-      <p class="meta small">Anything skipped can be done again from forkstify in a terminal (<span class="mono">:setup</span>, <span class="mono">:library</span>).</p>
+      <p class="meta small">Anything skipped can be done later from setup, in the header.</p>
       {#if failed}<p class="warn">{failed}</p>{/if}
       <div class="actions"><button class="btn" onclick={finish}>open forkstify</button></div>
     {/if}
@@ -702,6 +726,7 @@
 
 <style>
   .setup { min-height: 100vh; display: flex; background: var(--surface-terminal); }
+  .setup.only { min-height: 0; }
   aside { width: 260px; flex-shrink: 0; padding: var(--space-9) var(--space-6); border-right: var(--border-panel); background: var(--surface-panel); }
   ol { list-style: none; margin: var(--space-5) 0 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-3); }
   li { display: flex; gap: var(--space-3); color: var(--text-primary); }

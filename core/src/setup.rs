@@ -35,8 +35,15 @@ pub struct SetupState {
     pub device: String,
     /// The profile has a catalog already.
     pub catalog: bool,
+    /// Where the catalog lives and how many cards it holds, in a few
+    /// words (the settings' page, B).
+    pub catalog_where: Option<String>,
     /// When this computer's library was last imported, if ever.
     pub harvested: Option<String>,
+    /// How many artists the import knows.
+    pub artists: usize,
+    /// How many playlists count as known.
+    pub playlists: usize,
     /// The comfort zone forkstify opens with.
     pub comfort: u8,
 }
@@ -400,6 +407,22 @@ fn has_catalog() -> bool {
     crate::catalog::Catalog::load(&catalog_dir()).is_ok()
 }
 
+/// "on this computer", "synced with you/forkstify-catalog", "on a
+/// forkstify service", with its cards.
+fn catalog_where(dir: &Path, cards: usize) -> String {
+    let word = if crate::store::is_service() {
+        "on a forkstify service".to_string()
+    } else if crate::sync::is_local(dir) {
+        "on this computer".to_string()
+    } else {
+        match install::remote_url(dir, "origin") {
+            Some(url) => format!("synced with {}", install::short_repo(&url)),
+            None => "on this computer".to_string(),
+        }
+    };
+    format!("{word} · {cards} artist cards")
+}
+
 /// The session cannot open without a catalog nor without sound: the
 /// assistant comes first.
 pub fn needed() -> bool {
@@ -408,8 +431,11 @@ pub fn needed() -> bool {
 
 pub fn state() -> SetupState {
     let (name, mail) = install::identity(None);
+    let dir = catalog_dir();
+    let catalog = crate::catalog::Catalog::load(&dir).ok();
+    let library = crate::library::Library::load(&dir);
     SetupState {
-        needed: needed(),
+        needed: catalog.is_none() || !crate::sound::has_credentials(),
         profile: crate::profile::active(),
         gh: install::gh_state() == install::Gh::Ready,
         name,
@@ -418,8 +444,11 @@ pub fn state() -> SetupState {
         sound: crate::sound::has_credentials(),
         library: crate::spotify::has_refresh() && !crate::spotify::needs_reauthorization(),
         device: crate::sound::device_name(),
-        catalog: has_catalog(),
-        harvested: crate::library::Library::load(&catalog_dir()).map(|l| l.harvested).filter(|h| !h.is_empty()),
+        catalog: catalog.is_some(),
+        catalog_where: catalog.as_ref().map(|c| catalog_where(&dir, c.cards.len())),
+        harvested: library.as_ref().map(|l| l.harvested.clone()).filter(|h| !h.is_empty()),
+        artists: library.as_ref().map_or(0, |l| l.artists.len()),
+        playlists: library.as_ref().map_or(0, |l| l.playlists.len()),
         comfort: crate::config::comfort_at_start(),
     }
 }

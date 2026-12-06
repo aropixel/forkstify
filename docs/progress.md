@@ -83,6 +83,36 @@ click by click** — Joel's to try. **Next**: the embedded git (0046, then
 the migration), the assistant's sound and library steps, settling a card
 changed on both sides (slice 3).
 
+## Page B: the setup page, from the app (2026-12-06)
+
+A **setup** screen in the header's nav (route `setup`, `SetupPage`):
+the mockup's three groups — required (sound), recommended (reading the
+library, where the catalog lives, the import), when you want
+(playlists, comfort zone, coverage) — each step with its state in a
+line, a detail on its title, and its action. The action opens **that
+step alone**: the assistant's own screen with `only` (no rail, "← back
+to setup", "done" in place of "continue", no "skip"), so both pages run
+the same code.
+
+While forkstify runs:
+
+- the comfort zone goes to the session (`Command::Comfort`), the header
+  follows;
+- cards made at coverage: the session reads its catalog again — a new
+  command, `Command::ReloadCatalog` (`Session::reload_catalog`);
+- the sound, the import and the playlists take effect **at the next
+  launch** (the learned layer reads the library once, at start; the
+  sound keeps its session) — the page says so under the step.
+- **Where the catalog lives is shown, not changed**: moving a catalog
+  from the app is not designed (git → service is `forkstify service
+  join` in a terminal; git → another remote, local → git: nothing yet).
+  To settle.
+
+`SetupState` says more for it: `catalog_where` (the store or the remote,
+and the card count), `artists`, `playlists`. Checked: the build,
+svelte-check, the tests. **Not seen on screen** — the page needs an
+open session, and Joel's real profile syncs and pushes: his to look at.
+
 ## The assistant's steps 6 to 9 (2026-12-06)
 
 The desktop app's assistant now walks all ten steps of the mockups'
