@@ -100,7 +100,7 @@
     {/if}
     {#each groups as g}
       <section aria-label={g.title}>
-        <h2 class="meta small">{g.title} <span>· {g.note}</span></h2>
+        <h2>{g.title} <span>· {g.note}</span></h2>
         {#each g.items as i}
           <div class="it" class:done={i.done}>
             <span class="dot mono" role="img" aria-label={i.done ? "done" : "to do"}>{i.done ? "✓" : ""}</span>
@@ -124,8 +124,9 @@
 
 <style>
   .page { max-width: 800px; margin: 0 auto; padding: var(--space-9); display: flex; flex-direction: column; gap: var(--space-5); }
-  h1 { font-size: var(--text-2xl); color: var(--text-bright); margin: 0; font-weight: normal; }
-  h2 { margin: var(--space-8) 0 0; font-weight: normal; }
+  .page { padding-top: 32px; gap: var(--space-8); }
+  h1 { margin: 0; font-family: var(--font-mono); font-size: var(--text-2xl); line-height: var(--leading-tight); color: var(--text-bright); font-weight: normal; }
+  h2 { margin: var(--space-8) 0 0; font-size: var(--text-term); font-weight: 400; color: var(--text-meta); }
   p { margin: 0; }
   .it { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: var(--space-2) var(--space-6); align-items: center;
     padding: var(--space-6) 0; border-bottom: 1px solid var(--text-rule); }
@@ -133,10 +134,12 @@
     display: inline-flex; align-items: center; justify-content: center; font-size: 12px; }
   .done .dot { border-color: var(--role-playing); color: var(--role-playing); }
   .what { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
-  .title { text-align: left; color: var(--text-bright); font-weight: 700; }
+  .title { min-height: 32px; text-align: left; color: var(--text-bright); font-weight: 700; }
   .title:hover { opacity: .5; }
   .note { color: var(--role-edit); }
   .more { grid-column: 2 / 4; max-width: 66ch; }
   .btn:disabled { opacity: .4; cursor: default; }
   .pri { background: var(--text-bright); border-color: var(--text-bright); color: var(--surface-terminal); font-weight: 700; }
+  .pri:hover { background: var(--text-bright); opacity: .7; }
+  section { display: flex; flex-direction: column; }
 </style>

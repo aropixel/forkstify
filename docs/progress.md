@@ -83,6 +83,27 @@ click by click** — Joel's to try. **Next**: the embedded git (0046, then
 the migration), the assistant's sound and library steps, settling a card
 changed on both sides (slice 3).
 
+## The assistant, as the mockups draw it (2026-12-06)
+
+Joel's review of the assistant: it did not look like the mockups. Now it
+follows direction A's frame: the rail (numbered dots, ✓ done, – skipped,
+"required" under sound; a passed step can be gone back to), the kicker
+("step 4 of 10 · can be skipped"), monospace titles, the states in boxes
+(a pulse while waiting, green when done, red when it failed), the footer
+(back · skip for now · continue, disabled with the reason as a tooltip),
+the welcome's "what this setup does", the summary rows of ready; under
+1000 px the rail folds into a row of dots. A step done before this
+launch shows as done instead of being passed. Page B takes the same
+titles and dots.
+
+**Step 4 is broken**: Spotify answers "redirect_uri: Not matching
+configuration". The Web API client (`d420a117…`, ncspot's) is now
+registered with `http://127.0.0.1:<port>/ncspot_login`, no longer
+`/login` — the terminal only works on an old refresh token. And ncspot's
+source now says of that id: "issued specifically for ncspot tied to my
+personal Spotify account. Please do not use it without my permission."
+Joel's call (see the decision to come).
+
 ## Page B: the setup page, from the app (2026-12-06)
 
 A **setup** screen in the header's nav (route `setup`, `SetupPage`):
