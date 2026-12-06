@@ -1,9 +1,9 @@
 <script lang="ts">
   // The settings' engine page (0050), Joel's mockup "Settings · the
   // engine": every number of `[tuning]` in plain words, a bar of steps to
-  // set it, − and + for a fine step, a small graph that follows. Each
-  // change is written to config.toml at once, when the whole stays sane;
-  // the engine takes it at the next launch (0023).
+  // set it, − and + for a fine step, a small graph that follows. The
+  // changes wait on the page; "apply" writes them to config.toml and puts
+  // them in force at once, when the whole is sane (0051).
   import { onMount } from "svelte";
   import { ask, send } from "../lib/frontier";
   import type { Tuning } from "../lib/bindings/Tuning";
@@ -123,27 +123,32 @@
   const crossed = $derived(vals ? vals.weight_floor > vals.weight_ceiling : false);
   const sane = $derived(vals ? !crossed && (Object.keys(P) as Key[]).every((k) => ok(k, vals![k])) : false);
   const nChanged = $derived(view && vals ? (Object.keys(P) as Key[]).filter((k) => vals![k] !== view!.defaults[k]).length : 0);
-  /** Written, not yet what the engine runs with. */
-  const waiting = $derived(view ? (Object.keys(P) as Key[]).filter((k) => view!.file[k] !== view!.in_force[k]).length : 0);
+  /** Set here, not yet what the engine runs with. */
+  const pending = $derived(view && vals ? (Object.keys(P) as Key[]).filter((k) => vals![k] !== view!.in_force[k]).length : 0);
+  let applying = $state(false);
+  let applied = $state(false);
 
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  /** Set numbers, and write them shortly after — once the whole is sane. */
+  /** Set numbers on the page; nothing is written before "apply". */
   function put(changes: Partial<Tuning>) {
     if (!vals) return;
     vals = { ...vals, ...changes };
     failed = null;
-    clearTimeout(timer);
-    timer = setTimeout(save, 350);
+    applied = false;
   }
-  async function save() {
-    if (!vals || !view || !sane) return;
+  /** Write what changed to the file, and put the file in force (0051). */
+  async function apply() {
+    if (!vals || !view || !sane || !pending || applying) return;
+    applying = true;
     const values: [string, number][] = (Object.keys(P) as Key[]).filter((k) => vals![k] !== view!.file[k]).map((k) => [k, vals![k]]);
-    if (!values.length) return;
     const done = await send({ SetTuning: { values } });
-    if (done === "Refused") failed = "not written: the file refused it";
+    if (done === "Refused") failed = "not applied: the file refused it";
+    else applied = true;
     const r = await ask("Tuning");
     if (typeof r === "object" && "Tuning" in r) view = r.Tuning;
+    applying = false;
   }
+  /** Back to the numbers in force. */
+  const discard = () => { if (view) { vals = { ...view.in_force }; failed = null; } };
   const resetAll = () => view && put({ ...view.defaults });
 
   function field(k: Key, tag: string) {
@@ -242,13 +247,11 @@
     <div class="intro">
       <div class="col">
         <h1>the engine, laid bare</h1>
-        <p>Every number forkstify uses to choose a track or build a branch. Each one says what it does in plain words. Click a bar to change it, or use − and + for a fine step; the small mark under a bar is the default. They are the <span class="mono">[tuning]</span> section of <span class="mono">config.toml</span>: this page writes there, nothing else, and the engine takes them at the next launch.</p>
+        <p>Every number forkstify uses to choose a track or build a branch. Each one says what it does in plain words. Click a bar to change it, or use − and + for a fine step; the small mark under a bar is the default. They are the <span class="mono">[tuning]</span> section of <span class="mono">config.toml</span>: this page writes there, nothing else. Nothing moves until you press <b>apply</b>: then the file is written and the engine uses the new numbers at once, from the next draw.</p>
       </div>
       <div class="line">
         <div class="col right">
           <span class={nChanged ? "chg" : "meta"}>{nChanged ? `${nChanged} changed from the defaults` : "all at their defaults"}</span>
-          {#if waiting}<span class="small meta">{waiting} written, in force at the next launch</span>{/if}
-          {#if failed}<span class="small err" role="alert">{failed}</span>{/if}
         </div>
         <button class="btn" class:off={!nChanged} aria-disabled={!nChanged} onclick={() => nChanged && resetAll()}>reset all to defaults</button>
       </div>
@@ -390,6 +393,16 @@
         {/if}
       </section>
     {/each}
+    <div class="applybar">
+      <span class="grow">
+        {#if pending}<span class="chg">{pending} not applied yet</span> · <button class="lnk" onclick={discard}>discard</button>
+          {#if !sane}<span class="err"> · fix the values in red to apply</span>{/if}
+        {:else if applied}<span class="meta" role="status">applied, in force now</span>
+        {:else}<span class="meta">the numbers on this page are those in force</span>{/if}
+        {#if failed}<span class="err" role="alert"> · {failed}</span>{/if}
+      </span>
+      <button class="btn apply" class:off={!pending || !sane || applying} aria-disabled={!pending || !sane || applying} onclick={apply}>apply</button>
+    </div>
   </main>
 {/if}
 
@@ -410,6 +423,9 @@
   .b { color: var(--text-bright); font-weight: 700; }
   .chg { color: var(--role-edit); font-weight: 700; }
   .err { color: var(--role-danger); font-weight: 700; }
+  .applybar { position: sticky; bottom: 0; display: flex; align-items: center; gap: var(--space-6); padding: var(--space-5) var(--space-9); background: var(--surface-panel); border-top: var(--border-panel); }
+  .applybar .grow { flex: 1; }
+  .apply { border-color: var(--role-edit); font-weight: 700; }
   .off, .off:hover { opacity: .35; cursor: not-allowed; }
   .lnk { color: var(--text-bright); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--text-dim); }
   .lnk:hover { opacity: .5; }

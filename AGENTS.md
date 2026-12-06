@@ -188,9 +188,10 @@ The detail is in `docs/decisions/`. In summary:
   section in `config.toml`, one name per number, defaults = the previous
   code, read at launch
   ([0023](docs/decisions/0023-engine-numbers-are-tunable.md)); the app's
-  engine page (settings icon of the header, beside setup) writes them,
-  in force at the next launch
-  ([0050](docs/decisions/0050-the-engine-page-writes-the-tuning.md)).
+  engine page (settings icon of the header, beside setup) writes them
+  ([0050](docs/decisions/0050-the-engine-page-writes-the-tuning.md)),
+  and its "apply" button puts them in force at once, without a relaunch
+  ([0051](docs/decisions/0051-the-engine-page-applies-at-once.md)).
 - **The learned layer lives in `learned/`** (one file per artist, decayed
   counters, six-month half-life)
   ([0014](docs/decisions/0014-shape-of-the-learned.md)), **and syncs

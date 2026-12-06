@@ -6,8 +6,8 @@
  * artist steps back after playing, how far the adventurous branch may
  * leap. The defaults are the values the code shipped with; the section
  * `[tuning]` of the configuration overrides any of them. Read through
- * [`tuning()`]: the file is loaded once, at start, and the values do not
- * move during a journey.
+ * [`tuning()`]: the file is loaded at start, and the values move only
+ * when the engine page applies new ones ([0051](../docs/decisions/0051-the-engine-page-applies-at-once.md)).
  */
 export type Tuning = { 
 /**

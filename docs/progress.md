@@ -11,13 +11,16 @@ back up: what is done, what is waiting on Joel, what comes next.
   of `[tuning]` in eight groups, in Joel's plain words, with the
   mockup's bars, − / +, "back to" the default, the mirror of "more
   often", the floor-above-ceiling error and the four graphs.
-- Each change is written at once when the whole is sane
-  (`Command::SetTuning`, `config::set_tuning`, line by line, comments
-  kept); `Question::Tuning` gives the file, the defaults and the numbers
-  in force; the page counts those waiting for the next launch.
-- **To verify by Joel**: the page in the app (built, not looked at by
-  me); then whether the legacy three are withdrawn, and whether the
-  numbers should apply at once rather than at the next launch.
+- The changes wait on the page; the **apply** button (a sticky bar at
+  the bottom, with the count not applied and "discard") writes them when
+  the whole is sane (`Command::SetTuning`, `config::set_tuning`, line by
+  line, comments kept) and puts them in force at once — `config::tuning()`
+  is now an `Arc<Tuning>` behind a lock
+  ([0051](decisions/0051-the-engine-page-applies-at-once.md), Joel
+  2026-12-06). In force from the next draw; what is drawn stays.
+  `Question::Tuning` gives the file, the defaults and the numbers in force.
+- **To verify by Joel**: the page and its apply in the app (built, not
+  looked at by me); then whether the legacy three are withdrawn.
 
 ## The service, now (2026-12-05)
 

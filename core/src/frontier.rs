@@ -123,8 +123,8 @@ pub enum Command {
     Comfort { value: u8 },
     /// How many tracks a branch holds, 1 to 9 (`:size`).
     Size { n: usize },
-    /// Write numbers of `[tuning]`, by name (0050): in force at the next
-    /// launch. Refused whole when one is unknown or out of its range.
+    /// Write numbers of `[tuning]`, by name (0050), and put them in force
+    /// at once (0051). Refused whole when one is unknown or out of its range.
     SetTuning { values: Vec<(String, f64)> },
     /// Ask Spotify for tracks; the answer comes back for this query. What
     /// the catalog knows is asked directly (`search::catalog`), at every

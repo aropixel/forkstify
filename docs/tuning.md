@@ -7,7 +7,9 @@ each one, **what it does, its default value, and what raising or lowering
 it does**. The file is read at launch: you edit, you relaunch. The desktop
 app's engine page (the settings icon of the header) shows and writes the
 same numbers, in plain words
-([0050](decisions/0050-the-engine-page-writes-the-tuning.md)).
+([0050](decisions/0050-the-engine-page-writes-the-tuning.md)); its
+"apply" button writes them and puts them in force at once, no relaunch
+([0051](decisions/0051-the-engine-page-applies-at-once.md)).
 
 Three rules for all of them:
 

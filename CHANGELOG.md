@@ -24,8 +24,8 @@ the version it cuts, so this file cannot fall behind.
   skipped and stopped.
 - **An engine page in the desktop app** (the settings icon of the header):
   every number forkstify chooses with, told in plain words, set with a
-  bar, a small graph where it helps. Written to `config.toml` at once, in
-  force at the next launch.
+  bar, a small graph where it helps. **apply** writes them to
+  `config.toml` and the engine uses them at once, no relaunch.
 - **A setup page in the desktop app** (the settings icon › setup): reconnect the
   sound, re-import your library, pick your playlists
   again, change the comfort zone, create the missing cards — each step

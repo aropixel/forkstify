@@ -373,7 +373,7 @@ impl Session {
             Question::Tuning => Reply::Tuning(TuningView {
                 file: crate::config::tuning_on_disk(),
                 defaults: crate::config::Tuning::default(),
-                in_force: crate::config::tuning().clone(),
+                in_force: (*crate::config::tuning()).clone(),
             }),
         }
     }

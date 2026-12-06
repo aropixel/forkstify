@@ -5,7 +5,7 @@
 
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
-use std::sync::OnceLock;
+use std::sync::{Arc, RwLock};
 
 #[derive(Deserialize, Default)]
 pub struct Config {
@@ -26,8 +26,8 @@ pub struct Config {
 /// artist steps back after playing, how far the adventurous branch may
 /// leap. The defaults are the values the code shipped with; the section
 /// `[tuning]` of the configuration overrides any of them. Read through
-/// [`tuning()`]: the file is loaded once, at start, and the values do not
-/// move during a journey.
+/// [`tuning()`]: the file is loaded at start, and the values move only
+/// when the engine page applies new ones ([0051](../docs/decisions/0051-the-engine-page-applies-at-once.md)).
 #[derive(Deserialize, Serialize, Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[serde(default)]
@@ -208,12 +208,22 @@ impl Tuning {
     }
 }
 
-static TUNING: OnceLock<Tuning> = OnceLock::new();
+static TUNING: RwLock<Option<Arc<Tuning>>> = RwLock::new(None);
 
 /// The numbers in force: those of the configuration once it is loaded,
-/// the defaults before that (and in the tests, which load nothing).
-pub fn tuning() -> &'static Tuning {
-    TUNING.get_or_init(Tuning::default)
+/// the defaults before that (and in the tests, which load nothing), and
+/// those the engine page applied since (0051).
+pub fn tuning() -> Arc<Tuning> {
+    if let Some(t) = TUNING.read().unwrap_or_else(|e| e.into_inner()).as_ref() {
+        return t.clone();
+    }
+    TUNING.write().unwrap_or_else(|e| e.into_inner()).get_or_insert_with(|| Arc::new(Tuning::default())).clone()
+}
+
+/// Put numbers in force at once: the next draw, the next cooldown, the
+/// next gesture use them (0051).
+fn put_in_force(tuning: Tuning) {
+    *TUNING.write().unwrap_or_else(|e| e.into_inner()) = Some(Arc::new(tuning));
 }
 
 #[derive(Deserialize)]
@@ -398,8 +408,9 @@ impl Config {
         };
         config.tuning = config.tuning.sane();
         // the engine reads its numbers from here on; the first load of the
-        // process wins, and every load reads the same file
-        let _ = TUNING.set(config.tuning.clone());
+        // process wins, and every load reads the same file — only the
+        // engine page moves them afterwards (0051)
+        TUNING.write().unwrap_or_else(|e| e.into_inner()).get_or_insert_with(|| Arc::new(config.tuning.clone()));
         config
     }
 }
@@ -426,7 +437,7 @@ pub fn set_catalog_key(key: &str, value: &str) -> Result<(), String> {
 }
 
 /// The numbers the file holds now, checked as at launch — what the
-/// settings' page shows; `tuning()` keeps those in force since launch.
+/// settings' page shows; `tuning()` holds those in force.
 pub fn tuning_on_disk() -> Tuning {
     let text = std::fs::read_to_string(path()).unwrap_or_default();
     toml::from_str::<Config>(&text).map(|c| c.tuning.checked(false)).unwrap_or_default()
@@ -434,8 +445,8 @@ pub fn tuning_on_disk() -> Tuning {
 
 /// Write numbers of `[tuning]` (the settings' page), each line in place,
 /// the file's comments kept. Refused whole when a name is unknown or a
-/// value out of its range: nothing absurd is written. They are in force
-/// at the next launch (0023).
+/// value out of its range: nothing absurd is written. Once written, the
+/// file's numbers are put in force at once (0051).
 pub fn set_tuning(values: &[(String, f64)]) -> Result<(), String> {
     let _ = Config::load();
     let mut text = std::fs::read_to_string(path()).unwrap_or_default();
@@ -460,7 +471,9 @@ pub fn set_tuning(values: &[(String, f64)]) -> Result<(), String> {
         }
         text = set_line(&text, &["[tuning]"], key, format!("{key} = {shown}"));
     }
-    write(text)
+    write(text)?;
+    put_in_force(tuning_on_disk());
+    Ok(())
 }
 
 fn write(text: String) -> Result<(), String> {
