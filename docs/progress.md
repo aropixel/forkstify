@@ -23,6 +23,12 @@ core unchanged):
   off the map, in a list in the side panel; one picked there is linked
   with "connect to another artist", and is placed beside its first tie.
 - The steps and the familiarity kept per profile in `localStorage`.
+- Joel's return, the same day: the **hover follows the steps** too; what
+  a **click** leaves out nearly vanishes (.05, lines .03), a hover keeps
+  .15; the list became **few links** — at most none, 1, 2 or 3, each
+  with its count, the fewest first, those listed circled on the map.
+- The engine page's graphs now sit **below** their settings, as in the
+  mockup (the two columns are gone).
 - **To verify by Joel**: on his map (built, not looked at by me).
 - Weighed and left for later: the last journey drawn on the map (next),
   the link-type filter and a proximity threshold, the shortest path,

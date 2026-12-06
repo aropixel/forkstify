@@ -12,7 +12,9 @@
   // what lies within 1, 2 or 3 steps, hovering one lights it and its
   // ties, far away the artists are dots but the most familiar, the
   // artists with no link wait in a list beside the map, and the map can
-  // keep only those known at least so well.
+  // keep only those known at least so well. Then (the same day): the
+  // hover follows the steps, what a click leaves out nearly vanishes,
+  // and the side panel finds the artists with no link or few.
   import { onMount } from "svelte";
   import { ask, profileName, send } from "../lib/frontier";
   import { go } from "../lib/route.svelte";
@@ -55,15 +57,28 @@
   /** The artist under the pointer: it and its ties are lit. */
   let hov = $state<string | null>(null);
   let alone = $state(false);
+  /** The list of few links holds the artists with at most this many. */
+  let fewest = $state(0);
 
   // `audience` is what a service reports, not a similarity (0026): the
   // map leaves it out, as the vectors do
   const drawn = $derived(edges.filter((e) => e.kind !== "audience"));
   const shown = $derived(drawn.filter((e) => show === "all" || (show === "links") === !e.mine));
   const bySlug = $derived(new Map((rows ?? []).map((r) => [r.slug, r])));
+  /** How many artists each one is tied to (links and connections, `audience` aside). */
+  const degree = $derived.by(() => {
+    const m = new Map<string, Set<string>>();
+    for (const e of drawn) { (m.get(e.from) ?? m.set(e.from, new Set()).get(e.from)!).add(e.to); (m.get(e.to) ?? m.set(e.to, new Set()).get(e.to)!).add(e.from); }
+    return new Map([...m].map(([k, v]) => [k, v.size]));
+  });
   /** Who has a tie at all: the others wait beside the map, as things to link. */
-  const tiedAtAll = $derived(new Set(drawn.flatMap((e) => [e.from, e.to])));
-  const isolated = $derived((rows ?? []).filter((r) => !tiedAtAll.has(r.slug)));
+  const tiedAtAll = $derived(new Set(degree.keys()));
+  const ties = (slug: string) => degree.get(slug) ?? 0;
+  const countAt = (n: number) => (rows ?? []).filter((r) => ties(r.slug) <= n).length;
+  /** The artists with few links, the fewest first: things to link. */
+  const few = $derived((rows ?? []).filter((r) => ties(r.slug) <= fewest)
+    .sort((a, b) => ties(a.slug) - ties(b.slug) || a.name.localeCompare(b.name)));
+  const fewSet = $derived(new Set(alone ? few.map((r) => r.slug) : []));
   const onMap = $derived(new Set((rows ?? []).filter((r) => tiedAtAll.has(r.slug) && (r.familiarity >= least || r.slug === sel)).map((r) => r.slug)));
   /** The lines drawn: as shown, between two artists on the map. */
   const lines = $derived(shown.filter((e) => onMap.has(e.from) && onMap.has(e.to)));
@@ -74,12 +89,11 @@
   });
   /** Whom the map is about: the artist hovered, else the one picked. */
   const focus = $derived(hov ?? (sel && onMap.has(sel) ? sel : null));
-  /** How many steps each artist around the focus is: 1 for a hover,
-   * the steps chosen for the artist picked. */
+  /** How many steps each artist around the focus is, hovered or picked. */
   const dist = $derived.by(() => {
     const d = new Map<string, number>();
     if (!focus) return d;
-    const depth = hov ? 1 : steps;
+    const depth = steps;
     d.set(focus, 0);
     let ring = [focus];
     for (let n = 1; n <= depth && ring.length; n++) {
@@ -334,7 +348,7 @@
   </section>
 
   <section class="panel" aria-label="connections map">
-    <div class="map" class:linking bind:this={box} bind:clientWidth={width} bind:clientHeight={height}
+    <div class="map" class:linking class:deep={!hov && focus !== null} bind:this={box} bind:clientWidth={width} bind:clientHeight={height}
       onwheel={onWheel} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={() => { press = null; band = null; }}
       onpointerover={over} onpointerleave={leave}
       role="application" aria-label="the map: drag to move, ctrl-drag to move an artist with its ties, wheel to zoom, shift-drag from one artist to another to link them">
@@ -357,8 +371,8 @@
           {@const p = pos[r.slug]}
           {#if p && onMap.has(r.slug)}
             {@const l = look(r)}
-            <button class="node" class:dot={l.dot} class:liked={r.liked} class:sel={r.slug === sel} class:dim={focus !== null && !dist.has(r.slug)}
-              data-slug={r.slug} style="left:{p.x}px; top:{p.y}px; width:{l.w}px; height:{l.w}px"
+            <button class="node" class:dot={l.dot} class:few={fewSet.has(r.slug)} class:liked={r.liked} class:sel={r.slug === sel} class:dim={focus !== null && !dist.has(r.slug)}
+              data-slug={r.slug} style="left:{p.x}px; top:{p.y}px; width:{l.w}px; height:{l.w}px{fewSet.has(r.slug) ? `; outline-width:${2 * far}px; outline-offset:${3 * far}px` : ""}"
               aria-pressed={r.slug === sel} aria-label="{r.name}, familiarity {r.familiarity} of 5{r.liked ? ', liked' : ''}"
               onkeydown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); pick(sel === r.slug ? null : r.slug); } }}>
               {#if l.dot}<span class="pip"></span>
@@ -443,24 +457,28 @@
         <button class="btn start" class:on={linking} aria-pressed={linking} onclick={() => (linking = !linking)}>
           <Icon name="plus" size={16} /> {linking ? "now click the other artist" : "connect to another artist"}</button>
       {/if}
-      {#if isolated.length}
-        <div class="col alone">
-          <button class="nb head" aria-expanded={alone} onclick={() => (alone = !alone)}>
-            <span class="mono bright">{isolated.length} with no link yet {alone ? "▾" : "▸"}</span>
-            <span class="small meta">not on the map: pick one, then "connect to another artist"</span>
-          </button>
-          {#if alone}
-            <div class="list">
-              {#each isolated as r (r.slug)}
-                <button class="nb" class:on={r.slug === sel} onclick={() => pick(sel === r.slug ? null : r.slug)}>
-                  <span class="mono bright">{r.name}</span>
-                  <span class="small meta">{r.tags.slice(0, 2).join(" · ") || "no tag"}</span>
-                </button>
-              {/each}
-            </div>
-          {/if}
-        </div>
-      {/if}
+      <div class="col alone">
+        <button class="nb head" aria-expanded={alone} onclick={() => (alone = !alone)}>
+          <span class="mono bright">few links {alone ? "▾" : "▸"}</span>
+          <span class="small meta">{countAt(0)} with none, off the map · {countAt(1) - countAt(0)} with one</span>
+        </button>
+        {#if alone}
+          <div class="group" role="group" aria-label="how many links at most"><span class="small meta">at most:</span>
+            {#each [0, 1, 2, 3] as n}
+              <button class="btn s" class:on={fewest === n} aria-pressed={fewest === n} onclick={() => (fewest = n)}>{n === 0 ? "none" : n} ({countAt(n)})</button>
+            {/each}
+          </div>
+          <div class="list">
+            {#each few as r (r.slug)}
+              <button class="nb" class:on={r.slug === sel} onclick={() => pick(sel === r.slug ? null : r.slug)}>
+                <span class="mono bright">{r.name}</span>
+                <span class="small meta">{ties(r.slug) === 0 ? "no link, not on the map" : ties(r.slug) === 1 ? "1 link" : `${ties(r.slug)} links`} · {r.tags.slice(0, 2).join(" · ") || "no tag"}</span>
+              </button>
+            {/each}
+          </div>
+          <span class="small meta">pick one, then "connect to another artist"; on the map they are circled</span>
+        {/if}
+      </div>
       <!-- always in sight (Joel, 2026-12-04): the gestures the map hides -->
       <div class="col gestures" aria-label="on the map">
         <h3 class="how">on the map</h3>
@@ -535,6 +553,9 @@
   .node.dot .pip { display: block; width: 100%; height: 100%; border-radius: 50%; background: var(--text-meta); pointer-events: none; }
   .node.dot.liked .pip { background: var(--role-playing); }
   .node.dot.sel .pip { background: var(--role-branch); }
+  .node.few { outline: 2px dashed var(--role-edit); outline-offset: 3px; border-radius: 50%; }
+  .map.deep .node.dim { opacity: .05; }
+  .map.deep .edges line.dim { opacity: .03; }
   .node.dim:hover { opacity: 1; }
   .label { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: 7px; padding: 0 4px; border-radius: 3px;
     background: var(--surface-panel); white-space: nowrap; font-size: 12px; line-height: 1.3; pointer-events: none; }

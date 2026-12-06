@@ -18,8 +18,8 @@ the version it cuts, so this file cannot fall behind.
   1, 2 or 3 steps around it, the rest fades; hover an artist to light it
   and its ties; far away the artists are dots, the most familiar keep
   their cover; "known at least" keeps only the artists you know so well;
-  the artists with no link leave the map for a list beside it, ready to
-  be linked.
+  the artists with no link leave the map, and "few links" lists those
+  with none, one or a few, circled on the map, ready to be linked.
 
 - **The desktop app's first launch connects the sound**: pick forkstify
   from your phone's Spotify devices, or approve Spotify's page in the

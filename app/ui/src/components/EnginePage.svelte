@@ -431,7 +431,7 @@
   .lnk:hover { opacity: .5; }
   .sbtn { min-height: 32px; }
 
-  .sec { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: var(--space-6) var(--space-10); align-items: start;
+  .sec { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-6) var(--space-10); align-items: start;
     padding: var(--space-9); border-top: var(--border-panel); }
   .sec:nth-of-type(even) { background: var(--surface-panel); }
   .sec-h { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-3) var(--space-6); }
@@ -472,7 +472,7 @@
     display: inline-flex; align-items: center; justify-content: center; font-size: 12px; line-height: 1; color: transparent; }
   .mir-on .chk { background: var(--text-bright); border-color: var(--text-bright); color: var(--term-bg); }
 
-  .fig { margin: 0; display: flex; flex-direction: column; }
+  .fig { margin: 0; display: flex; flex-direction: column; max-width: 420px; }
   .svg { display: block; width: 100%; height: auto; overflow: visible; }
   .cap { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-8); margin-top: var(--space-3); font-size: var(--text-term); color: var(--text-meta); }
   .mixbar .cap { margin: 0; }
@@ -513,6 +513,5 @@
   .n { text-align: center; }
   .cur .n { color: var(--role-comfort); font-weight: 700; }
 
-  @media (max-width: 1180px) { .sec { grid-template-columns: minmax(0, 1fr); } .fig { max-width: 420px; } }
   @media (max-width: 820px) { .tr { grid-template-columns: minmax(0, 1fr); } }
 </style>
