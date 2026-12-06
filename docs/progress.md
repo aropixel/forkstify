@@ -25,8 +25,12 @@ core unchanged):
 - The steps and the familiarity kept per profile in `localStorage`.
 - Joel's return, the same day: the **hover follows the steps** too; what
   a **click** leaves out nearly vanishes (.05, lines .03), a hover keeps
-  .15; the list became **few links** — at most none, 1, 2 or 3, each
-  with its count, the fewest first, those listed circled on the map.
+  .15; **few links** is a filter of the map (Joel: not a list in the
+  side panel) — off, none, ≤ 1, 2, 3, 5, each with its count: those
+  artists stand out circled, with their cover and, up to 60, their name;
+  the others turn to ghosts, kept to link them to; "none" brings the
+  artists with no link onto the map (off it otherwise), and finding one
+  of them by name sets it.
 - The engine page's graphs now sit **below** their settings, as in the
   mockup (the two columns are gone).
 - The artist picked shows **proposed**: Claude's proposals and the

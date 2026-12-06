@@ -11,10 +11,12 @@
   // for a large catalog (Joel, 2026-12-06): an artist picked keeps only
   // what lies within 1, 2 or 3 steps, hovering one lights it and its
   // ties, far away the artists are dots but the most familiar, the
-  // artists with no link wait in a list beside the map, and the map can
+  // artists with no link are off the map, and the map can
   // keep only those known at least so well. Then (the same day): the
   // hover follows the steps, what a click leaves out nearly vanishes,
-  // and the side panel finds the artists with no link or few. And the
+  // and "few links" filters the map down to the artists with at most so
+  // many links — those with none come onto the map then, the others stay
+  // as ghosts to link them to. And the
   // artist picked shows what is proposed for it — guessed in the vectors
   // or by Claude, on demand — to keep or dismiss, as on its card.
   import { onMount } from "svelte";
@@ -62,9 +64,8 @@
   let least = $state(0);
   /** The artist under the pointer: it and its ties are lit. */
   let hov = $state<string | null>(null);
-  let alone = $state(false);
-  /** The list of few links holds the artists with at most this many. */
-  let fewest = $state(0);
+  /** "few links": the map stands out the artists with at most this many links. */
+  let fewest = $state<number | null>(null);
 
   // `audience` is what a service reports, not a similarity (0026): the
   // map leaves it out, as the vectors do
@@ -77,15 +78,13 @@
     for (const e of drawn) { (m.get(e.from) ?? m.set(e.from, new Set()).get(e.from)!).add(e.to); (m.get(e.to) ?? m.set(e.to, new Set()).get(e.to)!).add(e.from); }
     return new Map([...m].map(([k, v]) => [k, v.size]));
   });
-  /** Who has a tie at all: the others wait beside the map, as things to link. */
+  /** Who has a tie at all: the others are on the map only to be found by "few links". */
   const tiedAtAll = $derived(new Set(degree.keys()));
   const ties = (slug: string) => degree.get(slug) ?? 0;
-  const countAt = (n: number) => (rows ?? []).filter((r) => ties(r.slug) <= n).length;
-  /** The artists with few links, the fewest first: things to link. */
-  const few = $derived((rows ?? []).filter((r) => ties(r.slug) <= fewest)
-    .sort((a, b) => ties(a.slug) - ties(b.slug) || a.name.localeCompare(b.name)));
-  const fewSet = $derived(new Set(alone ? few.map((r) => r.slug) : []));
-  const onMap = $derived(new Set((rows ?? []).filter((r) => tiedAtAll.has(r.slug) && (r.familiarity >= least || r.slug === sel)).map((r) => r.slug)));
+  const countAt = (n: number) => (rows ?? []).filter((r) => ties(r.slug) <= n && (r.familiarity >= least || r.slug === sel)).length;
+  /** An artist "few links" stands out. */
+  const thin = (slug: string) => fewest !== null && ties(slug) <= fewest;
+  const onMap = $derived(new Set((rows ?? []).filter((r) => (tiedAtAll.has(r.slug) || fewest !== null) && (r.familiarity >= least || r.slug === sel)).map((r) => r.slug)));
   /** The lines drawn: as shown, between two artists on the map. */
   const lines = $derived(shown.filter((e) => onMap.has(e.from) && onMap.has(e.to)));
   const adj = $derived.by(() => {
@@ -120,7 +119,7 @@
   function look(r: CatalogRow): { w: number; dot: boolean } {
     const w = size(r.familiarity);
     if (w * view.k >= LEAST) return { w, dot: false };
-    if (r.slug === sel || dist.has(r.slug) || r.familiarity >= 4) return { w: LEAST / view.k, dot: false };
+    if (r.slug === sel || dist.has(r.slug) || r.familiarity >= 4 || thin(r.slug)) return { w: LEAST / view.k, dot: false };
     return { w: Math.min(w, Math.max(w * 0.35, 7 / view.k)), dot: true };
   }
   const save = () => localStorage.setItem(key, JSON.stringify(Object.fromEntries(Object.entries(pos).map(([s, p]) => [s, [Math.round(p.x), Math.round(p.y)]]))));
@@ -169,13 +168,14 @@
     `close in the vectors (${Math.round(g.closeness * 100)}%)${g.shared.length ? ` · shares ${g.shared.join(", ")}` : ""}`;
 
   // the map's filters are kept on this machine, per profile, as the places
-  const keepFilters = () => localStorage.setItem(`${key}.filters`, JSON.stringify({ steps, least }));
+  const keepFilters = () => localStorage.setItem(`${key}.filters`, JSON.stringify({ steps, least, fewest }));
   onMount(() => {
     profileName().then((p) => {
       key = `forkstify.map.${p}`;
       const f = JSON.parse(localStorage.getItem(`${key}.filters`) ?? "{}");
       if ([1, 2, 3].includes(f.steps)) steps = f.steps;
       if (typeof f.least === "number" && f.least >= 0 && f.least <= 5) least = f.least;
+      if (typeof f.fewest === "number" && f.fewest >= 0 && f.fewest <= 5) fewest = f.fewest;
       load();
     });
     const esc = (e: KeyboardEvent) => { if (e.key === "Escape" && !editing) { linking = false; band = null; } };
@@ -225,7 +225,7 @@
     const q = fold(find.trim());
     if (!q || !rows) return;
     const hit = rows.find((r) => fold(r.name) === q) ?? rows.find((r) => fold(r.name).includes(q));
-    if (hit) { sel = hit.slug; tie = null; if (onMap.has(hit.slug)) centre(hit.slug); else alone = true; }
+    if (hit) { sel = hit.slug; tie = null; if (!onMap.has(hit.slug) && !tiedAtAll.has(hit.slug)) { fewest = 0; keepFilters(); } requestAnimationFrame(() => centre(hit.slug)); }
   }
   const fold = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
@@ -320,7 +320,9 @@
   }
   // a name shows when there is room for it, or when it matters
   const named = (r: CatalogRow, dot: boolean) => !dot && (r.slug === sel || dist.get(r.slug) === 0 || dist.get(r.slug) === 1
-    || size(r.familiarity) * view.k >= 60 || (!focus && r.familiarity >= 5));
+    || size(r.familiarity) * view.k >= 60 || (!focus && r.familiarity >= 5) || (!focus && fewNamed && thin(r.slug)));
+  /** The artists "few links" stands out are named, while they are not too many. */
+  const fewNamed = $derived(fewest !== null && countAt(fewest) <= 60);
   /** The label keeps a readable size when the map is far. */
   const far = $derived(1 / Math.min(1, view.k));
 
@@ -362,6 +364,13 @@
             onclick={() => { least = n; keepFilters(); }}>{n || "any"}</button>
         {/each}
       </div>
+      <div class="group" role="group" aria-label="few links"><span class="small meta">few links:</span>
+        {#each [null, 0, 1, 2, 3, 5] as n}
+          <button class="btn s" class:on={fewest === n} aria-pressed={fewest === n}
+            title={n === null ? "every artist alike" : n === 0 ? "the artists with no link, brought onto the map" : `the artists with ${n} link${n > 1 ? "s" : ""} or fewer`}
+            onclick={() => { fewest = n; keepFilters(); }}>{n === null ? "off" : n === 0 ? "none" : `≤ ${n}`}{n === null ? "" : ` (${countAt(n)})`}</button>
+        {/each}
+      </div>
       <form class="group" onsubmit={findIt}>
         <label for="mq" class="hidden">find an artist on the map</label>
         <input id="mq" class="in" type="search" placeholder="find an artist" bind:value={find} />
@@ -389,7 +398,8 @@
             {@const a = pos[e.from]}{@const b = pos[e.to]}
             {#if a && b}
               <line class:mine={e.mine} class:on={same(tie, e) || (focus !== null && (e.from === focus || e.to === focus))}
-                class:picked={same(tie, e)} class:dim={(tie !== null && !same(tie, e)) || (tie === null && focus !== null && !(dist.has(e.from) && dist.has(e.to)))}
+                class:picked={same(tie, e)} class:dim={(tie !== null && !same(tie, e)) || (tie === null && focus !== null && !(dist.has(e.from) && dist.has(e.to)))
+                  || (tie === null && focus === null && fewest !== null && !thin(e.from) && !thin(e.to))}
                 x1={a.x} y1={a.y} x2={b.x} y2={b.y} />
               <line class="hit" data-edge={i} x1={a.x} y1={a.y} x2={b.x} y2={b.y}><title>{bySlug.get(e.from)?.name} → {bySlug.get(e.to)?.name}</title></line>
             {/if}
@@ -400,8 +410,9 @@
           {@const p = pos[r.slug]}
           {#if p && onMap.has(r.slug)}
             {@const l = look(r)}
-            <button class="node" class:dot={l.dot} class:few={fewSet.has(r.slug)} class:liked={r.liked} class:sel={r.slug === sel} class:dim={focus !== null && !dist.has(r.slug)}
-              data-slug={r.slug} style="left:{p.x}px; top:{p.y}px; width:{l.w}px; height:{l.w}px{fewSet.has(r.slug) ? `; outline-width:${2 * far}px; outline-offset:${3 * far}px` : ""}"
+            <button class="node" class:dot={l.dot} class:few={thin(r.slug) && focus === null} class:liked={r.liked} class:sel={r.slug === sel}
+              class:dim={focus !== null ? !dist.has(r.slug) : fewest !== null && !thin(r.slug)}
+              data-slug={r.slug} style="left:{p.x}px; top:{p.y}px; width:{l.w}px; height:{l.w}px{thin(r.slug) && focus === null ? `; outline-width:${2 * far}px; outline-offset:${3 * far}px` : ""}"
               aria-pressed={r.slug === sel} aria-label="{r.name}, familiarity {r.familiarity} of 5{r.liked ? ', liked' : ''}"
               onkeydown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); pick(sel === r.slug ? null : r.slug); } }}>
               {#if l.dot}<span class="pip"></span>
@@ -516,28 +527,6 @@
         <button class="btn start" class:on={linking} aria-pressed={linking} onclick={() => (linking = !linking)}>
           <Icon name="plus" size={16} /> {linking ? "now click the other artist" : "connect to another artist"}</button>
       {/if}
-      <div class="col alone">
-        <button class="nb head" aria-expanded={alone} onclick={() => (alone = !alone)}>
-          <span class="mono bright">few links {alone ? "▾" : "▸"}</span>
-          <span class="small meta">{countAt(0)} with none, off the map · {countAt(1) - countAt(0)} with one</span>
-        </button>
-        {#if alone}
-          <div class="group" role="group" aria-label="how many links at most"><span class="small meta">at most:</span>
-            {#each [0, 1, 2, 3] as n}
-              <button class="btn s" class:on={fewest === n} aria-pressed={fewest === n} onclick={() => (fewest = n)}>{n === 0 ? "none" : n} ({countAt(n)})</button>
-            {/each}
-          </div>
-          <div class="list">
-            {#each few as r (r.slug)}
-              <button class="nb" class:on={r.slug === sel} onclick={() => pick(sel === r.slug ? null : r.slug)}>
-                <span class="mono bright">{r.name}</span>
-                <span class="small meta">{ties(r.slug) === 0 ? "no link, not on the map" : ties(r.slug) === 1 ? "1 link" : `${ties(r.slug)} links`} · {r.tags.slice(0, 2).join(" · ") || "no tag"}</span>
-              </button>
-            {/each}
-          </div>
-          <span class="small meta">pick one, then "connect to another artist"; on the map they are circled</span>
-        {/if}
-      </div>
       <!-- always in sight (Joel, 2026-12-04): the gestures the map hides -->
       <div class="col gestures" aria-label="on the map">
         <h3 class="how">on the map</h3>
@@ -641,9 +630,6 @@
     padding: var(--space-2) var(--space-5); border-radius: 6px; text-align: left; }
   .nb:hover { background: var(--surface-raised); }
   .start { align-self: flex-start; }
-  .alone { gap: var(--space-3); padding-top: var(--space-6); border-top: 1px solid var(--rule-color); }
-  .alone .list { max-height: 280px; overflow-y: auto; display: flex; flex-direction: column; }
-  .nb.on { background: var(--surface-raised); }
   h3.vec { color: var(--role-vector); }
   .prop { display: flex; align-items: center; gap: var(--space-3); }
   .prop .nb { flex: 1; min-width: 0; }

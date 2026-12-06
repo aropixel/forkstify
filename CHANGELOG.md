@@ -18,8 +18,8 @@ the version it cuts, so this file cannot fall behind.
   1, 2 or 3 steps around it, the rest fades; hover an artist to light it
   and its ties; far away the artists are dots, the most familiar keep
   their cover; "known at least" keeps only the artists you know so well;
-  the artists with no link leave the map, and "few links" lists those
-  with none, one or a few, circled on the map, ready to be linked. The
+  the artists with no link leave the map, and "few links" filters it
+  down to those with none, one or a few, ready to be linked. The
   artist picked shows what is proposed for it — guessed, or asked of
   Claude right there — to keep or dismiss.
 
