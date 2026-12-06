@@ -3,6 +3,33 @@
 Updated on **2026-12-06**. This file is the entry point for picking the work
 back up: what is done, what is waiting on Joel, what comes next.
 
+## The connections map, readable at size (2026-12-06)
+
+Joel's map holds 436 artists and 804 links: from afar, a tangle. The
+first lot of what was weighed with him (`Connections.svelte` only, the
+core unchanged):
+
+- **around**: 1, 2 or 3 steps from the artist picked stay lit (a
+  breadth-first walk over the lines drawn), the rest fades to .15.
+- **hover** lights an artist and its direct ties (after 120 ms, so
+  crossing the map does not flicker); the side panel stays on the one
+  picked.
+- **far away, dots**: an artist smaller than 24 px on screen is a dot,
+  except the familiarity ≥ 4, the one picked and those around it, which
+  keep their cover at 24 px; far labels keep 12 px on screen, and only
+  the familiarity 5 are named when nothing is picked.
+- **known at least** 0–5 hides the less familiar (the one picked stays).
+- **with no link yet**: the artists without a tie (`audience` aside) are
+  off the map, in a list in the side panel; one picked there is linked
+  with "connect to another artist", and is placed beside its first tie.
+- The steps and the familiarity kept per profile in `localStorage`.
+- **To verify by Joel**: on his map (built, not looked at by me).
+- Weighed and left for later: the last journey drawn on the map (next),
+  the link-type filter and a proximity threshold, the shortest path,
+  colouring by genre. Not done: "what comfort reaches" — the leap goes
+  by the vectors, not the links, so the map would show something the
+  engine does not do; minimap and saved views (sobriety).
+
 ## The engine page (2026-12-06, 0050)
 
 - From Joel's mockup "Settings · the engine": a settings icon in the

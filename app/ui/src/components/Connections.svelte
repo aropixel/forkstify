@@ -7,7 +7,12 @@
   // this machine, per profile —, the map zooms, and a link is written on
   // it, dragged from one artist to another with shift held or with
   // "connect to another artist" then a click on the other one; ctrl (cmd
-  // on a Mac) moves an artist with everyone it is tied to.
+  // on a Mac) moves an artist with everyone it is tied to. Made readable
+  // for a large catalog (Joel, 2026-12-06): an artist picked keeps only
+  // what lies within 1, 2 or 3 steps, hovering one lights it and its
+  // ties, far away the artists are dots but the most familiar, the
+  // artists with no link wait in a list beside the map, and the map can
+  // keep only those known at least so well.
   import { onMount } from "svelte";
   import { ask, profileName, send } from "../lib/frontier";
   import { go } from "../lib/route.svelte";
@@ -43,22 +48,61 @@
   let find = $state("");
   let sure = $state(false);
   let key = "";
+  /** How many steps around the artist picked stay in sight. */
+  let steps = $state(1);
+  /** Only the artists at least this familiar are on the map. */
+  let least = $state(0);
+  /** The artist under the pointer: it and its ties are lit. */
+  let hov = $state<string | null>(null);
+  let alone = $state(false);
 
   // `audience` is what a service reports, not a similarity (0026): the
   // map leaves it out, as the vectors do
   const drawn = $derived(edges.filter((e) => e.kind !== "audience"));
   const shown = $derived(drawn.filter((e) => show === "all" || (show === "links") === !e.mine));
   const bySlug = $derived(new Map((rows ?? []).map((r) => [r.slug, r])));
-  const near = $derived.by(() => {
-    const s = new Set<string>();
-    if (sel) for (const e of shown) { if (e.from === sel) s.add(e.to); if (e.to === sel) s.add(e.from); }
-    return s;
+  /** Who has a tie at all: the others wait beside the map, as things to link. */
+  const tiedAtAll = $derived(new Set(drawn.flatMap((e) => [e.from, e.to])));
+  const isolated = $derived((rows ?? []).filter((r) => !tiedAtAll.has(r.slug)));
+  const onMap = $derived(new Set((rows ?? []).filter((r) => tiedAtAll.has(r.slug) && (r.familiarity >= least || r.slug === sel)).map((r) => r.slug)));
+  /** The lines drawn: as shown, between two artists on the map. */
+  const lines = $derived(shown.filter((e) => onMap.has(e.from) && onMap.has(e.to)));
+  const adj = $derived.by(() => {
+    const m = new Map<string, string[]>();
+    for (const e of lines) { (m.get(e.from) ?? m.set(e.from, []).get(e.from)!).push(e.to); (m.get(e.to) ?? m.set(e.to, []).get(e.to)!).push(e.from); }
+    return m;
+  });
+  /** Whom the map is about: the artist hovered, else the one picked. */
+  const focus = $derived(hov ?? (sel && onMap.has(sel) ? sel : null));
+  /** How many steps each artist around the focus is: 1 for a hover,
+   * the steps chosen for the artist picked. */
+  const dist = $derived.by(() => {
+    const d = new Map<string, number>();
+    if (!focus) return d;
+    const depth = hov ? 1 : steps;
+    d.set(focus, 0);
+    let ring = [focus];
+    for (let n = 1; n <= depth && ring.length; n++) {
+      const next: string[] = [];
+      for (const s of ring) for (const o of adj.get(s) ?? []) if (!d.has(o)) { d.set(o, n); next.push(o); }
+      ring = next;
+    }
+    return d;
   });
   const picked = $derived(sel ? bySlug.get(sel) ?? null : null);
   const tiesOf = (mine: boolean) => shown.filter((e) => e.mine === mine && (e.from === sel || e.to === sel))
     .map((e) => ({ slug: e.from === sel ? e.to : e.from, edge: e }));
 
   const size = (fam: number) => 38 + fam * 6;
+  /** Far away, an artist is a dot; the most familiar, the one picked and
+   * those around it keep their cover, never smaller than this on screen. */
+  const LEAST = 24;
+  function look(r: CatalogRow): { w: number; dot: boolean } {
+    const w = size(r.familiarity);
+    if (w * view.k >= LEAST) return { w, dot: false };
+    if (r.slug === sel || dist.has(r.slug) || r.familiarity >= 4) return { w: LEAST / view.k, dot: false };
+    return { w: Math.min(w, Math.max(w * 0.35, 7 / view.k)), dot: true };
+  }
   const save = () => localStorage.setItem(key, JSON.stringify(Object.fromEntries(Object.entries(pos).map(([s, p]) => [s, [Math.round(p.x), Math.round(p.y)]]))));
 
   async function load(placeAll = false) {
@@ -67,11 +111,13 @@
     edges = ties.Connections.edges;
     kinds = ties.Connections.kinds;
     const known = new Map<string, Point>();
+    const tied = new Set(edges.filter((e) => e.kind !== "audience").flatMap((e) => [e.from, e.to]));
     if (!placeAll) {
       const saved: Record<string, [number, number]> = JSON.parse(localStorage.getItem(key) ?? "{}");
       for (const r of catalog.Catalog) {
         const p = pos[r.slug] ?? (saved[r.slug] ? { x: saved[r.slug][0], y: saved[r.slug][1] } : null);
-        if (p) known.set(r.slug, p);
+        // one with no tie is placed afresh, beside the first it gets
+        if (p && tied.has(r.slug)) known.set(r.slug, p);
       }
     }
     const fresh = known.size === 0;
@@ -82,8 +128,16 @@
     if (fresh) requestAnimationFrame(fit);
   }
 
+  // the map's filters are kept on this machine, per profile, as the places
+  const keepFilters = () => localStorage.setItem(`${key}.filters`, JSON.stringify({ steps, least }));
   onMount(() => {
-    profileName().then((p) => { key = `forkstify.map.${p}`; load(); });
+    profileName().then((p) => {
+      key = `forkstify.map.${p}`;
+      const f = JSON.parse(localStorage.getItem(`${key}.filters`) ?? "{}");
+      if ([1, 2, 3].includes(f.steps)) steps = f.steps;
+      if (typeof f.least === "number" && f.least >= 0 && f.least <= 5) least = f.least;
+      load();
+    });
     const esc = (e: KeyboardEvent) => { if (e.key === "Escape" && !editing) { linking = false; band = null; } };
     window.addEventListener("keydown", esc);
     return () => window.removeEventListener("keydown", esc);
@@ -95,7 +149,7 @@
     view = { k, x: mx - (mx - view.x) * (k / view.k), y: my - (my - view.y) * (k / view.k) };
   }
   function fit() {
-    const ps = Object.values(pos);
+    const ps = Object.entries(pos).filter(([s]) => onMap.has(s)).map(([, p]) => p);
     if (!ps.length || !width || !height) return;
     const xs = ps.map((p) => p.x), ys = ps.map((p) => p.y);
     const [x0, x1, y0, y1] = [Math.min(...xs) - 60, Math.max(...xs) + 60, Math.min(...ys) - 60, Math.max(...ys) + 60];
@@ -111,7 +165,7 @@
   function pick(slug: string | null) {
     sel = slug;
     tie = null;
-    if (slug && !visible(slug)) centre(slug);
+    if (slug && onMap.has(slug) && !visible(slug)) centre(slug);
   }
   const visible = (slug: string) => {
     const p = pos[slug];
@@ -129,7 +183,7 @@
     const q = fold(find.trim());
     if (!q || !rows) return;
     const hit = rows.find((r) => fold(r.name) === q) ?? rows.find((r) => fold(r.name).includes(q));
-    if (hit) { sel = hit.slug; centre(hit.slug); }
+    if (hit) { sel = hit.slug; tie = null; if (onMap.has(hit.slug)) centre(hit.slug); else alone = true; }
   }
   const fold = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
@@ -148,12 +202,13 @@
     if (e.button !== 0) return;
     const slug = (e.target as HTMLElement).closest("[data-slug]")?.getAttribute("data-slug") ?? null;
     const line = (e.target as Element).closest("[data-edge]")?.getAttribute("data-edge");
-    const edge = !slug && line !== undefined && line !== null ? shown[Number(line)] ?? null : null;
+    const edge = !slug && line !== undefined && line !== null ? lines[Number(line)] ?? null : null;
     const p = slug ? pos[slug] : null;
     const tied = slug && (e.ctrlKey || e.metaKey)
-      ? [...new Set(shown.flatMap((t) => (t.from === slug ? [t.to] : t.to === slug ? [t.from] : [])))].filter((o) => o !== slug && pos[o])
+      ? [...new Set(lines.flatMap((t) => (t.from === slug ? [t.to] : t.to === slug ? [t.from] : [])))].filter((o) => o !== slug && pos[o])
       : [];
     const group = slug ? [slug, ...tied].map((s) => ({ slug: s, ox: pos[s].x, oy: pos[s].y })) : [];
+    hov = null;
     press = { slug, edge, group, sx: e.clientX, sy: e.clientY, ox: p ? p.x : view.x, oy: p ? p.y : view.y, moved: false, link: !!slug && e.shiftKey };
     if (press.link) band = { from: slug!, at: world(e) };
     box!.setPointerCapture(e.pointerId);
@@ -221,7 +276,23 @@
     return `played ${Math.round(days / 365)}y ago`;
   }
   // a name shows when there is room for it, or when it matters
-  const named = (r: CatalogRow) => r.slug === sel || near.has(r.slug) || size(r.familiarity) * view.k >= 60;
+  const named = (r: CatalogRow, dot: boolean) => !dot && (r.slug === sel || dist.get(r.slug) === 0 || dist.get(r.slug) === 1
+    || size(r.familiarity) * view.k >= 60 || (!focus && r.familiarity >= 5));
+  /** The label keeps a readable size when the map is far. */
+  const far = $derived(1 / Math.min(1, view.k));
+
+  // hovering lights an artist and its ties, after a short pause so that
+  // crossing the map does not flicker
+  let hovTimer: ReturnType<typeof setTimeout> | undefined;
+  function over(e: PointerEvent) {
+    if (press) return;
+    const slug = (e.target as Element).closest("[data-slug]")?.getAttribute("data-slug") ?? null;
+    clearTimeout(hovTimer);
+    if (slug === hov) return;
+    if (slug) hovTimer = setTimeout(() => { if (!press) hov = slug; }, 120);
+    else hov = null;
+  }
+  const leave = () => { clearTimeout(hovTimer); hov = null; };
 </script>
 
 <main>
@@ -237,6 +308,17 @@
           <button class="btn s" class:on={show === o} aria-pressed={show === o} onclick={() => (show = o)}>{o}</button>
         {/each}
       </div>
+      <div class="group" role="group" aria-label="around the artist picked"><span class="small meta">around:</span>
+        {#each [1, 2, 3] as n}
+          <button class="btn s" class:on={steps === n} aria-pressed={steps === n} onclick={() => { steps = n; keepFilters(); }}>{n} {n === 1 ? "step" : "steps"}</button>
+        {/each}
+      </div>
+      <div class="group" role="group" aria-label="familiarity at least"><span class="small meta">known at least:</span>
+        {#each [0, 1, 2, 3, 4, 5] as n}
+          <button class="btn s" class:on={least === n} aria-pressed={least === n} aria-label={n ? `familiarity ${n} or more` : "any familiarity"}
+            onclick={() => { least = n; keepFilters(); }}>{n || "any"}</button>
+        {/each}
+      </div>
       <form class="group" onsubmit={findIt}>
         <label for="mq" class="hidden">find an artist on the map</label>
         <input id="mq" class="in" type="search" placeholder="find an artist" bind:value={find} />
@@ -246,6 +328,7 @@
         <span><span class="line mine" aria-hidden="true"></span>connection, only you</span>
         <span><span class="ring" aria-hidden="true"></span>liked</span>
         <span>bigger = more familiar</span>
+        <span>far away: dots, but the most familiar</span>
       </div>
     </div>
   </section>
@@ -253,16 +336,17 @@
   <section class="panel" aria-label="connections map">
     <div class="map" class:linking bind:this={box} bind:clientWidth={width} bind:clientHeight={height}
       onwheel={onWheel} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={() => { press = null; band = null; }}
+      onpointerover={over} onpointerleave={leave}
       role="application" aria-label="the map: drag to move, ctrl-drag to move an artist with its ties, wheel to zoom, shift-drag from one artist to another to link them">
       <div class="world" style="transform: translate({view.x}px, {view.y}px) scale({view.k})">
         <!-- a box wide enough for any place, so a line can be clicked
              wherever it lies; the box itself lets clicks through -->
         <svg class="edges" viewBox="-20000 -20000 40000 40000" aria-hidden="true">
-          {#each shown as e, i}
+          {#each lines as e, i}
             {@const a = pos[e.from]}{@const b = pos[e.to]}
             {#if a && b}
-              <line class:mine={e.mine} class:on={same(tie, e) || (sel !== null && (e.from === sel || e.to === sel))}
-                class:picked={same(tie, e)} class:dim={(tie !== null && !same(tie, e)) || (tie === null && sel !== null && e.from !== sel && e.to !== sel)}
+              <line class:mine={e.mine} class:on={same(tie, e) || (focus !== null && (e.from === focus || e.to === focus))}
+                class:picked={same(tie, e)} class:dim={(tie !== null && !same(tie, e)) || (tie === null && focus !== null && !(dist.has(e.from) && dist.has(e.to)))}
                 x1={a.x} y1={a.y} x2={b.x} y2={b.y} />
               <line class="hit" data-edge={i} x1={a.x} y1={a.y} x2={b.x} y2={b.y}><title>{bySlug.get(e.from)?.name} → {bySlug.get(e.to)?.name}</title></line>
             {/if}
@@ -271,13 +355,15 @@
         </svg>
         {#each rows ?? [] as r (r.slug)}
           {@const p = pos[r.slug]}
-          {#if p}
-            <button class="node" class:liked={r.liked} class:sel={r.slug === sel} class:dim={sel !== null && r.slug !== sel && !near.has(r.slug)}
-              data-slug={r.slug} style="left:{p.x}px; top:{p.y}px; width:{size(r.familiarity)}px; height:{size(r.familiarity)}px"
+          {#if p && onMap.has(r.slug)}
+            {@const l = look(r)}
+            <button class="node" class:dot={l.dot} class:liked={r.liked} class:sel={r.slug === sel} class:dim={focus !== null && !dist.has(r.slug)}
+              data-slug={r.slug} style="left:{p.x}px; top:{p.y}px; width:{l.w}px; height:{l.w}px"
               aria-pressed={r.slug === sel} aria-label="{r.name}, familiarity {r.familiarity} of 5{r.liked ? ', liked' : ''}"
               onkeydown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); pick(sel === r.slug ? null : r.slug); } }}>
-              {#if r.cover}<img src={r.cover} alt="" loading="lazy" draggable="false" />{:else}<span class="mono initial">{r.name.slice(0, 1)}</span>{/if}
-              {#if named(r)}<span class="label mono" aria-hidden="true">{r.name}</span>{/if}
+              {#if l.dot}<span class="pip"></span>
+              {:else if r.cover}<img src={r.cover} alt="" loading="lazy" draggable="false" />{:else}<span class="mono initial">{r.name.slice(0, 1)}</span>{/if}
+              {#if named(r, l.dot)}<span class="label mono" aria-hidden="true" style="font-size:{12 * far}px; margin-top:{7 * far}px">{r.name}</span>{/if}
             </button>
           {/if}
         {/each}
@@ -357,6 +443,24 @@
         <button class="btn start" class:on={linking} aria-pressed={linking} onclick={() => (linking = !linking)}>
           <Icon name="plus" size={16} /> {linking ? "now click the other artist" : "connect to another artist"}</button>
       {/if}
+      {#if isolated.length}
+        <div class="col alone">
+          <button class="nb head" aria-expanded={alone} onclick={() => (alone = !alone)}>
+            <span class="mono bright">{isolated.length} with no link yet {alone ? "▾" : "▸"}</span>
+            <span class="small meta">not on the map: pick one, then "connect to another artist"</span>
+          </button>
+          {#if alone}
+            <div class="list">
+              {#each isolated as r (r.slug)}
+                <button class="nb" class:on={r.slug === sel} onclick={() => pick(sel === r.slug ? null : r.slug)}>
+                  <span class="mono bright">{r.name}</span>
+                  <span class="small meta">{r.tags.slice(0, 2).join(" · ") || "no tag"}</span>
+                </button>
+              {/each}
+            </div>
+          {/if}
+        </div>
+      {/if}
       <!-- always in sight (Joel, 2026-12-04): the gestures the map hides -->
       <div class="col gestures" aria-label="on the map">
         <h3 class="how">on the map</h3>
@@ -364,6 +468,7 @@
           <dt>drag</dt><dd>move an artist, or the map</dd>
           <dt><kbd class="mono">ctrl</kbd> + drag</dt><dd>move an artist with everyone it is tied to{navigator.platform.startsWith("Mac") ? " (cmd on a Mac)" : ""}</dd>
           <dt><kbd class="mono">shift</kbd> + drag</dt><dd>from one artist to another: link them</dd>
+          <dt>hover</dt><dd>an artist and its ties, lit</dd>
           <dt>click a line</dt><dd>what ties the two</dd>
           <dt>wheel</dt><dd>zoom</dd>
           <dt><kbd class="mono">esc</kbd></dt><dd>stop linking</dd>
@@ -426,7 +531,10 @@
   .node:hover img, .node:hover .initial { box-shadow: 0 0 0 2px var(--surface-panel), 0 0 0 4px var(--text-bright); }
   .node.sel img, .node.sel .initial { box-shadow: 0 0 0 2px var(--surface-panel), 0 0 0 6px var(--role-branch); }
   .node:focus-visible { outline: 2px solid var(--text-bright); outline-offset: 6px; }
-  .node.dim { opacity: .3; }
+  .node.dim { opacity: .15; }
+  .node.dot .pip { display: block; width: 100%; height: 100%; border-radius: 50%; background: var(--text-meta); pointer-events: none; }
+  .node.dot.liked .pip { background: var(--role-playing); }
+  .node.dot.sel .pip { background: var(--role-branch); }
   .node.dim:hover { opacity: 1; }
   .label { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: 7px; padding: 0 4px; border-radius: 3px;
     background: var(--surface-panel); white-space: nowrap; font-size: 12px; line-height: 1.3; pointer-events: none; }
@@ -453,6 +561,9 @@
     padding: var(--space-2) var(--space-5); border-radius: 6px; text-align: left; }
   .nb:hover { background: var(--surface-raised); }
   .start { align-self: flex-start; }
+  .alone { gap: var(--space-3); padding-top: var(--space-6); border-top: 1px solid var(--rule-color); }
+  .alone .list { max-height: 280px; overflow-y: auto; display: flex; flex-direction: column; }
+  .nb.on { background: var(--surface-raised); }
   .gestures { margin-top: var(--space-6); padding-top: var(--space-6); border-top: 1px solid var(--rule-color); }
   h3.how { color: var(--text-bright); }
   dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: var(--space-2) var(--space-5); font-size: var(--text-term); }
