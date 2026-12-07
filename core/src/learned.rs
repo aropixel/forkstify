@@ -216,6 +216,17 @@ impl Learned {
         here || self.seed_liked.contains(slug) || self.seed_liked.contains(&crate::generate::slugify(name))
     }
 
+    /// Known to this listener at all, whatever the familiarity says: in
+    /// the harvested library, played here once, or liked. What the map
+    /// shows by default (Joel, 2026-12-07) — the familiarity is relative
+    /// to the strongest artist, and leaves most of a library at 0.
+    pub fn knows(&self, slug: &str, name: &str) -> bool {
+        self.seed.contains_key(slug)
+            || self.seed.contains_key(&crate::generate::slugify(name))
+            || self.artists.get(slug).is_some_and(|a| a.plays > 0.0)
+            || self.liked(slug, name)
+    }
+
     pub fn seeded(&self) -> usize {
         self.seed.len()
     }
@@ -1047,6 +1058,28 @@ mod tests {
         assert!(learned.liked("kanye-west", "Ye"));
         assert!(learned.liked("", "Kanye West"));
         assert_eq!(learned.familiarity01("drake", "Drake"), 0.0);
+    }
+
+    #[test]
+    fn known_is_the_library_a_play_or_a_like_whatever_the_familiarity() {
+        // a score of 1 against a top of 81: familiarity 0, known all the
+        // same (Joel's map, 2026-12-07)
+        let mut seed = HashMap::new();
+        seed.insert("calexico".to_string(), 81.0);
+        seed.insert("low".to_string(), 1.0);
+        let learned = Learned {
+            root: PathBuf::from("/nonexistent"),
+            artists: HashMap::new(),
+            seed,
+            seed_max: 81.0,
+            seed_names: HashMap::new(), seed_spotify: HashMap::new(),
+            seed_liked: HashSet::new(),
+            today: 20_000,
+        };
+        assert_eq!((learned.familiarity01("low", "Low") * 5.0).round(), 0.0);
+        assert!(learned.knows("low", "Low"));
+        assert!(learned.knows("", "Calexico"));
+        assert!(!learned.knows("drake", "Drake"));
     }
 
     #[test]

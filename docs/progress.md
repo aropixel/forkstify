@@ -17,6 +17,16 @@ Weighed and not done: a separate "not mine" notion that hides without
 banning — nearly the same notion twice. **To verify by Joel**: ban his
 son's artists from the map.
 
+The same day, **the map shows the artists I know by default** (Joel): a
+new group **artists: I know · all**. Known = in the harvested library,
+played here once, liked, or tied by a connection of mine
+(`Learned::knows`, `CatalogRow.known`). Why not "known at least 1": the
+familiarity is relative to the strongest artist (Calexico, 81), so a
+score under 9 is level 0 — 463 of Joel's 522 library artists. A card the
+reference brings in for an artist never heard stays off until "all".
+Finding an unknown one by name switches to "all". On Joel's catalog:
+about 363 of 434 cards known. **To verify by Joel**, on his map.
+
 ## The connections map, readable at size (2026-12-06)
 
 Joel's map holds 436 artists and 804 links: from afar, a tangle. The

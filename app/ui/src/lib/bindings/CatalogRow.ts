@@ -24,6 +24,11 @@ days: number | null, liked: boolean,
  */
 banned: boolean, 
 /**
+ * In the library, played here, or liked (`Learned::knows`): the map
+ * shows only these by default.
+ */
+known: boolean, 
+/**
  * The first artists it is tied to, either way: the connections
  * (yours) first, then the links, closest first.
  */

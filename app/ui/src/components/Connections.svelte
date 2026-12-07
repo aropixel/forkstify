@@ -68,12 +68,17 @@
   let fewest = $state<number | null>(null);
   /** The banned artists ("never again") are off the map unless this is on. */
   let showBanned = $state(false);
+  /** Every artist of the catalog, or (the default) only those I know. */
+  let everyone = $state(false);
 
   // `audience` is what a service reports, not a similarity (0026): the
   // map leaves it out, as the vectors do
   // and the banned artists are out of it, their ties with them, unless asked
   const out = $derived(new Set(showBanned ? [] : (rows ?? []).filter((r) => r.banned).map((r) => r.slug)));
-  const kept = $derived((rows ?? []).filter((r) => !out.has(r.slug)));
+  // by default, the artists I know: in my library, played, liked — or
+  // tied by a connection of mine, which I drew (Joel, 2026-12-07)
+  const drewTo = $derived(new Set(edges.filter((e) => e.mine).flatMap((e) => [e.from, e.to])));
+  const kept = $derived((rows ?? []).filter((r) => !out.has(r.slug) && (everyone || r.known || drewTo.has(r.slug) || r.slug === sel)));
   const drawn = $derived(edges.filter((e) => e.kind !== "audience" && !out.has(e.from) && !out.has(e.to)));
   const shown = $derived(drawn.filter((e) => show === "all" || (show === "links") === !e.mine));
   const bySlug = $derived(new Map((rows ?? []).map((r) => [r.slug, r])));
@@ -179,7 +184,7 @@
     `close in the vectors (${Math.round(g.closeness * 100)}%)${g.shared.length ? ` · shares ${g.shared.join(", ")}` : ""}`;
 
   // the map's filters are kept on this machine, per profile, as the places
-  const keepFilters = () => localStorage.setItem(`${key}.filters`, JSON.stringify({ steps, least, fewest, showBanned }));
+  const keepFilters = () => localStorage.setItem(`${key}.filters`, JSON.stringify({ steps, least, fewest, showBanned, everyone }));
   onMount(() => {
     profileName().then((p) => {
       key = `forkstify.map.${p}`;
@@ -188,6 +193,7 @@
       if (typeof f.least === "number" && f.least >= 0 && f.least <= 5) least = f.least;
       if (typeof f.fewest === "number" && f.fewest >= 0 && f.fewest <= 5) fewest = f.fewest;
       if (f.showBanned === true) showBanned = true;
+      if (f.everyone === true) everyone = true;
       load();
     });
     const esc = (e: KeyboardEvent) => { if (e.key === "Escape" && !editing) { linking = false; band = null; } };
@@ -237,7 +243,8 @@
     const q = fold(find.trim());
     if (!q || !rows) return;
     const hit = rows.find((r) => fold(r.name) === q) ?? rows.find((r) => fold(r.name).includes(q));
-    if (hit) { sel = hit.slug; tie = null; if (hit.banned && !showBanned) { showBanned = true; keepFilters(); } if (!onMap.has(hit.slug) && !tiedAtAll.has(hit.slug)) { fewest = 0; keepFilters(); } requestAnimationFrame(() => centre(hit.slug)); }
+    if (hit) { sel = hit.slug; tie = null; if (hit.banned && !showBanned) { showBanned = true; keepFilters(); }
+      if (!hit.known && !everyone) { everyone = true; keepFilters(); } if (!onMap.has(hit.slug) && !tiedAtAll.has(hit.slug)) { fewest = 0; keepFilters(); } requestAnimationFrame(() => centre(hit.slug)); }
   }
   const fold = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
@@ -364,6 +371,12 @@
         {#each ["all", "links", "my connections"] as const as o}
           <button class="btn s" class:on={show === o} aria-pressed={show === o} onclick={() => (show = o)}>{o}</button>
         {/each}
+      </div>
+      <div class="group" role="group" aria-label="which artists"><span class="small meta">artists:</span>
+        <button class="btn s" class:on={!everyone} aria-pressed={!everyone} title="in your library, played, liked, or tied by a connection of yours"
+          onclick={() => { everyone = false; keepFilters(); }}>I know</button>
+        <button class="btn s" class:on={everyone} aria-pressed={everyone} title="every artist of the catalog, those you do not know yet too"
+          onclick={() => { everyone = true; keepFilters(); }}>all</button>
       </div>
       <div class="group" role="group" aria-label="around the artist picked"><span class="small meta">around:</span>
         {#each [1, 2, 3] as n}
