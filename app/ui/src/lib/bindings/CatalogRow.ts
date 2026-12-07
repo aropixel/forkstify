@@ -20,6 +20,10 @@ familiarity: number,
  */
 days: number | null, liked: boolean, 
 /**
+ * Banned ("never again"): the map leaves it out unless asked.
+ */
+banned: boolean, 
+/**
  * The first artists it is tied to, either way: the connections
  * (yours) first, then the links, closest first.
  */

@@ -201,6 +201,8 @@ pub struct CatalogRow {
     #[cfg_attr(feature = "ts", ts(type = "number | null"))]
     pub days: Option<i64>,
     pub liked: bool,
+    /// Banned ("never again"): the map leaves it out unless asked.
+    pub banned: bool,
     /// The first artists it is tied to, either way: the connections
     /// (yours) first, then the links, closest first.
     pub ties: Vec<Tie>,
@@ -467,6 +469,7 @@ impl Session {
                     familiarity: (self.learned.familiarity01(slug, &card.name) * 5.0).round() as u8,
                     days: self.learned.days_since(slug),
                     liked: self.learned.liked(slug, &card.name),
+                    banned: self.learned.artist_is_banned(slug),
                     ties: tied.into_iter().take(SHOWN_TIES).map(|(_, tie)| Tie { cover: cover(&tie.slug), ..tie }).collect(),
                     tied: count,
                     changed: changed.get(slug).map(|added| if *added { "added" } else { "edited" }.to_string()),

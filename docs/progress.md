@@ -1,7 +1,21 @@
 # Progress
 
-Updated on **2026-12-06**. This file is the entry point for picking the work
+Updated on **2026-12-07**. This file is the entry point for picking the work
 back up: what is done, what is waiting on Joel, what comes next.
+
+## The banned artists off the map (2026-12-07)
+
+Joel's library brought in artists his son listened to; he wants them
+neither on the map nor in the branches. One gesture for both, the ban
+("never again", `ab`), now honoured by the map: `CatalogRow.banned`,
+the banned artists and their ties out of the map unless **banned (n)**
+is on (then greyed), kept per profile with the other filters; finding a
+banned one by name turns it on; the side panel has **never again** /
+**unban**. The ban lives in `learned/`, by slug (`slugify` of the name),
+so a card for the same artist added later to the reference stays off.
+Weighed and not done: a separate "not mine" notion that hides without
+banning — nearly the same notion twice. **To verify by Joel**: ban his
+son's artists from the map.
 
 ## The connections map, readable at size (2026-12-06)
 

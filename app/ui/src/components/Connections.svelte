@@ -66,10 +66,15 @@
   let hov = $state<string | null>(null);
   /** "few links": the map stands out the artists with at most this many links. */
   let fewest = $state<number | null>(null);
+  /** The banned artists ("never again") are off the map unless this is on. */
+  let showBanned = $state(false);
 
   // `audience` is what a service reports, not a similarity (0026): the
   // map leaves it out, as the vectors do
-  const drawn = $derived(edges.filter((e) => e.kind !== "audience"));
+  // and the banned artists are out of it, their ties with them, unless asked
+  const out = $derived(new Set(showBanned ? [] : (rows ?? []).filter((r) => r.banned).map((r) => r.slug)));
+  const kept = $derived((rows ?? []).filter((r) => !out.has(r.slug)));
+  const drawn = $derived(edges.filter((e) => e.kind !== "audience" && !out.has(e.from) && !out.has(e.to)));
   const shown = $derived(drawn.filter((e) => show === "all" || (show === "links") === !e.mine));
   const bySlug = $derived(new Map((rows ?? []).map((r) => [r.slug, r])));
   /** How many artists each one is tied to (links and connections, `audience` aside). */
@@ -81,10 +86,10 @@
   /** Who has a tie at all: the others are on the map only to be found by "few links". */
   const tiedAtAll = $derived(new Set(degree.keys()));
   const ties = (slug: string) => degree.get(slug) ?? 0;
-  const countAt = (n: number) => (rows ?? []).filter((r) => ties(r.slug) <= n && (r.familiarity >= least || r.slug === sel)).length;
+  const countAt = (n: number) => kept.filter((r) => ties(r.slug) <= n && (r.familiarity >= least || r.slug === sel)).length;
   /** An artist "few links" stands out. */
   const thin = (slug: string) => fewest !== null && ties(slug) <= fewest;
-  const onMap = $derived(new Set((rows ?? []).filter((r) => (tiedAtAll.has(r.slug) || fewest !== null) && (r.familiarity >= least || r.slug === sel)).map((r) => r.slug)));
+  const onMap = $derived(new Set(kept.filter((r) => (tiedAtAll.has(r.slug) || fewest !== null) && (r.familiarity >= least || r.slug === sel)).map((r) => r.slug)));
   /** The lines drawn: as shown, between two artists on the map. */
   const lines = $derived(shown.filter((e) => onMap.has(e.from) && onMap.has(e.to)));
   const adj = $derived.by(() => {
@@ -164,11 +169,17 @@
     await send({ Decline: { from: sel!, to } });
     readCard(sel);
   }
+  // "never again" from the map: the artist leaves it (and the branches)
+  async function ban(r: CatalogRow) {
+    await send({ Artist: { aim: { Card: { slug: r.slug, name: r.name } }, gesture: r.banned ? "Unban" : "Ban" } });
+    if (!r.banned && !showBanned) sel = null;
+    load();
+  }
   const why = (g: { closeness: number; shared: string[] }) =>
     `close in the vectors (${Math.round(g.closeness * 100)}%)${g.shared.length ? ` · shares ${g.shared.join(", ")}` : ""}`;
 
   // the map's filters are kept on this machine, per profile, as the places
-  const keepFilters = () => localStorage.setItem(`${key}.filters`, JSON.stringify({ steps, least, fewest }));
+  const keepFilters = () => localStorage.setItem(`${key}.filters`, JSON.stringify({ steps, least, fewest, showBanned }));
   onMount(() => {
     profileName().then((p) => {
       key = `forkstify.map.${p}`;
@@ -176,6 +187,7 @@
       if ([1, 2, 3].includes(f.steps)) steps = f.steps;
       if (typeof f.least === "number" && f.least >= 0 && f.least <= 5) least = f.least;
       if (typeof f.fewest === "number" && f.fewest >= 0 && f.fewest <= 5) fewest = f.fewest;
+      if (f.showBanned === true) showBanned = true;
       load();
     });
     const esc = (e: KeyboardEvent) => { if (e.key === "Escape" && !editing) { linking = false; band = null; } };
@@ -225,7 +237,7 @@
     const q = fold(find.trim());
     if (!q || !rows) return;
     const hit = rows.find((r) => fold(r.name) === q) ?? rows.find((r) => fold(r.name).includes(q));
-    if (hit) { sel = hit.slug; tie = null; if (!onMap.has(hit.slug) && !tiedAtAll.has(hit.slug)) { fewest = 0; keepFilters(); } requestAnimationFrame(() => centre(hit.slug)); }
+    if (hit) { sel = hit.slug; tie = null; if (hit.banned && !showBanned) { showBanned = true; keepFilters(); } if (!onMap.has(hit.slug) && !tiedAtAll.has(hit.slug)) { fewest = 0; keepFilters(); } requestAnimationFrame(() => centre(hit.slug)); }
   }
   const fold = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
@@ -344,7 +356,7 @@
   <section class="top" aria-label="my connections">
     <div class="title">
       <h1 class="mono">my connections</h1>
-      <span class="meta grow">{rows ? `${rows.length} artists · ${drawn.filter((e) => !e.mine).length} links · ${drawn.filter((e) => e.mine).length} connections between them` : "reading the cards…"}</span>
+      <span class="meta grow">{rows ? `${kept.length} artists · ${drawn.filter((e) => !e.mine).length} links · ${drawn.filter((e) => e.mine).length} connections between them` : "reading the cards…"}</span>
       <button class="btn" onclick={() => { go({ name: "home" }); setTimeout(() => document.getElementById("q")?.focus(), 50); }}><Icon name="plus" size={16} /> add an artist</button>
     </div>
     <div class="tools">
@@ -370,6 +382,11 @@
             title={n === null ? "every artist alike" : n === 0 ? "the artists with no link, brought onto the map" : `the artists with ${n} link${n > 1 ? "s" : ""} or fewer`}
             onclick={() => { fewest = n; keepFilters(); }}>{n === null ? "off" : n === 0 ? "none" : `≤ ${n}`}{n === null ? "" : ` (${countAt(n)})`}</button>
         {/each}
+      </div>
+      <div class="group" role="group" aria-label="banned artists">
+        <button class="btn s" class:on={showBanned} aria-pressed={showBanned}
+          title="the artists you banned (never again) — off the map unless this is on"
+          onclick={() => { showBanned = !showBanned; keepFilters(); }}>banned ({(rows ?? []).filter((r) => r.banned).length})</button>
       </div>
       <form class="group" onsubmit={findIt}>
         <label for="mq" class="hidden">find an artist on the map</label>
@@ -410,7 +427,7 @@
           {@const p = pos[r.slug]}
           {#if p && onMap.has(r.slug)}
             {@const l = look(r)}
-            <button class="node" class:dot={l.dot} class:few={thin(r.slug) && focus === null} class:liked={r.liked} class:sel={r.slug === sel}
+            <button class="node" class:dot={l.dot} class:few={thin(r.slug) && focus === null} class:liked={r.liked} class:banned={r.banned} class:sel={r.slug === sel}
               class:dim={focus !== null ? !dist.has(r.slug) : fewest !== null && !thin(r.slug)}
               data-slug={r.slug} style="left:{p.x}px; top:{p.y}px; width:{l.w}px; height:{l.w}px{thin(r.slug) && focus === null ? `; outline-width:${2 * far}px; outline-offset:${3 * far}px` : ""}"
               aria-pressed={r.slug === sel} aria-label="{r.name}, familiarity {r.familiarity} of 5{r.liked ? ', liked' : ''}"
@@ -477,6 +494,8 @@
         <div class="row">
           <button class="btn play" onclick={() => start(picked.slug)}>start a journey</button>
           <button class="btn" onclick={() => go({ name: "artist", slug: picked.slug })}>open the card</button>
+          <button class="btn s" class:danger={!picked.banned} title={picked.banned ? "play it again, and put it back on the map" : "never play this artist, and take it off the map"}
+            onclick={() => ban(picked)}>{picked.banned ? "unban" : "never again"}</button>
         </div>
         {#each [false, true] as mine}
           {@const list = tiesOf(mine)}
@@ -594,6 +613,7 @@
   .node img, .initial { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; border-radius: 50%;
     object-fit: cover; box-shadow: 0 0 0 3px var(--surface-panel); background: var(--surface-raised); pointer-events: none; }
   .node.liked img, .node.liked .initial { box-shadow: 0 0 0 2px var(--surface-panel), 0 0 0 4px var(--role-playing); }
+  .node.banned img, .node.banned .initial { filter: grayscale(1); opacity: .5; }
   .node:hover img, .node:hover .initial { box-shadow: 0 0 0 2px var(--surface-panel), 0 0 0 4px var(--text-bright); }
   .node.sel img, .node.sel .initial { box-shadow: 0 0 0 2px var(--surface-panel), 0 0 0 6px var(--role-branch); }
   .node:focus-visible { outline: 2px solid var(--text-bright); outline-offset: 6px; }
