@@ -1,7 +1,8 @@
 <script lang="ts" module>
   // what was asked of the list outlives a visit to a card and back
-  const kept = { query: "", filter: "added" as Filter, sort: "a–z" as Sort };
-  type Filter = "added" | "liked" | "never played" | "changed by me" | "to discover" | "excluded";
+  const kept = { query: "", state: "added" as Standing, only: [] as Only[], sort: "a–z" as Sort };
+  type Standing = "added" | "to discover" | "excluded";
+  type Only = "liked" | "never played" | "changed by me";
   type Sort = "a–z" | "familiarity" | "last played";
 </script>
 
@@ -21,9 +22,10 @@
 
   let rows = $state<CatalogRow[] | null>(null);
   let query = $state(kept.query);
-  let filter = $state<Filter>(kept.filter);
+  let standing = $state<Standing>(kept.state);
+  let only = $state<Only[]>(kept.only);
   let sort = $state<Sort>(kept.sort);
-  $effect(() => { kept.query = query; kept.filter = filter; kept.sort = sort; });
+  $effect(() => { kept.query = query; kept.state = standing; kept.only = only; kept.sort = sort; });
 
   onMount(() => {
     ask("Catalog").then((r) => { if (typeof r === "object" && "Catalog" in r) rows = r.Catalog; });
@@ -31,16 +33,26 @@
 
   // "rosalia" finds ROSALÍA, as the core's search does
   const fold = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-  const keep: Record<Filter, (a: CatalogRow) => boolean> = {
-    // added, to discover, excluded (0053): the first three filters look
-    // inside my forkstify, the last two at what is not in it
-    "added": (a) => a.added,
-    "liked": (a) => a.added && a.liked,
-    "never played": (a) => a.added && a.days === null,
+  // an artist's state (0053) picks the list, one at a time; the narrower
+  // filters add up inside it — "liked" only means something once added
+  const standingOf = (a: CatalogRow): Standing => (a.excluded ? "excluded" : a.added ? "added" : "to discover");
+  const narrow: Record<Only, (a: CatalogRow) => boolean> = {
+    "liked": (a) => a.liked,
+    "never played": (a) => a.days === null,
     "changed by me": (a) => a.changed !== null,
-    "to discover": (a) => !a.added && !a.excluded,
-    "excluded": (a) => a.excluded,
   };
+  const usable = (o: Only) => o !== "liked" || standing === "added";
+  const toggle = (o: Only) => { if (usable(o)) only = only.includes(o) ? only.filter((x) => x !== o) : [...only, o]; };
+  const counts = $derived.by(() => {
+    const n: Record<Standing, number> = { "added": 0, "to discover": 0, "excluded": 0 };
+    for (const a of rows ?? []) n[standingOf(a)]++;
+    return n;
+  });
+  const standings: { s: Standing; tip: string }[] = [
+    { s: "added", tip: "in your forkstify: your library, what you liked, the cards you made, what you added" },
+    { s: "to discover", tip: "the catalog's cards you have not decided on yet — they come up in your branches now and then" },
+    { s: "excluded", tip: "out of your forkstify: never played nor proposed, off the map and the search" },
+  ];
   const never = Number.MAX_SAFE_INTEGER;
   const order: Record<Sort, (x: CatalogRow, y: CatalogRow) => number> = {
     "a–z": () => 0,
@@ -50,7 +62,7 @@
   const shown = $derived.by(() => {
     if (!rows) return [];
     const q = fold(query.trim());
-    const found = rows.filter((a) => keep[filter](a) && (!q || fold(a.name).includes(q) || a.tags.some((t) => fold(t).includes(q))));
+    const found = rows.filter((a) => standingOf(a) === standing && only.every((o) => !usable(o) || narrow[o](a)) && (!q || fold(a.name).includes(q) || a.tags.some((t) => fold(t).includes(q))));
     // the core sends them by name: a stable sort keeps that order on ties
     return found.sort(order[sort]);
   });
@@ -76,15 +88,22 @@
   <section class="top" aria-label="my catalog">
     <div class="title">
       <h1 class="mono">my catalog</h1>
-      <span class="meta grow">{rows ? `${shown.length} of ${rows.length} artists` : "reading the cards…"}</span>
+      <span class="meta grow">{rows ? (standing === "added" ? `${shown.length} artists in your forkstify` : standing === "to discover" ? `${shown.length} cards you have not decided on` : `${shown.length} artists out of your forkstify`) : "reading the cards…"}</span>
       <button class="btn" onclick={add}><Icon name="plus" size={16} /> add an artist</button>
     </div>
     <div class="tools">
       <label for="cq" class="hidden">search my catalog</label>
       <input id="cq" class="in" type="search" placeholder="an artist or a tag" bind:value={query} />
-      <div class="group" role="group" aria-label="show">
-        {#each ["added", "liked", "never played", "changed by me", "to discover", "excluded"] as const as f}
-          <button class="btn s" class:on={filter === f} aria-pressed={filter === f} onclick={() => (filter = f)}>{f}</button>
+      <div class="seg" role="group" aria-label="which artists">
+        {#each standings as { s, tip }}
+          <button class:on={standing === s} class={s === "added" ? "st-added" : s === "to discover" ? "st-disc" : "st-excl"} aria-pressed={standing === s} title={tip}
+            onclick={() => (standing = s)}><span class="dot" aria-hidden="true"></span>{s} <span class="n mono">{rows ? counts[s] : ""}</span></button>
+        {/each}
+      </div>
+      <div class="group" role="group" aria-label="only"><span class="small meta">only:</span>
+        {#each ["liked", "never played", "changed by me"] as const as o}
+          <button class="btn s" class:on={usable(o) && only.includes(o)} class:off={!usable(o)} aria-pressed={usable(o) && only.includes(o)} aria-disabled={!usable(o)}
+            title={usable(o) ? "" : "only an artist you added can be liked"} onclick={() => toggle(o)}>{o}</button>
         {/each}
       </div>
       <div class="group" role="group" aria-label="sort">
@@ -146,6 +165,19 @@
   .group { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
   .btn.s { min-height: 32px; padding: 0 var(--space-5); font-size: var(--text-term); }
   .btn.on { border-color: var(--role-branch); background: var(--surface-raised); font-weight: 700; }
+  .btn.off { opacity: .4; cursor: not-allowed; }
+  .seg { display: inline-flex; border: 1px solid var(--text-dim); border-radius: 6px; overflow: hidden; }
+  .seg button { min-height: 44px; padding: 0 var(--space-7); display: inline-flex; align-items: center; gap: var(--space-4);
+    border-left: 1px solid var(--text-dim); color: var(--text-meta); }
+  .seg button:first-child { border-left: 0; }
+  .seg button:hover { background: var(--surface-raised); }
+  .seg button.on { background: var(--surface-raised); color: var(--text-bright); font-weight: 700; box-shadow: inset 0 -3px 0 var(--seg); }
+  .seg .dot { display: block; width: 10px; height: 10px; border-radius: 50%; background: var(--seg); }
+  .seg .st-disc .dot { background: none; border: 2px dashed var(--seg); box-sizing: border-box; }
+  .seg .n { font-size: var(--text-term); font-weight: 400; color: var(--text-meta); }
+  .st-added { --seg: var(--role-catalog); }
+  .st-disc { --seg: var(--role-vector); }
+  .st-excl { --seg: var(--text-dim); }
   .list { flex-grow: 1; box-sizing: border-box; padding: var(--space-9); border-top: var(--border-panel); background: var(--surface-panel);
     display: flex; flex-direction: column; }
   .row { display: grid; grid-template-columns: 40px minmax(0, 1fr) 96px 150px 110px 160px; align-items: center; justify-items: start;

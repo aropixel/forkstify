@@ -47,7 +47,10 @@ the version it cuts, so this file cannot fall behind.
   update — they are *to discover*: the branches still lead to them, often
   wide open and now and then in the cocoon (how often is tuned on the
   engine page, "how often artists to discover come up"), and
-  "my catalog" and the map show your *added* artists by default. You add
+  "my catalog" and the map show your *added* artists by default — the
+  list picks one state at a time, with its count, and narrows it down
+  (liked, never played, changed by me, combined); the map has a box per
+  state, to show them side by side. You add
   one with `aa` or "add to my forkstify" on its card or the map; liking it
   or making its card adds it too, and your Spotify library is added as it
   is. Adding is not liking.

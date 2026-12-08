@@ -29,6 +29,16 @@ like. Settled with him: three states, provenance not one, liked is taste
   **added · all**; "add to my forkstify" on the card (and "to discover ·"
   in its header), "add" in the map's panel. `ArtistCard.added`,
   `CatalogRow.added` (`known` gone), `Notice::ArtistAdded`.
+- The filters, after the mockups "My catalog A · list, with states" and
+  "connections map, with states" (canvas, 2026-12-08), filters only: the
+  list's **state selector** added · to discover · excluded with counts,
+  then **only:** liked · never played · changed by me, cumulative
+  ("liked" off outside added); the map's **artists:** three boxes with
+  counts (added by default), saved per profile (the old `everyone` /
+  `showExcluded` read once), "find" ticks the box of who it finds, and
+  "connect" shows the ones to discover while it waits. Not taken from
+  the mockups yet: a distinct look per state on the map, the list's
+  per-row add/exclude, the "new" badge (needs an arrival date).
 - 154 tests, svelte-check clean, both built. **Not seen on screen.**
 - **For Joel**: Squeezie, Joyca, Amixem were only set aside (`as`); being
   in the library, they are now *added* — exclude them (`ax`).

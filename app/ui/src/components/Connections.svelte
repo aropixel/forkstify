@@ -66,18 +66,31 @@
   let hov = $state<string | null>(null);
   /** "few links": the map stands out the artists with at most this many links. */
   let fewest = $state<number | null>(null);
-  /** The excluded artists (0052) are off the map unless this is on. */
-  let showExcluded = $state(false);
-  /** Every artist of the catalog, or (the default) only those added (0053). */
-  let everyone = $state(false);
+  /** Which of an artist's three states (0053) are on the map: the added
+   * ones by default; to discover and excluded (0052) on demand. */
+  type Standing = "added" | "to discover" | "excluded";
+  let standings = $state<Record<Standing, boolean>>({ "added": true, "to discover": false, "excluded": false });
+  const standingOf = (r: CatalogRow): Standing => (r.excluded ? "excluded" : r.added ? "added" : "to discover");
 
   // `audience` is what a service reports, not a similarity (0026): the
   // map leaves it out, as the vectors do
   // and the excluded artists are out of it, their ties with them, unless asked
-  const out = $derived(new Set(showExcluded ? [] : (rows ?? []).filter((r) => r.excluded).map((r) => r.slug)));
-  // by default, the artists added to my forkstify (0053); "all" brings
-  // the ones to discover
-  const kept = $derived((rows ?? []).filter((r) => !out.has(r.slug) && (everyone || r.added || r.slug === sel)));
+  const out = $derived(new Set(standings["excluded"] ? [] : (rows ?? []).filter((r) => r.excluded).map((r) => r.slug)));
+  // the states asked for; the one picked always; and while connecting,
+  // the artists to discover too, to be tied to
+  const kept = $derived((rows ?? []).filter((r) => !out.has(r.slug)
+    && (standings[standingOf(r)] || r.slug === sel || (linking && standingOf(r) === "to discover"))));
+  const counts = $derived.by(() => {
+    const n: Record<Standing, number> = { "added": 0, "to discover": 0, "excluded": 0 };
+    for (const r of rows ?? []) n[standingOf(r)]++;
+    return n;
+  });
+  const STANDINGS: { k: Standing; c: string; tip: string }[] = [
+    { k: "added", c: "st-added", tip: "in your forkstify: your library, a like, a card you made, or added" },
+    { k: "to discover", c: "st-disc", tip: "the catalog's cards you have not decided on yet" },
+    { k: "excluded", c: "st-excl", tip: "out of your forkstify — off the map unless this is on" },
+  ];
+  const showStanding = (k: Standing) => { standings = { ...standings, [k]: true }; keepFilters(); };
   const drawn = $derived(edges.filter((e) => e.kind !== "audience" && !out.has(e.from) && !out.has(e.to)));
   const shown = $derived(drawn.filter((e) => show === "all" || (show === "links") === !e.mine));
   const bySlug = $derived(new Map((rows ?? []).map((r) => [r.slug, r])));
@@ -176,7 +189,7 @@
   // excluded from the map: the artist leaves it, and the rest of my forkstify (0052)
   async function exclude(r: CatalogRow) {
     await send({ Artist: { aim: { Card: { slug: r.slug, name: r.name } }, gesture: r.excluded ? "Include" : "Exclude" } });
-    if (!r.excluded && !showExcluded) sel = null;
+    if (!r.excluded && !standings["excluded"]) sel = null;
     load();
   }
   async function add(r: CatalogRow) {
@@ -187,7 +200,7 @@
     `close in the vectors (${Math.round(g.closeness * 100)}%)${g.shared.length ? ` · shares ${g.shared.join(", ")}` : ""}`;
 
   // the map's filters are kept on this machine, per profile, as the places
-  const keepFilters = () => localStorage.setItem(`${key}.filters`, JSON.stringify({ steps, least, fewest, showExcluded, everyone }));
+  const keepFilters = () => localStorage.setItem(`${key}.filters`, JSON.stringify({ steps, least, fewest, standings }));
   onMount(() => {
     profileName().then((p) => {
       key = `forkstify.map.${p}`;
@@ -195,8 +208,11 @@
       if ([1, 2, 3].includes(f.steps)) steps = f.steps;
       if (typeof f.least === "number" && f.least >= 0 && f.least <= 5) least = f.least;
       if (typeof f.fewest === "number" && f.fewest >= 0 && f.fewest <= 5) fewest = f.fewest;
-      if (f.showExcluded === true) showExcluded = true;
-      if (f.everyone === true) everyone = true;
+      if (f.standings && typeof f.standings === "object")
+        for (const k of ["added", "to discover", "excluded"] as const) if (typeof f.standings[k] === "boolean") standings[k] = f.standings[k];
+      // the filters saved before the three boxes
+      if (f.showExcluded === true) standings["excluded"] = true;
+      if (f.everyone === true) standings["to discover"] = true;
       load();
     });
     const esc = (e: KeyboardEvent) => { if (e.key === "Escape" && !editing) { linking = false; band = null; } };
@@ -246,8 +262,7 @@
     const q = fold(find.trim());
     if (!q || !rows) return;
     const hit = rows.find((r) => fold(r.name) === q) ?? rows.find((r) => fold(r.name).includes(q));
-    if (hit) { sel = hit.slug; tie = null; if (hit.excluded && !showExcluded) { showExcluded = true; keepFilters(); }
-      if (!hit.added && !hit.excluded && !everyone) { everyone = true; keepFilters(); } if (!onMap.has(hit.slug) && !tiedAtAll.has(hit.slug)) { fewest = 0; keepFilters(); } requestAnimationFrame(() => centre(hit.slug)); }
+    if (hit) { sel = hit.slug; tie = null; if (!standings[standingOf(hit)]) showStanding(standingOf(hit)); if (!onMap.has(hit.slug) && !tiedAtAll.has(hit.slug)) { fewest = 0; keepFilters(); } requestAnimationFrame(() => centre(hit.slug)); }
   }
   const fold = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
@@ -376,10 +391,10 @@
         {/each}
       </div>
       <div class="group" role="group" aria-label="which artists"><span class="small meta">artists:</span>
-        <button class="btn s" class:on={!everyone} aria-pressed={!everyone} title="the artists added to your forkstify: your library, a like, a card you made, or added"
-          onclick={() => { everyone = false; keepFilters(); }}>added</button>
-        <button class="btn s" class:on={everyone} aria-pressed={everyone} title="every artist of the catalog, those to discover too"
-          onclick={() => { everyone = true; keepFilters(); }}>all</button>
+        {#each STANDINGS as o}
+          <button class="chk {o.c}" class:on={standings[o.k]} role="checkbox" aria-checked={standings[o.k]} title={o.tip}
+            onclick={() => { standings = { ...standings, [o.k]: !standings[o.k] }; keepFilters(); }}><span class="box" aria-hidden="true"></span>{o.k} <span class="mono meta">{rows ? counts[o.k] : ""}</span></button>
+        {/each}
       </div>
       <div class="group" role="group" aria-label="around the artist picked"><span class="small meta">around:</span>
         {#each [1, 2, 3] as n}
@@ -398,11 +413,6 @@
             title={n === null ? "every artist alike" : n === 0 ? "the artists with no link, brought onto the map" : `the artists with ${n} link${n > 1 ? "s" : ""} or fewer`}
             onclick={() => { fewest = n; keepFilters(); }}>{n === null ? "off" : n === 0 ? "none" : `≤ ${n}`}{n === null ? "" : ` (${countAt(n)})`}</button>
         {/each}
-      </div>
-      <div class="group" role="group" aria-label="excluded artists">
-        <button class="btn s" class:on={showExcluded} aria-pressed={showExcluded}
-          title="the artists you excluded from your forkstify — off the map unless this is on"
-          onclick={() => { showExcluded = !showExcluded; keepFilters(); }}>excluded ({(rows ?? []).filter((r) => r.excluded).length})</button>
       </div>
       <form class="group" onsubmit={findIt}>
         <label for="mq" class="hidden">find an artist on the map</label>
@@ -607,6 +617,15 @@
     color: var(--text-bright); border: 1px solid var(--text-dim); border-radius: 6px; font: inherit; }
   .btn.s { min-height: 32px; padding: 0 var(--space-5); font-size: var(--text-term); }
   .btn.on { border-color: var(--role-branch); background: var(--surface-raised); font-weight: 700; }
+  .chk { display: inline-flex; align-items: center; gap: var(--space-3); min-height: 32px; padding: 0 var(--space-5); border: 1px solid var(--text-dim);
+    border-radius: 6px; font-size: var(--text-term); color: var(--text-meta); }
+  .chk:hover { background: var(--surface-raised); }
+  .chk.on { color: var(--text-bright); border-color: var(--seg); background: var(--surface-raised); }
+  .chk .box { width: 14px; height: 14px; box-sizing: border-box; border: 2px solid var(--seg); border-radius: 3px; }
+  .chk.on .box { background: var(--seg); }
+  .st-added { --seg: var(--role-catalog); }
+  .st-disc { --seg: var(--role-vector); }
+  .st-excl { --seg: var(--text-dim); }
   .btn.warn { border-color: var(--role-danger); color: var(--role-danger); }
   .legend { flex-grow: 1; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: var(--space-3) var(--space-8); }
   .legend > span { display: inline-flex; align-items: center; gap: var(--space-3); }
