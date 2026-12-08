@@ -13,7 +13,7 @@
   // links — when they last played, and what you changed. The catalog's
   // gestures (diff, propose, update) come with their own screens.
   import { onMount } from "svelte";
-  import { ask } from "../lib/frontier";
+  import { ask, send } from "../lib/frontier";
   import { go } from "../lib/route.svelte";
   import { label } from "../lib/wording";
   import type { CatalogRow } from "../lib/bindings/CatalogRow";
@@ -27,9 +27,16 @@
   let sort = $state<Sort>(kept.sort);
   $effect(() => { kept.query = query; kept.state = standing; kept.only = only; kept.sort = sort; });
 
-  onMount(() => {
-    ask("Catalog").then((r) => { if (typeof r === "object" && "Catalog" in r) rows = r.Catalog; });
-  });
+  const load = () => ask("Catalog").then((r) => { if (typeof r === "object" && "Catalog" in r) rows = r.Catalog; });
+  onMount(load);
+  // the row's gestures: the artist changes state, the list reads again
+  async function gesture(a: CatalogRow, g: "Add" | "Exclude" | "Include") {
+    await send({ Artist: { aim: { Card: { slug: a.slug, name: a.name } }, gesture: g } });
+    load();
+  }
+  // "new": brought by the last update of the catalog, still undecided
+  const isNew = (a: CatalogRow) => a.arrived !== null && standingOf(a) === "to discover";
+  const news = $derived((rows ?? []).filter(isNew));
 
   // "rosalia" finds ROSALÍA, as the core's search does
   const fold = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
@@ -64,7 +71,9 @@
     const q = fold(query.trim());
     const found = rows.filter((a) => standingOf(a) === standing && only.every((o) => !usable(o) || narrow[o](a)) && (!q || fold(a.name).includes(q) || a.tags.some((t) => fold(t).includes(q))));
     // the core sends them by name: a stable sort keeps that order on ties
-    return found.sort(order[sort]);
+    found.sort(order[sort]);
+    // the newcomers first, in the list of the undecided
+    return standing === "to discover" ? found.sort((x, y) => Number(isNew(y)) - Number(isNew(x))) : found;
   });
 
   function ago(days: number | null): string {
@@ -100,6 +109,10 @@
             onclick={() => (standing = s)}><span class="dot" aria-hidden="true"></span>{s} <span class="n mono">{rows ? counts[s] : ""}</span></button>
         {/each}
       </div>
+      {#if standing === "to discover" && news.length}
+        <p class="news meta"><b>{news.length} new</b> since the update of the catalog on {news[0].arrived} — add the ones you want in your forkstify,
+          exclude the others; until then they come up in your branches now and then.</p>
+      {/if}
       <div class="group" role="group" aria-label="only"><span class="small meta">only:</span>
         {#each ["liked", "never played", "changed by me"] as const as o}
           <button class="btn s" class:on={usable(o) && only.includes(o)} class:off={!usable(o)} aria-pressed={usable(o) && only.includes(o)} aria-disabled={!usable(o)}
@@ -118,10 +131,10 @@
   <section class="list" aria-label="artists">
     <div class="row head small meta" aria-hidden="true"><span></span><span>artist</span><span>familiarity</span><span>links · connections</span><span>last played</span><span></span></div>
     {#each shown as a (a.slug)}
-      <div class="row">
+      <div class="row" class:disc={standingOf(a) === "to discover"} class:excl={a.excluded}>
         <button class="pic" tabindex="-1" aria-hidden="true" onclick={() => go({ name: "artist", slug: a.slug })}><Cover url={a.cover} size={40} /></button>
         <div class="who">
-          <button class="mono name" onclick={() => go({ name: "artist", slug: a.slug })}>{a.name}</button>
+          <button class="mono name" onclick={() => go({ name: "artist", slug: a.slug })}>{a.name}{#if isNew(a)}<span class="new">new</span>{/if}</button>
           <span class="small meta">{a.tags.slice(0, 3).join(" · ")}</span>
         </div>
         <span class="fam" role="img" aria-label="familiarity {a.familiarity} of 5" title="familiarity {a.familiarity} of 5">
@@ -139,6 +152,12 @@
         </span>
         <span class="mono small meta">{ago(a.days)}</span>
         <span class="marks">
+          {#if standingOf(a) === "to discover"}
+            <button class="btn s add" aria-label="add {a.name} to my forkstify" onclick={() => gesture(a, "Add")}>add</button>
+            <button class="btn s quiet" aria-label="exclude {a.name}" onclick={() => gesture(a, "Exclude")}>exclude</button>
+          {:else if a.excluded}
+            <button class="btn s" aria-label="include {a.name} again" onclick={() => gesture(a, "Include")}>include again</button>
+          {/if}
           {#if a.changed}<span class="small edit">{a.changed} by you</span>{/if}
           {#if a.liked}<span class="heart" role="img" aria-label="liked"><Icon name="heart" size={16} /></span>{/if}
         </span>
@@ -176,11 +195,20 @@
   .seg .st-disc .dot { background: none; border: 2px dashed var(--seg); box-sizing: border-box; }
   .seg .n { font-size: var(--text-term); font-weight: 400; color: var(--text-meta); }
   .st-added { --seg: var(--role-catalog); }
+  .news { flex-basis: 100%; margin: 0; }
+  .news b { color: var(--role-vector); }
+  .new { display: inline-block; margin-left: var(--space-3); padding: 0 6px; border: 1px solid var(--role-vector); border-radius: 4px;
+    font-size: var(--text-term); font-weight: 400; line-height: 18px; color: var(--role-vector); }
+  .row.disc .pic { outline: 2px dashed var(--role-vector); outline-offset: 2px; border-radius: 6px; }
+  .row.excl .pic { filter: grayscale(1); opacity: .5; }
+  .row.excl .name { color: var(--text-meta); }
+  .btn.add { border-color: var(--role-vector); color: var(--role-vector); }
+  .btn.quiet { color: var(--text-meta); }
   .st-disc { --seg: var(--role-vector); }
   .st-excl { --seg: var(--text-dim); }
   .list { flex-grow: 1; box-sizing: border-box; padding: var(--space-9); border-top: var(--border-panel); background: var(--surface-panel);
     display: flex; flex-direction: column; }
-  .row { display: grid; grid-template-columns: 40px minmax(0, 1fr) 96px 150px 110px 160px; align-items: center; justify-items: start;
+  .row { display: grid; grid-template-columns: 40px minmax(0, 1fr) 96px 150px 110px 220px; align-items: center; justify-items: start;
     gap: 0 var(--space-9); padding: 10px 0; border-bottom: 1px solid var(--rule-color); }
   .row > * { min-width: 0; }
   .row.head { padding-top: 0; }
@@ -199,7 +227,7 @@
   .tie.mine { border-color: var(--role-edit); }
   .tie img { display: block; width: 100%; height: 100%; object-fit: cover; }
   .more { margin-left: var(--space-3); }
-  .marks { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-5); justify-self: stretch; white-space: nowrap; }
+  .marks { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-3); justify-self: stretch; white-space: nowrap; }
   .edit { font-weight: 700; color: var(--role-edit); }
   .heart { display: flex; color: var(--role-playing); }
   .heart :global(svg path) { fill: currentColor; }

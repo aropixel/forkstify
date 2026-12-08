@@ -2665,6 +2665,10 @@ impl Session {
                         if update.cards > 0 {
                             match crate::catalog::Catalog::load(&self.catalog_dir) {
                                 Ok(mut catalog) => {
+                                    // the cards it brought: "new", until the next ones
+                                    crate::fork::note_arrivals(
+                                        catalog.cards.keys().filter(|s| !self.catalog.cards.contains_key(*s)).cloned().collect(),
+                                    );
                                     self.learned.weave_into(&mut catalog);
                                     self.catalog = catalog;
                                     self.recompute();

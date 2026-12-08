@@ -422,6 +422,8 @@
         <span><span class="line cat" aria-hidden="true"></span>link, from the shared catalog</span>
         <span><span class="line mine" aria-hidden="true"></span>connection, only you</span>
         <span><span class="ring" aria-hidden="true"></span>liked</span>
+        {#if standings["to discover"] || linking}<span><span class="ring disc" aria-hidden="true"></span>to discover</span>{/if}
+        {#if standings["excluded"]}<span><span class="ring excl" aria-hidden="true"></span>excluded</span>{/if}
         <span>bigger = more familiar</span>
         <span>far away: dots, but the most familiar</span>
       </div>
@@ -453,7 +455,7 @@
           {@const p = pos[r.slug]}
           {#if p && onMap.has(r.slug)}
             {@const l = look(r)}
-            <button class="node" class:dot={l.dot} class:few={thin(r.slug) && focus === null} class:liked={r.liked} class:excluded={r.excluded} class:sel={r.slug === sel}
+            <button class="node" class:dot={l.dot} class:few={thin(r.slug) && focus === null} class:liked={r.liked} class:excluded={r.excluded} class:disc={!r.added && !r.excluded} class:sel={r.slug === sel}
               class:dim={focus !== null ? !dist.has(r.slug) : fewest !== null && !thin(r.slug)}
               data-slug={r.slug} style="left:{p.x}px; top:{p.y}px; width:{l.w}px; height:{l.w}px{thin(r.slug) && focus === null ? `; outline-width:${2 * far}px; outline-offset:${3 * far}px` : ""}"
               aria-pressed={r.slug === sel} aria-label="{r.name}, familiarity {r.familiarity} of 5{r.liked ? ', liked' : ''}"
@@ -632,6 +634,8 @@
   .line { width: 22px; border-top: 2px solid var(--role-catalog); }
   .line.mine { border-top: 2px dashed var(--role-edit); }
   .ring { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--role-playing); }
+  .ring.disc { border: 2px dashed var(--role-vector); }
+  .ring.excl { border: 0; background: var(--text-dim); }
   .panel { flex-grow: 1; box-sizing: border-box; display: flex; align-items: flex-start; gap: var(--space-9); padding: var(--space-9);
     border-top: var(--border-panel); background: var(--surface-panel); }
   .map { position: relative; flex: 1 1 0; min-width: 0; height: calc(100vh - var(--stick, 120px) - 120px); min-height: 480px;
@@ -666,6 +670,12 @@
   .label { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: 7px; padding: 0 4px; border-radius: 3px;
     background: var(--surface-panel); white-space: nowrap; font-size: 12px; line-height: 1.3; pointer-events: none; }
   .node.sel .label { font-weight: 700; }
+  /* the three states (0053): to discover ringed in dashes, excluded greyed and struck */
+  .node.disc:not(.dot)::after { content: ""; position: absolute; inset: -5px; border: 2px dashed var(--role-vector); border-radius: 50%; pointer-events: none; }
+  .node.disc img, .node.disc .initial { opacity: .8; }
+  .node.disc .label { color: var(--role-vector); }
+  .node.dot.disc .pip { background: none; border: 2px dashed var(--role-vector); box-sizing: border-box; }
+  .node.excluded .label { color: var(--text-meta); text-decoration: line-through; }
   .zoom { position: absolute; right: var(--space-5); bottom: var(--space-5); display: flex; flex-wrap: wrap; gap: var(--space-2); }
   .zoom .btn { background: var(--surface-panel); }
   .hint { position: absolute; left: var(--space-5); top: var(--space-5); margin: 0; padding: var(--space-2) var(--space-5);

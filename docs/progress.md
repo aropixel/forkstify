@@ -36,9 +36,17 @@ like. Settled with him: three states, provenance not one, liked is taste
   ("liked" off outside added); the map's **artists:** three boxes with
   counts (added by default), saved per profile (the old `everyone` /
   `showExcluded` read once), "find" ticks the box of who it finds, and
-  "connect" shows the ones to discover while it waits. Not taken from
-  the mockups yet: a distinct look per state on the map, the list's
-  per-row add/exclude, the "new" badge (needs an arrival date).
+  "connect" shows the ones to discover while it waits.
+- Then the rest of the mockups: on the map, to discover ringed in cyan
+  dashes (dots too), excluded greyed with a struck name, the legend
+  following the boxes; in the list, "add" / "exclude" on a row to
+  discover, "include again" on an excluded one, the cover box dashed or
+  greyed. **"new"**: the session notes the cards an update brought
+  (`fork::note_arrivals`, `arrivals.toml` in the state directory, the
+  last batch only) and `CatalogRow.arrived` carries its date; new ones
+  first among the undecided, a sentence counts them. Direction in
+  `docs/design/catalog.md`. Tests 154 + 34, both built, **not seen on
+  screen**.
 - 154 tests, svelte-check clean, both built. **Not seen on screen.**
 - **For Joel**: Squeezie, Joyca, Amixem were only set aside (`as`); being
   in the library, they are now *added* — exclude them (`ax`).

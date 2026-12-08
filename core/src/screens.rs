@@ -216,6 +216,9 @@ pub struct CatalogRow {
     /// `"added"` or `"edited"` here, beyond the reference; `None` when it
     /// is the reference's as is.
     pub changed: Option<String>,
+    /// The date of the last update of the catalog, when that update
+    /// brought this card: "new" while it is still to discover.
+    pub arrived: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -442,6 +445,7 @@ impl Session {
             }
         }
         let changed = crate::fork::changed_cards(&self.catalog_dir);
+        let arrivals = crate::fork::arrivals();
         let mut rows: Vec<CatalogRow> = self
             .catalog
             .cards
@@ -481,6 +485,7 @@ impl Session {
                     ties: tied.into_iter().take(SHOWN_TIES).map(|(_, tie)| Tie { cover: cover(&tie.slug), ..tie }).collect(),
                     tied: count,
                     changed: changed.get(slug).map(|added| if *added { "added" } else { "edited" }.to_string()),
+                    arrived: arrivals.slugs.contains(slug).then(|| arrivals.date.clone()),
                 }
             })
             .collect();

@@ -50,7 +50,11 @@ the version it cuts, so this file cannot fall behind.
   "my catalog" and the map show your *added* artists by default — the
   list picks one state at a time, with its count, and narrows it down
   (liked, never played, changed by me, combined); the map has a box per
-  state, to show them side by side. You add
+  state, to show them side by side, the ones to discover ringed in
+  dashes and the excluded greyed. In the list, an artist to discover has
+  "add" and "exclude" on its row, an excluded one "include again", and
+  the artists the last update brought are marked *new* and come first.
+  You add
   one with `aa` or "add to my forkstify" on its card or the map; liking it
   or making its card adds it too, and your Spotify library is added as it
   is. Adding is not liking.

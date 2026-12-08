@@ -42,4 +42,9 @@ tied: number,
  * `"added"` or `"edited"` here, beyond the reference; `None` when it
  * is the reference's as is.
  */
-changed: string | null, };
+changed: string | null, 
+/**
+ * The date of the last update of the catalog, when that update
+ * brought this card: "new" while it is still to discover.
+ */
+arrived: string | null, };

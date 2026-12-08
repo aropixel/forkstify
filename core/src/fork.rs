@@ -128,6 +128,35 @@ fn updated_file() -> PathBuf {
     crate::config::state_dir().join("catalog-updated")
 }
 
+// --- the cards the last update brought: "new" in the lists (0053) ---
+
+fn arrivals_file() -> PathBuf {
+    crate::config::state_dir().join("arrivals.toml")
+}
+
+/// The last update that brought cards: when, and which. One batch, on
+/// this machine only: the next update that brings cards replaces it.
+#[derive(Debug, Default, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Arrivals {
+    pub date: String,
+    pub slugs: Vec<String>,
+}
+
+pub fn note_arrivals(slugs: Vec<String>) {
+    if slugs.is_empty() {
+        return;
+    }
+    let arrivals = Arrivals { date: crate::learned::today_iso(), slugs };
+    if let Ok(text) = toml::to_string(&arrivals) {
+        let _ = std::fs::create_dir_all(crate::config::state_dir());
+        let _ = std::fs::write(arrivals_file(), text);
+    }
+}
+
+pub fn arrivals() -> Arrivals {
+    std::fs::read_to_string(arrivals_file()).ok().and_then(|t| toml::from_str(&t).ok()).unwrap_or_default()
+}
+
 /// A merge stopped on cards by the command line, before 0046: what HEAD
 /// was, for the index to regenerate when `:catalog` resumes.
 fn pending_file() -> PathBuf {

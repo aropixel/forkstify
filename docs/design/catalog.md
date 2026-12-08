@@ -469,6 +469,18 @@ run, generating while listening (a living catalog).
    reference, it offers to contribute it upstream (a pre-chewed PR). Every
    cold start enriches the commons.
 
+### "New": what the last update brought (2026-12-08)
+
+An artist *to discover* ([0053](../decisions/0053-added-to-discover-excluded.md))
+is marked **new** in "my catalog" when the last update of the catalog
+that brought cards brought it. The session compares the cards before and
+after the update — the same for the git store and the service — and keeps
+that one batch, with its date, in the state directory (`arrivals.toml`),
+on this machine only; the next update that brings cards replaces it.
+Adding or excluding the artist takes the mark away. The simplest of the
+options, and reversible: a window of days, or every arrival kept with its
+date, would read the same file.
+
 ## To settle
 
 - **Following upstream.** Joel's scenario: "I downloaded the initial
