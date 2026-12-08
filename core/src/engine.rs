@@ -395,6 +395,25 @@ impl Comfort {
     pub fn favours(self, familiarity: f32) -> f32 {
         (1.0 + self.pull() * (2.0 * familiarity - 1.0)).clamp(0.25, 2.0)
     }
+
+    /// What an artist "to discover" (0053) is multiplied by in a draw
+    /// (0054): `discover_weight_open` at comfort 0, sliding to
+    /// `discover_weight_cocoon` at 5. Never a filter.
+    fn discover(self) -> f32 {
+        let t = tuning();
+        t.discover_weight_cocoon + (t.discover_weight_open - t.discover_weight_cocoon) * self.openness()
+    }
+}
+
+/// 1 for an artist added to my forkstify, the dial's multiplier for one
+/// to discover (0054) — on top of the lean by familiarity.
+fn discovery(catalog: &Catalog, learned: &Learned, comfort: Comfort, slug: &str) -> f32 {
+    let name = catalog.cards.get(slug).map_or("", |c| c.name.as_str());
+    if learned.is_added(slug, name) {
+        1.0
+    } else {
+        comfort.discover()
+    }
 }
 
 // Weights of the reservoir (0012 §1) — a top is the norm, a liked track
@@ -661,14 +680,20 @@ fn walk(
         // artists led every walk (Joel, 06/10/2026)
         let mut nexts: Vec<(String, f32)> = graph_neighbors(catalog, &last, &excluded)
             .into_iter()
-            .map(|(slug, proximity, _)| (slug, (proximity as f32).powi(2)))
+            .map(|(slug, proximity, _)| {
+                let weight = (proximity as f32).powi(2) * discovery(catalog, learned, comfort, &slug);
+                (slug, weight)
+            })
             .collect();
         if nexts.is_empty() {
             nexts = vector_neighbors(catalog, &last, &excluded)
                 .into_iter()
                 .filter(|(_, score)| *score >= comfort.floor())
                 .take(3)
-                .map(|(slug, score)| (slug, (score - 0.5).max(0.05).powi(3)))
+                .map(|(slug, score)| {
+                    let weight = (score - 0.5).max(0.05).powi(3) * discovery(catalog, learned, comfort, &slug);
+                    (slug, weight)
+                })
                 .collect();
         }
         match draw_weighted(&mut nexts, rng) {
@@ -866,6 +891,7 @@ pub fn propose(
     let favours = |slug: &String| {
         comfort.favours(learned.familiarity01(slug, &catalog.cards[slug].name))
             * learned.artist_freshness(slug)
+            * discovery(catalog, learned, comfort, slug)
     };
     // every graph neighbor is in the draw: cut to the best six, a
     // well-linked artist (fifteen for the Beatles) kept the same six, ties
@@ -990,7 +1016,7 @@ pub fn wander(
                 .iter()
                 .map(|(slug, score)| {
                     let familiarity = learned.familiarity01(slug, &catalog.cards[slug].name);
-                    (slug.clone(), (1.0 - score).max(0.05) * comfort.favours(familiarity))
+                    (slug.clone(), (1.0 - score).max(0.05) * comfort.favours(familiarity) * discovery(catalog, learned, comfort, slug))
                 })
                 .collect();
             let mut heads = Vec::new();
@@ -1466,6 +1492,16 @@ mod tests {
 
     /// 0012 §4: comfort sets the depth of the draw. In the cocoon the tail
     /// weighs nothing; wide open, it takes over.
+    #[test]
+    fn an_artist_to_discover_is_weighed_by_the_dial_never_filtered() {
+        // 0054: ×1 wide open, ×0.5 at the cocoon by default, in between
+        // it slides — and never zero
+        assert!((Comfort::new(0).discover() - 1.0).abs() < 1e-6);
+        assert!((Comfort::new(5).discover() - 0.5).abs() < 1e-6);
+        let middle = Comfort::new(3).discover();
+        assert!(middle > 0.5 && middle < 1.0, "{middle}");
+    }
+
     #[test]
     fn the_tail_weighs_by_comfort_and_by_familiarity() {
         let card = the_cure();

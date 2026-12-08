@@ -653,16 +653,6 @@ impl Session {
         let (mut context, mut current, mut universe, mut visited, mut played) =
             state_of(&self.rounds);
         visited.extend(self.learned.excluded_artists().cloned());
-        // 0053 §5: above `discover_up_to`, the engine leads only to the
-        // artists added; what the journey already holds stays reachable
-        if f32::from(self.comfort.value()) > crate::config::tuning().discover_up_to {
-            let to_discover = self
-                .catalog
-                .cards
-                .iter()
-                .filter(|(slug, card)| !self.learned.is_added(slug, &card.name) && !universe.contains(*slug));
-            visited.extend(to_discover.map(|(slug, _)| slug.clone()).collect::<Vec<_>>());
-        }
         played.extend(self.learned.banned_tracks().cloned());
         let axis = || self.timeline.axis();
         played.extend(axis().map(|stop| stop.title.clone()));

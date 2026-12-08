@@ -44,8 +44,9 @@ the version it cuts, so this file cannot fall behind.
 
 - **An artist is added, to discover, or excluded**: the shared catalog's
   new artists no longer join your forkstify on their own after an
-  update — they are *to discover*: the branches lead to them only at low
-  comfort (0 to 2 by default, `discover_up_to` on the engine page), and
+  update — they are *to discover*: the branches still lead to them, often
+  wide open and now and then in the cocoon (how often is tuned on the
+  engine page, "how often artists to discover come up"), and
   "my catalog" and the map show your *added* artists by default. You add
   one with `aa` or "add to my forkstify" on its card or the map; liking it
   or making its card adds it too, and your Spotify library is added as it

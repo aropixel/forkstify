@@ -191,7 +191,9 @@ The detail is in `docs/decisions/`. In summary:
   ([0052](docs/decisions/0052-exclude-an-artist-from-my-forkstify.md)).
 - **Added, to discover, excluded**: an artist's three states, decided by
   its listener; the reference's cards — its new ones after an update —
-  are *to discover*, drawn only up to comfort `discover_up_to` (2); added
+  are *to discover*, proposed at every comfort with a tunable multiplier
+  (×1 at comfort 0, ×0.5 at 5,
+  [0054](docs/decisions/0054-to-discover-weighed-not-filtered.md)); added
   by `aa`, a like, the library import or a card made here; provenance is
   not a state, liked is taste; `added = true` in `learned/`
   ([0053](docs/decisions/0053-added-to-discover-excluded.md)).

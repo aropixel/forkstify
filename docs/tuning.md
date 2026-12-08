@@ -124,14 +124,17 @@ reshuffled under the fingers would make `1` and `2` untrustworthy.
 An artist of the catalog is **added** (your library, a like, `aa`, a card
 made here), **excluded** (`ax`), or **to discover**: neither — every card
 the reference brings, its new ones after an update included. The engine
-leads to an artist to discover only at low comfort; above the setting,
-only your added artists head a branch or are crossed on the way. What you
+proposes them at every comfort, their weight multiplied by a number that
+slides from the cocoon value (comfort 5) to the open value (comfort 0),
+on top of the lean by familiarity
+([0054](decisions/0054-to-discover-weighed-not-filtered.md)). What you
 aim at yourself (a journey from an artist, `fw` to a target, a gap taken)
-is never filtered.
+is never weighed.
 
 | Setting | Default | What it does | Raise / lower |
 |---|---|---|---|
-| `discover_up_to` | `2.0` | The highest **comfort** at which an artist to discover may be proposed. 0 is wide open, 5 the cocoon. | Raise it to meet new artists closer to the cocoon; `5` = at every comfort. Lower it to keep them for the widest openings; `-1` = never. |
+| `discover_weight_cocoon` | `0.5` | At comfort 5: what an artist to discover's chances are multiplied by, when a branch head or a next artist is drawn. | Raise it to meet new artists in the cocoon more often; `0` = never there. |
+| `discover_weight_open` | `1.0` | The same at comfort 0, where never-played artists are already favoured. | Raise it above 1 to lean further towards them; lower it to keep the exploration among your own. |
 
 ## The adventurous leap
 

@@ -17,16 +17,19 @@ like. Settled with him: three states, provenance not one, liked is taste
   card only). A listen alone does not add.
 - Once per machine (`migrated-0053` in the profile's state directory):
   the artists played, liked or connected are written added.
-- The engine: above `discover_up_to` (`[tuning]`, default 2, on the
-  engine page under "the journey") the artists to discover join
-  `visited` in `engine_state` — out of heads and hops; what the journey
-  already holds stays reachable, explicit targets are not filtered.
+- The engine, first a threshold (`discover_up_to`), replaced the same
+  day at Joel's request by a **multiplier**
+  ([0054](decisions/0054-to-discover-weighed-not-filtered.md)):
+  `discover_weight_cocoon` (0.5) / `discover_weight_open` (1.0), sliding
+  with the dial, applied by `engine::discovery` to the heads (graph and
+  leap), the walk's next hop and `fw`'s far ones; on the engine page
+  under "the journey". Never a filter; explicit targets not weighed.
 - The app: "my catalog" filters **added** (default) · liked · never
   played · changed by me · **to discover** · **excluded**; the map's
   **added · all**; "add to my forkstify" on the card (and "to discover ·"
   in its header), "add" in the map's panel. `ArtistCard.added`,
   `CatalogRow.added` (`known` gone), `Notice::ArtistAdded`.
-- 153 tests, svelte-check clean, both built. **Not seen on screen.**
+- 154 tests, svelte-check clean, both built. **Not seen on screen.**
 - **For Joel**: Squeezie, Joyca, Amixem were only set aside (`as`); being
   in the library, they are now *added* — exclude them (`ax`).
 - Left: un-adding (back to "to discover") is not a gesture.
