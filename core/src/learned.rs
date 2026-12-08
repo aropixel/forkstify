@@ -219,11 +219,19 @@ impl Learned {
     /// Known to this listener at all, whatever the familiarity says: in
     /// the harvested library, played here once, or liked. What the map
     /// shows by default (Joel, 2026-12-07) — the familiarity is relative
-    /// to the strongest artist, and leaves most of a library at 0.
+    /// to the strongest artist, and leaves most of a library at 0. An
+    /// artist set aside (`as`, or banned) is not known through the library
+    /// any more: that is the gesture for a son's likes (09/09/2026).
     pub fn knows(&self, slug: &str, name: &str) -> bool {
+        let artist = self.artists.get(slug);
+        if artist.is_some_and(|a| a.plays > 0.0) {
+            return true;
+        }
+        if artist.is_some_and(|a| a.unliked || a.blacklisted) {
+            return false;
+        }
         self.seed.contains_key(slug)
             || self.seed.contains_key(&crate::generate::slugify(name))
-            || self.artists.get(slug).is_some_and(|a| a.plays > 0.0)
             || self.liked(slug, name)
     }
 
@@ -1080,6 +1088,9 @@ mod tests {
         assert!(learned.knows("low", "Low"));
         assert!(learned.knows("", "Calexico"));
         assert!(!learned.knows("drake", "Drake"));
+        let mut learned = learned;
+        learned.skip_artist("low");
+        assert!(!learned.knows("low", "Low"), "set aside: not known through the library");
     }
 
     #[test]

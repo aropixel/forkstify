@@ -26,6 +26,9 @@ score under 9 is level 0 — 463 of Joel's 522 library artists. A card the
 reference brings in for an artist never heard stays off until "all".
 Finding an unknown one by name switches to "all". On Joel's catalog:
 about 363 of 434 cards known. **To verify by Joel**, on his map.
+2026-12-08: an artist set aside (`as`) or banned is no longer known
+through the library alone — Squeezie, Joyca, Amixem were set aside by
+Joel and stayed on the map; played here, it stays known.
 
 ## The connections map, readable at size (2026-12-06)
 
