@@ -207,7 +207,7 @@ pub enum Parse {
 // `t` and `T` stay parseable for the discography screen (`ad`), where the
 // tops are corrected; the listening session itself refuses them (0018)
 const TRACK_KEYS: [char; 11] = ['l', 's', 'b', 'm', 't', 'T', 'd', 'i', 'a', 'g', 'A'];
-const ARTIST_KEYS: [char; 8] = ['l', 's', 'b', 'e', 'c', 'd', 'g', 'S'];
+const ARTIST_KEYS: [char; 8] = ['l', 's', 'x', 'e', 'c', 'd', 'g', 'S'];
 /// `Cd` diff, `Cp` propose, `Cu` update.
 const CATALOG_KEYS: [char; 3] = ['d', 'p', 'u'];
 /// In the discography modal, `t` only serves what makes sense on a list

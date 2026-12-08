@@ -132,8 +132,8 @@ pub struct Preview {
     pub pointed: Vec<Pointer>,
     /// What the sources could not give.
     pub caveats: Vec<String>,
-    /// "Not interested": never offered, never played.
-    pub banned: bool,
+    /// Excluded (0052): out of this listener's forkstify.
+    pub excluded: bool,
     /// Who the draft says it is.
     pub mbid: Option<String>,
     pub spotify: Option<String>,
@@ -201,8 +201,9 @@ pub struct CatalogRow {
     #[cfg_attr(feature = "ts", ts(type = "number | null"))]
     pub days: Option<i64>,
     pub liked: bool,
-    /// Banned ("never again"): the map leaves it out unless asked.
-    pub banned: bool,
+    /// Excluded (0052): the map and the catalog list leave it out unless
+    /// asked.
+    pub excluded: bool,
     /// In the library, played here, or liked (`Learned::knows`): the map
     /// shows only these by default.
     pub known: bool,
@@ -239,7 +240,8 @@ pub struct ArtistCard {
     pub begin: Option<String>,
     pub origin: Option<String>,
     pub liked: bool,
-    pub banned: bool,
+    /// Excluded (0052): out of this listener's forkstify.
+    pub excluded: bool,
     /// Familiarity, 0–5.
     pub familiarity: u8,
     pub tops: Vec<Top>,
@@ -449,7 +451,7 @@ impl Session {
                     .map(|v| v.as_slice())
                     .unwrap_or_default()
                     .iter()
-                    .filter(|(other, _)| *other != slug && seen.insert(*other))
+                    .filter(|(other, _)| *other != slug && !self.learned.is_excluded(other) && seen.insert(*other))
                     .map(|(other, link)| {
                         let mine = link.kind == crate::catalog::MINE;
                         let tie = Tie {
@@ -472,7 +474,7 @@ impl Session {
                     familiarity: (self.learned.familiarity01(slug, &card.name) * 5.0).round() as u8,
                     days: self.learned.days_since(slug),
                     liked: self.learned.liked(slug, &card.name),
-                    banned: self.learned.artist_is_banned(slug),
+                    excluded: self.learned.is_excluded(slug),
                     known: self.learned.knows(slug, &card.name),
                     ties: tied.into_iter().take(SHOWN_TIES).map(|(_, tie)| Tie { cover: cover(&tie.slug), ..tie }).collect(),
                     tied: count,
@@ -514,7 +516,7 @@ impl Session {
             links: Vec::new(),
             pointed,
             caveats: Vec::new(),
-            banned: self.learned.artist_is_banned(slug),
+            excluded: self.learned.is_excluded(slug),
             mbid: None,
             spotify: None,
         };
@@ -742,11 +744,13 @@ impl Session {
             begin: card.begin.clone(),
             origin: card.origin.clone(),
             liked: self.learned.liked(slug, &card.name),
-            banned: self.learned.artist_is_banned(slug),
+            excluded: self.learned.is_excluded(slug),
             familiarity: (self.learned.familiarity01(slug, &card.name) * 5.0).round() as u8,
             tops,
-            links: card.links.iter().filter(|l| !mine(l)).map(row).collect(),
-            connections: card.links.iter().filter(mine).map(row).collect(),
+            // an excluded artist is not shown among the ties (0052): the
+            // link stays in the card, for everyone else
+            links: card.links.iter().filter(|l| !mine(l) && !self.learned.is_excluded(&l.to)).map(row).collect(),
+            connections: card.links.iter().filter(|l| mine(l) && !self.learned.is_excluded(&l.to)).map(row).collect(),
             releases: self.releases_of(slug),
             loading,
             guessed,
@@ -762,14 +766,14 @@ impl Session {
 
     /// What the agent proposed for `slug` and still holds: the anchor has
     /// a card, is not tied to it since (a link either way, `audience`
-    /// aside), nor dismissed, nor banned.
+    /// aside), nor dismissed, nor excluded.
     fn proposed(&self, slug: &str) -> Vec<Proposed> {
         let tied = crate::suggest::tied(&self.catalog, slug);
         let declined = self.learned.declined(slug);
         self.suggestions
             .waiting(Some(slug))
             .into_iter()
-            .filter(|p| !tied.contains(&p.anchor) && !declined.contains(&&p.anchor) && !self.learned.artist_is_banned(&p.anchor))
+            .filter(|p| !tied.contains(&p.anchor) && !declined.contains(&&p.anchor) && !self.learned.is_excluded(&p.anchor))
             .filter_map(|p| {
                 let name = self.catalog.cards.get(&p.anchor)?.name.clone();
                 Some(Proposed { slug: p.anchor, name, kind: p.kind, proximity: p.proximity, lean: p.lean, reason: p.reason })
@@ -790,7 +794,7 @@ impl Session {
         crate::engine::vector_neighbors(&self.catalog, slug, &Default::default())
             .into_iter()
             .filter(|(other, _)| !linked(other) && !declined.contains(&other))
-            .filter(|(other, _)| !self.learned.artist_is_banned(other))
+            .filter(|(other, _)| !self.learned.is_excluded(other))
             .take(5)
             .map(|(other, closeness)| {
                 let them = &self.catalog.cards[&other];

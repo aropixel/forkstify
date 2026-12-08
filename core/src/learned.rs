@@ -295,7 +295,7 @@ impl Learned {
             .collect()
     }
 
-    pub fn artist_is_banned(&self, slug: &str) -> bool {
+    pub fn is_excluded(&self, slug: &str) -> bool {
         self.artists.get(slug).is_some_and(|a| a.blacklisted)
     }
 
@@ -401,7 +401,7 @@ impl Learned {
             .flat_map(|a| a.tops.iter().filter(|(_, t)| t.blacklisted).map(|(title, _)| title))
     }
 
-    pub fn banned_artists(&self) -> impl Iterator<Item = &String> {
+    pub fn excluded_artists(&self) -> impl Iterator<Item = &String> {
         self.artists.iter().filter(|(_, a)| a.blacklisted).map(|(slug, _)| slug)
     }
 
@@ -550,12 +550,12 @@ impl Learned {
         weight
     }
 
-    pub fn ban_artist(&mut self, slug: &str) {
+    pub fn exclude_artist(&mut self, slug: &str) {
         self.entry(slug).blacklisted = true;
         self.save(slug);
     }
 
-    pub fn unban_artist(&mut self, slug: &str) {
+    pub fn include_artist(&mut self, slug: &str) {
         self.entry(slug).blacklisted = false;
         self.save(slug);
     }

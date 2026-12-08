@@ -637,7 +637,7 @@ impl Session {
     pub fn engine_state(&self) -> (Vec<String>, String, Vec<String>, HashSet<String>, HashSet<String>) {
         let (mut context, mut current, mut universe, mut visited, mut played) =
             state_of(&self.rounds);
-        visited.extend(self.learned.banned_artists().cloned());
+        visited.extend(self.learned.excluded_artists().cloned());
         played.extend(self.learned.banned_tracks().cloned());
         let axis = || self.timeline.axis();
         played.extend(axis().map(|stop| stop.title.clone()));
@@ -675,7 +675,7 @@ impl Session {
         }
         self.missing = crate::engine::missing_neighbors(&self.catalog, &context, &visited);
         // "not interested" (a ban) is never offered as a gap either
-        self.missing.retain(|m| !self.learned.artist_is_banned(&m.slug));
+        self.missing.retain(|m| !self.learned.is_excluded(&m.slug));
         self.missing.retain(|m| !self.branches.iter().any(|b| b.artists.first() == Some(&m.slug)));
         self.missing.truncate(3);
         self.mark_pending();
@@ -763,7 +763,7 @@ impl Session {
     /// `discography/` file, not banned.
     pub fn warmable(&self, slug: &str) -> bool {
         self.catalog.cards.get(slug).is_some_and(|card| card.spotify.is_some())
-            && !self.learned.artist_is_banned(slug)
+            && !self.learned.is_excluded(slug)
             && crate::releases::path_of(&self.catalog_dir, slug).exists()
     }
 
@@ -1156,7 +1156,7 @@ impl Session {
                 // are proposed (0016 — on-the-fly generation)
                 self.missing = crate::engine::missing_neighbors(&self.catalog, &context, &visited);
                 // "not interested" (a ban) is never offered as a gap either
-                self.missing.retain(|m| !self.learned.artist_is_banned(&m.slug));
+                self.missing.retain(|m| !self.learned.is_excluded(&m.slug));
                 self.missing.truncate(3);
             }
         }
@@ -1995,16 +1995,16 @@ impl Session {
                 self.learned.unlike_artist(&slug);
                 self.tell(Notice::ArtistUnliked { artist });
             }
-            ArtistGesture::Unban => {
-                self.learned.unban_artist(&slug);
-                self.tell(Notice::ArtistUnbanned { artist });
+            ArtistGesture::Include => {
+                self.learned.include_artist(&slug);
+                self.tell(Notice::ArtistIncluded { artist });
             }
-            ArtistGesture::Ban => {
-                self.learned.ban_artist(&slug);
+            ArtistGesture::Exclude => {
+                self.learned.exclude_artist(&slug);
                 let before = self.timeline.queue.len();
                 self.timeline.queue.retain(|s| s.slug != slug);
                 let removed = before - self.timeline.queue.len();
-                self.tell(Notice::ArtistBanned { artist, removed });
+                self.tell(Notice::ArtistExcluded { artist, removed });
             }
         }
         self.recompute();
@@ -2474,7 +2474,7 @@ impl Session {
                 None
             }
             Job::Searched { query, result } => {
-                let found = result.map(|hits| crate::search::spotify(&self.catalog, hits));
+                let found = result.map(|hits| crate::search::spotify(&self.catalog, &self.learned, hits));
                 Some(Answer::Searched { query, found })
             }
             Job::Harvested { slug, result, quiet } => {

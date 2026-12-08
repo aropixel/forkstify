@@ -194,15 +194,18 @@ pub enum TrackGesture {
     Door,
 }
 
-/// What is said of an artist: one scale, more often to never again.
+/// What is said of an artist: one scale, more often to excluded.
 #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub enum ArtistGesture {
     Like,
     Skip,
-    Ban,
-    /// Back from "never again" — a preview's "not interested" taken back.
-    Unban,
+    /// Out of my forkstify (0052): never played nor proposed, off the
+    /// map, the catalog list and the search — wherever it came from. The
+    /// card stays in the shared catalog.
+    Exclude,
+    /// Included again: an exclusion taken back.
+    Include,
     /// Out of the liked, without the weight a skip also moves (`x` on the
     /// home's collection).
     Unlike,

@@ -35,9 +35,9 @@ pointed: Array<Pointer>,
  */
 caveats: Array<string>, 
 /**
- * "Not interested": never offered, never played.
+ * Excluded (0052): out of this listener's forkstify.
  */
-banned: boolean, 
+excluded: boolean, 
 /**
  * Who the draft says it is.
  */

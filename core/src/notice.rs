@@ -102,8 +102,8 @@ pub enum Notice {
     /// The artist, less often, at its new weight.
     ArtistLess { artist: String, weight: f32 },
     /// The artist, never again, and how many queued tracks went with it.
-    ArtistBanned { artist: String, removed: usize },
-    ArtistUnbanned { artist: String },
+    ArtistExcluded { artist: String, removed: usize },
+    ArtistIncluded { artist: String },
     /// A card's Spotify id was looked for from its tops, and not found
     /// for sure: its discography cannot be matched until it is set.
     SpotifyIdNotFound { name: String },

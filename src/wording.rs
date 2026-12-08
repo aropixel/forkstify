@@ -195,10 +195,10 @@ pub fn notice(notice: &Notice) -> Vec<String> {
         Notice::MarkFailed { why } => vec![format!("\n(mark not written: {why})")],
         Notice::ArtistMore { artist, weight } => vec![format!("\n↑ {artist} — more often (weight {weight:.2})")],
         Notice::ArtistLess { artist, weight } => vec![format!("\n↓ {artist} — less often (weight {weight:.2})")],
-        Notice::ArtistBanned { artist, removed } => {
-            vec![format!("\n⊘ {artist} — never again ({removed} track(s) removed from the queue)")]
+        Notice::ArtistExcluded { artist, removed } => {
+            vec![format!("\n⊘ {artist} — excluded: out of your forkstify ({removed} track(s) removed from the queue)")]
         }
-        Notice::ArtistUnbanned { artist } => vec![format!("\n↺ {artist} — back in, proposed and played again")],
+        Notice::ArtistIncluded { artist } => vec![format!("\n↺ {artist} — included again, proposed and played again")],
         Notice::SpotifyIdNotFound { name } => {
             vec![format!("\n{name}: no Spotify id found for sure — its albums cannot be matched; set it on its card")]
         }

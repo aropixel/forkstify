@@ -58,13 +58,17 @@ pub fn catalog(catalog: &Catalog, learned: &Learned, query: &str, artists: bool)
     }
     let needle = crate::generate::fold_text(query);
     if artists {
-        for slug in catalog.search_names(query, 4) {
+        // an excluded artist is not found (0052)
+        for slug in catalog.search_names(query, 8).into_iter().filter(|s| !learned.is_excluded(s)).take(4) {
             let card = &catalog.cards[&slug];
             found.push(Found { hit: Hit::Artist(slug), note: Note::Card { links: card.links.len(), tops: card.tops.len() } });
         }
     }
     let mut titles: Vec<(String, Found)> = Vec::new();
     for (slug, card) in &catalog.cards {
+        if learned.is_excluded(slug) {
+            continue;
+        }
         let liked = learned.liked_tracks(slug);
         for title in card.tops.iter().chain(liked.iter().copied()) {
             let seen = titles.iter().any(|(_, f)| {
@@ -106,9 +110,14 @@ pub fn catalog(catalog: &Catalog, learned: &Learned, query: &str, artists: bool)
     found
 }
 
-/// Spotify's answer, its artists matched against the cards.
-pub fn spotify(catalog: &Catalog, hits: Vec<crate::spotify::SearchHit>) -> Vec<Found> {
+/// Spotify's answer, its artists matched against the cards; an excluded
+/// artist's tracks are left out (0052).
+pub fn spotify(catalog: &Catalog, learned: &Learned, hits: Vec<crate::spotify::SearchHit>) -> Vec<Found> {
     hits.into_iter()
+        .filter(|hit| {
+            let slug = catalog.search_names(&hit.artist, 1).into_iter().next();
+            !learned.is_excluded(&slug.unwrap_or_else(|| crate::generate::slugify(&hit.artist)))
+        })
         .map(|hit| {
             let slug = catalog.search_names(&hit.artist, 1).into_iter().next();
             let spotify = (!hit.artist_id.is_empty()).then(|| hit.artist_id.clone());

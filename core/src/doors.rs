@@ -98,7 +98,7 @@ pub fn regulars_of(catalog: &Catalog, learned: &Learned) -> Regulars {
     let mut familiar: Vec<(&String, f32)> = catalog
         .cards
         .iter()
-        .filter(|(slug, _)| !learned.artist_is_banned(slug))
+        .filter(|(slug, _)| !learned.is_excluded(slug))
         .map(|(slug, card)| (slug, learned.familiarity01(slug, &card.name)))
         .collect();
     familiar.sort_by(|a, b| b.1.total_cmp(&a.1));
@@ -145,7 +145,7 @@ pub fn doors(
     let mut familiar: Vec<(&String, f32)> = catalog
         .cards
         .iter()
-        .filter(|(slug, _)| !learned.artist_is_banned(slug))
+        .filter(|(slug, _)| !learned.is_excluded(slug))
         .map(|(slug, card)| (slug, learned.familiarity01(slug, &card.name)))
         .collect();
     familiar.sort_by(|a, b| b.1.total_cmp(&a.1));
@@ -153,7 +153,7 @@ pub fn doors(
     let mut habitues: Vec<Door> = regulars
         .artists
         .iter()
-        .filter(|slug| !learned.artist_is_banned(slug))
+        .filter(|slug| !learned.is_excluded(slug))
         .filter_map(|slug| catalog.cards.get(slug).map(|card| (slug, card)))
         .map(|(slug, card)| {
             let f = learned.familiarity01(slug, &card.name);
@@ -308,6 +308,8 @@ pub fn collection(catalog: &Catalog, learned: &Learned, order: Order, liked_only
             days: None,
         });
     }
+    // an excluded artist is out of my forkstify (0052), card or not
+    rows.retain(|row| !learned.is_excluded(&row.key));
     match order {
         Order::Familiarity => {
             rows.sort_by(|a, b| b.familiarity.cmp(&a.familiarity).then_with(|| a.name.cmp(&b.name)))

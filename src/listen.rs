@@ -17,7 +17,7 @@ fn artist_gesture(key: char) -> Option<ArtistGesture> {
     match key {
         'l' => Some(ArtistGesture::Like),
         's' => Some(ArtistGesture::Skip),
-        'b' => Some(ArtistGesture::Ban),
+        'x' => Some(ArtistGesture::Exclude),
         _ => None,
     }
 }
@@ -3557,7 +3557,7 @@ impl Live<'_> {
             Some('a') => &[
                 ("al", "like — this artist, more often", Both),
                 ("as", "skip — this artist, less often", Both),
-                ("ab", "ban — never again this artist", Both),
+                ("ax", "exclude — this artist out of your forkstify: branches, map, catalog, search", Both),
                 ("ad", "discography — their discography, by album", Both),
                 ("ag", "google — the artist in the browser", Both),
                 ("ae", "edit — the card in $EDITOR, committed when it changed", Both),

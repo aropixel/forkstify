@@ -1,7 +1,7 @@
 <script lang="ts" module>
   // what was asked of the list outlives a visit to a card and back
   const kept = { query: "", filter: "all" as Filter, sort: "a–z" as Sort };
-  type Filter = "all" | "liked" | "never played" | "changed by me";
+  type Filter = "all" | "liked" | "never played" | "changed by me" | "excluded";
   type Sort = "a–z" | "familiarity" | "last played";
 </script>
 
@@ -32,10 +32,12 @@
   // "rosalia" finds ROSALÍA, as the core's search does
   const fold = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
   const keep: Record<Filter, (a: CatalogRow) => boolean> = {
-    "all": () => true,
-    "liked": (a) => a.liked,
-    "never played": (a) => a.days === null,
-    "changed by me": (a) => a.changed !== null,
+    // an excluded artist is out of my forkstify (0052): only its own filter shows it
+    "all": (a) => !a.excluded,
+    "liked": (a) => !a.excluded && a.liked,
+    "never played": (a) => !a.excluded && a.days === null,
+    "changed by me": (a) => !a.excluded && a.changed !== null,
+    "excluded": (a) => a.excluded,
   };
   const never = Number.MAX_SAFE_INTEGER;
   const order: Record<Sort, (x: CatalogRow, y: CatalogRow) => number> = {
@@ -79,7 +81,7 @@
       <label for="cq" class="hidden">search my catalog</label>
       <input id="cq" class="in" type="search" placeholder="an artist or a tag" bind:value={query} />
       <div class="group" role="group" aria-label="show">
-        {#each ["all", "liked", "never played", "changed by me"] as const as f}
+        {#each ["all", "liked", "never played", "changed by me", "excluded"] as const as f}
           <button class="btn s" class:on={filter === f} aria-pressed={filter === f} onclick={() => (filter = f)}>{f}</button>
         {/each}
       </div>

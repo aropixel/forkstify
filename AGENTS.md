@@ -184,6 +184,11 @@ The detail is in `docs/decisions/`. In summary:
   `Command::Repeat { on }` and `State.repeat`, MPRIS's `LoopStatus`,
   `R` and `:repeat` in the terminal
   ([0036](docs/decisions/0036-repeat-loops-the-track.md)).
+- **Exclude an artist from my forkstify**: `ax` (was `ab` "ban") — never
+  played nor proposed, off the map, the catalog list, the collection and
+  the search, wherever it came from; the card stays, the field on disk
+  stays `blacklisted`
+  ([0052](docs/decisions/0052-exclude-an-artist-from-my-forkstify.md)).
 - **The engine's numbers are tunable in the configuration**: a `[tuning]`
   section in `config.toml`, one name per number, defaults = the previous
   code, read at launch

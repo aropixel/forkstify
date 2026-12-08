@@ -78,7 +78,7 @@ function action(seq: string, view: State | null): (() => void) | null | undefine
   if (n && seq.startsWith("e!")) return cmd({ Encore: { row: null, count: n, when: "NowForce" } });
   if (/^c[0-5]$/.test(seq)) return cmd({ Comfort: { value: Number(seq[1]) } });
   const track = (gesture: "Like" | "Skip" | "Ban" | "Mark" | "Door") => cmd({ Track: { aim: { Row: null }, gesture } });
-  const artist = (gesture: "Like" | "Skip" | "Ban") => cmd({ Artist: { aim: { Row: null }, gesture } });
+  const artist = (gesture: "Like" | "Skip" | "Exclude") => cmd({ Artist: { aim: { Row: null }, gesture } });
   switch (seq) {
     case "fr": return cmd("Reroll");
     case "fw": return cmd({ Wander: { artist: null } });
@@ -95,7 +95,7 @@ function action(seq: string, view: State | null): (() => void) | null | undefine
     case "ag": return () => now && searchWeb(now.artist);
     case "al": return artist("Like");
     case "as": return artist("Skip");
-    case "ab": return artist("Ban");
+    case "ax": return artist("Exclude");
     case "ad": return () => now?.slug && go({ name: "artist", slug: now.slug });
     case " ": case "p": return cmd("TogglePause");
     case "h": return cmd("Previous");

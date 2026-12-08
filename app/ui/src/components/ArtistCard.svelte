@@ -51,7 +51,7 @@
     return () => { off.then((u) => u()); offReady.then((u) => u()); };
   });
 
-  async function gesture(g: "Like" | "Unlike" | "Skip" | "Ban") {
+  async function gesture(g: "Like" | "Unlike" | "Skip" | "Exclude" | "Include") {
     await send({ Artist: { aim: { Card: { slug, name: card!.name } }, gesture: g } });
     load();
   }
@@ -137,7 +137,10 @@
               onclick={() => gesture(card!.liked ? "Unlike" : "Like")}><Icon name="heart" /></button>
             <button class="ico" title="less often" aria-label="less often: play this artist less" onclick={() => gesture("Skip")}><Icon name="less" /></button>
             <button class="ico web" title="search them on the web" aria-label="search {card.name} on the web" onclick={() => searchWeb(card!.name)}>web</button>
-            <button class="ico danger" class:on={card.banned} title="never again" aria-label="never again: never play this artist" onclick={() => gesture("Ban")}><Icon name="never" /></button>
+            <button class="ico danger" class:on={card.excluded} aria-pressed={card.excluded}
+              title={card.excluded ? "excluded — click to include again" : "exclude: out of your forkstify — branches, map, catalog, search"}
+              aria-label={card.excluded ? "include this artist again" : "exclude this artist from your forkstify"}
+              onclick={() => gesture(card!.excluded ? "Include" : "Exclude")}><Icon name="never" /></button>
           </div>
         </div>
       </div>

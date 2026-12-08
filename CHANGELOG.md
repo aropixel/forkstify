@@ -42,6 +42,14 @@ the version it cuts, so this file cannot fall behind.
 
 ### Changed
 
+- **"Ban" an artist is now "exclude"**, and it goes further: an excluded
+  artist is out of your forkstify — never played nor proposed, and no
+  longer on the connections map, in the catalog list, the home's
+  collection or the search, whether it came from your Spotify library or
+  the shared catalog. The key is `ax` (no longer `ab`); "include again"
+  on the artist's card, its preview, or the map. The connections map
+  shows by default only the artists you know (your library, played,
+  liked, or connected by you) — "all" shows the whole catalog.
 - **No more Spotify authorization in the browser**: forkstify reads your
   library, the albums and the tracks with the sound's sign-in, and no
   longer opens the browser at launch. Importing a library takes seconds

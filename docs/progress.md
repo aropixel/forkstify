@@ -1,7 +1,23 @@
 # Progress
 
-Updated on **2026-12-07**. This file is the entry point for picking the work
+Updated on **2026-12-08**. This file is the entry point for picking the work
 back up: what is done, what is waiting on Joel, what comes next.
+
+## Exclude an artist from my forkstify (2026-12-08, 0052)
+
+Joel: the word "ban" was the trouble, not the feature — he wants an
+artist *out of my catalog, my map, my listening*, from his library or the
+reference alike (his son's: Mcfly & Carlito, Mastu, Squeezie…). Deleting
+the card was weighed and refused (it is the reference's, `Cp` would
+propose the deletion, links still point at it). Now
+[0052](decisions/0052-exclude-an-artist-from-my-forkstify.md): **exclude**
+/ **include again**, key `ax` (`ab` withdrawn; "remove" stays `x`'s);
+`ArtistGesture::Exclude`/`Include`, `Notice::ArtistExcluded`/`Included`,
+`excluded` on `CatalogRow`, `ArtistCard`, `Preview`; `blacklisted` on
+disk unchanged. Out of: the map (toggle **excluded (n)**), the catalog
+list (filter **excluded**), the home's collection, both searches, the
+ties shown on cards and in the list. Built, tests and svelte-check pass;
+**not seen on screen**. Left: an "include again" in the terminal.
 
 ## The banned artists off the map (2026-12-07)
 

@@ -20,9 +20,10 @@ familiarity: number,
  */
 days: number | null, liked: boolean, 
 /**
- * Banned ("never again"): the map leaves it out unless asked.
+ * Excluded (0052): the map and the catalog list leave it out unless
+ * asked.
  */
-banned: boolean, 
+excluded: boolean, 
 /**
  * In the library, played here, or liked (`Learned::knows`): the map
  * shows only these by default.

@@ -9,7 +9,11 @@ import type { Top } from "./Top";
 /**
  * An artist's card, as the card "C" shows it.
  */
-export type ArtistCard = { slug: string, name: string, tags: Array<string>, description: string | null, begin: string | null, origin: string | null, liked: boolean, banned: boolean, 
+export type ArtistCard = { slug: string, name: string, tags: Array<string>, description: string | null, begin: string | null, origin: string | null, liked: boolean, 
+/**
+ * Excluded (0052): out of this listener's forkstify.
+ */
+excluded: boolean, 
 /**
  * Familiarity, 0–5.
  */

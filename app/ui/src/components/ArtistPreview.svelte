@@ -50,7 +50,7 @@
     if ((await send({ KeepPreview: { slug, start } })) === "Refused") keeping = null;
   }
   async function interested(yes: boolean) {
-    await send({ Artist: { aim: { Card: { slug, name: p!.name } }, gesture: yes ? "Unban" : "Ban" } });
+    await send({ Artist: { aim: { Card: { slug, name: p!.name } }, gesture: yes ? "Include" : "Exclude" } });
     load();
   }
   const kindOf = (kind: string) => (kind === "audience" ? "aud" : "cat");
@@ -69,15 +69,15 @@
         {#if p.drafting}<p class="meta">drafting its card — MusicBrainz takes a few seconds…</p>{/if}
         {#if p.failed}<p class="meta">its card could not be drafted: {p.failed} <button class="link" onclick={draft}>try again</button></p>{/if}
         <div class="acts">
-          {#if p.banned}
-            <span class="meta">you said not interested: never offered, never played.</span>
-            <button class="btn" onclick={() => interested(true)}>take it back</button>
+          {#if p.excluded}
+            <span class="meta">excluded: out of your forkstify — never offered, never played.</span>
+            <button class="btn" onclick={() => interested(true)}>include again</button>
           {:else}
             <button class="btn primary" disabled={!p.ready || keeping !== null} onclick={() => keep(false)}>
               {keeping === "card" ? "writing its card…" : "keep this card"}</button>
             <button class="btn" disabled={!p.ready || keeping !== null} title="keeps the card: a journey starts from a card"
               onclick={() => keep(true)}><span class="accent">→</span> {keeping === "journey" ? "writing its card…" : "keep it and start a journey"}</button>
-            <button class="btn" disabled={keeping !== null} title="never offered as a gap or a suggestion, never played" onclick={() => interested(false)}>not interested</button>
+            <button class="btn" disabled={keeping !== null} title="out of your forkstify: never offered as a gap or a suggestion, never played" onclick={() => interested(false)}>exclude</button>
           {/if}
           <button class="btn" title="search them on the web" onclick={() => searchWeb(p!.name)}>web</button>
         </div>
