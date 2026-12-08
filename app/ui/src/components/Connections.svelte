@@ -68,17 +68,16 @@
   let fewest = $state<number | null>(null);
   /** The excluded artists (0052) are off the map unless this is on. */
   let showExcluded = $state(false);
-  /** Every artist of the catalog, or (the default) only those I know. */
+  /** Every artist of the catalog, or (the default) only those added (0053). */
   let everyone = $state(false);
 
   // `audience` is what a service reports, not a similarity (0026): the
   // map leaves it out, as the vectors do
   // and the excluded artists are out of it, their ties with them, unless asked
   const out = $derived(new Set(showExcluded ? [] : (rows ?? []).filter((r) => r.excluded).map((r) => r.slug)));
-  // by default, the artists I know: in my library, played, liked — or
-  // tied by a connection of mine, which I drew (Joel, 2026-12-07)
-  const drewTo = $derived(new Set(edges.filter((e) => e.mine).flatMap((e) => [e.from, e.to])));
-  const kept = $derived((rows ?? []).filter((r) => !out.has(r.slug) && (everyone || r.known || drewTo.has(r.slug) || r.slug === sel)));
+  // by default, the artists added to my forkstify (0053); "all" brings
+  // the ones to discover
+  const kept = $derived((rows ?? []).filter((r) => !out.has(r.slug) && (everyone || r.added || r.slug === sel)));
   const drawn = $derived(edges.filter((e) => e.kind !== "audience" && !out.has(e.from) && !out.has(e.to)));
   const shown = $derived(drawn.filter((e) => show === "all" || (show === "links") === !e.mine));
   const bySlug = $derived(new Map((rows ?? []).map((r) => [r.slug, r])));
@@ -180,6 +179,10 @@
     if (!r.excluded && !showExcluded) sel = null;
     load();
   }
+  async function add(r: CatalogRow) {
+    await send({ Artist: { aim: { Card: { slug: r.slug, name: r.name } }, gesture: "Add" } });
+    load();
+  }
   const why = (g: { closeness: number; shared: string[] }) =>
     `close in the vectors (${Math.round(g.closeness * 100)}%)${g.shared.length ? ` · shares ${g.shared.join(", ")}` : ""}`;
 
@@ -244,7 +247,7 @@
     if (!q || !rows) return;
     const hit = rows.find((r) => fold(r.name) === q) ?? rows.find((r) => fold(r.name).includes(q));
     if (hit) { sel = hit.slug; tie = null; if (hit.excluded && !showExcluded) { showExcluded = true; keepFilters(); }
-      if (!hit.known && !everyone) { everyone = true; keepFilters(); } if (!onMap.has(hit.slug) && !tiedAtAll.has(hit.slug)) { fewest = 0; keepFilters(); } requestAnimationFrame(() => centre(hit.slug)); }
+      if (!hit.added && !hit.excluded && !everyone) { everyone = true; keepFilters(); } if (!onMap.has(hit.slug) && !tiedAtAll.has(hit.slug)) { fewest = 0; keepFilters(); } requestAnimationFrame(() => centre(hit.slug)); }
   }
   const fold = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
@@ -373,9 +376,9 @@
         {/each}
       </div>
       <div class="group" role="group" aria-label="which artists"><span class="small meta">artists:</span>
-        <button class="btn s" class:on={!everyone} aria-pressed={!everyone} title="in your library, played, liked, or tied by a connection of yours"
-          onclick={() => { everyone = false; keepFilters(); }}>I know</button>
-        <button class="btn s" class:on={everyone} aria-pressed={everyone} title="every artist of the catalog, those you do not know yet too"
+        <button class="btn s" class:on={!everyone} aria-pressed={!everyone} title="the artists added to your forkstify: your library, a like, a card you made, or added"
+          onclick={() => { everyone = false; keepFilters(); }}>added</button>
+        <button class="btn s" class:on={everyone} aria-pressed={everyone} title="every artist of the catalog, those to discover too"
           onclick={() => { everyone = true; keepFilters(); }}>all</button>
       </div>
       <div class="group" role="group" aria-label="around the artist picked"><span class="small meta">around:</span>
@@ -507,6 +510,9 @@
         <div class="row">
           <button class="btn play" onclick={() => start(picked.slug)}>start a journey</button>
           <button class="btn" onclick={() => go({ name: "artist", slug: picked.slug })}>open the card</button>
+          {#if !picked.added && !picked.excluded}
+            <button class="btn s" title="to discover: add it to your forkstify" onclick={() => add(picked)}>add</button>
+          {/if}
           <button class="btn s" class:danger={!picked.excluded} title={picked.excluded ? "back in your forkstify: played, proposed, on the map" : "out of your forkstify: never played nor proposed, off the map, the catalog and the search"}
             onclick={() => exclude(picked)}>{picked.excluded ? "include again" : "exclude"}</button>
         </div>

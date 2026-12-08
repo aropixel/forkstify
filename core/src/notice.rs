@@ -104,6 +104,8 @@ pub enum Notice {
     /// The artist, never again, and how many queued tracks went with it.
     ArtistExcluded { artist: String, removed: usize },
     ArtistIncluded { artist: String },
+    /// Added to my forkstify (0053).
+    ArtistAdded { artist: String },
     /// A card's Spotify id was looked for from its tops, and not found
     /// for sure: its discography cannot be matched until it is set.
     SpotifyIdNotFound { name: String },

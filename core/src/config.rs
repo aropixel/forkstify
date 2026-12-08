@@ -86,6 +86,12 @@ pub struct Tuning {
     /// closest (Joel, 2026-09-30: it was always the same two).
     pub regulars_pool: f32,
 
+    // --- the artists to discover (0053) ---
+    /// Up to this comfort the engine may lead to an artist "to discover"
+    /// (a card nobody added nor excluded); above it, only the added ones.
+    /// 0 is wide open, 5 the cocoon.
+    pub discover_up_to: f32,
+
     // --- the adventurous leap (cosine in the vector space) ---
     /// Under this closeness, no leap outside the graph — at comfort 5…
     pub leap_floor_cocoon: f32,
@@ -127,6 +133,7 @@ impl Default for Tuning {
             tail_weight: 0.25,
             universe_half_life: 5.0,
             regulars_pool: 12.0,
+            discover_up_to: 2.0,
             leap_floor_cocoon: 0.80,
             leap_floor_open: 0.60,
             leap_trust_cocoon: 0.86,
@@ -191,6 +198,7 @@ impl Tuning {
         check!(tail_weight, weight, "above 0");
         check!(universe_half_life, days, "artists, above 0");
         check!(regulars_pool, |v: f32| v.is_finite() && v >= 2.0, "artists, 2 and above");
+        check!(discover_up_to, |v: f32| v.is_finite() && (-1.0..=5.0).contains(&v), "comfort, -1 to 5");
         check!(leap_floor_cocoon, cosine, "-1 to 1");
         check!(leap_floor_open, cosine, "-1 to 1");
         check!(leap_trust_cocoon, cosine, "-1 to 1");
@@ -362,6 +370,12 @@ universe_half_life = 5.0
 # Raise it for more surprise, lower it to keep the very closest. 2 = the
 # two most familiar, every time.
 regulars_pool = 12.0
+
+# The artists to discover (0053): the cards you neither added nor
+# excluded — the reference's new ones among them. Up to this comfort the
+# engine may lead to them (0 is wide open, 5 the cocoon); above it, only
+# your added artists. 5 = always, -1 = never.
+discover_up_to = 2.0
 
 # The adventurous leap, in closeness (cosine) in the vector space. Under
 # the floor, no leap outside the graph; above the trust, a leap needs no

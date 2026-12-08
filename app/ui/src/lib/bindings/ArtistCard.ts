@@ -15,6 +15,10 @@ export type ArtistCard = { slug: string, name: string, tags: Array<string>, desc
  */
 excluded: boolean, 
 /**
+ * Added to it (0053); neither added nor excluded is "to discover".
+ */
+added: boolean, 
+/**
  * Familiarity, 0–5.
  */
 familiarity: number, tops: Array<Top>, 

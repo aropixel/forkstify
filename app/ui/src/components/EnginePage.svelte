@@ -33,6 +33,7 @@
     tail_weight: [0, 99, true, 0.05, 2, "", "", "above 0"],
     universe_half_life: [0, 999, true, 1, 0, "", " artists", "above 0"],
     regulars_pool: [2, 999, false, 1, 0, "", " artists", "2 and above"],
+    discover_up_to: [-1, 5, false, 1, 0, "comfort ", "", "−1 (never) to 5 (always)"],
     leap_floor_cocoon: [-1, 1, false, 0.01, 2, "", "", "−1 to 1"],
     leap_floor_open: [-1, 1, false, 0.01, 2, "", "", "−1 to 1"],
     leap_trust_cocoon: [-1, 1, false, 0.01, 2, "", "", "−1 to 1"],
@@ -46,7 +47,7 @@
   const SL: Record<Key, [number, number, number]> = {
     track_cooldown_floor: [0, 1, 20], track_cooldown_half_life: [0, 30, 30], artist_cooldown_floor: [0, 1, 20], artist_cooldown_half_life: [0, 30, 30],
     less_often: [0, 1, 20], more_often: [1, 3, 20], weight_floor: [0, 1, 20], weight_ceiling: [0, 10, 20], plays_reference: [0, 20, 20], plays_half_life: [0, 730, 20],
-    top_weight: [0, 5, 20], liked_weight_cocoon: [0, 20, 20], liked_weight_open: [0, 20, 20], tail_weight: [0, 1, 20], universe_half_life: [0, 20, 20], regulars_pool: [0, 40, 20],
+    top_weight: [0, 5, 20], liked_weight_cocoon: [0, 20, 20], liked_weight_open: [0, 20, 20], tail_weight: [0, 1, 20], universe_half_life: [0, 20, 20], regulars_pool: [0, 40, 20], discover_up_to: [-1, 5, 6],
     leap_floor_cocoon: [0, 1, 20], leap_floor_open: [0, 1, 20], leap_trust_cocoon: [0, 1, 20], leap_trust_open: [0, 1, 20], spotify_match_days: [0, 90, 18],
     door_weight: [0, 1, 20], door_bonus: [0, 5, 20], warm_pause_seconds: [0, 300, 15],
   };
@@ -78,6 +79,7 @@
     { n: 5, title: "the journey", note: "how the branches read where you have been", rows: [
       { label: "How far back “stay in the universe” looks", keys: ["universe_half_life"], help: "That branch looks at the artists you just went through. One played this many artists ago counts half as much as the latest." },
       { label: "How many favourites “your regulars” picks from", keys: ["regulars_pool"], help: "That branch offers two artists, drawn among the ones you know best. A bigger group means more variety." },
+      { label: "Up to which comfort artists to discover come up", keys: ["discover_up_to"], help: "Artists to discover are the cards you have neither added nor excluded, the shared catalog's new ones among them. Up to this comfort a branch may lead to them; above it, only your added artists. 0 is wide open, 5 the cocoon." },
     ] },
     { n: 6, title: "the adventurous leap", note: "jumping to an artist no card links to", vec: true, fig: "leap", rows: [
       { label: "How alike two artists must sound for a leap", keys: ["leap_floor_cocoon", "leap_floor_open"], help: "forkstify scores how alike two artists sound, from 0 (nothing in common) to 1 (identical). Under this score it never leaps. Two values: comfort 5 and comfort 0." },

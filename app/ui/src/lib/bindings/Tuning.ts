@@ -89,6 +89,12 @@ universe_half_life: number,
  */
 regulars_pool: number, 
 /**
+ * Up to this comfort the engine may lead to an artist "to discover"
+ * (a card nobody added nor excluded); above it, only the added ones.
+ * 0 is wide open, 5 the cocoon.
+ */
+discover_up_to: number, 
+/**
  * Under this closeness, no leap outside the graph — at comfort 5…
  */
 leap_floor_cocoon: number, 

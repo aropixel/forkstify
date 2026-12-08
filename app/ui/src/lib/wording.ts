@@ -125,6 +125,7 @@ export function notice(n: Notice): string {
     case "ArtistLess": return `${v.artist} — less often`;
     case "ArtistExcluded": return `${v.artist} — excluded: out of your forkstify (${v.removed} track(s) out of the queue)`;
     case "ArtistIncluded": return `${v.artist} — included again, proposed and played again`;
+    case "ArtistAdded": return `${v.artist} — added to your forkstify`;
     case "SpotifyIdNotFound": return `${v.name}: no Spotify id found for sure — its albums cannot be matched; paste its Spotify link on its card`;
     case "IdNotUnderstood": return `not a ${v.what} link nor id: ${v.text}`;
     case "ArtistUnliked": return `${v.artist} — out of the liked`;

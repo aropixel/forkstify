@@ -499,7 +499,7 @@ impl Home {
                     None => Outcome::Stay,
                 }
             }
-            Cmd::Artist(key) if !matches!(key, 'l' | 's' | 'x') => {
+            Cmd::Artist(key) if !matches!(key, 'l' | 's' | 'x' | 'a') => {
                 let Some(index) = self.cursor else {
                     self.said = "(nothing highlighted — ↑↓ to choose)".into();
                     return Outcome::Stay;
@@ -519,7 +519,7 @@ impl Home {
                 let slug = slug.clone().unwrap_or_else(|| crate::generate::slugify(&row.name));
                 Outcome::Measure { slug, name: row.name.clone(), gesture: forkstify_core::frontier::ArtistGesture::Unlike }
             }
-            Cmd::Artist(key @ ('l' | 's' | 'x')) => {
+            Cmd::Artist(key @ ('l' | 's' | 'x' | 'a')) => {
                 let Some(index) = self.cursor else {
                     self.said = "(nothing highlighted — ↑↓ to choose)".into();
                     return Outcome::Stay;
@@ -529,6 +529,7 @@ impl Home {
                 let gesture = match key {
                     'l' => forkstify_core::frontier::ArtistGesture::Like,
                     's' => forkstify_core::frontier::ArtistGesture::Skip,
+                    'a' => forkstify_core::frontier::ArtistGesture::Add,
                     _ => forkstify_core::frontier::ArtistGesture::Exclude,
                 };
                 Outcome::Measure { slug, name: row.name.clone(), gesture }

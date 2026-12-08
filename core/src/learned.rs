@@ -54,6 +54,10 @@ pub struct Artist {
     /// would not do, it climbs back.
     #[serde(default, skip_serializing_if = "is_false")]
     pub unliked: bool,
+    /// Added to my forkstify (0053): the gesture `aa`, a like, a card made
+    /// here. The harvested library counts as added without it.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub added: bool,
     /// Sorted on disk: a stable order keeps diffs honest between machines.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub tops: BTreeMap<String, Top>,
@@ -81,6 +85,7 @@ impl Default for Artist {
             weight: 1.0,
             blacklisted: false,
             unliked: false,
+            added: false,
             tops: BTreeMap::new(),
             connections: BTreeMap::new(),
             declined: BTreeMap::new(),
@@ -216,23 +221,17 @@ impl Learned {
         here || self.seed_liked.contains(slug) || self.seed_liked.contains(&crate::generate::slugify(name))
     }
 
-    /// Known to this listener at all, whatever the familiarity says: in
-    /// the harvested library, played here once, or liked. What the map
-    /// shows by default (Joel, 2026-12-07) — the familiarity is relative
-    /// to the strongest artist, and leaves most of a library at 0. An
-    /// artist set aside (`as`, or banned) is not known through the library
-    /// any more: that is the gesture for a son's likes (09/09/2026).
-    pub fn knows(&self, slug: &str, name: &str) -> bool {
+    /// In my forkstify (0053): added by a gesture, a like or a card made
+    /// here, or in the harvested library — and not excluded, which wins.
+    /// Anything else in the catalog is "to discover".
+    pub fn is_added(&self, slug: &str, name: &str) -> bool {
         let artist = self.artists.get(slug);
-        if artist.is_some_and(|a| a.plays > 0.0) {
-            return true;
-        }
-        if artist.is_some_and(|a| a.unliked || a.blacklisted) {
+        if artist.is_some_and(|a| a.blacklisted) {
             return false;
         }
-        self.seed.contains_key(slug)
+        artist.is_some_and(|a| a.added)
+            || self.seed.contains_key(slug)
             || self.seed.contains_key(&crate::generate::slugify(name))
-            || self.liked(slug, name)
     }
 
     pub fn seeded(&self) -> usize {
@@ -427,7 +426,10 @@ impl Learned {
     /// "More often" — the one gesture of taste (0018). It also forgives
     /// the skips: the opposite gesture cancels the previous one.
     pub fn like_track(&mut self, slug: &str, title: &str) {
-        let top = self.entry(slug).tops.entry(title.to_string()).or_default();
+        let artist = self.entry(slug);
+        // a like adds the artist (0053)
+        artist.added = true;
+        let top = artist.tops.entry(title.to_string()).or_default();
         top.liked = true;
         top.skipped = 0;
         self.save(slug);
@@ -468,6 +470,8 @@ impl Learned {
         let artist = self.entry(slug);
         artist.weight = (artist.weight * tuning().more_often()).min(tuning().weight_ceiling);
         artist.unliked = false;
+        // a like adds the artist (0053)
+        artist.added = true;
         let weight = artist.weight;
         self.save(slug);
         weight
@@ -556,8 +560,46 @@ impl Learned {
     }
 
     pub fn include_artist(&mut self, slug: &str) {
-        self.entry(slug).blacklisted = false;
+        let artist = self.entry(slug);
+        artist.blacklisted = false;
+        // included again: back in my forkstify (0053)
+        artist.added = true;
         self.save(slug);
+    }
+
+    /// Add the artist to my forkstify (0053): `aa`, a card made here.
+    pub fn add_artist(&mut self, slug: &str) {
+        let artist = self.entry(slug);
+        artist.added = true;
+        artist.blacklisted = false;
+        self.save(slug);
+    }
+
+    /// Once on each machine (0053 §7): what the map counted as known on
+    /// 2026-12-07 — played here, liked, tied by a connection of mine — is
+    /// written added; the library needs no flag. Returns how many.
+    pub fn migrate_added(&mut self) -> usize {
+        let mut slugs: Vec<String> = Vec::new();
+        for (slug, artist) in &self.artists {
+            if artist.blacklisted || artist.added {
+                continue;
+            }
+            let liked = artist.weight > 1.0 || artist.tops.values().any(|t| t.liked);
+            if artist.plays > 0.0 || liked || !artist.connections.is_empty() {
+                slugs.push(slug.clone());
+            }
+        }
+        let targets: Vec<String> = self.artists.values().flat_map(|a| a.connections.keys().cloned()).collect();
+        for slug in targets {
+            if !slugs.contains(&slug) && !self.artists.get(&slug).is_some_and(|a| a.blacklisted || a.added) {
+                slugs.push(slug);
+            }
+        }
+        for slug in &slugs {
+            self.entry(slug).added = true;
+            self.save(slug);
+        }
+        slugs.len()
     }
 
     /// A harvest to sort later (0014): transverse to artists, so it lives
@@ -645,6 +687,7 @@ fn merge_artist_at(base: Option<&str>, ours: &str, theirs: &str, today: i64) -> 
     let weight = if (a.weight - base.weight).abs() > 1e-6 { a.weight } else { b.weight };
     let blacklisted = merge_flag(base.blacklisted, a.blacklisted, b.blacklisted);
     let unliked = merge_flag(base.unliked, a.unliked, b.unliked);
+    let added = merge_flag(base.added, a.added, b.added);
 
     let mut keys: Vec<&String> = base.tops.keys().chain(a.tops.keys()).chain(b.tops.keys()).collect();
     keys.sort();
@@ -715,7 +758,7 @@ fn merge_artist_at(base: Option<&str>, ours: &str, theirs: &str, today: i64) -> 
             .or_insert_with(|| day.clone());
     }
 
-    toml::to_string_pretty(&Artist { plays, last, weight, blacklisted, unliked, tops, connections, declined })
+    toml::to_string_pretty(&Artist { plays, last, weight, blacklisted, unliked, added, tops, connections, declined })
         .map_err(|e| e.to_string())
 }
 
@@ -1069,13 +1112,13 @@ mod tests {
     }
 
     #[test]
-    fn known_is_the_library_a_play_or_a_like_whatever_the_familiarity() {
-        // a score of 1 against a top of 81: familiarity 0, known all the
-        // same (Joel's map, 2026-12-07)
+    fn added_is_the_library_a_like_or_the_gesture_and_excluded_wins() {
+        // a score of 1 against a top of 81: familiarity 0, added all the
+        // same — the import is the gesture (0053)
         let mut seed = HashMap::new();
         seed.insert("calexico".to_string(), 81.0);
         seed.insert("low".to_string(), 1.0);
-        let learned = Learned {
+        let mut learned = Learned {
             root: PathBuf::from("/nonexistent"),
             artists: HashMap::new(),
             seed,
@@ -1085,12 +1128,35 @@ mod tests {
             today: 20_000,
         };
         assert_eq!((learned.familiarity01("low", "Low") * 5.0).round(), 0.0);
-        assert!(learned.knows("low", "Low"));
-        assert!(learned.knows("", "Calexico"));
-        assert!(!learned.knows("drake", "Drake"));
-        let mut learned = learned;
-        learned.skip_artist("low");
-        assert!(!learned.knows("low", "Low"), "set aside: not known through the library");
+        assert!(learned.is_added("low", "Low"));
+        assert!(learned.is_added("", "Calexico"));
+        assert!(!learned.is_added("drake", "Drake"), "the reference's: to discover");
+        learned.played("drake", "Hotline Bling");
+        assert!(!learned.is_added("drake", "Drake"), "a listen alone does not add");
+        learned.like_track("drake", "Hotline Bling");
+        assert!(learned.is_added("drake", "Drake"), "a like adds");
+        learned.add_artist("sade");
+        assert!(learned.is_added("sade", "Sade"));
+        learned.exclude_artist("low");
+        assert!(!learned.is_added("low", "Low"), "excluded wins over the library");
+        learned.include_artist("low");
+        assert!(learned.is_added("low", "Low"));
+    }
+
+    #[test]
+    fn the_migration_adds_what_was_played_liked_or_connected() {
+        let mut learned = Learned::blank();
+        learned.played("a", "x");
+        learned.connect("b", "c", 3);
+        learned.exclude_artist("d");
+        learned.played("d", "y");
+        learned.artists.insert("e".to_string(), Artist::default());
+        assert_eq!(learned.migrate_added(), 3);
+        for slug in ["a", "b", "c"] {
+            assert!(learned.is_added(slug, slug), "{slug}");
+        }
+        assert!(!learned.is_added("d", "d") && !learned.is_added("e", "e"));
+        assert_eq!(learned.migrate_added(), 0, "once");
     }
 
     #[test]

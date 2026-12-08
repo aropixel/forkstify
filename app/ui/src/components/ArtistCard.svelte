@@ -51,7 +51,7 @@
     return () => { off.then((u) => u()); offReady.then((u) => u()); };
   });
 
-  async function gesture(g: "Like" | "Unlike" | "Skip" | "Exclude" | "Include") {
+  async function gesture(g: "Like" | "Unlike" | "Skip" | "Exclude" | "Include" | "Add") {
     await send({ Artist: { aim: { Card: { slug, name: card!.name } }, gesture: g } });
     load();
   }
@@ -117,7 +117,7 @@
   <main>
     <section class="card">
       <div class="who">
-        <span class="meta">artist card{card.origin ? ` · ${card.origin}` : ""}{card.begin ? ` · since ${card.begin.slice(0, 4)}` : ""}</span>
+        <span class="meta">{card.excluded ? "excluded · " : card.added ? "" : "to discover · "}artist card{card.origin ? ` · ${card.origin}` : ""}{card.begin ? ` · since ${card.begin.slice(0, 4)}` : ""}</span>
         <h1 class="mono">{card.name}</h1>
         {#if card.tags.length}<div class="tags mono">{#each card.tags as tag}<span class="tag">{tag}</span>{/each}</div>{/if}
         {#if card.description}<p>{card.description}</p>{/if}
@@ -131,6 +131,9 @@
         </span>
         <div class="acts">
           <button class="btn" onclick={startHere}><span class="accent">→</span> start a journey from here</button>
+          {#if !card.added && !card.excluded}
+            <button class="btn" title="to discover: neither added nor excluded yet — add it to your forkstify" onclick={() => gesture("Add")}><Icon name="plus" size={16} /> add to my forkstify</button>
+          {/if}
           <div class="group">
             <button class="ico heart" class:liked={card.liked} aria-pressed={card.liked}
               title={card.liked ? "liked — click to remove" : "more often"} aria-label={card.liked ? "remove from the liked" : "more often"}

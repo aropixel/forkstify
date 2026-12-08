@@ -204,9 +204,9 @@ pub struct CatalogRow {
     /// Excluded (0052): the map and the catalog list leave it out unless
     /// asked.
     pub excluded: bool,
-    /// In the library, played here, or liked (`Learned::knows`): the map
-    /// shows only these by default.
-    pub known: bool,
+    /// In my forkstify (0053): the map and the list show only these by
+    /// default; neither added nor excluded is "to discover".
+    pub added: bool,
     /// The first artists it is tied to, either way: the connections
     /// (yours) first, then the links, closest first.
     pub ties: Vec<Tie>,
@@ -242,6 +242,8 @@ pub struct ArtistCard {
     pub liked: bool,
     /// Excluded (0052): out of this listener's forkstify.
     pub excluded: bool,
+    /// Added to it (0053); neither added nor excluded is "to discover".
+    pub added: bool,
     /// Familiarity, 0–5.
     pub familiarity: u8,
     pub tops: Vec<Top>,
@@ -475,7 +477,7 @@ impl Session {
                     days: self.learned.days_since(slug),
                     liked: self.learned.liked(slug, &card.name),
                     excluded: self.learned.is_excluded(slug),
-                    known: self.learned.knows(slug, &card.name),
+                    added: self.learned.is_added(slug, &card.name),
                     ties: tied.into_iter().take(SHOWN_TIES).map(|(_, tie)| Tie { cover: cover(&tie.slug), ..tie }).collect(),
                     tied: count,
                     changed: changed.get(slug).map(|added| if *added { "added" } else { "edited" }.to_string()),
@@ -745,6 +747,7 @@ impl Session {
             origin: card.origin.clone(),
             liked: self.learned.liked(slug, &card.name),
             excluded: self.learned.is_excluded(slug),
+            added: self.learned.is_added(slug, &card.name),
             familiarity: (self.learned.familiarity01(slug, &card.name) * 5.0).round() as u8,
             tops,
             // an excluded artist is not shown among the ties (0052): the

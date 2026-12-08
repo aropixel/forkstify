@@ -3,6 +3,34 @@
 Updated on **2026-12-08**. This file is the entry point for picking the work
 back up: what is done, what is waiting on Joel, what comes next.
 
+## Added, to discover, excluded (2026-12-08, 0053)
+
+Joel: the states confused him — what becomes of the reference's new
+artists? Not added on their own, his to decide, and different from a
+like. Settled with him: three states, provenance not one, liked is taste
+([0053](decisions/0053-added-to-discover-excluded.md)). Built:
+
+- `learned/`: `added = true` (merged as a flag); `Learned::is_added`
+  (the flag or the harvested library, excluded wins) replaces `knows`;
+  added by `add_artist` (`ArtistGesture::Add`, `aa`), a like (`al`,
+  `tl`), `include_artist`, a card made here (`Job::Vectorized`, a new
+  card only). A listen alone does not add.
+- Once per machine (`migrated-0053` in the profile's state directory):
+  the artists played, liked or connected are written added.
+- The engine: above `discover_up_to` (`[tuning]`, default 2, on the
+  engine page under "the journey") the artists to discover join
+  `visited` in `engine_state` — out of heads and hops; what the journey
+  already holds stays reachable, explicit targets are not filtered.
+- The app: "my catalog" filters **added** (default) · liked · never
+  played · changed by me · **to discover** · **excluded**; the map's
+  **added · all**; "add to my forkstify" on the card (and "to discover ·"
+  in its header), "add" in the map's panel. `ArtistCard.added`,
+  `CatalogRow.added` (`known` gone), `Notice::ArtistAdded`.
+- 153 tests, svelte-check clean, both built. **Not seen on screen.**
+- **For Joel**: Squeezie, Joyca, Amixem were only set aside (`as`); being
+  in the library, they are now *added* — exclude them (`ax`).
+- Left: un-adding (back to "to discover") is not a gesture.
+
 ## Exclude an artist from my forkstify (2026-12-08, 0052)
 
 Joel: the word "ban" was the trouble, not the feature — he wants an

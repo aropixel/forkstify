@@ -119,6 +119,20 @@ reshuffled under the fingers would make `1` and `2` untrustworthy.
 |---|---|---|---|
 | `regulars_pool` | `12.0` | In **artists**: how many of the most familiar the two doors are drawn from. Only artists actually played enter it. | Raise it for more surprise, and the pair reaches further down your regulars. `2` gives the two most familiar every time, as before. |
 
+## The artists to discover (0053)
+
+An artist of the catalog is **added** (your library, a like, `aa`, a card
+made here), **excluded** (`ax`), or **to discover**: neither — every card
+the reference brings, its new ones after an update included. The engine
+leads to an artist to discover only at low comfort; above the setting,
+only your added artists head a branch or are crossed on the way. What you
+aim at yourself (a journey from an artist, `fw` to a target, a gap taken)
+is never filtered.
+
+| Setting | Default | What it does | Raise / lower |
+|---|---|---|---|
+| `discover_up_to` | `2.0` | The highest **comfort** at which an artist to discover may be proposed. 0 is wide open, 5 the cocoon. | Raise it to meet new artists closer to the cocoon; `5` = at every comfort. Lower it to keep them for the widest openings; `-1` = never. |
+
 ## The adventurous leap
 
 Every round proposes a branch "through the graph" (the cards' links) and an

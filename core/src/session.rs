@@ -379,6 +379,19 @@ pub struct Session {
     searching: Arc<std::sync::atomic::AtomicU64>,
 }
 
+/// 0053 §7, once on each machine: what the map counted as known on
+/// 2026-12-07 is written added. A marker in the profile's state directory
+/// says it was done.
+fn migrate_added(learned: &mut Learned) {
+    let marker = crate::config::state_dir().join("migrated-0053");
+    if marker.exists() {
+        return;
+    }
+    learned.migrate_added();
+    let _ = std::fs::create_dir_all(crate::config::state_dir());
+    let _ = std::fs::write(&marker, crate::learned::today_iso());
+}
+
 impl Session {
     // --- reading the session (0032, level 1): what the interfaces show;
     // changing it goes through commands ---
@@ -456,6 +469,8 @@ impl Session {
         comfort: Comfort,
         jobs_tx: tokio::sync::mpsc::UnboundedSender<Job>,
     ) -> Session {
+        let mut learned = learned;
+        migrate_added(&mut learned);
         Session {
             catalog,
             catalog_dir,
@@ -638,6 +653,16 @@ impl Session {
         let (mut context, mut current, mut universe, mut visited, mut played) =
             state_of(&self.rounds);
         visited.extend(self.learned.excluded_artists().cloned());
+        // 0053 §5: above `discover_up_to`, the engine leads only to the
+        // artists added; what the journey already holds stays reachable
+        if f32::from(self.comfort.value()) > crate::config::tuning().discover_up_to {
+            let to_discover = self
+                .catalog
+                .cards
+                .iter()
+                .filter(|(slug, card)| !self.learned.is_added(slug, &card.name) && !universe.contains(*slug));
+            visited.extend(to_discover.map(|(slug, _)| slug.clone()).collect::<Vec<_>>());
+        }
         played.extend(self.learned.banned_tracks().cloned());
         let axis = || self.timeline.axis();
         played.extend(axis().map(|stop| stop.title.clone()));
@@ -1999,6 +2024,10 @@ impl Session {
                 self.learned.include_artist(&slug);
                 self.tell(Notice::ArtistIncluded { artist });
             }
+            ArtistGesture::Add => {
+                self.learned.add_artist(&slug);
+                self.tell(Notice::ArtistAdded { artist });
+            }
             ArtistGesture::Exclude => {
                 self.learned.exclude_artist(&slug);
                 let before = self.timeline.queue.len();
@@ -2577,6 +2606,11 @@ impl Session {
                         return None;
                     }
                 };
+                // a card made here is an artist added (0053); a
+                // regeneration leaves its state alone
+                if was.is_none() {
+                    self.learned.add_artist(&slug);
+                }
                 // the card now exists for the engine: the link that asked
                 // for it is no longer a gap
                 self.missing.retain(|m| m.slug != slug);

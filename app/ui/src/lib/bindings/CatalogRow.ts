@@ -25,10 +25,10 @@ days: number | null, liked: boolean,
  */
 excluded: boolean, 
 /**
- * In the library, played here, or liked (`Learned::knows`): the map
- * shows only these by default.
+ * In my forkstify (0053): the map and the list show only these by
+ * default; neither added nor excluded is "to discover".
  */
-known: boolean, 
+added: boolean, 
 /**
  * The first artists it is tied to, either way: the connections
  * (yours) first, then the links, closest first.

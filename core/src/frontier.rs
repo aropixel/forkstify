@@ -206,6 +206,8 @@ pub enum ArtistGesture {
     Exclude,
     /// Included again: an exclusion taken back.
     Include,
+    /// Added to my forkstify (0053): out of "to discover".
+    Add,
     /// Out of the liked, without the weight a skip also moves (`x` on the
     /// home's collection).
     Unlike,
