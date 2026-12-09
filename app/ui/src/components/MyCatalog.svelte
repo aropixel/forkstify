@@ -276,19 +276,20 @@
   .pad { padding: var(--space-6) 0; }
   .tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-6) var(--space-9); }
   .hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .in { flex: 1 1 260px; max-width: 380px; min-width: 0; height: 44px; box-sizing: border-box; padding: 0 var(--space-6);
+  /* the same size as on the connections map (Joel, 2026-12-09) */
+  .in { width: 220px; height: 32px; box-sizing: border-box; padding: 0 var(--space-5);
     background: var(--surface-panel); color: var(--text-bright); border: 1px solid var(--text-dim); border-radius: 6px; font: inherit; }
   .group { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
   .btn.s { min-height: 32px; padding: 0 var(--space-5); font-size: var(--text-term); }
   .btn.on { border-color: var(--role-branch); background: var(--surface-raised); font-weight: 700; }
   .btn.off { opacity: .4; cursor: not-allowed; }
   .seg { display: inline-flex; border: 1px solid var(--text-dim); border-radius: 6px; overflow: hidden; }
-  .seg button { min-height: 44px; padding: 0 var(--space-7); display: inline-flex; align-items: center; gap: var(--space-4);
+  .seg button { min-height: 32px; padding: 0 var(--space-5); font-size: var(--text-term); display: inline-flex; align-items: center; gap: var(--space-3);
     border-left: 1px solid var(--text-dim); color: var(--text-meta); }
   .seg button:first-child { border-left: 0; }
   .seg button:hover { background: var(--surface-raised); }
   .seg button.on { background: var(--surface-raised); color: var(--text-bright); font-weight: 700; box-shadow: inset 0 -3px 0 var(--seg); }
-  .seg .dot { display: block; width: 10px; height: 10px; border-radius: 50%; background: var(--seg); }
+  .seg .dot { display: block; width: 8px; height: 8px; border-radius: 50%; background: var(--seg); }
   .seg .st-disc .dot { background: none; border: 2px dashed var(--seg); box-sizing: border-box; }
   .seg .n { font-size: var(--text-term); font-weight: 400; color: var(--text-meta); }
   .st-added { --seg: var(--role-catalog); }
