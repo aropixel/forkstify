@@ -115,6 +115,12 @@ the version it cuts, so this file cannot fall behind.
 - **Every link looks the same on "my connections"**: yours are still told
   apart in the side panel and by *show: mine*.
 - **The shortcuts are a "?" button** beside the settings, in the header.
+- **No more bar at the bottom of the app.** What forkstify says shows in
+  the corner, over the page: a gesture done for a few seconds — with
+  *undo* after a like, an exclusion or an inclusion —, something under way
+  until it ends, a failure until you close it. The button beside "?"
+  opens what happened in the session; whether your forkstify is synced is
+  a dot beside your profile.
 
 ### Fixed
 

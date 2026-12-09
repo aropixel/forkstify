@@ -2,9 +2,10 @@
   // Listening, as the mockup "Mix 5" (0035, step 3.2): the header with the
   // comfort dial, what plays, the journey as a playlist, the next fork.
   import { onMount } from "svelte";
-  import { send, profileName, onState, onNotice, onFailure, onCardReady, setupState } from "./lib/frontier";
+  import { send, profileName, onState, onNotice, onUndo, onFailure, onCardReady, setupState } from "./lib/frontier";
   import Setup from "./components/Setup.svelte";
-  import { notice as word } from "./lib/wording";
+  import { hear, offer } from "./lib/notices.svelte";
+  import Notices from "./components/Notices.svelte";
   import type { State } from "./lib/bindings/State";
   import Header from "./components/Header.svelte";
   import NowPlaying from "./components/NowPlaying.svelte";
@@ -23,7 +24,6 @@
   import { back, go, route, whereBack } from "./lib/route.svelte";
 
   let view = $state<State | null>(null);
-  let said = $state<string[]>([]);
   let failure = $state<string | null>(null);
   let profile = $state("");
   let shortcuts = $state(false);
@@ -51,7 +51,8 @@
         if (!view && (s.current || s.queue.length)) go({ name: "listening" }, true);
         view = s;
       }),
-      onNotice((n) => (said = [word(n), ...said].slice(0, 3))),
+      onNotice(hear),
+      onUndo(offer),
       onFailure((why) => (failure = why)),
       // a card asked for is made: its journey, or the card itself
       onCardReady((c) => {
@@ -129,9 +130,7 @@
     </main>
   {/if}
   {#if shortcuts}<Shortcuts onclose={() => (shortcuts = false)} />{/if}
-  <footer class="mono small">
-    {#each said as line, i}<span class:old={i > 0}>{line}</span>{/each}
-  </footer>
+  <Notices />
 </div>
 {/if}
 
@@ -152,7 +151,4 @@
   .failure { padding: var(--space-9); color: var(--role-danger); }
   .start { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-6); }
   .big { font-size: var(--text-xl); color: var(--text-bright); margin: 0; }
-  footer { position: sticky; bottom: 0; display: flex; flex-direction: column-reverse; gap: 2px; padding: var(--space-5) var(--space-9);
-    border-top: var(--border-panel); background: var(--surface-terminal); min-height: 32px; }
-  footer .old { color: var(--text-dim); }
 </style>

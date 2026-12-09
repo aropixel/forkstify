@@ -346,6 +346,9 @@ pub struct Session {
     /// What the session has said since the interface last listened
     /// (0033 §4): structured, worded by the interface.
     pub(crate) notices: std::cell::RefCell<Vec<Notice>>,
+    /// The command that takes back the last gesture, when there is an
+    /// exact one — what an interface offers as "undo" beside its notice.
+    undo: std::cell::RefCell<Option<crate::frontier::Command>>,
     /// A catalog gesture (`C`) is under way: one at a time.
     pub(crate) catalog_busy: bool,
     /// How many tracks a branch holds (`:size`).
@@ -566,6 +569,16 @@ impl Session {
         self.notices.borrow_mut().drain(..).collect()
     }
 
+    /// The way back from the gesture just made, if it has an exact one —
+    /// taken once, with the notices it goes with.
+    pub fn take_undo(&self) -> Option<crate::frontier::Command> {
+        self.undo.borrow_mut().take()
+    }
+
+    fn offer_undo(&self, command: crate::frontier::Command) {
+        *self.undo.borrow_mut() = Some(command);
+    }
+
     /// A session on a catalog, its learned layer and its tail, with the
     /// sound opened and the reader ready, at this comfort. Background jobs answer
     /// on `jobs_tx`, whose other end the owner reads.
@@ -626,6 +639,7 @@ impl Session {
             sought_spotify: HashSet::new(),
             jobs_tx,
             notices: std::cell::RefCell::new(Vec::new()),
+            undo: std::cell::RefCell::new(None),
             catalog_busy: false,
             size: 3,
             progress: None,
@@ -2064,6 +2078,11 @@ impl Session {
                     self.learned.like_track(&stop.slug, &stop.title);
                     self.tell(Notice::TrackLiked { title });
                 }
+                // a toggle: the same gesture, named, takes it back
+                self.offer_undo(crate::frontier::Command::Track {
+                    aim: TrackAim::Named { slug: stop.slug.clone(), artist: stop.artist.clone(), title: stop.title.clone() },
+                    gesture: TrackGesture::Like,
+                });
                 self.remark(&stop.slug, &stop.title);
             }
             TrackGesture::Skip => {
@@ -2132,6 +2151,10 @@ impl Session {
             }
             ArtistGesture::Include => {
                 self.learned.include_artist(&slug);
+                self.offer_undo(crate::frontier::Command::Artist {
+                    aim: Aim::Card { slug: slug.clone(), name: artist.clone() },
+                    gesture: ArtistGesture::Exclude,
+                });
                 self.tell(Notice::ArtistIncluded { artist });
             }
             ArtistGesture::Add => {
@@ -2143,6 +2166,11 @@ impl Session {
                 let before = self.timeline.queue.len();
                 self.timeline.queue.retain(|s| s.slug != slug);
                 let removed = before - self.timeline.queue.len();
+                // back in; what left the queue stays out
+                self.offer_undo(crate::frontier::Command::Artist {
+                    aim: Aim::Card { slug: slug.clone(), name: artist.clone() },
+                    gesture: ArtistGesture::Include,
+                });
                 self.tell(Notice::ArtistExcluded { artist, removed });
             }
         }

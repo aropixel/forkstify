@@ -36,6 +36,11 @@ export function onNotice(handler: (notice: Notice) => void): Promise<UnlistenFn>
   return listen<Notice>("notice", (event) => handler(event.payload));
 }
 
+/** The way back from the gesture just told, when there is one. */
+export function onUndo(handler: (undo: Command) => void): Promise<UnlistenFn> {
+  return listen<Command>("undo", (event) => handler(event.payload));
+}
+
 export function onFailure(handler: (why: string) => void): Promise<UnlistenFn> {
   return listen<string>("failure", (event) => handler(event.payload));
 }

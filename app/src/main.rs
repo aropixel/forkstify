@@ -302,6 +302,10 @@ fn publish(app: &AppHandle, session: &Session, desktop: &mut Desktop) {
     for notice in session.take_notices() {
         let _ = app.emit("notice", notice);
     }
+    // after its notice: the page sets it beside the last one
+    if let Some(undo) = session.take_undo() {
+        let _ = app.emit("undo", undo);
+    }
 }
 
 /// The desktop's media keys and what they are told (MPRIS): Linux only.

@@ -56,6 +56,14 @@ in plain words, one pull request of the chosen paths; git only.
   defined in `tokens.css` (the state buttons of "my catalog" had no
   padding) — added with the design system's values; the proposal's
   checkbox is drawn by hand (WebKitGTK's overflowed).
+- **Notices in the corner** (2026-12-09, Joel, mockup "Notices" on the
+  canvas): the bottom bar goes. `lib/notices.svelte.ts` sorts each notice
+  (done 5 s, work until the notice that ends it — same key — or 2 min,
+  failure until closed, `Playing`/`Synced` history only), `Notices.svelte`
+  is the corner, the header has the history (last 50) and the sync dot.
+  Undo: the core offers the exact inverse of a gesture when there is one
+  (`Session::take_undo`, emitted as `undo` after the notices; like ↔ like,
+  exclude ↔ include) — the queue an exclusion emptied is not refilled.
 - **Next**: Joel tries 0055 and 0057 (both migrations run at the first
   launch) and 0056 on his fork.
 
