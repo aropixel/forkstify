@@ -28,6 +28,16 @@ export function profileName(): Promise<string> {
   return invoke<string>("profile_name");
 }
 
+/** Sync the catalog now (0058): its word comes as a notice. */
+export function syncNow(): Promise<void> {
+  return invoke<void>("sync_now");
+}
+
+/** Close, then open again on another profile (0034, 0058). */
+export function switchProfile(name: string): Promise<void> {
+  return invoke<void>("switch_profile", { name });
+}
+
 export function onState(handler: (state: State) => void): Promise<UnlistenFn> {
   return listen<State>("state", (event) => handler(event.payload));
 }

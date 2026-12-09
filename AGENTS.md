@@ -209,6 +209,13 @@ The detail is in `docs/decisions/`. In summary:
   over in memory, never proposed; a new card keeps its own tops; a
   one-time migration
   ([0057](docs/decisions/0057-top-tracks-are-mine.md)).
+- **The desktop app speaks French too**: English the original and the
+  default, French a translation of the app only (terminal and widget stay
+  English); the core keeps sending codes, the app words them through
+  `t()` keyed by the English sentence; the catalog's content and the
+  commits stay English; `[interface] language` per profile, on a new
+  profile page — first of the settings —, the sync a red dot on the gear
+  when it failed ([0058](docs/decisions/0058-the-app-speaks-french-too.md)).
 - **Proposing a selection, from "my catalog"**: *changed by me* is the way
   in, across every state; a box per artist, the change in plain words,
   one pull request with the chosen paths only; git store only for now

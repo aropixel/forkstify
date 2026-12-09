@@ -32,6 +32,8 @@ pub enum Question {
     Proposals { slug: String },
     /// What "changed by me" can propose to the reference (0056).
     Changes,
+    /// The profile listening, for the settings' profile page (0058).
+    Profile,
 }
 
 /// What the core answers.
@@ -53,6 +55,41 @@ pub enum Reply {
     Tuning(TuningView),
     Proposals(Proposals),
     Changes(crate::fork::Changes),
+    Profile(ProfileView),
+}
+
+/// The profile page (0058): who listens, where the catalog lives, how
+/// it syncs, what is mine — and the app's language.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub struct ProfileView {
+    pub name: String,
+    /// Every profile of this machine (0034).
+    pub profiles: Vec<String>,
+    pub config_dir: String,
+    pub data_dir: String,
+    pub state_dir: String,
+    pub catalog_dir: String,
+    /// `git` or `service` (0037).
+    pub store: String,
+    /// git: my fork (`origin`) and the reference (`upstream`).
+    pub origin: Option<String>,
+    pub upstream: Option<String>,
+    /// The service's address, with the service store.
+    pub service: Option<String>,
+    pub added: usize,
+    pub to_discover: usize,
+    pub excluded: usize,
+    pub my_links: usize,
+    pub my_tops: usize,
+    /// The last word of the sync, and the last time it went through.
+    pub sync: Option<crate::session::SyncSeen>,
+    #[cfg_attr(feature = "ts", ts(type = "number | null"))]
+    pub synced_at: Option<u64>,
+    /// The Spotify device this profile is (0034).
+    pub device: String,
+    pub language: String,
+    pub languages: Vec<String>,
 }
 
 /// What is proposed for an artist and waits, kept or dismissed.
@@ -433,6 +470,7 @@ impl Session {
                 })
             }
             Question::Changes => Reply::Changes(crate::fork::changes(&self.catalog_dir)),
+            Question::Profile => Reply::Profile(self.profile_view()),
             Question::Tuning => Reply::Tuning(TuningView {
                 file: crate::config::tuning_on_disk(),
                 defaults: crate::config::Tuning::default(),
@@ -442,6 +480,38 @@ impl Session {
     }
 
     /// "My catalog": every card, by name; the list sorts and filters it.
+    fn profile_view(&self) -> ProfileView {
+        let rows = self.my_catalog();
+        let excluded = rows.iter().filter(|r| r.excluded).count();
+        let added = rows.iter().filter(|r| !r.excluded && r.added).count();
+        let (my_links, my_tops) = self.learned.mine_counted();
+        let service = crate::store::is_service();
+        let dir = &self.catalog_dir;
+        let (sync, synced_at) = self.sync_seen();
+        ProfileView {
+            name: crate::profile::active(),
+            profiles: crate::profile::list(),
+            config_dir: crate::profile::config_dir().display().to_string(),
+            data_dir: crate::profile::data_dir().display().to_string(),
+            state_dir: crate::profile::state_dir().display().to_string(),
+            catalog_dir: dir.display().to_string(),
+            store: if service { "service" } else { "git" }.to_string(),
+            origin: if service { None } else { crate::git::remote_url(dir, "origin") },
+            upstream: if service { None } else { crate::git::remote_url(dir, "upstream") },
+            service: service.then(|| crate::config::Config::load().catalog.service).filter(|s| !s.is_empty()),
+            added,
+            to_discover: rows.len() - added - excluded,
+            excluded,
+            my_links,
+            my_tops,
+            sync,
+            synced_at,
+            device: crate::sound::device_name(),
+            language: crate::config::language(),
+            languages: crate::config::LANGUAGES.iter().map(|l| l.to_string()).collect(),
+        }
+    }
+
     fn my_catalog(&self) -> Vec<CatalogRow> {
         let cover = |slug: &str| -> Option<String> {
             let tail = self.tail.of(slug);

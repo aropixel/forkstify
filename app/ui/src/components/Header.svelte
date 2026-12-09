@@ -5,24 +5,28 @@
   import { go, route } from "../lib/route.svelte";
   import Icon from "./Icon.svelte";
   import { said, seen } from "../lib/notices.svelte";
+  import { notice as word } from "../lib/wording";
+  import { t } from "../lib/i18n/index.svelte";
   let history = $state(false);
   const ago = (d: Date) => {
     const m = Math.floor((Date.now() - d.getTime()) / 60000);
-    return m < 1 ? "now" : m < 60 ? `${m} min` : `${Math.floor(m / 60)} h`;
+    return m < 1 ? t("now") : m < 60 ? t("{n} min", { n: m }) : t("{n} h", { n: Math.floor(m / 60) });
   };
   // the history's times move on while it is open
   let tick = $state(0);
   $effect(() => {
     if (!history) return;
-    const t = setInterval(() => tick++, 30000);
-    return () => clearInterval(t);
+    const every = setInterval(() => tick++, 30000);
+    return () => clearInterval(every);
   });
   function toggle() {
     history = !history;
     seen();
   }
-  let { comfort, profile, onkeys }: { comfort: number; profile: string; onkeys: () => void } = $props();
-  const settings = $derived(route.screen.name === "setup" || route.screen.name === "engine");
+  let { comfort, onkeys }: { comfort: number; onkeys: () => void } = $props();
+  const settings = $derived(route.screen.name === "profile" || route.screen.name === "setup" || route.screen.name === "engine");
+  // the sync shows only when it failed (0058): a red dot on the gear
+  const unsynced = $derived(said.sync && !said.sync.ok ? word(said.sync.notice) : null);
 </script>
 
 <svelte:window onkeydown={(e) => { if (history && e.key === "Escape") history = false; }} />
@@ -30,37 +34,34 @@
   <span class="mono wordmark">forkstify</span>
   <nav aria-label="screens">
     <button class:on={route.screen.name === "home"} aria-current={route.screen.name === "home" ? "page" : undefined}
-      onclick={() => go({ name: "home" })}>home</button>
+      onclick={() => go({ name: "home" })}>{t("home")}</button>
     <button class:on={route.screen.name === "listening"} aria-current={route.screen.name === "listening" ? "page" : undefined}
-      onclick={() => go({ name: "listening" })}>listening</button>
+      onclick={() => go({ name: "listening" })}>{t("listening")}</button>
     <button class:on={route.screen.name === "catalog"} aria-current={route.screen.name === "catalog" ? "page" : undefined}
-      onclick={() => go({ name: "catalog" })}>my catalog</button>
+      onclick={() => go({ name: "catalog" })}>{t("my catalog")}</button>
     <button class:on={route.screen.name === "connections"} aria-current={route.screen.name === "connections" ? "page" : undefined}
-      onclick={() => go({ name: "connections" })}>my connections</button>
-    <span class="meta small">profile {profile}</span>
-    {#if said.sync}
-      <span class="small meta sync" title={said.sync.text}><span class="dot" class:bad={!said.sync.ok} aria-hidden="true"></span>{said.sync.ok ? "synced" : "not synced"}</span>
-    {/if}
+      onclick={() => go({ name: "connections" })}>{t("my connections")}</button>
   </nav>
   <div class="tools">
   <button class="gear" class:on={history} aria-haspopup="dialog" aria-expanded={history}
-    aria-label={said.unseen ? `what happened, ${said.unseen} new` : "what happened"} title="what happened" onclick={toggle}>
+    aria-label={said.unseen ? t("what happened, {n} new", { n: said.unseen }) : t("what happened")} title={t("what happened")} onclick={toggle}>
     <Icon name="history" stroke={1.5} />{#if said.unseen && !history}<span class="mono badge">{said.unseen > 9 ? "9+" : said.unseen}</span>{/if}</button>
-  <button class="gear mono help" aria-haspopup="dialog" aria-label="shortcuts" title="the keyboard's shortcuts"
+  <button class="gear mono help" aria-haspopup="dialog" aria-label={t("shortcuts")} title={t("the keyboard's shortcuts")}
     onclick={onkeys}>?</button>
-  <!-- the settings: setup and the engine, one door (Joel's mockup, 2026-12-06) -->
-  <button class="gear" class:on={settings} aria-current={settings ? "page" : undefined} aria-label="settings" title="settings"
-    onclick={() => go({ name: "engine" })}><Icon name="settings" stroke={1.5} /></button>
+  <!-- the settings, one door (Joel's mockup, 2026-12-06): the profile first (0058) -->
+  <button class="gear" class:on={settings} aria-current={settings ? "page" : undefined}
+    aria-label={unsynced ? `${t("settings")} — ${t("not synced")}` : t("settings")} title={unsynced ?? t("settings")}
+    onclick={() => go({ name: "profile" })}><Icon name="settings" stroke={1.5} />{#if unsynced}<span class="dot" aria-hidden="true"></span>{/if}</button>
   </div>
-  <div class="dial" role="group" aria-label="comfort zone">
+  <div class="dial" role="group" aria-label={t("comfort zone")}>
     <div class="words">
-      <span class="meta">comfort zone</span>
-      <span class="word">{COMFORT[comfort]}</span>
+      <span class="meta">{t("comfort zone")}</span>
+      <span class="word">{t(COMFORT[comfort])}</span>
     </div>
     <div class="cells">
       {#each COMFORT as word, n}
         <button class="cz mono" class:fill={n <= comfort} class:cur={n === comfort} class:first={n === 0} class:last={n === 5}
-          aria-label="comfort {n}, {word}" aria-pressed={n === comfort}
+          aria-label={t("comfort {n}, {word}", { n, word: t(word) })} aria-pressed={n === comfort}
           onclick={() => send({ Comfort: { value: n } })}>
           <span class="bar" aria-hidden="true"></span><span class="n">{n}</span>
         </button>
@@ -68,18 +69,18 @@
     </div>
   </div>
   {#if history}
-    <button class="away" aria-label="close what happened" onclick={() => (history = false)}></button>
-    <div class="history" role="dialog" aria-label="what happened">
-      <div class="htop"><span class="bright bold">what happened</span><span class="small meta">this session · the last 50</span></div>
+    <button class="away" aria-label={t("close what happened")} onclick={() => (history = false)}></button>
+    <div class="history" role="dialog" aria-label={t("what happened")}>
+      <div class="htop"><span class="bright bold">{t("what happened")}</span><span class="small meta">{t("this session · the last 50")}</span></div>
       <div class="hlist">
         {#each said.all as s (s.id)}
           <div class="hrow {s.tone}">
             <span class="mono small meta when">{tick >= 0 ? ago(s.at) : ""}</span>
             <span class="mono glyph" aria-hidden="true">{({ done: "✓", work: "…", bad: "!", info: "·" })[s.tone]}</span>
-            <span class="mono small what">{s.text}</span>
+            <span class="mono small what">{word(s.notice)}</span>
           </div>
         {:else}
-          <span class="small meta empty">nothing yet</span>
+          <span class="small meta empty">{t("nothing yet")}</span>
         {/each}
       </div>
     </div>
@@ -101,9 +102,8 @@
   .gear { position: relative; }
   .badge { position: absolute; top: 6px; right: 5px; min-width: 16px; height: 16px; box-sizing: border-box; padding: 0 4px;
     border-radius: 8px; background: var(--role-danger); color: var(--text-on-accent); font-size: 11px; font-weight: 700; line-height: 16px; }
-  .sync { display: inline-flex; align-items: center; gap: var(--space-3); }
-  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--role-playing); }
-  .dot.bad { background: var(--role-danger); }
+  .dot { position: absolute; top: 8px; right: 8px; width: 8px; height: 8px; border-radius: 50%; background: var(--role-danger);
+    box-shadow: 0 0 0 2px var(--surface-terminal); }
   .away { position: fixed; inset: 0; z-index: 19; cursor: default; }
   .history { position: absolute; z-index: 20; top: calc(100% - 6px); right: var(--space-9); width: 460px; max-width: calc(100vw - 2 * var(--space-9));
     box-sizing: border-box; background: var(--surface-panel); border: 1px solid var(--text-dim); border-radius: 8px;

@@ -37,6 +37,9 @@ enum Request {
     /// The window is closing: keep the journey, stop the sound, sync;
     /// answered once done, then the app exits.
     Close(oneshot::Sender<()>),
+    /// "sync now", from the profile page (0058): what the closing does,
+    /// the session going on.
+    Sync,
 }
 
 /// Spotify's answer to a search, as the page reads it.
@@ -265,6 +268,45 @@ fn profile_name() -> String {
     profile::active()
 }
 
+/// The app's language for this profile (0058).
+#[tauri::command]
+fn language() -> String {
+    forkstify_core::config::language()
+}
+
+#[tauri::command]
+fn set_language(code: String) -> Result<(), String> {
+    forkstify_core::config::set_language(&code)
+}
+
+/// Sync the catalog now, in the background: its word comes as a notice.
+#[tauri::command]
+fn sync_now(bridge: tauri::State<'_, Bridge>) -> Result<(), String> {
+    bridge.requests.send(Request::Sync).map_err(|_| "the session is gone".to_string())
+}
+
+/// Another profile (0034): this one closes as the window would — the
+/// journey kept, the learned synced —, then forkstify opens again on it.
+#[tauri::command]
+fn switch_profile(app: AppHandle, name: String) -> Result<(), String> {
+    if !profile::list().contains(&name) {
+        return Err(format!("no profile named {name}"));
+    }
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    let (done, closed) = oneshot::channel();
+    let sent = app.state::<Bridge>().requests.send(Request::Close(done)).is_ok();
+    std::thread::spawn(move || {
+        if sent {
+            let _ = closed.blocking_recv();
+        }
+        if let Err(e) = std::process::Command::new(exe).arg("--profile").arg(&name).spawn() {
+            eprintln!("forkstify did not open again on {name} ({e})");
+        }
+        app.exit(0);
+    });
+    Ok(())
+}
+
 /// Open the session as the terminal does: the catalog the profile points
 /// at, its learned layer woven in, the tail, the sound, the web API.
 async fn open(jobs: mpsc::UnboundedSender<Job>) -> Result<(Session, Result<String, String>), String> {
@@ -403,6 +445,13 @@ fn session_thread(app: AppHandle, mut requests: mpsc::UnboundedReceiver<Request>
                         }
                         let _ = reply.send(session.ask(question));
                     }
+                    Request::Sync => {
+                        let dir = session.catalog_dir().to_path_buf();
+                        let tx = pushed_tx.clone();
+                        std::thread::spawn(move || {
+                            let _ = tx.send(store::close(&dir));
+                        });
+                    }
                     Request::Close(done) => {
                         session.save_journey();
                         session.close();
@@ -540,7 +589,7 @@ fn main() {
                 });
             }
         })
-        .invoke_handler(tauri::generate_handler![send, ask, profile_name, search_web, open_artist, setup_state, setup_check, setup_catalog, setup_done, setup_reopen, setup_sound_phone, setup_sound_browser, setup_cancel, setup_import, setup_playlists, setup_count_playlists, setup_comfort, setup_coverage, setup_cover])
+        .invoke_handler(tauri::generate_handler![send, ask, profile_name, search_web, open_artist, setup_state, setup_check, setup_catalog, setup_done, setup_reopen, setup_sound_phone, setup_sound_browser, setup_cancel, setup_import, setup_playlists, setup_count_playlists, setup_comfort, setup_coverage, setup_cover, language, set_language, sync_now, switch_profile])
         .run(tauri::generate_context!())
         .expect("the window did not start");
 }

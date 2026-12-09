@@ -1,14 +1,16 @@
 <script lang="ts">
-  // The settings' two pages, side by side: setup (0045) and the engine (0050).
+  // The settings' pages, side by side: the profile (0058), setup (0045)
+  // and the engine (0050).
   import { go, route } from "../lib/route.svelte";
-  const pages = [{ name: "setup", label: "setup" }, { name: "engine", label: "engine" }] as const;
+  import { t } from "../lib/i18n/index.svelte";
+  const pages = [{ name: "profile", label: "profile" }, { name: "setup", label: "setup" }, { name: "engine", label: "engine" }] as const;
 </script>
 
 <nav aria-label="settings">
-  <span class="meta">settings</span>
+  <span class="meta">{t("settings")}</span>
   {#each pages as p}
     <button class="btn small" class:on={route.screen.name === p.name} aria-current={route.screen.name === p.name ? "page" : undefined}
-      onclick={() => go({ name: p.name }, true)}>{p.label}</button>
+      onclick={() => go({ name: p.name }, true)}>{t(p.label)}</button>
   {/each}
 </nav>
 

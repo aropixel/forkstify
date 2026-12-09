@@ -4,6 +4,8 @@
   // it replaces hid what one was reading.
   import { send } from "../lib/frontier";
   import { close, said } from "../lib/notices.svelte";
+  import { notice as word } from "../lib/wording";
+  import { t } from "../lib/i18n/index.svelte";
 
   const up = $derived(said.all.filter((s) => s.shown).reverse());
   const MARK = { done: "✓", work: "", bad: "!", info: "·" };
@@ -17,15 +19,15 @@
           stroke-width="2" stroke-linecap="round"><path d="M8 2a6 6 0 1 1-6 6"></path></svg>{:else}{MARK[s.tone]}{/if}
       </span>
       <div class="text">
-        <span class="mono small bright">{s.text}</span>
-        {#if s.tone === "work"}<span class="small meta">you can go on; it says when it is done</span>{/if}
-        {#if s.tone === "bad"}<span class="small meta">stays until you close it · in the history too</span>{/if}
+        <span class="mono small bright">{word(s.notice)}</span>
+        {#if s.tone === "work"}<span class="small meta">{t("you can go on; it says when it is done")}</span>{/if}
+        {#if s.tone === "bad"}<span class="small meta">{t("stays until you close it · in the history too")}</span>{/if}
       </div>
       {#if s.undo}
         {@const undo = s.undo}
-        <button class="act small" onclick={() => { send(undo); close(s.id); }}>undo</button>
+        <button class="act small" onclick={() => { send(undo); close(s.id); }}>{t("undo")}</button>
       {/if}
-      {#if s.tone !== "done"}<button class="x" aria-label="close" title="close" onclick={() => close(s.id)}>×</button>{/if}
+      {#if s.tone !== "done"}<button class="x" aria-label={t("close")} title={t("close")} onclick={() => close(s.id)}>×</button>{/if}
       {#if s.tone === "done"}<span class="life" aria-hidden="true"></span>{/if}
     </div>
   {/each}

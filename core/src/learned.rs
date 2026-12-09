@@ -586,6 +586,14 @@ impl Learned {
         any
     }
 
+    /// What is mine over the catalog (0055, 0057): my links, and the
+    /// artists whose top tracks I changed — the profile page counts them.
+    pub fn mine_counted(&self) -> (usize, usize) {
+        let links = self.artists.values().map(|a| a.links.len()).sum();
+        let tops = self.artists.values().filter(|a| a.tops.values().any(|t| t.top.is_some())).count();
+        (links, tops)
+    }
+
     /// Whether I changed this artist's tops (0057).
     pub fn tops_changed(&self, slug: &str) -> bool {
         self.artists.get(slug).is_some_and(|a| a.tops.values().any(|t| t.top.is_some()))

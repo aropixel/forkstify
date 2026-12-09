@@ -2,10 +2,12 @@
   // Listening, as the mockup "Mix 5" (0035, step 3.2): the header with the
   // comfort dial, what plays, the journey as a playlist, the next fork.
   import { onMount } from "svelte";
-  import { send, profileName, onState, onNotice, onUndo, onFailure, onCardReady, setupState } from "./lib/frontier";
+  import { send, onState, onNotice, onUndo, onFailure, onCardReady, setupState } from "./lib/frontier";
   import Setup from "./components/Setup.svelte";
   import { hear, offer } from "./lib/notices.svelte";
   import Notices from "./components/Notices.svelte";
+  import ProfilePage from "./components/ProfilePage.svelte";
+  import { loadLanguage } from "./lib/i18n/index.svelte";
   import type { State } from "./lib/bindings/State";
   import Header from "./components/Header.svelte";
   import NowPlaying from "./components/NowPlaying.svelte";
@@ -25,7 +27,6 @@
 
   let view = $state<State | null>(null);
   let failure = $state<string | null>(null);
-  let profile = $state("");
   let shortcuts = $state(false);
   /** The profile has no catalog yet: the assistant comes first (0045). */
   let setup = $state<boolean | null>(null);
@@ -43,7 +44,7 @@
   });
 
   onMount(() => {
-    profileName().then((name) => (profile = name));
+    loadLanguage();
     setupState().then((s) => (setup = s.needed)).catch(() => (setup = false));
     const off = [
       onState((s) => {
@@ -87,7 +88,7 @@
 <!-- --stick: where what sticks below the top block stops — the header and the bar -->
 <div class="app" style="--stick: {headerHeight + 56}px">
   <div class="top" bind:clientHeight={headerHeight}>
-    <Header comfort={view?.journey.comfort ?? 3} {profile} onkeys={() => (shortcuts = true)} />
+    <Header comfort={view?.journey.comfort ?? 3} onkeys={() => (shortcuts = true)} />
     {#if view?.current && !failure}
       {#if route.screen.name !== "listening"}<MiniPlayer {view} />
       {:else if away}<div class="over"><MiniPlayer {view} /></div>{/if}
@@ -107,6 +108,8 @@
     <MyCatalog />
   {:else if route.screen.name === "connections"}
     <Connections />
+  {:else if route.screen.name === "profile"}
+    <ProfilePage />
   {:else if route.screen.name === "setup"}
     <SetupPage comfort={view.journey.comfort} />
   {:else if route.screen.name === "engine"}

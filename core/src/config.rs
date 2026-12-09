@@ -19,6 +19,37 @@ pub struct Config {
     /// dials behind the dial ([0023](../docs/decisions/0023-engine-numbers-are-tunable.md)).
     #[serde(default)]
     pub tuning: Tuning,
+    /// The desktop app's own settings (0058): its language.
+    #[serde(default)]
+    pub interface: Interface,
+}
+
+/// `[interface]`: what only the desktop app reads.
+#[derive(Deserialize, Default)]
+pub struct Interface {
+    /// `en` (the default, the words the code is written in) or `fr`.
+    #[serde(default)]
+    pub language: String,
+}
+
+/// The app's languages (0058): English, the original, then translations.
+pub const LANGUAGES: &[&str] = &["en", "fr"];
+
+/// The language the app speaks for this profile: `en` when unset or unknown.
+pub fn language() -> String {
+    let asked = Config::load().interface.language;
+    if LANGUAGES.contains(&asked.as_str()) { asked } else { "en".to_string() }
+}
+
+/// Write `[interface] language`, as `[catalog]` is written: the file's
+/// comments stay.
+pub fn set_language(code: &str) -> Result<(), String> {
+    if !LANGUAGES.contains(&code) {
+        return Err(format!("no such language: {code}"));
+    }
+    let _ = Config::load();
+    let text = std::fs::read_to_string(path()).unwrap_or_default();
+    write(set_line(&text, &["[interface]"], "language", format!("language = \"{code}\"")))
 }
 
 /// The engine's numbers, all of them, so "taking back the algorithm" goes

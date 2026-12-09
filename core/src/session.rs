@@ -263,6 +263,17 @@ pub enum Answer {
     Previewed { slug: String },
 }
 
+/// What the sync last said: through or not, its word, when (seconds
+/// since the epoch).
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub struct SyncSeen {
+    pub ok: bool,
+    pub word: String,
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
+    pub at: u64,
+}
+
 pub struct Session {
     /// **The session owns its catalog** since 09/09/2026: a generated card
     /// must exist for the engine at once, not at the next launch
@@ -349,6 +360,9 @@ pub struct Session {
     /// The command that takes back the last gesture, when there is an
     /// exact one — what an interface offers as "undo" beside its notice.
     undo: std::cell::RefCell<Option<crate::frontier::Command>>,
+    /// The sync's last word, and when it last went through (0058's
+    /// profile page): read from the notices the host tells.
+    synced: std::cell::RefCell<(Option<SyncSeen>, Option<u64>)>,
     /// A catalog gesture (`C`) is under way: one at a time.
     pub(crate) catalog_busy: bool,
     /// How many tracks a branch holds (`:size`).
@@ -640,6 +654,7 @@ impl Session {
             jobs_tx,
             notices: std::cell::RefCell::new(Vec::new()),
             undo: std::cell::RefCell::new(None),
+            synced: std::cell::RefCell::new((None, None)),
             catalog_busy: false,
             size: 3,
             progress: None,
@@ -933,7 +948,22 @@ impl Session {
 
     /// Say something to whoever drives the session.
     pub fn tell(&self, notice: Notice) {
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+        match &notice {
+            Notice::Synced { word } => {
+                *self.synced.borrow_mut() = (Some(SyncSeen { ok: true, word: word.clone(), at: now }), Some(now));
+            }
+            Notice::SyncFailed { why } => {
+                self.synced.borrow_mut().0 = Some(SyncSeen { ok: false, word: why.clone(), at: now });
+            }
+            _ => {}
+        }
         self.notices.borrow_mut().push(notice);
+    }
+
+    /// The sync's last word, and when it last went through.
+    pub fn sync_seen(&self) -> (Option<SyncSeen>, Option<u64>) {
+        self.synced.borrow().clone()
     }
 
     /// Start a segment: record it, make it the future, play its first track.

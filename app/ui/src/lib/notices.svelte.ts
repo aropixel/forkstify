@@ -5,12 +5,12 @@
 // header rather than a line.
 import type { Command } from "./bindings/Command";
 import type { Notice } from "./bindings/Notice";
-import { notice as word } from "./wording";
 
 export type Tone = "done" | "work" | "bad" | "info";
 export type Said = {
   id: number;
-  text: string;
+  /** kept as said, worded when shown: the language may change */
+  notice: Notice;
   tone: Tone;
   at: Date;
   /** in the corner now */
@@ -55,7 +55,7 @@ const LINGER = 5000;
 const WORK_MAX = 120_000;
 let next = 1;
 
-export const said = $state<{ all: Said[]; unseen: number; sync: { ok: boolean; text: string; at: Date } | null }>({
+export const said = $state<{ all: Said[]; unseen: number; sync: { ok: boolean; notice: Notice; at: Date } | null }>({
   all: [],
   unseen: 0,
   sync: null,
@@ -72,9 +72,8 @@ export function close(id: number) {
 
 export function hear(n: Notice) {
   const [kind, v] = kindOf(n);
-  const text = word(n);
-  if (kind === "Synced") said.sync = { ok: true, text, at: new Date() };
-  if (kind === "SyncFailed") said.sync = { ok: false, text, at: new Date() };
+  if (kind === "Synced") said.sync = { ok: true, notice: n, at: new Date() };
+  if (kind === "SyncFailed") said.sync = { ok: false, notice: n, at: new Date() };
   // what this one ends leaves the corner
   const over = ends(kind, v);
   if (over.length) for (const s of said.all) if (s.shown && s.key && over.includes(s.key)) s.shown = false;
@@ -82,7 +81,7 @@ export function hear(n: Notice) {
   // a work said again (a retry) replaces itself
   if (key) for (const s of said.all) if (s.key === key && s.shown) s.shown = false;
   const tone: Tone = BAD.has(kind) ? "bad" : key ? "work" : kind === "Playing" || kind === "Synced" ? "info" : "done";
-  const s: Said = { id: next++, text, tone, at: new Date(), shown: !QUIET.has(kind), undo: null, key };
+  const s: Said = { id: next++, notice: n, tone, at: new Date(), shown: !QUIET.has(kind), undo: null, key };
   said.all = [s, ...said.all].slice(0, LAST);
   if (s.shown && tone !== "info") said.unseen++;
   // the corner holds a few: the oldest that may go, goes

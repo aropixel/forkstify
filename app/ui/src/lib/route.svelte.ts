@@ -5,6 +5,8 @@ export type Screen =
   | { name: "home" }
   | { name: "catalog" }
   | { name: "connections" }
+  /** The settings' profile page (0058). */
+  | { name: "profile" }
   /** The settings' setup page: every step redone on its own (0045, B). */
   | { name: "setup" }
   /** The settings' engine page: the numbers of `[tuning]` (0050). */
@@ -65,6 +67,7 @@ export function whereBack(): string | null {
     case "home": return "the home";
     case "catalog": return "my catalog";
     case "connections": return "my connections";
+    case "profile": return "the profile";
     case "setup": return "setup";
     case "engine": return "the engine";
     case "artist": return names[left.slug] ?? "the card";
