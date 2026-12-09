@@ -8,7 +8,7 @@ import type { Why } from "./bindings/Why";
 import type { Block } from "./bindings/Block";
 
 const LABELS: Record<string, string> = {
-  mine: "yours",
+  mine: "your link",
   member: "shared members",
   collab: "collaboration",
   similar: "similar",
@@ -137,8 +137,9 @@ export function notice(n: Notice): string {
     case "NothingToSuggest": return `${v.name}: every artist you like is already tied to it, or dismissed`;
     case "Suggested": return v.count ? `${v.count} suggestion(s) from Claude for ${v.name}` : `nothing close enough for ${v.name} among your artists, says Claude`;
     case "SuggestFailed": return `Claude could not suggest for ${v.name}: ${v.why}`;
-    case "Connected": return `${v.from} → ${v.to} — yours, closeness ${v.proximity}`;
-    case "Disconnected": return `${v.from} → ${v.to} — connection removed`;
+    case "Linked": return `${v.from} → ${v.to} — your link, strength ${v.strength}`;
+    case "Unlinked": return `${v.from} → ${v.to} — unlinked, for you`;
+    case "LinkReset": return `${v.from} → ${v.to} — back to the shared catalog's link`;
     case "WholeAlbum": return `${v.name} — the whole album`;
     case "DiscographyMatched": return `${v.name}'s discography — ${v.count} tracks found on Spotify`;
     case "DiscographyNoMatch": return `${v.name}'s discography — nothing found on Spotify`;

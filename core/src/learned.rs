@@ -61,14 +61,16 @@ pub struct Artist {
     /// Sorted on disk: a stable order keeps diffs honest between machines.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub tops: BTreeMap<String, Top>,
-    /// `ac` — the connections this listener draws between artists, slug to
-    /// proximity (Joel, 2026-09-23). They live here and not in the card
-    /// because they depend on one ear: "certain artists I like to hear
-    /// follow one another, though nothing naturally links them". A card is
-    /// knowledge, shared and proposable; this is taste. `Cp` only ever
-    /// carries `cards/`, so a connection cannot leave by accident.
+    /// My links from this artist to others (0055), by the other's slug: a
+    /// link drawn here, or one of the reference's changed or removed. The
+    /// cards' links are the defaults, read and never rewritten for a link;
+    /// this is taste, never proposed — `Cp` only carries `cards/`.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub connections: BTreeMap<String, u8>,
+    pub links: BTreeMap<String, MyLink>,
+    /// Before 0055: `ac`'s connections, slug to proximity. Read, turned
+    /// into links (`parse`), never written again.
+    #[serde(default, skip_serializing)]
+    connections: BTreeMap<String, u8>,
     /// `:suggest` — the anchors the agent proposed for this artist and the
     /// listener declined, slug to the day it was said (2026-10-07). Kept
     /// here, beside the connections, so a refusal follows the listener
@@ -87,10 +89,56 @@ impl Default for Artist {
             unliked: false,
             added: false,
             tops: BTreeMap::new(),
+            links: BTreeMap::new(),
             connections: BTreeMap::new(),
             declined: BTreeMap::new(),
         }
     }
+}
+
+/// One link of mine (0055): its strength first, then — optionally — how
+/// the two are linked (a type of the catalog) and why (free tokens). A
+/// link of the reference I took away is `removed`, nothing else.
+#[derive(Default, Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct MyLink {
+    #[serde(default, skip_serializing_if = "is_zero_u8")]
+    pub strength: u8,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub how: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub why: Vec<String>,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub removed: bool,
+}
+
+fn is_zero_u8(n: &u8) -> bool {
+    *n == 0
+}
+
+/// An artist's file read: the connections of before 0055 become links —
+/// their proximity the strength, no how, no why — unless a link to the
+/// same artist is already there.
+fn parse(text: &str) -> Result<Artist, toml::de::Error> {
+    let mut artist: Artist = toml::from_str(text)?;
+    for (to, proximity) in std::mem::take(&mut artist.connections) {
+        artist.links.entry(to).or_insert(MyLink { strength: proximity.clamp(1, 5), ..Default::default() });
+    }
+    Ok(artist)
+}
+
+/// A token of *why*, as compared: trimmed, folded (case and accents).
+pub fn fold_token(token: &str) -> String {
+    crate::generate::fold_text(token.trim())
+}
+
+/// The why of a link cleaned: tokens trimmed, empty ones out, one of each
+/// once folded, in the order given.
+pub fn clean_why(why: &[String]) -> Vec<String> {
+    let mut seen = HashSet::new();
+    why.iter()
+        .map(|t| t.trim().to_string())
+        .filter(|t| !t.is_empty() && seen.insert(fold_token(t)))
+        .collect()
 }
 
 fn is_false(b: &bool) -> bool {
@@ -141,7 +189,7 @@ impl Learned {
                 let Some(slug) = path.file_stem().and_then(|s| s.to_str()) else {
                     continue;
                 };
-                match std::fs::read_to_string(&path).map(|t| toml::from_str::<Artist>(&t)) {
+                match std::fs::read_to_string(&path).map(|t| parse(&t)) {
                     Ok(Ok(artist)) => {
                         artists.insert(slug.to_string(), artist);
                     }
@@ -486,42 +534,68 @@ impl Learned {
         self.save(slug);
     }
 
-    /// Put the listener's own connections into the catalog the engine
-    /// walks, as links of a kind no card carries (2026-09-23). The engine
-    /// then follows them like any other — both ways, with their closeness —
-    /// and nothing on disk moves: `cards/` is untouched, so `Cp` and `Cd`
-    /// never see them, and `text_of` ignores the kind, so the vectors do
-    /// not move either.
+    /// Lay my links over the catalog the engine walks (0055): for each
+    /// pair I touched, whatever the cards say between the two goes, and my
+    /// link takes its place — unless I removed it. Nothing on disk moves:
+    /// `cards/` is untouched, so `Cp` and `Cd` never see them, and the
+    /// vectors do not read links. The pairs whose cards held a link are
+    /// remembered, for "back to the shared catalog's".
     pub fn weave_into(&self, catalog: &mut crate::catalog::Catalog) {
-        for (from, to, proximity) in self.all_connections() {
-            let (from, to) = (from.clone(), to.clone());
-            let Some(card) = catalog.cards.get_mut(&from) else { continue };
-            if card.links.iter().any(|l| l.to == to && l.kind == crate::catalog::MINE) {
-                continue;
-            }
-            card.links.push(crate::catalog::Link {
-                to,
-                kind: crate::catalog::MINE.to_string(),
-                note: None,
-                proximity: Some(proximity),
-            });
+        for (from, to, link) in self.all_links() {
+            weave_pair(catalog, from, to, Some(link));
         }
     }
 
-    /// `ac` — draw a connection from this artist to another, at that
-    /// closeness. Drawing it again moves the closeness.
-    pub fn connect(&mut self, slug: &str, to: &str, proximity: u8) {
-        self.entry(slug).connections.insert(to.to_string(), proximity);
-        self.save(slug);
+    /// My link between the two, whichever of them holds it, and which.
+    pub fn link_between(&self, a: &str, b: &str) -> Option<(String, String, &MyLink)> {
+        if let Some(link) = self.artists.get(a).and_then(|x| x.links.get(b)) {
+            return Some((a.to_string(), b.to_string(), link));
+        }
+        self.artists.get(b).and_then(|x| x.links.get(a)).map(|link| (b.to_string(), a.to_string(), link))
     }
 
-    /// Undraw it.
-    pub fn disconnect(&mut self, slug: &str, to: &str) {
-        if let Some(artist) = self.artists.get_mut(slug) {
-            if artist.connections.remove(to).is_some() {
-                self.save(slug);
+    /// Set my link between `from` and `to`: kept where one already is, so
+    /// a pair has one link of mine.
+    pub fn set_link(&mut self, from: &str, to: &str, link: MyLink) {
+        let (owner, other) = match self.link_between(from, to) {
+            Some((owner, other, _)) => (owner, other),
+            None => (from.to_string(), to.to_string()),
+        };
+        self.entry(&owner).links.insert(other, link);
+        self.save(&owner);
+    }
+
+    /// Forget my link between the two: the cards' link, if any, is the one
+    /// again.
+    pub fn reset_link(&mut self, a: &str, b: &str) -> bool {
+        let mut done = false;
+        for (x, y) in [(a, b), (b, a)] {
+            if self.artists.get_mut(x).is_some_and(|artist| artist.links.remove(y).is_some()) {
+                self.save(x);
+                done = true;
             }
         }
+        done
+    }
+
+    /// Every link of mine, whoever holds it: the engine walks them both
+    /// ways.
+    pub fn all_links(&self) -> Vec<(&String, &String, &MyLink)> {
+        self.artists.iter().flat_map(|(from, a)| a.links.iter().map(move |(to, l)| (from, to, l))).collect()
+    }
+
+    /// Every token of *why* I used, once each, the most used first: what
+    /// the link editor suggests.
+    pub fn why_words(&self) -> Vec<String> {
+        let mut counts: HashMap<String, (usize, String)> = HashMap::new();
+        for (_, _, link) in self.all_links() {
+            for token in &link.why {
+                counts.entry(fold_token(token)).or_insert((0, token.clone())).0 += 1;
+            }
+        }
+        let mut words: Vec<(usize, String)> = counts.into_values().collect();
+        words.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.to_lowercase().cmp(&b.1.to_lowercase())));
+        words.into_iter().map(|(_, w)| w).collect()
     }
 
     /// `:suggest` — never propose `anchor` for this artist again.
@@ -534,15 +608,6 @@ impl Learned {
     /// The anchors declined for this artist.
     pub fn declined(&self, slug: &str) -> Vec<&String> {
         self.artists.get(slug).map(|a| a.declined.keys().collect()).unwrap_or_default()
-    }
-
-    /// Every connection drawn, whoever it starts from: the engine needs
-    /// them all, since it walks links in both directions.
-    pub fn all_connections(&self) -> Vec<(&String, &String, u8)> {
-        self.artists
-            .iter()
-            .flat_map(|(from, a)| a.connections.iter().map(move |(to, n)| (from, to, *n)))
-            .collect()
     }
 
     pub fn skip_artist(&mut self, slug: &str) -> f32 {
@@ -585,11 +650,11 @@ impl Learned {
                 continue;
             }
             let liked = artist.weight > 1.0 || artist.tops.values().any(|t| t.liked);
-            if artist.plays > 0.0 || liked || !artist.connections.is_empty() {
+            if artist.plays > 0.0 || liked || artist.links.values().any(|l| !l.removed) {
                 slugs.push(slug.clone());
             }
         }
-        let targets: Vec<String> = self.artists.values().flat_map(|a| a.connections.keys().cloned()).collect();
+        let targets: Vec<String> = self.artists.values().flat_map(|a| a.links.iter().filter(|(_, l)| !l.removed).map(|(k, _)| k.clone())).collect();
         for slug in targets {
             if !slugs.contains(&slug) && !self.artists.get(&slug).is_some_and(|a| a.blacklisted || a.added) {
                 slugs.push(slug);
@@ -657,6 +722,35 @@ impl Learned {
     }
 }
 
+/// One pair laid over the catalog: the cards' links between the two taken
+/// out, mine put in — or nothing, when I removed it. `None`: nothing of
+/// mine, the cards' links left as they are.
+pub fn weave_pair(catalog: &mut crate::catalog::Catalog, from: &str, to: &str, link: Option<&MyLink>) {
+    let Some(link) = link else { return };
+    let mut held = false;
+    for (x, y) in [(from, to), (to, from)] {
+        if let Some(card) = catalog.cards.get_mut(x) {
+            let before = card.links.len();
+            card.links.retain(|l| l.to != y);
+            held |= card.links.len() != before;
+        }
+    }
+    if held {
+        catalog.replaced.insert(crate::catalog::pair(from, to));
+    }
+    if link.removed {
+        return;
+    }
+    let Some(card) = catalog.cards.get_mut(from) else { return };
+    card.links.push(crate::catalog::Link {
+        to: to.to_string(),
+        kind: link.how.clone().unwrap_or_else(|| crate::catalog::MINE.to_string()),
+        note: (!link.why.is_empty()).then(|| link.why.join(" · ")),
+        proximity: Some(link.strength.clamp(1, 5)),
+        mine: true,
+    });
+}
+
 // --- merging what two machines learned (0017) --------------------------
 
 /// Three-way merge of one artist's file: what each side counted since the
@@ -670,7 +764,7 @@ pub fn merge_artist(base: Option<&str>, ours: &str, theirs: &str) -> Result<Stri
 }
 
 fn merge_artist_at(base: Option<&str>, ours: &str, theirs: &str, today: i64) -> Result<String, String> {
-    let parse = |text: &str| toml::from_str::<Artist>(text).map_err(|e| e.to_string());
+    let parse = |text: &str| parse(text).map_err(|e| e.to_string());
     let base = match base {
         Some(text) => parse(text)?,
         None => Artist::default(),
@@ -715,32 +809,35 @@ fn merge_artist_at(base: Option<&str>, ours: &str, theirs: &str, today: i64) -> 
             },
         );
     }
-    // the connections, three ways: what one side added it keeps, what one
-    // side removed goes, and when both moved the one that left the base wins
-    let mut links: Vec<&String> = base
-        .connections
-        .keys()
-        .chain(a.connections.keys())
-        .chain(b.connections.keys())
-        .collect();
-    links.sort();
-    links.dedup();
-    let mut connections = BTreeMap::new();
-    for key in links {
-        let was = base.connections.get(key);
-        let kept = match (a.connections.get(key), b.connections.get(key)) {
-            (Some(x), Some(y)) if x == y => Some(*x),
-            // both still have it, at different closeness: the side that
-            // moved away from the base is the one that said something
-            (Some(x), Some(y)) => Some(if Some(x) != was { *x } else { *y }),
+    // my links (0055), three ways, field by field: what one side added it
+    // keeps, what one side removed goes, and a field both moved follows
+    // the side that left the base
+    let mut keys: Vec<&String> = base.links.keys().chain(a.links.keys()).chain(b.links.keys()).collect();
+    keys.sort();
+    keys.dedup();
+    let mut links = BTreeMap::new();
+    for key in keys {
+        let was = base.links.get(key);
+        let kept = match (a.links.get(key), b.links.get(key)) {
+            (Some(x), Some(y)) => Some(match was {
+                Some(w) => MyLink {
+                    strength: moved(&w.strength, &x.strength, &y.strength),
+                    how: moved(&w.how, &x.how, &y.how),
+                    why: moved(&w.why, &x.why, &y.why),
+                    removed: moved(&w.removed, &x.removed, &y.removed),
+                },
+                // drawn on both sides since: ours
+                None => x.clone(),
+            }),
             // one side alone: an addition if the base did not have it, a
-            // removal by the other if it did
-            (Some(x), None) => was.is_none().then_some(*x),
-            (None, Some(y)) => was.is_none().then_some(*y),
+            // return to the reference's by the other if it did — unless
+            // the side that kept it changed it since
+            (Some(x), None) => (was.is_none() || was != Some(x)).then(|| x.clone()),
+            (None, Some(y)) => (was.is_none() || was != Some(y)).then(|| y.clone()),
             (None, None) => None,
         };
-        if let Some(value) = kept {
-            connections.insert(key.clone(), value);
+        if let Some(link) = kept {
+            links.insert(key.clone(), link);
         }
     }
 
@@ -758,7 +855,7 @@ fn merge_artist_at(base: Option<&str>, ours: &str, theirs: &str, today: i64) -> 
             .or_insert_with(|| day.clone());
     }
 
-    toml::to_string_pretty(&Artist { plays, last, weight, blacklisted, unliked, added, tops, connections, declined })
+    toml::to_string_pretty(&Artist { plays, last, weight, blacklisted, unliked, added, tops, links, connections: BTreeMap::new(), declined })
         .map_err(|e| e.to_string())
 }
 
@@ -786,6 +883,12 @@ fn merge_count(
 
 /// A flag set on either side since the base holds: a ban or a like is a
 /// decision, and two machines cannot un-decide each other silently.
+/// A value both sides may have moved: the side that left the base wins,
+/// ours when both did.
+fn moved<T: PartialEq + Clone>(base: &T, a: &T, b: &T) -> T {
+    if a != base { a.clone() } else { b.clone() }
+}
+
 fn merge_flag(base: bool, a: bool, b: bool) -> bool {
     if a != base {
         a
@@ -912,24 +1015,32 @@ mod merge_tests {
 
     const BASE: &str = "plays = 3.0\nlast = \"2026-09-06\"\nweight = 1.0\n\n[tops.\"A Forest\"]\nplays = 1.0\nlast = \"2026-09-06\"\n";
 
-    /// 2026-09-23: the connections of `ac` cross two machines like the
-    /// rest — added on one side they stay, removed on one side they go.
+    /// 0055: my links cross two machines field by field — added on one
+    /// side they stay, a field moved on one side wins, a link taken back
+    /// to the reference's on one side is gone, not resurrected.
     #[test]
-    fn connections_survive_a_merge_between_machines() {
-        let card = |lines: &str| format!("plays = 1.0\nweight = 1.0\n\n[connections]\n{lines}");
-        let base = card("beirut = 4\n");
-        // one machine draws a new one, the other moves the closeness
-        let ours = card("beirut = 4\npeter-kernel = 5\n");
-        let theirs = card("beirut = 2\n");
+    fn my_links_survive_a_merge_between_machines() {
+        let card = |lines: &str| format!("plays = 1.0\nweight = 1.0\n{lines}");
+        let base = card("\n[links.beirut]\nstrength = 4\n");
+        let ours = card("\n[links.beirut]\nstrength = 4\nwhy = [\"late-night\"]\n\n[links.peter-kernel]\nstrength = 5\n");
+        let theirs = card("\n[links.beirut]\nstrength = 2\n");
         let merged = merge_artist(Some(&base), &ours, &theirs).expect("merged");
-        let artist: Artist = toml::from_str(&merged).expect("reads back");
-        assert_eq!(artist.connections.get("peter-kernel"), Some(&5), "the new one stays: {merged}");
-        assert_eq!(artist.connections.get("beirut"), Some(&2), "the side that moved wins: {merged}");
+        let artist = parse(&merged).expect("reads back");
+        assert_eq!(artist.links["peter-kernel"].strength, 5, "the new one stays: {merged}");
+        assert_eq!(artist.links["beirut"].strength, 2, "the side that moved the strength: {merged}");
+        assert_eq!(artist.links["beirut"].why, vec!["late-night".to_string()], "and the one that gave a why: {merged}");
 
-        // and one undrawn on a side is gone, not resurrected by the other
-        let dropped = merge_artist(Some(&base), &card(""), &card("beirut = 4\n")).expect("merged");
-        let artist: Artist = toml::from_str(&dropped).expect("reads back");
-        assert!(artist.connections.is_empty(), "undrawn stays undrawn: {dropped}");
+        let dropped = merge_artist(Some(&base), &card(""), &base).expect("merged");
+        assert!(parse(&dropped).unwrap().links.is_empty(), "back to the reference's stays so: {dropped}");
+    }
+
+    /// Before 0055, `ac` wrote `[connections]`: read, they are links.
+    #[test]
+    fn the_connections_of_before_are_links() {
+        let artist = parse("plays = 1.0\n\n[connections]\nbeirut = 4\n").unwrap();
+        assert_eq!(artist.links["beirut"], MyLink { strength: 4, ..Default::default() });
+        let written = toml::to_string_pretty(&artist).unwrap();
+        assert!(!written.contains("connections") && written.contains("[links.beirut]"), "{written}");
     }
 
     /// `:suggest` (2026-10-07): a refusal made on either machine holds
@@ -1143,11 +1254,43 @@ mod tests {
         assert!(learned.is_added("low", "Low"));
     }
 
+    /// 0055: my links are laid over the cards' — one replaced, one
+    /// removed, one drawn the other way round — and the cards' pairs I
+    /// touched are remembered.
+    #[test]
+    fn my_links_are_laid_over_the_cards() {
+        let card = |links: &str| toml::from_str::<crate::catalog::Card>(&format!("format = 1\nname = \"x\"\nmbid = \"m\"\nlinks = [{links}]\n")).unwrap();
+        let mut catalog = crate::catalog::Catalog {
+            cards: HashMap::from([
+                ("a".to_string(), card("{ to = \"b\", type = \"similar\" }, { to = \"c\", type = \"scene\" }")),
+                ("b".to_string(), card("")),
+                ("c".to_string(), card("")),
+                ("d".to_string(), card("")),
+            ]),
+            proximities: HashMap::new(),
+            vectors: HashMap::new(),
+            replaced: Default::default(),
+        };
+        let mut learned = Learned::blank();
+        learned.set_link("b", "a", MyLink { strength: 5, why: vec!["late-night".into()], ..Default::default() });
+        learned.set_link("a", "c", MyLink { removed: true, ..Default::default() });
+        learned.set_link("d", "a", MyLink { strength: 2, how: Some("scene".into()), ..Default::default() });
+        learned.weave_into(&mut catalog);
+        assert!(catalog.cards["a"].links.is_empty(), "the cards' links between the pairs went");
+        let ba = &catalog.cards["b"].links[0];
+        assert!(ba.mine && ba.to == "a" && ba.proximity == Some(5) && ba.kind == crate::catalog::MINE && ba.note.as_deref() == Some("late-night"));
+        let da = &catalog.cards["d"].links[0];
+        assert!(da.mine && da.kind == "scene" && da.proximity == Some(2));
+        assert!(catalog.replaced.contains(&crate::catalog::pair("a", "b")) && catalog.replaced.contains(&crate::catalog::pair("a", "c")));
+        assert!(!catalog.replaced.contains(&crate::catalog::pair("a", "d")));
+        assert_eq!(learned.why_words(), vec!["late-night".to_string()]);
+    }
+
     #[test]
     fn the_migration_adds_what_was_played_liked_or_connected() {
         let mut learned = Learned::blank();
         learned.played("a", "x");
-        learned.connect("b", "c", 3);
+        learned.set_link("b", "c", MyLink { strength: 3, ..Default::default() });
         learned.exclude_artist("d");
         learned.played("d", "y");
         learned.artists.insert("e".to_string(), Artist::default());

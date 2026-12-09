@@ -188,6 +188,7 @@ mod tests {
             ]),
             proximities: HashMap::new(),
             vectors: HashMap::new(),
+            replaced: Default::default(),
         };
         let learned = Learned::blank();
         let found = super::catalog(&cards, &learned, "cure", true);

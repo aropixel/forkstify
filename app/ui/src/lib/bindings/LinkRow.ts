@@ -4,10 +4,25 @@ export type LinkRow = { kind: string,
 /**
  * The other artist's slug, and their name when they have a card.
  */
-to: string, name: string, carded: boolean, proximity: number, note: string | null, 
+to: string, name: string, carded: boolean, 
 /**
- * Not the reference's: written or changed here, so proposable. Always
- * false for a connection, which is yours and never proposed, and
- * where there is no reference to compare with.
+ * Its strength, 1–5.
  */
-personal: boolean, };
+proximity: number, 
+/**
+ * The card's note, for a link of the cards.
+ */
+note: string | null, 
+/**
+ * Mine (0055): drawn or changed by me, never proposed.
+ */
+mine: boolean, 
+/**
+ * Mine, its why's tokens.
+ */
+why: Array<string>, 
+/**
+ * Mine over one the cards held: it can go back to the shared
+ * catalog's.
+ */
+replaced: boolean, };

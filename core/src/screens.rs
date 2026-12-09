@@ -167,6 +167,8 @@ pub struct Pointer {
 pub struct Connections {
     pub edges: Vec<Edge>,
     pub kinds: Vec<Kind>,
+    /// The tokens of *why* already used, the most used first (0055).
+    pub words: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -177,8 +179,13 @@ pub struct Edge {
     pub kind: String,
     pub proximity: u8,
     pub note: Option<String>,
-    /// A connection, yours only.
+    /// Mine (0055): drawn or changed by me, never proposed.
     pub mine: bool,
+    /// Mine, its why's tokens.
+    pub why: Vec<String>,
+    /// Mine over one the cards held: it can go back to the shared
+    /// catalog's.
+    pub replaced: bool,
 }
 
 /// The ties a row of "my catalog" shows; the rest is a count.
@@ -250,10 +257,11 @@ pub struct ArtistCard {
     /// Familiarity, 0–5.
     pub familiarity: u8,
     pub tops: Vec<Top>,
-    /// The typed links of the card — shared with everyone.
+    /// Every artist it is linked to, either way, one row each: the shared
+    /// catalog's links, and mine over them (0055).
     pub links: Vec<LinkRow>,
-    /// The connections that are yours only (`mine`).
-    pub connections: Vec<LinkRow>,
+    /// The tokens of *why* already used, the most used first.
+    pub words: Vec<String>,
     /// The releases, newest first.
     pub releases: Vec<Release>,
     /// The discography is still being harvested.
@@ -328,12 +336,17 @@ pub struct LinkRow {
     pub to: String,
     pub name: String,
     pub carded: bool,
+    /// Its strength, 1–5.
     pub proximity: u8,
+    /// The card's note, for a link of the cards.
     pub note: Option<String>,
-    /// Not the reference's: written or changed here, so proposable. Always
-    /// false for a connection, which is yours and never proposed, and
-    /// where there is no reference to compare with.
-    pub personal: bool,
+    /// Mine (0055): drawn or changed by me, never proposed.
+    pub mine: bool,
+    /// Mine, its why's tokens.
+    pub why: Vec<String>,
+    /// Mine over one the cards held: it can go back to the shared
+    /// catalog's.
+    pub replaced: bool,
 }
 
 /// One release, as a tile.
@@ -394,7 +407,7 @@ impl Session {
                     Reply::Preview(self.preview_of(&slug))
                 }
             }
-            Question::Connections => Reply::Connections(Connections { edges: self.edges(), kinds: self.kinds() }),
+            Question::Connections => Reply::Connections(Connections { edges: self.edges(), kinds: self.kinds(), words: self.learned.why_words() }),
             Question::Artist { slug } => self.artist_card(&slug).map_or(Reply::Unknown, Reply::Artist),
             Question::Album { slug, title } => match self.album_card(&slug, &title) {
                 Some(album) => Reply::Album(album),
@@ -459,7 +472,7 @@ impl Session {
                     .iter()
                     .filter(|(other, _)| *other != slug && !self.learned.is_excluded(other) && seen.insert(*other))
                     .map(|(other, link)| {
-                        let mine = link.kind == crate::catalog::MINE;
+                        let mine = link.mine;
                         let tie = Tie {
                             slug: other.to_string(),
                             name: self.catalog.cards.get(*other).map_or(other.to_string(), |c| c.name.clone()),
@@ -580,7 +593,9 @@ impl Session {
                 carded: self.catalog.cards.contains_key(&link.to),
                 proximity: self.catalog.proximity(link),
                 note: link.note.clone(),
-                personal: false,
+                mine: false,
+                why: Vec::new(),
+                replaced: false,
             })
             .collect();
         preview.name = name;
@@ -608,13 +623,23 @@ impl Session {
                     to: link.to.clone(),
                     kind: link.kind.clone(),
                     proximity: self.catalog.proximity(link),
-                    note: link.note.clone(),
-                    mine: link.kind == crate::catalog::MINE,
+                    note: (!link.mine).then(|| link.note.clone()).flatten(),
+                    mine: link.mine,
+                    why: self.why_of(slug, &link.to, link),
+                    replaced: link.mine && self.catalog.replaced.contains(&crate::catalog::pair(slug, &link.to)),
                 })
             })
             .collect();
         edges.sort_by(|a, b| a.from.cmp(&b.from).then(a.to.cmp(&b.to)));
         edges
+    }
+
+    /// The why of a link of mine, as tokens.
+    fn why_of(&self, from: &str, to: &str, link: &crate::catalog::Link) -> Vec<String> {
+        if !link.mine {
+            return Vec::new();
+        }
+        self.learned.link_between(from, to).map(|(_, _, l)| l.why.clone()).unwrap_or_default()
     }
 
     fn regulars(&mut self) -> &doors::Regulars {
@@ -715,31 +740,32 @@ impl Session {
                 }
             })
             .collect();
-        // what the reference says of this card: a link it does not hold
-        // as is, is the listener's own
-        let reference: Option<Vec<crate::catalog::Link>> = match crate::fork::reference_card(&self.catalog_dir, slug) {
-            Err(_) => None,
-            Ok(None) => Some(Vec::new()),
-            Ok(Some(text)) => Some(toml::from_str::<crate::catalog::Card>(&text).map(|c| c.links).unwrap_or_default()),
+        let row = |from: &str, link: &crate::catalog::Link| {
+            let other = if from == slug { link.to.clone() } else { from.to_string() };
+            LinkRow {
+                kind: link.kind.clone(),
+                name: self.catalog.cards.get(&other).map_or(other.clone(), |c| c.name.clone()),
+                carded: self.catalog.cards.contains_key(&other),
+                proximity: self.catalog.proximity(link),
+                note: (!link.mine).then(|| link.note.clone()).flatten(),
+                mine: link.mine,
+                why: self.why_of(from, &link.to, link),
+                replaced: link.mine && self.catalog.replaced.contains(&crate::catalog::pair(slug, &other)),
+                to: other,
+            }
         };
-        let personal = |link: &crate::catalog::Link| {
-            link.kind != crate::catalog::MINE
-                && reference.as_ref().is_some_and(|links| {
-                    !links.iter().any(|r| {
-                        r.to == link.to && r.kind == link.kind && r.proximity == link.proximity && r.note == link.note
-                    })
-                })
-        };
-        let row = |link: &crate::catalog::Link| LinkRow {
-            kind: link.kind.clone(),
-            to: link.to.clone(),
-            name: self.catalog.cards.get(&link.to).map_or(link.to.clone(), |c| c.name.clone()),
-            carded: self.catalog.cards.contains_key(&link.to),
-            proximity: self.catalog.proximity(link),
-            note: link.note.clone(),
-            personal: personal(link),
-        };
-        let mine = |link: &&crate::catalog::Link| link.kind == crate::catalog::MINE;
+        // either way, one row per other artist: mine first, else the
+        // closest; an excluded artist is not shown among the ties (0052)
+        let mut rows: Vec<LinkRow> = card.links.iter().map(|l| row(slug, l)).collect();
+        for (from, other) in &self.catalog.cards {
+            if from != slug {
+                rows.extend(other.links.iter().filter(|l| l.to == slug).map(|l| row(from, l)));
+            }
+        }
+        rows.sort_by(|a, b| a.to.cmp(&b.to).then(b.mine.cmp(&a.mine)).then(b.proximity.cmp(&a.proximity)));
+        rows.dedup_by(|b, a| a.to == b.to);
+        rows.retain(|r| r.to != slug && !self.learned.is_excluded(&r.to));
+        rows.sort_by(|a, b| b.mine.cmp(&a.mine).then(b.proximity.cmp(&a.proximity)).then(a.name.cmp(&b.name)));
         let proposed = self.proposed(slug);
         // what the agent proposed is not guessed a second time
         let guessed = self.guesses(slug).into_iter().filter(|g| !proposed.iter().any(|p| p.slug == g.slug)).collect();
@@ -757,8 +783,8 @@ impl Session {
             tops,
             // an excluded artist is not shown among the ties (0052): the
             // link stays in the card, for everyone else
-            links: card.links.iter().filter(|l| !mine(l) && !self.learned.is_excluded(&l.to)).map(row).collect(),
-            connections: card.links.iter().filter(|l| mine(l) && !self.learned.is_excluded(&l.to)).map(row).collect(),
+            links: rows,
+            words: self.learned.why_words(),
             releases: self.releases_of(slug),
             loading,
             guessed,

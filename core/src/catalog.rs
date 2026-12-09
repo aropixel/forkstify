@@ -42,6 +42,9 @@ pub struct Link {
     pub kind: String,
     pub note: Option<String>,
     pub proximity: Option<u8>,
+    /// Mine (0055): laid over the cards from `learned/`, never on disk.
+    #[serde(skip)]
+    pub mine: bool,
 }
 
 /// A door (0011): one track singled out as the way *out* of an artist
@@ -85,6 +88,14 @@ pub struct Catalog {
     pub cards: HashMap<String, Card>,
     pub proximities: HashMap<String, u8>,
     pub vectors: HashMap<String, Vec<f32>>,
+    /// The pairs whose cards held a link that one of mine replaced or
+    /// removed (0055): what "back to the shared catalog's" can bring back.
+    pub replaced: std::collections::HashSet<(String, String)>,
+}
+
+/// A pair of artists, in one order whichever way it was asked.
+pub fn pair(a: &str, b: &str) -> (String, String) {
+    if a <= b { (a.to_string(), b.to_string()) } else { (b.to_string(), a.to_string()) }
 }
 
 // Built-in defaults, identical to the reference catalog's grid.
@@ -146,7 +157,7 @@ impl Catalog {
             eprintln!("(no vectors/vectors.jsonl: navigating on the graph alone)");
         }
 
-        Ok(Catalog { cards, proximities, vectors })
+        Ok(Catalog { cards, proximities, vectors, replaced: Default::default() })
     }
 
     /// Slugs matching the query, **folded**: accents down to ASCII, case
@@ -196,7 +207,7 @@ mod tests {
                 (slug.to_string(), toml::from_str::<Card>(&text).expect("card"))
             })
             .collect();
-        Catalog { cards, proximities: HashMap::new(), vectors: HashMap::new() }
+        Catalog { cards, proximities: HashMap::new(), vectors: HashMap::new(), replaced: Default::default() }
     }
 
     /// 0026's rule on the two cases that brought it (2026-10-06): Nina

@@ -9,7 +9,7 @@
 <script lang="ts">
   // My catalog, as a list (mockup "My catalog A · list", Joel,
   // 2026-12-04): every card, who it is, how well you know them, what ties
-  // them to the rest — your connections ringed apart from the card's
+  // them to the rest — your links ringed apart from the shared catalog's
   // links — when they last played, and what you changed. The catalog's
   // gestures (diff, propose, update) come with their own screens.
   import { onMount } from "svelte";
@@ -85,7 +85,7 @@
     return `${Math.round(days / 365)}y`;
   }
   const tieWord = (a: CatalogRow) =>
-    `${a.tied} link${a.tied === 1 ? "" : "s"} and connections: ${a.ties.map((t) => t.name).join(", ")}${a.tied > a.ties.length ? ` and ${a.tied - a.ties.length} more` : ""}`;
+    `${a.tied} link${a.tied === 1 ? "" : "s"}: ${a.ties.map((t) => t.name).join(", ")}${a.tied > a.ties.length ? ` and ${a.tied - a.ties.length} more` : ""}`;
   // "add an artist": the home's search makes the card of whoever it finds
   function add() {
     go({ name: "home" });
@@ -129,7 +129,7 @@
   </section>
 
   <section class="list" aria-label="artists">
-    <div class="row head small meta" aria-hidden="true"><span></span><span>artist</span><span>familiarity</span><span>links · connections</span><span>last played</span><span></span></div>
+    <div class="row head small meta" aria-hidden="true"><span></span><span>artist</span><span>familiarity</span><span>links</span><span>last played</span><span></span></div>
     {#each shown as a (a.slug)}
       <div class="row" class:disc={standingOf(a) === "to discover"} class:excl={a.excluded}>
         <button class="pic" tabindex="-1" aria-hidden="true" onclick={() => go({ name: "artist", slug: a.slug })}><Cover url={a.cover} size={40} /></button>
@@ -142,7 +142,7 @@
         </span>
         <span class="ties" role="img" aria-label={a.tied ? tieWord(a) : "no link yet"}>
           {#each a.ties as t}
-            <button class="tie" class:mine={t.mine} title="{t.name} · {t.mine ? 'my connection' : `link, ${label(t.kind)}`}"
+            <button class="tie" class:mine={t.mine} title="{t.name} · {t.mine ? 'your link' : `link, ${label(t.kind)}`}"
               onclick={() => go({ name: "artist", slug: t.slug })}>
               {#if t.cover}<img src={t.cover} alt="" loading="lazy" />{:else}<span class="mono">{t.name.slice(0, 1)}</span>{/if}
             </button>

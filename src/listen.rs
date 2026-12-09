@@ -1874,13 +1874,13 @@ impl Live<'_> {
         let name = |slug: &str| self.session.catalog().cards.get(slug).map(|c| c.name.clone()).unwrap_or_else(|| crate::generate::pretty(slug));
         let mut drawn: Vec<(String, String, u8)> = Vec::new();
         let mut linked: Vec<Found> = Vec::new();
-        let all = self.session.learned().all_connections();
+        let all = self.my_links();
         for (from, to, n) in all.iter().filter(|(from, _, _)| *from == from_slug) {
             drawn.push(((*from).clone(), (*to).clone(), *n));
             linked.push(Found { hit: Hit::Artist((*to).clone()), mark: '✓', note: drawn_note(true, &name(to), *n) });
         }
         for (from, to, n) in all.iter().filter(|(_, to, _)| *to == from_slug) {
-            if drawn.iter().any(|(_, other, _)| other == *from) {
+            if drawn.iter().any(|(_, other, _)| other == from) {
                 continue;
             }
             drawn.push(((*from).clone(), (*to).clone(), *n));
@@ -2015,7 +2015,30 @@ impl Live<'_> {
         if let Some(row) = finder.linked.iter_mut().find(|f| matches!(&f.hit, Hit::Artist(s) if *s == other)) {
             row.note = note;
         }
-        self.session.connect(&from, &to, proximity);
+        self.link_keeping(&from, &to, proximity);
+    }
+
+    /// My links (0055), drawn or changed, as (from, to, strength): the
+    /// reference's ones I removed are not listed.
+    fn my_links(&self) -> Vec<(String, String, u8)> {
+        self.session
+            .learned()
+            .all_links()
+            .into_iter()
+            .filter(|(_, _, l)| !l.removed)
+            .map(|(from, to, l)| (from.clone(), to.clone(), l.strength))
+            .collect()
+    }
+
+    /// My link at this strength, its how and why kept as they were.
+    fn link_keeping(&mut self, from: &str, to: &str, strength: u8) {
+        let (how, why) = self
+            .session
+            .learned()
+            .link_between(from, to)
+            .map(|(_, _, l)| (l.how.clone(), l.why.clone()))
+            .unwrap_or_default();
+        self.session.link(from, to, strength, how, why);
     }
 
     /// Enter in the search opened while listening: the highlighted row goes
@@ -2272,7 +2295,7 @@ impl Live<'_> {
         let Some(LinkPending { from_slug, to_slug, .. }) = self.link_pending.take() else {
             return;
         };
-        self.session.connect(&from_slug, &to_slug, proximity);
+        self.link_keeping(&from_slug, &to_slug, proximity);
     }
 
 
@@ -2458,40 +2481,17 @@ impl Live<'_> {
     /// `a` — a connection of the listener's own, as `ac` draws it: in
     /// `learned/`, and no trace of where it came from (`agent.md`).
     fn accept_connection(&mut self, proposal: &crate::suggest::Proposal, proximity: u8) {
-        self.session.connect(&proposal.artist, &proposal.anchor, proximity);
+        self.session.link(&proposal.artist, &proposal.anchor, proximity, None, Vec::new());
         // what the session said of it goes to the suggestion screen
         let said = self.take_words();
         self.settle_suggestion(proposal, said);
     }
 
-    /// `c` then `y` — a link in the artist's card, committed, its body
-    /// saying the agent suggested it; the engine follows on the spot.
+    /// `c` then `y` — a link of mine with the type the agent gave (0055:
+    /// my links are never written into a card); the engine follows.
     fn accept_link(&mut self, proposal: &crate::suggest::Proposal, proximity: u8, kind: &str) {
-        let name = |slug: &str| self.session.catalog().cards.get(slug).map(|c| c.name.clone()).unwrap_or_default();
-        let (from, to) = (name(&proposal.artist), name(&proposal.anchor));
-        let written = crate::suggest::written_proximity(&self.session.catalog().proximities, kind, proximity);
-        let summary = crate::suggest::link_summary(&from, &to, kind, proximity);
-        let promotes = self.session.catalog().cards.get(&proposal.artist).is_some_and(|c| {
-            c.links.iter().any(|l| l.to == proposal.anchor && l.kind == crate::catalog::AUDIENCE)
-        });
-        let mut body = format!("Suggested by the agent (Claude Code), {}.", crate::learned::today_iso());
-        if promotes {
-            body.push_str(" It replaces the audience link (0026).");
-        }
-        let edit = crate::edit::add_link(&self.session.catalog_dir(), &proposal.artist, &proposal.anchor, kind, written, &proposal.reason, summary, body);
-        let said = match edit.and_then(|edit| crate::edit::commit(&self.session.catalog_dir(), &edit)) {
-            Ok(()) => {
-                self.session.link_written(&proposal.artist, &proposal.anchor, kind, Some(proposal.reason.clone()), written);
-                format!("✓ linked {from} → {to} ({kind}, {proximity} · committed)")
-            }
-            Err(why) => {
-                if let Some(screen) = self.suggest.as_mut() {
-                    screen.notice = format!("⏹ not written: {why}");
-                    screen.step = crate::suggest::Step::List;
-                }
-                return;
-            }
-        };
+        self.session.link(&proposal.artist, &proposal.anchor, proximity, Some(kind.to_string()), Vec::new());
+        let said = self.take_words();
         self.settle_suggestion(proposal, said);
     }
 
@@ -2511,10 +2511,10 @@ impl Live<'_> {
     fn connections_overlay(&mut self) {
         let name = |slug: &str| self.session.catalog().cards.get(slug).map(|c| c.name.clone()).unwrap_or_else(|| crate::generate::pretty(slug));
         let mut all: Vec<(String, String, u8)> =
-            self.session.learned().all_connections().into_iter().map(|(from, to, n)| (name(from), name(to), n)).collect();
+            self.my_links().into_iter().map(|(from, to, n)| (name(&from), name(&to), n)).collect();
         all.sort_by(|a, b| a.0.to_lowercase().cmp(&b.0.to_lowercase()).then(a.1.to_lowercase().cmp(&b.1.to_lowercase())));
         if all.is_empty() {
-            self.overlay = Some(("your connections".to_string(), vec![" (none drawn yet — ac draws one)".to_string()]));
+            self.overlay = Some(("your links".to_string(), vec![" (none drawn yet — ac draws one)".to_string()]));
             return;
         }
         let artists = all.iter().map(|(from, _, _)| from.clone()).collect::<std::collections::BTreeSet<_>>().len();
@@ -2528,11 +2528,11 @@ impl Live<'_> {
                 lines.push(format!(" {from}"));
                 last = Some(from.as_str());
             }
-            lines.push(format!("   → {to} · closeness {n}"));
+            lines.push(format!("   → {to} · strength {n}"));
         }
         lines.push(String::new());
         lines.push(" ac on either artist sets or undraws one · esc closes".to_string());
-        let title = format!("your connections — {} from {} artist{}", all.len(), artists, if artists > 1 { "s" } else { "" });
+        let title = format!("your links — {} from {} artist{}", all.len(), artists, if artists > 1 { "s" } else { "" });
         self.overlay = Some((title, lines));
     }
 
@@ -2543,7 +2543,7 @@ impl Live<'_> {
         let Some(LinkPending { from_slug, to_slug, .. }) = self.link_pending.take() else {
             return;
         };
-        self.session.disconnect(&from_slug, &to_slug);
+        self.session.unlink(&from_slug, &to_slug);
     }
 
     /// Search in the default browser: `ag` on an artist, `tg` on a track

@@ -34,6 +34,34 @@ fn array_span(text: &str, key: &str) -> Option<(usize, usize)> {
     Some((open + 1, close))
 }
 
+/// The whole `key = [ … ]` block, from its line to the line after `]`.
+fn array_block(text: &str, key: &str) -> Option<(usize, usize)> {
+    let (open, close) = array_span(text, key)?;
+    let start = text[..open].rfind(&format!("{key} = ["))?;
+    let end = text[close..].find('\n').map_or(text.len(), |n| close + n + 1);
+    Some((start, end))
+}
+
+/// A card with the reference's links in place of its own (0055, 7): when
+/// the links were all that differed, the reference's text as is; else its
+/// `links` array put in place of mine, the rest of the card kept.
+pub fn links_as_reference(mine: &str, reference: &str) -> String {
+    let without = |text: &str| match array_block(text, "links") {
+        Some((a, b)) => format!("{}{}", &text[..a], &text[b..]).trim().to_string(),
+        None => text.trim().to_string(),
+    };
+    if without(mine) == without(reference) {
+        return reference.to_string();
+    }
+    let theirs = array_block(reference, "links").map(|(a, b)| &reference[a..b]);
+    match (array_block(mine, "links"), theirs) {
+        (Some((a, b)), Some(block)) => format!("{}{block}{}", &mine[..a], &mine[b..]),
+        (Some((a, b)), None) => format!("{}{}", &mine[..a], &mine[b..]),
+        (None, Some(block)) => format!("{}\n\n{block}", mine.trim_end()),
+        (None, None) => mine.to_string(),
+    }
+}
+
 /// Insert a line just before an array closes. If the array does not
 /// exist, it is created at the end of the card.
 fn insert_into_array(text: &str, key: &str, line: &str) -> String {
@@ -498,6 +526,17 @@ pub fn commit(dir: &Path, edit: &Edit) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// 0055, 7: my card goes back to the reference's links, and only them.
+    #[test]
+    fn a_card_takes_the_reference_links_back() {
+        let reference = "format = 1\nname = \"A\"\ntags = [\"rock\"]\n\nlinks = [\n  { to = \"b\", type = \"similar\" },\n]\n";
+        let mine = "format = 1\nname = \"A\"\ntags = [\"rock\"]\n\nlinks = [\n  { to = \"c\", type = \"scene\" },\n]\n";
+        assert_eq!(links_as_reference(mine, reference), reference);
+        let retagged = mine.replace("[\"rock\"]", "[\"rock\", \"fr\"]");
+        let back = links_as_reference(&retagged, reference);
+        assert!(back.contains("\"fr\"") && back.contains("to = \"b\"") && !back.contains("to = \"c\""), "{back}");
+    }
 
     const CARD: &str = "format = 1\nname = \"The Cure\"\nmbid = \"abc\"\n\ntags = [\"post-punk\"]\n\ntops = [\n  \"A Forest\",\n  \"Lullaby\",\n]\n\nlinks = [\n  { to = \"joy-division\", type = \"scene\" },\n]\n";
 

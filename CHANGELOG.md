@@ -14,6 +14,15 @@ the version it cuts, so this file cannot fall behind.
 
 ### Added
 
+- **Links are yours.** A link now has a strength, from 1 to 5, and
+  optionally how the two are linked and why, in a few words of your own
+  (the ones you already used are suggested). Whatever you draw, change or
+  remove stays in your forkstify and is never proposed; the shared
+  catalog's links are where you start, and "back to the shared
+  catalog's" forgets your change. Connections are gone: they are links
+  now, and the card links you had changed move into your own layer the
+  first time you launch this version (one commit in your catalog).
+
 - **The connections map reads at any size**: pick an artist and choose
   1, 2 or 3 steps around it, the rest fades; hover an artist to light it
   and its ties; far away the artists are dots, the most familiar keep

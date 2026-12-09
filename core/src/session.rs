@@ -392,6 +392,68 @@ fn migrate_added(learned: &mut Learned) {
     let _ = std::fs::write(&marker, crate::learned::today_iso());
 }
 
+/// 0055 §7, once on each machine: the links written into my cards beyond
+/// the reference's move into my layer — a link of mine, or one of the
+/// reference's marked removed — and those cards go back to the
+/// reference's links, in one commit. The connections of before are read
+/// as links already (`learned::parse`). True when a card moved.
+fn migrate_links(dir: &std::path::Path, learned: &mut Learned, catalog: &Catalog) -> bool {
+    let marker = crate::config::state_dir().join("migrated-0055");
+    if marker.exists() {
+        return false;
+    }
+    // no reference to compare with yet (a fork never fetched): next time
+    if crate::fork::reference_card(dir, "-").is_err() && !crate::sync::is_local(dir) {
+        return false;
+    }
+    let mut paths = Vec::new();
+    let mut slugs: Vec<String> = crate::fork::changed_cards(dir).into_iter().filter(|(_, added)| !added).map(|(s, _)| s).collect();
+    slugs.sort();
+    for slug in slugs {
+        let Ok(Some(reference)) = crate::fork::reference_card(dir, &slug) else { continue };
+        let path = crate::edit::card_path(dir, &slug);
+        let Ok(mine) = std::fs::read_to_string(&path) else { continue };
+        let links = |text: &str| -> Vec<crate::catalog::Link> {
+            toml::from_str::<crate::catalog::Card>(text).map(|c| c.links).unwrap_or_default()
+        };
+        let (ours, theirs) = (links(&mine), links(&reference));
+        let same = |a: &crate::catalog::Link, b: &crate::catalog::Link| a.kind == b.kind && a.proximity == b.proximity && a.note == b.note;
+        let mut moved = false;
+        for link in &ours {
+            if theirs.iter().any(|t| t.to == link.to && same(t, link)) {
+                continue;
+            }
+            let how = (link.kind != crate::catalog::AUDIENCE).then(|| link.kind.clone());
+            let why = link.note.iter().cloned().collect();
+            learned.set_link(&slug, &link.to, crate::learned::MyLink { strength: catalog.proximity(link), how, why, removed: false });
+            moved = true;
+        }
+        for link in theirs.iter().filter(|t| !ours.iter().any(|o| o.to == t.to)) {
+            learned.set_link(&slug, &link.to, crate::learned::MyLink { removed: true, ..Default::default() });
+            moved = true;
+        }
+        if moved {
+            let restored = crate::edit::links_as_reference(&mine, &reference);
+            if std::fs::write(&path, restored).is_ok() {
+                paths.push(path);
+            }
+        }
+    }
+    let _ = std::fs::create_dir_all(crate::config::state_dir());
+    let _ = std::fs::write(&marker, crate::learned::today_iso());
+    let Some(first) = paths.first().cloned() else { return false };
+    let edit = crate::edit::Edit {
+        summary: format!("Links moved to the learned layer ({} card(s), 0055)", paths.len()),
+        body: Some("My links are mine and never proposed: the cards go back to the reference's links.".to_string()),
+        path: first,
+        also: paths[1..].to_vec(),
+        removed: Vec::new(),
+        kind: "edit",
+    };
+    let _ = crate::edit::commit(dir, &edit);
+    true
+}
+
 impl Session {
     // --- reading the session (0032, level 1): what the interfaces show;
     // changing it goes through commands ---
@@ -471,6 +533,14 @@ impl Session {
     ) -> Session {
         let mut learned = learned;
         migrate_added(&mut learned);
+        let mut catalog = catalog;
+        if migrate_links(&catalog_dir, &mut learned, &catalog) {
+            // the cards moved on disk: read again, my links laid over
+            if let Ok(mut again) = Catalog::load(&catalog_dir) {
+                learned.weave_into(&mut again);
+                catalog = again;
+            }
+        }
         Session {
             catalog,
             catalog_dir,
@@ -604,6 +674,7 @@ impl Session {
         }
         crate::edit::commit(&self.catalog_dir, &edit)?;
         self.catalog.cards.insert(draft.slug.clone(), card);
+        self.weave_artist(&draft.slug);
         if let Some(vector) = vector {
             self.catalog.vectors.insert(draft.slug, vector);
         }
@@ -2029,95 +2100,99 @@ impl Session {
         self.recompute();
     }
 
-    /// A connection of one's own (Joel, 2026-09-23): in the learned layer,
-    /// never in the card — a card is knowledge one may propose, this is
-    /// one ear's taste. Drawn in the card in memory too, so the branches
-    /// see it now.
-    pub fn connect(&mut self, from: &str, to: &str, proximity: u8) {
-        self.learned.connect(from, to, proximity);
-        self.suggestions.settle(from, to);
-        if let Some(card) = self.catalog.cards.get_mut(from) {
-            card.links.retain(|l| !(l.to == to && l.kind == crate::catalog::MINE));
-            card.links.push(crate::catalog::Link {
-                to: to.to_string(),
-                kind: crate::catalog::MINE.to_string(),
-                note: None,
-                proximity: Some(proximity),
-            });
+    /// My link between two artists (0055): its strength, then how and why
+    /// if given. In the learned layer, never in a card — taste, never
+    /// proposed — and laid over the catalog in memory at once.
+    pub fn link(&mut self, from: &str, to: &str, strength: u8, how: Option<String>, why: Vec<String>) -> bool {
+        if from == to || !self.catalog.cards.contains_key(from) {
+            return false;
         }
+        let how = how.filter(|k| {
+            !k.is_empty() && k != crate::catalog::MINE && k != crate::catalog::AUDIENCE && self.catalog.proximities.contains_key(k)
+        });
+        let strength = strength.clamp(1, 5);
+        let link = crate::learned::MyLink { strength, how, why: crate::learned::clean_why(&why), removed: false };
+        self.learned.set_link(from, to, link);
+        self.suggestions.settle(from, to);
+        self.relink(from, to);
         let (from, to) = (self.name_of(from), self.name_of(to));
-        self.tell(Notice::Connected { from, to, proximity });
+        self.tell(Notice::Linked { from, to, strength });
         self.recompute();
+        true
     }
 
-    pub fn disconnect(&mut self, from: &str, to: &str) {
-        self.learned.disconnect(from, to);
-        if let Some(card) = self.catalog.cards.get_mut(from) {
-            card.links.retain(|l| !(l.to == to && l.kind == crate::catalog::MINE));
+    /// The link between two artists taken away: one of the cards' is
+    /// marked removed in my layer, one of mine alone is forgotten.
+    pub fn unlink(&mut self, from: &str, to: &str) -> bool {
+        let pair = crate::catalog::pair(from, to);
+        let in_cards = self.catalog.replaced.contains(&pair) || self.cards_link(from, to);
+        if in_cards {
+            self.learned.set_link(from, to, crate::learned::MyLink { removed: true, ..Default::default() });
+        } else if !self.learned.reset_link(from, to) {
+            return false;
         }
+        self.relink(from, to);
         let (from, to) = (self.name_of(from), self.name_of(to));
-        self.tell(Notice::Disconnected { from, to });
+        self.tell(Notice::Unlinked { from, to });
         self.recompute();
+        true
+    }
+
+    /// Back to the shared catalog's link between the two: mine forgotten.
+    pub fn reset_link(&mut self, from: &str, to: &str) -> bool {
+        if !self.learned.reset_link(from, to) {
+            return false;
+        }
+        self.relink(from, to);
+        let (from, to) = (self.name_of(from), self.name_of(to));
+        self.tell(Notice::LinkReset { from, to });
+        self.recompute();
+        true
+    }
+
+    /// Whether a card holds a link between the two, in memory, mine aside.
+    fn cards_link(&self, a: &str, b: &str) -> bool {
+        [(a, b), (b, a)].iter().any(|(x, y)| self.catalog.cards.get(*x).is_some_and(|c| c.links.iter().any(|l| l.to == *y && !l.mine)))
+    }
+
+    /// One pair laid again: the cards' links between the two as on disk,
+    /// then mine over them.
+    fn relink(&mut self, a: &str, b: &str) {
+        for (x, y) in [(a, b), (b, a)] {
+            let on_disk: Vec<crate::catalog::Link> = std::fs::read_to_string(crate::edit::card_path(&self.catalog_dir, x))
+                .ok()
+                .and_then(|text| toml::from_str::<crate::catalog::Card>(&text).ok())
+                .map(|card| card.links.into_iter().filter(|l| l.to == y).collect())
+                .unwrap_or_default();
+            if let Some(card) = self.catalog.cards.get_mut(x) {
+                card.links.retain(|l| l.to != y);
+                card.links.extend(on_disk);
+            }
+        }
+        self.catalog.replaced.remove(&crate::catalog::pair(a, b));
+        let mine = self.learned.link_between(a, b).map(|(o, t, l)| (o, t, l.clone()));
+        if let Some((owner, other, link)) = mine {
+            crate::learned::weave_pair(&mut self.catalog, &owner, &other, Some(&link));
+        }
+    }
+
+    /// A card born here: my links to and from it laid over at once.
+    fn weave_artist(&mut self, slug: &str) {
+        let pairs: Vec<(String, String)> = self
+            .learned
+            .all_links()
+            .into_iter()
+            .filter(|(from, to, _)| from.as_str() == slug || to.as_str() == slug)
+            .map(|(from, to, _)| (from.clone(), to.clone()))
+            .collect();
+        for (from, to) in pairs {
+            self.relink(&from, &to);
+        }
     }
 
     /// An artist's name: the card's, else its slug spelled out.
     pub fn name_of(&self, slug: &str) -> String {
         self.catalog.cards.get(slug).map(|c| c.name.clone()).unwrap_or_else(|| crate::generate::pretty(slug))
-    }
-
-    /// A link written in a card from the app's card (3.3b): added, or the
-    /// one already there changed in place — an `audience` line promoted
-    /// (0026) — and committed; the card in memory follows, the branches
-    /// too. `mine` and `audience` are not written so: the first is a
-    /// connection (`connect`), the second a service's word.
-    pub fn write_link(&mut self, from: &str, to: &str, kind: &str, proximity: u8, note: &str) -> bool {
-        let Some(card) = self.catalog.cards.get(from) else { return false };
-        if kind == crate::catalog::MINE || kind == crate::catalog::AUDIENCE || !self.catalog.proximities.contains_key(kind) {
-            self.tell(Notice::NothingDone { why: format!("\"{kind}\" is not a link type a card is written with") });
-            return false;
-        }
-        let proximity = proximity.clamp(1, 5);
-        let there = card
-            .links
-            .iter()
-            .any(|l| l.to == to && l.kind != crate::catalog::MINE && l.kind != crate::catalog::AUDIENCE);
-        let written = (self.catalog.proximities.get(kind) != Some(&proximity)).then_some(proximity);
-        let summary = format!("{} — link: → {} ({kind}, {proximity})", self.name_of(from), self.name_of(to));
-        let done = if there {
-            crate::edit::replace_link(&self.catalog_dir, from, to, kind, written, note, summary)
-        } else {
-            let body = format!("Written from the desktop app, {}.", crate::learned::today_iso());
-            crate::edit::add_link(&self.catalog_dir, from, to, kind, written, note, summary, body)
-        };
-        let Ok(edit) = done else {
-            self.report(done);
-            return false;
-        };
-        if let Some(card) = self.catalog.cards.get_mut(from) {
-            card.links.retain(|l| !(l.to == to && l.kind != crate::catalog::MINE));
-            let note = (!note.is_empty()).then(|| note.to_string());
-            card.links.push(crate::catalog::Link { to: to.to_string(), kind: kind.to_string(), note, proximity: written });
-        }
-        self.report(Ok(edit));
-        self.suggestions.settle(from, to);
-        self.recompute();
-        true
-    }
-
-    /// A card's link taken out (3.3b), committed; the engine follows.
-    pub fn unlink(&mut self, from: &str, to: &str) -> bool {
-        let summary = format!("{} — link removed: → {}", self.name_of(from), self.name_of(to));
-        let done = crate::edit::remove_link(&self.catalog_dir, from, to, summary);
-        if done.is_err() {
-            self.report(done);
-            return false;
-        }
-        if let Some(card) = self.catalog.cards.get_mut(from) {
-            card.links.retain(|l| !(l.to == to && l.kind != crate::catalog::MINE));
-        }
-        self.report(done);
-        self.recompute();
-        true
     }
 
     /// Write a card's tops and commit them. False when nothing was written.
@@ -2138,6 +2213,7 @@ impl Session {
         match toml::from_str::<crate::catalog::Card>(&text) {
             Ok(card) => {
                 self.catalog.cards.insert(slug.to_string(), card);
+                self.weave_artist(slug);
                 let edit = crate::edit::edited_by_hand(&self.catalog_dir, slug, &name);
                 let not_committed = crate::edit::commit(&self.catalog_dir, &edit).err();
                 self.tell(Notice::CardEdited { name, not_committed });
@@ -2813,17 +2889,6 @@ impl Session {
                 .unwrap_or_else(|e| Err(format!("interrupted ({e})")));
             let _ = tx.send(Job::PullRequest(result));
         });
-    }
-
-    /// A link written in a card and committed: the card in memory takes it
-    /// — a promoted `audience` line replaced, as on disk (0026) — and the
-    /// branches follow.
-    pub fn link_written(&mut self, from: &str, to: &str, kind: &str, note: Option<String>, proximity: Option<u8>) {
-        if let Some(card) = self.catalog.cards.get_mut(from) {
-            card.links.retain(|l| !(l.to == to && l.kind == crate::catalog::AUDIENCE));
-            card.links.push(crate::catalog::Link { to: to.to_string(), kind: kind.to_string(), note, proximity });
-        }
-        self.recompute();
     }
 
     /// A suggestion declined: remembered, so it never comes back.

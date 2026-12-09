@@ -23,13 +23,14 @@ added: boolean,
  */
 familiarity: number, tops: Array<Top>, 
 /**
- * The typed links of the card — shared with everyone.
+ * Every artist it is linked to, either way, one row each: the shared
+ * catalog's links, and mine over them (0055).
  */
 links: Array<LinkRow>, 
 /**
- * The connections that are yours only (`mine`).
+ * The tokens of *why* already used, the most used first.
  */
-connections: Array<LinkRow>, 
+words: Array<string>, 
 /**
  * The releases, newest first.
  */

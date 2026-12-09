@@ -9,7 +9,7 @@ use forkstify_core::reason::Reason;
 /// The words for a link type — the catalog keeps the type, the terminal
 /// says it.
 const LABELS: [(&str, &str); 8] = [
-    (forkstify_core::catalog::MINE, "yours"),
+    (forkstify_core::catalog::MINE, "your link"),
     ("member", "shared members"),
     ("collab", "collaboration"),
     ("similar", "similar"),
@@ -222,8 +222,9 @@ pub fn notice(notice: &Notice) -> Vec<String> {
         Notice::Suggested { name, count: 0 } => vec![format!("(nothing close enough for {name} among your artists, says Claude Code)")],
         Notice::Suggested { name, count } => vec![format!("✓ {count} suggestion(s) for {name} — :suggest to see them")],
         Notice::SuggestFailed { name, why } => vec![format!("⏹ suggest — {name}: {why}")],
-        Notice::Connected { from, to, proximity } => vec![format!("✓ {from} → {to} — yours, closeness {proximity}")],
-        Notice::Disconnected { from, to } => vec![format!("✕ {from} → {to} — connection undrawn")],
+        Notice::Linked { from, to, strength } => vec![format!("✓ {from} → {to} — your link, strength {strength}")],
+        Notice::Unlinked { from, to } => vec![format!("✕ {from} → {to} — unlinked, for you")],
+        Notice::LinkReset { from, to } => vec![format!("↺ {from} → {to} — back to the shared catalog's link")],
         Notice::CardEdited { name, not_committed: None } => vec![format!("✓ {name} — edited by hand, committed")],
         Notice::CardEdited { name, not_committed: Some(why) } => vec![format!("⏹ {name} — edited, not committed: {why}")],
         Notice::CardUnreadable { name, why } => {

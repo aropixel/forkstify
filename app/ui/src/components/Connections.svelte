@@ -33,11 +33,14 @@
   import Icon from "./Icon.svelte";
   import LinkEditor, { type Written } from "./LinkEditor.svelte";
 
-  type Show = "all" | "links" | "my connections";
+  /** Every link, or only mine — drawn or changed by me (0055). */
+  type Show = "all" | "mine";
 
   let rows = $state<CatalogRow[] | null>(null);
   let edges = $state<Edge[]>([]);
   let kinds = $state<Kind[]>([]);
+  /** The tokens of why already used (0055), for the link editor. */
+  let words = $state<string[]>([]);
   let pos = $state<Record<string, Point>>({});
   let show = $state<Show>("all");
   let sel = $state<string | null>(null);
@@ -49,8 +52,8 @@
   let linking = $state(false);
   /** A link being dragged out with shift: from whom, to where the pointer is. */
   let band = $state<{ from: string; at: Point } | null>(null);
-  /** A link to write; `initial` and `lean` when it comes from a proposal. */
-  let editing = $state<{ from: string; to: string; initial?: { kind: string; proximity: number; note: string }; lean?: "link" | "mine"; name?: string } | null>(null);
+  /** A link to write; `initial` when it comes from a proposal. */
+  let editing = $state<{ from: string; to: string; initial?: { strength: number; how: string | null; why: string[] }; name?: string } | null>(null);
   /** What is guessed and proposed for the artist picked. */
   let card = $state<Proposals | null>(null);
   /** A line clicked: the tie it draws, told in the side panel. */
@@ -92,7 +95,7 @@
   ];
   const showStanding = (k: Standing) => { standings = { ...standings, [k]: true }; keepFilters(); };
   const drawn = $derived(edges.filter((e) => e.kind !== "audience" && !out.has(e.from) && !out.has(e.to)));
-  const shown = $derived(drawn.filter((e) => show === "all" || (show === "links") === !e.mine));
+  const shown = $derived(drawn.filter((e) => show === "all" || e.mine));
   const bySlug = $derived(new Map((rows ?? []).map((r) => [r.slug, r])));
   /** How many artists each one is tied to (links and connections, `audience` aside). */
   const degree = $derived.by(() => {
@@ -131,8 +134,9 @@
     return d;
   });
   const picked = $derived(sel ? bySlug.get(sel) ?? null : null);
-  const tiesOf = (mine: boolean) => shown.filter((e) => e.mine === mine && (e.from === sel || e.to === sel))
-    .map((e) => ({ slug: e.from === sel ? e.to : e.from, edge: e }));
+  const pickedTies = $derived(shown.filter((e) => e.from === sel || e.to === sel)
+    .map((e) => ({ slug: e.from === sel ? e.to : e.from, edge: e }))
+    .sort((a, b) => Number(b.edge.mine) - Number(a.edge.mine) || b.edge.proximity - a.edge.proximity));
 
   const size = (fam: number) => 38 + fam * 6;
   /** Far away, an artist is a dot; the most familiar, the one picked and
@@ -151,6 +155,7 @@
     if (typeof catalog !== "object" || !("Catalog" in catalog) || typeof ties !== "object" || !("Connections" in ties)) return;
     edges = ties.Connections.edges;
     kinds = ties.Connections.kinds;
+    words = ties.Connections.words;
     const known = new Map<string, Point>();
     const tied = new Set(edges.filter((e) => e.kind !== "audience").flatMap((e) => [e.from, e.to]));
     if (!placeAll) {
@@ -326,20 +331,27 @@
     }
   }
 
-  // --- a link written on the map, in the first one's card
-  const between = (from: string, to: string, mine: boolean) => edges.find((e) => e.from === from && e.to === to && e.mine === mine);
+  // --- a link of mine written on the map (0055): in the learned layer,
+  // never in a card
+  const between = (a: string, b: string) =>
+    edges.filter((e) => (e.from === a && e.to === b) || (e.from === b && e.to === a)).sort((x, y) => Number(y.mine) - Number(x.mine))[0];
+  const howOf = (e: Edge) => (e.kind === "mine" || e.kind === "audience" ? null : e.kind);
   async function written(w: Written) {
     const from = editing!.from;
     editing = null;
     tie = null;
-    await send(w.as === "mine" ? { Connect: { from, to: w.to, proximity: w.proximity } }
-      : { Link: { from, to: w.to, kind: w.kind, proximity: w.proximity, note: w.note } });
+    await send({ Link: { from, to: w.to, strength: w.strength, how: w.how, why: w.why } });
     load();
     readCard(sel);
   }
   async function untie(e: Edge) {
     tie = null;
-    await send(e.mine ? { Disconnect: { from: e.from, to: e.to } } : { Unlink: { from: e.from, to: e.to } });
+    await send({ Unlink: { from: e.from, to: e.to } });
+    load();
+  }
+  async function backToShared(e: Edge) {
+    tie = null;
+    await send({ LinkReset: { from: e.from, to: e.to } });
     load();
   }
   const same = (a: Edge | null, b: Edge) => !!a && a.from === b.from && a.to === b.to && a.kind === b.kind;
@@ -381,12 +393,12 @@
   <section class="top" aria-label="my connections">
     <div class="title">
       <h1 class="mono">my connections</h1>
-      <span class="meta grow">{rows ? `${kept.length} artists · ${drawn.filter((e) => !e.mine).length} links · ${drawn.filter((e) => e.mine).length} connections between them` : "reading the cards…"}</span>
+      <span class="meta grow">{rows ? `${kept.length} artists · ${drawn.length} links between them, ${drawn.filter((e) => e.mine).length} of them yours` : "reading the cards…"}</span>
       <button class="btn" onclick={() => { go({ name: "home" }); setTimeout(() => document.getElementById("q")?.focus(), 50); }}><Icon name="plus" size={16} /> add an artist</button>
     </div>
     <div class="tools">
       <div class="group" role="group" aria-label="show"><span class="small meta">show:</span>
-        {#each ["all", "links", "my connections"] as const as o}
+        {#each ["all", "mine"] as const as o}
           <button class="btn s" class:on={show === o} aria-pressed={show === o} onclick={() => (show = o)}>{o}</button>
         {/each}
       </div>
@@ -419,8 +431,8 @@
         <input id="mq" class="in" type="search" placeholder="find an artist" bind:value={find} />
       </form>
       <div class="legend small meta">
-        <span><span class="line cat" aria-hidden="true"></span>link, from the shared catalog</span>
-        <span><span class="line mine" aria-hidden="true"></span>connection, only you</span>
+        <span><span class="line cat" aria-hidden="true"></span>link</span>
+        <span><span class="line mine" aria-hidden="true"></span>yours — drawn or changed by you</span>
         <span><span class="ring" aria-hidden="true"></span>liked</span>
         {#if standings["to discover"] || linking}<span><span class="ring disc" aria-hidden="true"></span>to discover</span>{/if}
         {#if standings["excluded"]}<span><span class="ring excl" aria-hidden="true"></span>excluded</span>{/if}
@@ -487,20 +499,21 @@
         {@const a = bySlug.get(t.from)}
         {@const b = bySlug.get(t.to)}
         <div class="col">
-          <span class="small meta">{t.mine ? "a connection — only you" : "a link — from the shared catalog"}</span>
+          <span class="small meta">{t.mine ? "your link — drawn or changed by you, never proposed" : "a link of the shared catalog"}</span>
           <h2 class="mono"><button class="name" onclick={() => pick(t.from)}>{a?.name ?? t.from}</button>
             <span class="accent" aria-hidden="true">→</span> <button class="name" onclick={() => pick(t.to)}>{b?.name ?? t.to}</button></h2>
         </div>
         <div class="col facts">
-          <span><span class="small meta">how</span> <b class="bright">{t.mine ? "yours, no type" : label(t.kind)}</b></span>
-          <span class="near"><span class="small meta">how close</span> <Gauge value={t.proximity} kind={t.mine ? "mine" : t.kind === "audience" ? "aud" : "cat"} /> <span class="mono small">{t.proximity} of 5</span></span>
-          {#if t.note}<span><span class="small meta">why</span> <span class="bright">{t.note}</span></span>{/if}
-          <span class="small meta">written in {a?.name ?? t.from}'s card{t.mine ? ", in your fork only" : ""}{t.kind === "audience" ? " — what a service reports, not a similarity" : ""}</span>
-          {#if between(t.to, t.from, t.mine)}<span class="small meta">{b?.name ?? t.to}'s card says it back</span>{/if}
+          <span class="near"><span class="small meta">how strong</span> <Gauge value={t.proximity} kind={t.mine ? "mine" : t.kind === "audience" ? "aud" : "cat"} /> <span class="mono small">{t.proximity} of 5</span></span>
+          {#if howOf(t)}<span><span class="small meta">how</span> <b class="bright">{label(t.kind)}</b></span>{/if}
+          {#if t.why.length}<span class="whys"><span class="small meta">why</span> {#each t.why as w}<span class="why small">{w}</span>{/each}</span>
+          {:else if t.note}<span><span class="small meta">why</span> <span class="bright">{t.note}</span></span>{/if}
+          {#if t.kind === "audience"}<span class="small meta">what a service reports, not a similarity</span>{/if}
         </div>
         <div class="row">
-          {#if t.kind !== "audience"}<button class="btn" onclick={() => { editing = { from: t.from, to: t.to }; }}>change it</button>{/if}
-          <button class="btn danger" onclick={() => untie(t)}>{t.mine ? "remove the connection" : "remove the link"}</button>
+          <button class="btn" onclick={() => { editing = { from: t.from, to: t.to }; }}>{t.kind === "audience" ? "confirm it" : "change it"}</button>
+          {#if t.replaced}<button class="btn" title="forget your change" onclick={() => backToShared(t)}>back to the shared catalog's</button>{/if}
+          <button class="btn danger" title="for you only" onclick={() => untie(t)}>remove it</button>
         </div>
         <div class="row">
           <button class="btn s" onclick={() => go({ name: "artist", slug: t.from })}>open {a?.name ?? t.from}</button>
@@ -528,22 +541,17 @@
           <button class="btn s" class:danger={!picked.excluded} title={picked.excluded ? "back in your forkstify: played, proposed, on the map" : "out of your forkstify: never played nor proposed, off the map, the catalog and the search"}
             onclick={() => exclude(picked)}>{picked.excluded ? "include again" : "exclude"}</button>
         </div>
-        {#each [false, true] as mine}
-          {@const list = tiesOf(mine)}
-          {#if show === "all" || (show === "my connections") === mine}
-            <div class="col ties">
-              <h3 class:mine>{mine ? "my connections" : "links"}</h3>
-              {#each list as t}
-                <button class="nb" onclick={() => (tie = t.edge)}>
-                  <span class="mono bright">{bySlug.get(t.slug)?.name ?? t.slug}</span>
-                  <span class="small meta">{mine ? "yours" : label(t.edge.kind)}{t.edge.note ? ` — ${t.edge.note}` : ""}{t.edge.from === sel ? "" : " · written in their card"}</span>
-                </button>
-              {:else}
-                <span class="small meta">none inside your catalog yet</span>
-              {/each}
-            </div>
-          {/if}
-        {/each}
+        <div class="col ties">
+          <h3>links</h3>
+          {#each pickedTies as t}
+            <button class="nb" onclick={() => (tie = t.edge)}>
+              <span class="mono bright">{bySlug.get(t.slug)?.name ?? t.slug}{#if t.edge.mine} <span class="yours small">yours</span>{/if}</span>
+              <span class="small meta">strength {t.edge.proximity}{howOf(t.edge) ? ` · ${label(t.edge.kind)}` : ""}{t.edge.why.length ? ` — ${t.edge.why.join(" · ")}` : t.edge.note ? ` — ${t.edge.note}` : ""}</span>
+            </button>
+          {:else}
+            <span class="small meta">none inside your catalog yet</span>
+          {/each}
+        </div>
         {#if card && card.slug === picked.slug}
           {@const c = card}
           <div class="col ties">
@@ -551,7 +559,7 @@
             <span class="small meta">near in the vectors{c.agent ? ", or proposed by Claude" : ""}, linked by nothing yet</span>
             {#each c.proposed as p (p.slug)}
               <div class="prop">
-                <button class="nb" onclick={() => (editing = { from: c.slug, to: p.slug, name: p.name, initial: { kind: p.kind, proximity: p.proximity, note: p.reason }, lean: p.lean === "card" ? "link" : "mine" })}>
+                <button class="nb" onclick={() => (editing = { from: c.slug, to: p.slug, name: p.name, initial: { strength: p.proximity, how: p.kind, why: [] } })}>
                   <span class="mono bright"><span class="ai small">claude</span> {p.name}</span>
                   <span class="small meta">{label(p.kind)} — {p.reason}</span>
                 </button>
@@ -571,11 +579,11 @@
             {/each}
             {#if c.asking}<span class="small meta asking">asking Claude… the music goes on</span>
             {:else if c.agent}<button class="btn s start" title="Claude Code reads your liked artists and proposes links — it uses your Claude account" onclick={askClaude}>{c.proposed.length ? "ask Claude again" : "ask Claude"}</button>{/if}
-            <span class="small meta">click one to keep it as a link or a connection</span>
+            <span class="small meta">click one to link it</span>
           </div>
         {/if}
         <button class="btn start" class:on={linking} aria-pressed={linking} onclick={() => (linking = !linking)}>
-          <Icon name="plus" size={16} /> {linking ? "now click the other artist" : "connect to another artist"}</button>
+          <Icon name="plus" size={16} /> {linking ? "now click the other artist" : "link to another artist"}</button>
       {/if}
       <!-- always in sight (Joel, 2026-12-04): the gestures the map hides -->
       <div class="col gestures" aria-label="on the map">
@@ -596,11 +604,10 @@
   {#if editing}
     {@const from = bySlug.get(editing.from)!}
     {@const to = bySlug.get(editing.to) ?? { slug: editing.to, name: editing.name ?? editing.to }}
-    {@const link = between(editing.from, editing.to, false)}
-    {@const mine = between(editing.from, editing.to, true)}
-    <LinkEditor from={from.slug} fromName={from.name} {kinds} target={{ slug: to.slug, name: to.name }}
-      initial={editing.initial ?? (link ? { kind: link.kind, proximity: link.proximity, note: link.note ?? "" } : mine ? { kind: "similar", proximity: mine.proximity, note: "" } : null)}
-      lean={editing.lean ?? (mine && !link ? "mine" : "link")} onsubmit={written} oncancel={() => (editing = null)} />
+    {@const was = between(editing.from, editing.to)}
+    <LinkEditor from={from.slug} fromName={from.name} {kinds} {words} target={{ slug: to.slug, name: to.name }}
+      initial={editing.initial ?? (was ? { strength: was.proximity, how: howOf(was), why: was.why } : null)}
+      onsubmit={written} oncancel={() => (editing = null)} />
   {/if}
 </main>
 
@@ -686,7 +693,9 @@
   .col { min-width: 0; display: flex; flex-direction: column; gap: var(--space-2); }
   h2 { margin: 0; font-size: var(--text-lg); color: var(--text-bright); }
   h3 { margin: 0; font-size: var(--text-term); font-weight: 700; color: var(--role-catalog); }
-  h3.mine { color: var(--role-edit); }
+  .yours { font-family: inherit; font-weight: 400; padding: 0 var(--space-2); border: 1px solid var(--role-edit); border-radius: 4px; color: var(--role-edit); }
+  .whys { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+  .why { padding: 0 var(--space-4); border-radius: 999px; background: color-mix(in oklab, var(--role-edit) 16%, transparent); color: var(--text-primary); }
   .fam { display: flex; align-items: center; gap: var(--space-5); }
   .segs { display: inline-flex; gap: 2px; }
   .segs .s { display: block; width: 5px; height: 10px; border-radius: 1px; background: var(--text-dim); }

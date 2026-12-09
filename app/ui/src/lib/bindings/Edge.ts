@@ -2,6 +2,15 @@
 
 export type Edge = { from: string, to: string, kind: string, proximity: number, note: string | null, 
 /**
- * A connection, yours only.
+ * Mine (0055): drawn or changed by me, never proposed.
  */
-mine: boolean, };
+mine: boolean, 
+/**
+ * Mine, its why's tokens.
+ */
+why: Array<string>, 
+/**
+ * Mine over one the cards held: it can go back to the shared
+ * catalog's.
+ */
+replaced: boolean, };

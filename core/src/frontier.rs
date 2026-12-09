@@ -63,16 +63,14 @@ pub enum Command {
     /// A gesture on an artist: of a row of the axis, or a card named
     /// outright (the home's collection).
     Artist { aim: Aim, gesture: ArtistGesture },
-    /// A connection of one's own, `from` → `to`, at this closeness: it
-    /// lives in the learned layer, never in the card.
-    Connect { from: String, to: String, proximity: u8 },
-    /// The connection taken back.
-    Disconnect { from: String, to: String },
-    /// A link written in `from`'s card — added, or the one there changed
-    /// in place — and committed.
-    Link { from: String, to: String, kind: String, proximity: u8, note: String },
-    /// The card's link to `to` taken out, committed.
+    /// My link between `from` and `to` (0055), drawn or changed: its
+    /// strength 1–5, then how they are linked (a type) and why (tokens),
+    /// both optional. In the learned layer, never in a card.
+    Link { from: String, to: String, strength: u8, how: Option<String>, why: Vec<String> },
+    /// The link between the two taken away, for me.
     Unlink { from: String, to: String },
+    /// Back to the shared catalog's link between the two.
+    LinkReset { from: String, to: String },
     /// A guessed link dismissed: remembered, it does not come back.
     Decline { from: String, to: String },
     /// Ask the agent what to tie this artist to — on demand only, in the
@@ -349,15 +347,18 @@ impl Session {
             Command::Encore { row, count, when } => self.encore(row, count, when).await,
             Command::Track { aim, gesture } => self.track_gesture(aim, gesture).await,
             Command::Artist { aim, gesture } => self.artist_gesture(aim, gesture),
-            Command::Connect { from, to, proximity } => self.connect(&from, &to, proximity),
-            Command::Disconnect { from, to } => self.disconnect(&from, &to),
-            Command::Link { from, to, kind, proximity, note } => {
-                if !self.write_link(&from, &to, &kind, proximity, &note) {
+            Command::Link { from, to, strength, how, why } => {
+                if !self.link(&from, &to, strength, how, why) {
                     return Applied::Refused;
                 }
             }
             Command::Unlink { from, to } => {
                 if !self.unlink(&from, &to) {
+                    return Applied::Refused;
+                }
+            }
+            Command::LinkReset { from, to } => {
+                if !self.reset_link(&from, &to) {
                     return Applied::Refused;
                 }
             }

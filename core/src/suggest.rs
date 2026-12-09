@@ -426,7 +426,7 @@ mod tests {
         card.tags = tags.iter().map(|t| t.to_string()).collect();
         card.links = links
             .iter()
-            .map(|(to, kind)| Link { to: to.to_string(), kind: kind.to_string(), note: None, proximity: None })
+            .map(|(to, kind)| Link { to: to.to_string(), kind: kind.to_string(), note: None, proximity: None, mine: false })
             .collect();
         card
     }
@@ -490,7 +490,7 @@ mod tests {
             ("dominique-a".to_string(), card("Dominique A", &["fr"], &[("experience", "scene")])),
             ("noir-desir".to_string(), card("Noir Désir", &["fr"], &[("miossec", "similar")])),
         ]);
-        let catalog = Catalog { cards, proximities: HashMap::new(), vectors: HashMap::new() };
+        let catalog = Catalog { cards, proximities: HashMap::new(), vectors: HashMap::new(), replaced: Default::default() };
         let dir = std::env::temp_dir().join(format!("forkstify-suggest-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("learned")).expect("temp dir");
@@ -549,7 +549,7 @@ mod tests {
             ("tindersticks".to_string(), card("Tindersticks", &[], &[("mazzy-star", "similar")])),
             ("mazzy-star".to_string(), card("Mazzy Star", &[], &[])),
         ]);
-        let catalog = Catalog { cards, proximities: HashMap::new(), vectors: HashMap::new() };
+        let catalog = Catalog { cards, proximities: HashMap::new(), vectors: HashMap::new(), replaced: Default::default() };
         let dir = std::env::temp_dir().join(format!("forkstify-orphans-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("learned")).expect("temp dir");

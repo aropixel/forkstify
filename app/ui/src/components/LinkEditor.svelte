@@ -1,13 +1,13 @@
 <script lang="ts" module>
-  export type Written = { to: string; name: string; kind: string; proximity: number; note: string; as: "link" | "mine" };
+  export type Written = { to: string; name: string; strength: number; how: string | null; why: string[] };
 </script>
 
 <script lang="ts">
-  // One link being written (3.3b), in a modal as the mockup "Artist card
-  // C · add an artist" draws it: towards whom, how they are linked, how
-  // close, kept as a link in the card (shared, proposable) or as a
-  // connection of one's own (only yours, no type, no note) — and how it
-  // will read at a fork.
+  // One link of mine being written (0055), in a modal as the mockup
+  // "Artist card C · add an artist" draws it: towards whom, how strong —
+  // the one thing always set —, then, if you like, how they are linked
+  // (a type of the catalog) and why (a few words, as tokens). It stays
+  // yours: never in a card, never proposed.
   import { onMount } from "svelte";
   import { ask } from "../lib/frontier";
   import { label } from "../lib/wording";
@@ -17,16 +17,15 @@
 
   type Target = { slug: string; name: string };
 
-  let { from, fromName, kinds, target = null, initial = null, ways = "both", lean = "link", title = null, onsubmit, oncancel }: {
+  let { from, fromName, kinds, words = [], target = null, initial = null, title = null, onsubmit, oncancel }: {
     from: string;
     fromName: string;
     kinds: Kind[];
+    /** The tokens of why already used, the most used first. */
+    words?: string[];
     /** Fixed when editing or keeping a guess; searched otherwise. */
     target?: Target | null;
-    initial?: { kind: string; proximity: number; note: string } | null;
-    ways?: "both" | "link" | "mine";
-    /** Where "keep it as" starts when both are open. */
-    lean?: "link" | "mine";
+    initial?: { strength: number; how: string | null; why: string[] } | null;
     title?: string | null;
     onsubmit: (w: Written) => void;
     oncancel: () => void;
@@ -38,15 +37,12 @@
   let query = $state("");
   let found = $state<Target[]>([]);
   // svelte-ignore state_referenced_locally
-  let kind = $state(initial?.kind && kinds.some((k) => k.kind === initial!.kind) ? initial.kind : (kinds.find((k) => k.kind === "similar") ?? kinds[0])?.kind ?? "similar");
+  let strength = $state(initial?.strength ?? 3);
   // svelte-ignore state_referenced_locally
-  let proximity = $state(initial?.proximity ?? kinds.find((k) => k.kind === kind)?.proximity ?? 3);
+  let how = $state<string | null>(initial?.how && kinds.some((k) => k.kind === initial!.how) ? initial.how : null);
   // svelte-ignore state_referenced_locally
-  let touched = $state(initial !== null);
-  // svelte-ignore state_referenced_locally
-  let note = $state(initial?.note ?? "");
-  // svelte-ignore state_referenced_locally
-  let as = $state<"link" | "mine">(ways === "both" ? lean : ways);
+  let why = $state<string[]>([...(initial?.why ?? [])]);
+  let typed = $state("");
   let search = $state<HTMLInputElement | null>(null);
 
   $effect(() => {
@@ -66,14 +62,24 @@
     return () => window.removeEventListener("keydown", esc);
   });
 
-  function pickKind(k: string) {
-    kind = k;
-    // the closeness follows the type's default until it is set by hand
-    if (!touched) proximity = kinds.find((x) => x.kind === k)?.proximity ?? proximity;
+  // a token compares folded, as the core does: "Late night" is "late night"
+  const fold = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
+  function addWord(word: string) {
+    const w = word.trim();
+    if (w && !why.some((x) => fold(x) === fold(w))) why = [...why, w];
+    typed = "";
   }
+  function typing(e: KeyboardEvent) {
+    if ((e.key === "Enter" || e.key === ",") && typed.trim()) { e.preventDefault(); addWord(typed); }
+    else if (e.key === "Backspace" && !typed && why.length) why = why.slice(0, -1);
+  }
+  const offered = $derived(words.filter((w) => !why.some((x) => fold(x) === fold(w)) && (!typed.trim() || fold(w).includes(fold(typed)))).slice(0, 8));
   const heading = $derived(title ?? (target ? `${fromName} → ${target.name}` : `add an artist next to ${fromName}`));
-  const preview = $derived(as === "mine" ? "yours" : `${label(kind)}${note.trim() ? ` — ${note.trim()}` : ""}`);
-  const submit = () => to && onsubmit({ to: to.slug, name: to.name, kind, proximity, note: note.trim(), as });
+  const preview = $derived(why.length ? why.join(" · ") : how ? label(how) : `your link, strength ${strength}`);
+  const submit = () => {
+    const all = typed.trim() ? [...why, typed.trim()] : why;
+    if (to) onsubmit({ to: to.slug, name: to.name, strength, how, why: all });
+  };
 </script>
 
 <div class="scrim">
@@ -82,7 +88,7 @@
     <div class="top">
       <div class="col">
         <h2 id="link-title">{heading}</h2>
-        <span class="small meta">a branch can then go from one to the other{as === "link" ? ", with your reason" : ""}</span>
+        <span class="small meta">a branch can then go from one to the other — your link, never proposed</span>
       </div>
       <button class="ico" aria-label="close" title="close" onclick={oncancel}><Icon name="close" /></button>
     </div>
@@ -103,45 +109,42 @@
       </div>
     {/if}
 
-    {#if ways === "both"}
-      <div class="col field">
-        <span id="link-as">keep it as</span>
-        <div class="row" role="group" aria-labelledby="link-as">
-          <button class="chip" class:on={as === "mine"} aria-pressed={as === "mine"} onclick={() => (as = "mine")}>
-            a connection{as === "mine" ? " · only you" : ""}</button>
-          <button class="chip" class:on={as === "link"} aria-pressed={as === "link"} onclick={() => (as = "link")}>
-            a link{as === "link" ? " · you can propose it to the community" : ""}</button>
-        </div>
-      </div>
-    {/if}
-
-    <div class="row wide">
-      {#if as === "link"}
-        <div class="col field grow">
-          <span id="link-type">how are they linked?</span>
-          <div class="row" role="group" aria-labelledby="link-type">
-            {#each kinds as k}
-              <button class="chip" class:on={k.kind === kind} aria-pressed={k.kind === kind} onclick={() => pickKind(k.kind)}>{label(k.kind)}</button>
-            {/each}
-          </div>
-        </div>
-      {/if}
-      <div class="col field">
-        <span id="link-close">how close, for you?</span>
-        <div class="px" role="group" aria-labelledby="link-close">
+    <div class="col field">
+      <span id="link-strength">how strong, for you?</span>
+      <div class="row">
+        <div class="px" role="group" aria-labelledby="link-strength">
           {#each [1, 2, 3, 4, 5] as n}
-            <button class="mono" class:on={n === proximity} aria-pressed={n === proximity} onclick={() => { proximity = n; touched = true; }}>{n}</button>
+            <button class="mono" class:on={n === strength} aria-pressed={n === strength} onclick={() => (strength = n)}>{n}</button>
           {/each}
         </div>
+        <span class="small meta">{["", "far", "a little", "quite close", "close", "inseparable"][strength]}</span>
       </div>
     </div>
 
-    {#if as === "link"}
-      <div class="col field">
-        <label for="link-why">why, in one sentence</label>
-        <input id="link-why" class="in mono" type="text" placeholder="what they share" bind:value={note} />
+    <div class="col field">
+      <span id="link-type">how are they linked? <span class="opt">optional</span></span>
+      <div class="row" role="group" aria-labelledby="link-type">
+        {#each kinds as k}
+          <button class="chip" class:on={k.kind === how} aria-pressed={k.kind === how} onclick={() => (how = how === k.kind ? null : k.kind)}>{label(k.kind)}</button>
+        {/each}
       </div>
-    {/if}
+    </div>
+
+    <div class="col field">
+      <label for="link-why">why? <span class="opt">optional · a few words, Enter between them</span></label>
+      <div class="tokens">
+        {#each why as w, i}
+          <span class="token">{w}<button aria-label="remove {w}" onclick={() => (why = why.filter((_, j) => j !== i))}><Icon name="close" size={12} /></button></span>
+        {/each}
+        <input id="link-why" class="bare" type="text" placeholder={why.length ? "" : "late night, the voice…"} bind:value={typed} onkeydown={typing} />
+      </div>
+      {#if offered.length}
+        <div class="row">
+          <span class="small meta">already used:</span>
+          {#each offered as w}<button class="chip s" onclick={() => addWord(w)}>{w}</button>{/each}
+        </div>
+      {/if}
+    </div>
 
     <div class="preview">
       <span class="small meta">how it will read at a fork</span>
@@ -150,14 +153,14 @@
           <span class="bright"><b>{fromName}</b> <span class="accent" aria-hidden="true">→</span> <b>{to?.name ?? "…"}</b></span>
           <span class="small">{preview}</span>
         </div>
-        <Gauge value={proximity} kind={as === "mine" ? "mine" : "cat"} />
+        <Gauge value={strength} kind="mine" />
       </div>
     </div>
 
     <div class="row">
       <button class="btn primary" disabled={!to} onclick={submit}>{target ? "save it" : "add it"}</button>
       <button class="btn" onclick={oncancel}>cancel</button>
-      <span class="small meta">{as === "mine" ? "it stays in your catalog" : "it is added to your catalog; proposing it is a separate step"}</span>
+      <span class="small meta">it stays in your forkstify</span>
     </div>
   </div>
 </div>
@@ -176,8 +179,6 @@
   .field { gap: var(--space-5); }
   .field > label, .field > span:first-child { font-weight: 700; color: var(--text-bright); }
   .row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-6); }
-  .wide { align-items: flex-start; gap: var(--space-9); }
-  .grow { flex: 999 1 320px; }
   .between { justify-content: space-between; flex-wrap: nowrap; }
   .meta { color: var(--text-meta); }
   .bright { color: var(--text-bright); }
@@ -190,12 +191,12 @@
   .res:hover, .px button:hover, .chip:hover { background: var(--surface-raised); }
   .picked { display: flex; align-items: baseline; gap: var(--space-6); }
   .chip { min-height: 36px; padding: 0 var(--space-6); border: 1px solid var(--text-dim); border-radius: 6px; color: var(--text-primary); }
-  .chip.on, .chip.on:hover { border-color: var(--role-catalog); background: var(--role-catalog); color: var(--text-on-accent); font-weight: 700; }
+  .chip.on, .chip.on:hover { border-color: var(--role-edit); background: var(--role-edit); color: var(--text-on-accent); font-weight: 700; }
   .px { display: flex; }
   .px button { width: 44px; height: 44px; border: 1px solid var(--text-dim); border-right-width: 0; }
   .px button:first-child { border-radius: 6px 0 0 6px; }
   .px button:last-child { border-radius: 0 6px 6px 0; border-right-width: 1px; }
-  .px button.on, .px button.on:hover { background: var(--role-catalog); border-color: var(--role-catalog); color: var(--text-on-accent); font-weight: 700; }
+  .px button.on, .px button.on:hover { background: var(--role-edit); border-color: var(--role-edit); color: var(--text-on-accent); font-weight: 700; }
   .preview { padding: var(--space-6); background: var(--surface-terminal); border-radius: 6px; display: flex; flex-direction: column; gap: var(--space-3); }
   .ico { width: 44px; height: 44px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; color: var(--text-bright); flex: none; }
   .ico:hover { background: var(--surface-raised); }
@@ -203,4 +204,14 @@
   .primary:hover { background: var(--role-branch); opacity: .7; }
   .link { color: var(--role-edit); text-decoration: underline; }
   button:disabled { opacity: .4; cursor: default; }
+  .opt { font-weight: 400; font-size: var(--text-term); color: var(--text-meta); margin-left: var(--space-3); }
+  .chip.s { min-height: 28px; padding: 0 var(--space-5); font-size: var(--text-term); }
+  .tokens { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); min-height: 44px; box-sizing: border-box;
+    padding: var(--space-2) var(--space-5); background: var(--surface-terminal); border: 1px solid var(--text-dim); border-radius: 6px; }
+  .tokens:focus-within { outline: var(--border-focus); outline-offset: 2px; }
+  .token { display: inline-flex; align-items: center; gap: var(--space-2); padding: 2px var(--space-2) 2px var(--space-5); border-radius: 999px;
+    background: color-mix(in oklab, var(--role-edit) 18%, transparent); color: var(--text-bright); }
+  .token button { display: inline-flex; padding: 2px; border-radius: 50%; color: var(--text-meta); }
+  .token button:hover { color: var(--text-bright); }
+  .bare { flex: 1 1 120px; min-width: 80px; height: 32px; border: 0; background: none; color: var(--text-bright); font: inherit; outline: none; }
 </style>

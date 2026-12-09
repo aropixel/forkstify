@@ -382,6 +382,7 @@ mod tests {
             cards: HashMap::from([("air".to_string(), card("Air")), ("idles".to_string(), card("IDLES"))]),
             proximities: HashMap::new(),
             vectors: HashMap::new(),
+            replaced: Default::default(),
         }
     }
 
@@ -399,6 +400,7 @@ mod tests {
             ]),
             proximities: HashMap::new(),
             vectors: HashMap::new(),
+            replaced: Default::default(),
         };
         let mut learned = Learned::blank();
         for (slug, plays) in [("the-cure", 20), ("siouxsie", 12), ("joy-division", 6)] {

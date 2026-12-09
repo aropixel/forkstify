@@ -1068,7 +1068,7 @@ mod tests {
     #[test]
     fn wander_leaves_the_universe_or_goes_where_asked() {
         let mut cure = the_cure();
-        cure.links = vec![Link { to: "siouxsie".into(), kind: "similar".into(), note: None, proximity: None }];
+        cure.links = vec![Link { to: "siouxsie".into(), kind: "similar".into(), note: None, proximity: None, mine: false }];
         let named = |name: &str| {
             let mut card = the_cure();
             card.name = name.into();
@@ -1091,6 +1091,7 @@ mod tests {
                 ("joy-division".to_string(), vec![0.8, 0.2]),
                 ("fela-kuti".to_string(), vec![0.0, 1.0]),
             ]),
+            replaced: Default::default(),
         };
         let learned = Learned::blank();
         let context = vec!["the-cure".to_string()];
@@ -1142,6 +1143,7 @@ mod tests {
                 ("sun-ra".to_string(), vec![0.1, 0.99]),
                 ("cesaria".to_string(), vec![0.2, 0.98]),
             ]),
+            replaced: Default::default(),
         };
         let learned = Learned::blank();
         let context = vec!["the-cure".to_string()];
@@ -1188,8 +1190,8 @@ mod tests {
         let mut brel = the_cure();
         brel.name = "Jacques Brel".into();
         brel.links = vec![
-            Link { to: "georges-brassens".into(), kind: "similar".into(), note: None, proximity: None },
-            Link { to: "georges-moustaki".into(), kind: "similar".into(), note: None, proximity: None },
+            Link { to: "georges-brassens".into(), kind: "similar".into(), note: None, proximity: None, mine: false },
+            Link { to: "georges-moustaki".into(), kind: "similar".into(), note: None, proximity: None, mine: false },
         ];
         let mut brassens = the_cure();
         brassens.name = "Georges Brassens".into();
@@ -1199,6 +1201,7 @@ mod tests {
             cards,
             proximities: HashMap::from([("similar".to_string(), 4)]),
             vectors: HashMap::new(),
+            replaced: Default::default(),
         };
 
         // the neighbor that has a card stays a real branch…
@@ -1221,7 +1224,7 @@ mod tests {
     /// without panicking (2026-10-07).
     #[test]
     fn nothing_playing_proposes_nothing() {
-        let catalog = Catalog { cards: HashMap::new(), proximities: HashMap::new(), vectors: HashMap::new() };
+        let catalog = Catalog { cards: HashMap::new(), proximities: HashMap::new(), vectors: HashMap::new(), replaced: Default::default() };
         let mut rng = rand::rngs::StdRng::seed_from_u64(1);
         let branches = propose(&catalog, &[], &[], &Learned::blank(), &no_tail(), Comfort::new(3), &HashSet::new(), &HashSet::new(), 3, &mut rng);
         assert!(branches.is_empty());
@@ -1236,7 +1239,7 @@ mod tests {
         moustaki.name = "Georges Moustaki".into();
         moustaki.tops = vec!["Le Métèque".into()];
         moustaki.links =
-            vec![Link { to: "georges-brassens".into(), kind: "similar".into(), note: None, proximity: None }];
+            vec![Link { to: "georges-brassens".into(), kind: "similar".into(), note: None, proximity: None, mine: false }];
         let mut brassens = the_cure();
         brassens.name = "Georges Brassens".into();
         brassens.tops = vec!["Les Copains d'abord".into()];
@@ -1250,6 +1253,7 @@ mod tests {
             ]),
             proximities: HashMap::from([("similar".to_string(), 4)]),
             vectors: HashMap::new(),
+            replaced: Default::default(),
         };
         let learned = Learned::blank();
         let mut rng = rand::rngs::StdRng::seed_from_u64(1);
@@ -1299,6 +1303,7 @@ mod tests {
             kind: kind.into(),
             note: None,
             proximity,
+            mine: false,
         };
         let members = ["george-harrison", "john-lennon", "paul-mccartney"];
         let similars = [
@@ -1320,6 +1325,7 @@ mod tests {
             cards,
             proximities: HashMap::from([("member".to_string(), 5), ("similar".to_string(), 4)]),
             vectors: HashMap::new(),
+            replaced: Default::default(),
         };
         let learned = Learned::blank();
         let context = vec!["the-beatles".to_string()];
@@ -1352,11 +1358,13 @@ mod tests {
             kind: "similar".into(),
             note: None,
             proximity: None,
+            mine: false,
         }];
         let catalog = Catalog {
             cards: HashMap::from([("jacques-brel".to_string(), brel)]),
             proximities: HashMap::new(),
             vectors: HashMap::new(),
+            replaced: Default::default(),
         };
         let excluded = HashSet::from(["georges-moustaki".to_string()]);
         assert!(missing_neighbors(&catalog, &["jacques-brel".to_string()], &excluded).is_empty());
@@ -1568,6 +1576,7 @@ mod tests {
             cards: HashMap::from([("the-cure".to_string(), the_cure())]),
             proximities: HashMap::new(),
             vectors: HashMap::new(),
+            replaced: Default::default(),
         };
         let mut tail = Tail::blank();
         tail.keep(
@@ -1633,6 +1642,7 @@ mod tests {
                 ("m83".to_string(), vec![0.0, 1.0]),
                 ("the-xx".to_string(), vec![0.0, 1.0]),
             ]),
+            replaced: Default::default(),
         };
         // three artists at the start, three where we ended up: two branches
         let universe: Vec<String> = [

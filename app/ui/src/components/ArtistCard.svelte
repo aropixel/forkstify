@@ -1,8 +1,8 @@
 <script lang="ts">
   // An artist's card, as the mockup "C": reading and the gestures on the
-  // artist (3.3a); its links in three groups — the card's, my
-  // connections, then guessed for you (Joel, 2026-12-02) — written,
-  // edited, and the last change undone (3.3b).
+  // artist (3.3a); its links — the shared catalog's, and mine over them
+  // (0055) — then guessed for you (Joel, 2026-12-02): written, edited, and
+  // the last change undone (3.3b).
   import { ask, onCardReady, onDiscography, openArtist, queueTrack, searchWeb, send } from "../lib/frontier";
   import { go, names } from "../lib/route.svelte";
   import { label } from "../lib/wording";
@@ -22,8 +22,8 @@
   let { slug, hint = null }: { slug: string; hint?: string | null } = $props();
   let card = $state<ArtistCard | null>(null);
   let missing = $state(false);
-  /** Which editor is open: a new link, a guess kept, a link or connection edited. */
-  type Open = { what: "add" } | { what: "guess"; guess: Guess } | { what: "proposed"; p: Proposed } | { what: "link" | "mine"; link: LinkRow };
+  /** Which editor is open: a new link, a guess kept, a link edited. */
+  type Open = { what: "add" } | { what: "guess"; guess: Guess } | { what: "proposed"; p: Proposed } | { what: "link"; link: LinkRow };
   let open = $state<Open | null>(null);
   /** "Who is it?": the ids pasted by hand. */
   let identity = $state(false);
@@ -80,25 +80,22 @@
     await send(u.command);
     load();
   }
-  // a link back to what it was; an `audience` line is a service's word,
-  // which the app does not write — that change cannot be taken back here
-  const restore = (l: LinkRow): Command | null =>
-    l.kind === "audience" ? null : { Link: { from: slug, to: l.to, kind: l.kind, proximity: l.proximity, note: l.note ?? "" } };
+  // what a row says of how they are linked: a type, or nothing for a
+  // link of mine without one (and `audience`, a service's word)
+  const howOf = (l: LinkRow) => (l.kind === "mine" || l.kind === "audience" ? null : l.kind);
+  // a link of mine back to what it was; one of the cards' comes back by
+  // forgetting mine
+  const restore = (l: LinkRow): Command =>
+    l.mine ? { Link: { from: slug, to: l.to, strength: l.proximity, how: howOf(l), why: l.why } } : { LinkReset: { from: slug, to: l.to } };
 
   function written(w: Written) {
-    if (w.as === "mine") {
-      const was = card!.connections.find((c) => c.to === w.to);
-      change({ Connect: { from: slug, to: w.to, proximity: w.proximity } }, `connection to ${w.name}`,
-        was ? { Connect: { from: slug, to: w.to, proximity: was.proximity } } : { Disconnect: { from: slug, to: w.to } });
-    } else {
-      const was = card!.links.find((l) => l.to === w.to);
-      change({ Link: { from: slug, to: w.to, kind: w.kind, proximity: w.proximity, note: w.note } }, `link to ${w.name}`,
-        was ? restore(was) : { Unlink: { from: slug, to: w.to } });
-    }
+    const was = card!.links.find((l) => l.to === w.to);
+    change({ Link: { from: slug, to: w.to, strength: w.strength, how: w.how, why: w.why } }, `link to ${w.name}`,
+      was ? restore(was) : { LinkReset: { from: slug, to: w.to } });
   }
   const removeLink = (l: LinkRow) => change({ Unlink: { from: slug, to: l.to } }, `link to ${l.name} removed`, restore(l));
-  const removeMine = (l: LinkRow) =>
-    change({ Disconnect: { from: slug, to: l.to } }, `connection to ${l.name} removed`, { Connect: { from: slug, to: l.to, proximity: l.proximity } });
+  const resetLink = (l: LinkRow) =>
+    change({ LinkReset: { from: slug, to: l.to } }, `link to ${l.name} back to the shared catalog's`, restore(l));
   const dismiss = (to: string) => change({ Decline: { from: slug, to } }, "", null);
   // on demand only: each call costs the listener's tokens (Joel, 2026-12-02)
   async function askClaude() {
@@ -107,7 +104,7 @@
   }
   const why = (g: Guess) =>
     `close in the vectors (${Math.round(g.closeness * 100)}%)${g.shared.length ? ` · shares ${g.shared.join(", ")}` : ""}`;
-  const kindOf = (l: LinkRow) => (l.kind === "audience" ? "aud" : l.kind === "mine" ? "mine" : "cat");
+  const kindOf = (l: LinkRow) => (l.mine ? "mine" : l.kind === "audience" ? "aud" : "cat");
 </script>
 
 {#if missing}
@@ -176,41 +173,26 @@
             <button class="link" onclick={takeBack}>undo</button></div>
         {/if}
 
-        <div class="head"><h2>links</h2><span class="small meta">shared with everyone · <span class="mark">yours</span> = written here, proposable</span></div>
+        <div class="head"><h2>links</h2><span class="small meta">the shared catalog's, and <span class="mark">yours</span> — what you draw or change stays yours, never proposed</span></div>
         {#each card.links as link}
-          <article>
+          <article class:mine-row={link.mine}>
             <div class="mono line">
-              <span class="kind {kindOf(link)}">{label(link.kind)}</span>
+              <span class="kind {kindOf(link)}">{link.mine && link.kind === "mine" ? "your link" : label(link.kind)}</span>
               <span class="accent">→</span>
               {#if link.carded}<button class="to" onclick={() => go({ name: "artist", slug: link.to })}>{link.name}</button>
               {:else}<button class="to dim-name" title="no card yet: look at it before keeping it" onclick={() => go({ name: "artist", slug: link.to })}>{link.name}</button>{/if}
-              {#if link.personal}<span class="mark small" title="not in the reference: yours, proposable">yours</span>{/if}
+              {#if link.mine}<span class="mark small" title="drawn or changed by you — never proposed">yours</span>{/if}
               <span class="grow"></span>
               <Gauge value={link.proximity} kind={kindOf(link)} />
               <button class="link small" onclick={() => (open = { what: "link", link })}>{link.kind === "audience" ? "confirm" : "edit"}</button>
-              <button class="x" aria-label="remove the link to {link.name}" title="remove" onclick={() => removeLink(link)}>×</button>
+              {#if link.replaced}<button class="link small" title="forget your change: the shared catalog's link again" onclick={() => resetLink(link)}>shared catalog's</button>{/if}
+              <button class="x" aria-label="remove the link to {link.name}" title="remove, for you" onclick={() => removeLink(link)}>×</button>
             </div>
-            {#if link.note}<span class="mono small note">{link.note}</span>{/if}
+            {#if link.why.length}<div class="whys">{#each link.why as w}<span class="why small">{w}</span>{/each}</div>
+            {:else if link.note}<span class="mono small note">{link.note}</span>{/if}
           </article>
         {:else}
           <span class="small meta">no link yet</span>
-        {/each}
-
-        <div class="head"><h2>my connections</h2><span class="small meta">only you: they stay in your catalog, never proposed</span></div>
-        {#each card.connections as link}
-          <article class="mine-row">
-            <div class="mono line">
-              <span class="kind mine">yours</span><span class="accent">→</span>
-              {#if link.carded}<button class="to" onclick={() => go({ name: "artist", slug: link.to })}>{link.name}</button>
-              {:else}<button class="to dim-name" title="no card yet: look at it before keeping it" onclick={() => go({ name: "artist", slug: link.to })}>{link.name}</button>{/if}
-              <span class="grow"></span>
-              <Gauge value={link.proximity} kind="mine" />
-              <button class="link small" onclick={() => (open = { what: "mine", link })}>edit</button>
-              <button class="x" aria-label="remove the connection to {link.name}" title="remove" onclick={() => removeMine(link)}>×</button>
-            </div>
-          </article>
-        {:else}
-          <span class="small meta">none yet</span>
         {/each}
 
         <div class="head"><h2>guessed for you</h2><span class="small meta">near in the vectors{card.agent ? ", or proposed by Claude" : ""}, linked by nothing yet: keep or dismiss</span>
@@ -227,7 +209,7 @@
               <button class="link small" onclick={() => (open = { what: "proposed", p })}>keep</button>
               <button class="link small" title="it will not be proposed again" onclick={() => dismiss(p.slug)}>dismiss</button>
             </div>
-            <span class="mono small note">{label(p.kind)} — {p.reason} · {p.lean === "card" ? "a card link, Claude thinks" : "a connection of yours, Claude thinks"}</span>
+            <span class="mono small note">{label(p.kind)} — {p.reason}</span>
           </article>
         {/each}
         {#each card.guessed as guess}
@@ -249,21 +231,18 @@
         {#if open}
           {@const o = open}
           {#if o.what === "add"}
-            <LinkEditor from={slug} fromName={card.name} kinds={card.kinds} onsubmit={written} oncancel={() => (open = null)} />
+            <LinkEditor from={slug} fromName={card.name} kinds={card.kinds} words={card.words} onsubmit={written} oncancel={() => (open = null)} />
           {:else if o.what === "link"}
-            <LinkEditor from={slug} fromName={card.name} kinds={card.kinds} target={{ slug: o.link.to, name: o.link.name }} ways="link"
+            <LinkEditor from={slug} fromName={card.name} kinds={card.kinds} words={card.words} target={{ slug: o.link.to, name: o.link.name }}
               title={o.link.kind === "audience" ? `confirm ${card.name} → ${o.link.name}` : null}
-              initial={o.link.kind === "audience" ? null : { kind: o.link.kind, proximity: o.link.proximity, note: o.link.note ?? "" }}
+              initial={{ strength: o.link.proximity, how: howOf(o.link), why: o.link.why }}
               onsubmit={written} oncancel={() => (open = null)} />
-          {:else if o.what === "mine"}
-            <LinkEditor from={slug} fromName={card.name} kinds={card.kinds} target={{ slug: o.link.to, name: o.link.name }} ways="mine"
-              initial={{ kind: "similar", proximity: o.link.proximity, note: "" }} onsubmit={written} oncancel={() => (open = null)} />
           {:else if o.what === "proposed"}
-            <LinkEditor from={slug} fromName={card.name} kinds={card.kinds} target={{ slug: o.p.slug, name: o.p.name }}
-              lean={o.p.lean === "card" ? "link" : "mine"} initial={{ kind: o.p.kind, proximity: o.p.proximity, note: o.p.reason }}
+            <LinkEditor from={slug} fromName={card.name} kinds={card.kinds} words={card.words} target={{ slug: o.p.slug, name: o.p.name }}
+              initial={{ strength: o.p.proximity, how: o.p.kind, why: [] }}
               onsubmit={written} oncancel={() => (open = null)} />
           {:else if o.what === "guess"}
-            <LinkEditor from={slug} fromName={card.name} kinds={card.kinds} target={{ slug: o.guess.slug, name: o.guess.name }}
+            <LinkEditor from={slug} fromName={card.name} kinds={card.kinds} words={card.words} target={{ slug: o.guess.slug, name: o.guess.name }}
               onsubmit={written} oncancel={() => (open = null)} />
           {/if}
         {/if}
@@ -334,6 +313,8 @@
   .kind.ai { color: var(--role-vector); font-style: italic; }
   .asking { font-style: italic; }
   article.mine-row { border-left-color: var(--role-edit); }
+  .whys { display: flex; flex-wrap: wrap; gap: var(--space-2); padding-left: var(--space-2); }
+  .why { padding: 0 var(--space-4); border-radius: 999px; background: color-mix(in oklab, var(--role-edit) 16%, transparent); color: var(--text-primary); }
   .mark { padding: 0 var(--space-2); border: 1px solid var(--role-edit); border-radius: 4px; color: var(--role-edit); }
   .link { color: var(--role-edit); text-decoration: underline; }
   .link:hover { opacity: .5; }

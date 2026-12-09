@@ -18,10 +18,19 @@ in plain words, one pull request of the chosen paths; git only.
 
 - Mockup: "My catalog · changed by me: propose a selection" (canvas) —
   its "linked artists" items are now wrong (0055) and go.
-- **Next, not started**: 0055 in the core (the layer, the merge, the
-  engine reading it, the reasons, the migration), then the editor, the
-  map and the card; then 0056 (`fork::propose` with paths, the per-card
-  change exposed to the app, the screen).
+- **0055 done** (2026-12-09): `learned::MyLink` in `Artist.links`, the
+  old `[connections]` read and converted; `weave_into` lays my links over
+  the cards' in memory (`Link.mine`, `Catalog.replaced`); commands
+  `Link {strength, how, why}`, `Unlink`, `LinkReset`; the migration
+  (`migrated-0055`) moves the card links I had changed into the layer and
+  puts the reference's back, in one commit; the app's link editor
+  (strength, then how, then why as tokens), one list of links on the card
+  and on the map, "back to the shared catalog's". The terminal's `ac`
+  writes links of mine. Known gaps: `confirm_audience` still edits a
+  card; a reference link I removed is not listed to restore; the agent's
+  reason is dropped when its proposal is kept.
+- **Next**: 0056 (`fork::propose` with paths, the per-card change exposed
+  to the app, the screen).
 
 ## Added, to discover, excluded (2026-12-08, 0053)
 

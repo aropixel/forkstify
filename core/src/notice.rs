@@ -130,10 +130,12 @@ pub enum Notice {
     Synced { word: String },
     /// A sync that did not go through; it is tried again later.
     SyncFailed { why: String },
-    /// A connection of one's own, drawn.
-    Connected { from: String, to: String, proximity: u8 },
-    /// A connection of one's own, taken back.
-    Disconnected { from: String, to: String },
+    /// A link of mine drawn or changed (0055).
+    Linked { from: String, to: String, strength: u8 },
+    /// The link between two artists taken away, for me.
+    Unlinked { from: String, to: String },
+    /// Back to the shared catalog's link between two artists.
+    LinkReset { from: String, to: String },
     /// A card edited by hand, committed — or not (`why`).
     CardEdited { name: String, not_committed: Option<String> },
     /// A card edited by hand that does not read; nothing committed.

@@ -7,4 +7,8 @@ import type { Kind } from "./Kind";
  * every link and connection between two cards of the catalog, as written
  * — in `from`'s card — and the types a new one can take.
  */
-export type Connections = { edges: Array<Edge>, kinds: Array<Kind>, };
+export type Connections = { edges: Array<Edge>, kinds: Array<Kind>, 
+/**
+ * The tokens of *why* already used, the most used first (0055).
+ */
+words: Array<string>, };
