@@ -30,6 +30,8 @@ pub enum Question {
     /// the map's side panel shows it: the card's part, without what
     /// opening the card sets going (its Spotify id, its tail, its covers).
     Proposals { slug: String },
+    /// What "changed by me" can propose to the reference (0056).
+    Changes,
 }
 
 /// What the core answers.
@@ -50,6 +52,7 @@ pub enum Reply {
     Unknown,
     Tuning(TuningView),
     Proposals(Proposals),
+    Changes(crate::fork::Changes),
 }
 
 /// What is proposed for an artist and waits, kept or dismissed.
@@ -427,6 +430,7 @@ impl Session {
                     proposed,
                 })
             }
+            Question::Changes => Reply::Changes(crate::fork::changes(&self.catalog_dir)),
             Question::Tuning => Reply::Tuning(TuningView {
                 file: crate::config::tuning_on_disk(),
                 defaults: crate::config::Tuning::default(),

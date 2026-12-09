@@ -648,6 +648,55 @@ pub fn commit_folders_on(dir: &Path, base: &str, from: &str, folders: &[&str], m
     Ok(Some(id.to_string()))
 }
 
+/// A commit made in memory: `base`'s tree with these files put in (their
+/// text) or taken out (`None`), on top of `base`, set as `branch` — a
+/// proposal of a selection (0056). Paths are `folder/file`, one level
+/// deep, as the catalog's are. `None` when it would change nothing.
+pub fn commit_files_on(dir: &Path, base: &str, files: &[(String, Option<String>)], message: &str, branch: &str) -> Result<Option<String>> {
+    let repo = open(dir)?;
+    let base = repo.revparse_single(base).and_then(|o| o.peel_to_commit()).map_err(e)?;
+    let base_tree = base.tree().map_err(e)?;
+    let mut folders: std::collections::BTreeMap<&str, Vec<(&str, &Option<String>)>> = Default::default();
+    for (path, text) in files {
+        let (folder, name) = path.split_once('/').ok_or_else(|| format!("{path}: not in a folder"))?;
+        folders.entry(folder).or_default().push((name, text));
+    }
+    let mut root = repo.treebuilder(Some(&base_tree)).map_err(e)?;
+    for (folder, entries) in folders {
+        let existing = base_tree.get_name(folder).and_then(|t| t.to_object(&repo).ok()).and_then(|o| o.into_tree().ok());
+        let mut sub = repo.treebuilder(existing.as_ref()).map_err(e)?;
+        for (name, text) in entries {
+            match text {
+                Some(text) => {
+                    let blob = repo.blob(text.as_bytes()).map_err(e)?;
+                    sub.insert(name, blob, 0o100644).map_err(e)?;
+                }
+                None => {
+                    if sub.get(name).map_err(e)?.is_some() {
+                        sub.remove(name).map_err(e)?;
+                    }
+                }
+            }
+        }
+        if sub.len() == 0 {
+            if root.get(folder).map_err(e)?.is_some() {
+                root.remove(folder).map_err(e)?;
+            }
+        } else {
+            root.insert(folder, sub.write().map_err(e)?, 0o040000).map_err(e)?;
+        }
+    }
+    let tree_id = root.write().map_err(e)?;
+    if tree_id == base_tree.id() {
+        return Ok(None);
+    }
+    let tree = repo.find_tree(tree_id).map_err(e)?;
+    let signature = signature(&repo);
+    let id = repo.commit(None, &signature, &signature, message, &tree, &[&base]).map_err(e)?;
+    repo.reference(&format!("refs/heads/{branch}"), id, true, "forkstify: proposal").map_err(e)?;
+    Ok(Some(id.to_string()))
+}
+
 /// Files of a revision written into the working tree, as they are there.
 pub fn checkout_files(dir: &Path, rev: &str, paths: &[String]) -> Result<()> {
     for path in paths {
@@ -719,6 +768,29 @@ pub mod tests {
         assert!(commit_paths(&dir, &["learned".to_string()], "gone").unwrap());
         assert!(show(&dir, "HEAD", "learned/x.toml").is_none());
         assert_eq!(list(&dir, "HEAD", "learned"), vec!["learned/y.toml".to_string()]);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// 0056: a selection proposed carries only the chosen files, on top
+    /// of the base, the rest of the fork left out.
+    #[test]
+    fn only_the_chosen_files_are_committed_on_the_base() {
+        let root = scratch("git-files-on");
+        let dir = root.join("repo");
+        seeded(&dir, &[("cards/a.toml", "a\n"), ("cards/b.toml", "b\n"), ("learned/x.toml", "1\n")]);
+        let base = rev(&dir, "HEAD").unwrap();
+        write(&dir, &[("cards/a.toml", "a2\n"), ("cards/b.toml", "b2\n")]);
+        commit_paths(&dir, &[], "mine").unwrap();
+        let files = vec![
+            ("cards/a.toml".to_string(), Some("a2\n".to_string())),
+            ("discography/a.toml".to_string(), Some("d\n".to_string())),
+        ];
+        assert!(commit_files_on(&dir, &base, &files, "propose", "proposal").unwrap().is_some());
+        assert_eq!(show(&dir, "proposal", "cards/a.toml").as_deref(), Some("a2\n"));
+        assert_eq!(show(&dir, "proposal", "cards/b.toml").as_deref(), Some("b\n"), "b was not chosen");
+        assert_eq!(show(&dir, "proposal", "discography/a.toml").as_deref(), Some("d\n"));
+        assert_eq!(show(&dir, "proposal", "learned/x.toml").as_deref(), Some("1\n"));
+        assert!(commit_files_on(&dir, &base, &[("cards/b.toml".to_string(), Some("b\n".to_string()))], "same", "proposal").unwrap().is_none());
         let _ = std::fs::remove_dir_all(&root);
     }
 

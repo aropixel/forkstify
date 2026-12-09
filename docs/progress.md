@@ -29,8 +29,19 @@ in plain words, one pull request of the chosen paths; git only.
   writes links of mine. Known gaps: `confirm_audience` still edits a
   card; a reference link I removed is not listed to restore; the agent's
   reason is dropped when its proposal is kept.
-- **Next**: 0056 (`fork::propose` with paths, the per-card change exposed
-  to the app, the screen).
+- **0056 done** (2026-12-09): `fork::changes` (per card, what changed as
+  codes, tags/tops/description before and after; link-only changes left
+  out), `Question::Changes`; `fork::propose_selection` commits only the
+  chosen files with `git::commit_files_on`, an edited card carrying the
+  reference's links; `Command::ProposeSelection { slugs, word }` pushes
+  and opens the pull request at once through `gh` (the screen is the
+  confirmation). "My catalog" with *changed by me* on: every state, the
+  states counting changed cards, a box per row, the change in words and
+  unfolded, the bar with the word and "propose". Not tried against
+  GitHub yet. Still open: undoing a change of mine (back to the
+  reference's card), 0056's consequence; the service store.
+- **Next**: Joel tries 0055 (the migration runs at the first launch) and
+  0056 on his fork.
 
 ## Added, to discover, excluded (2026-12-08, 0053)
 

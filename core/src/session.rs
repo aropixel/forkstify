@@ -196,6 +196,8 @@ pub enum Job {
     /// The catalog gestures, run off the loop (workstream B).
     Diffed(Result<crate::fork::Diff, String>),
     Proposed(Result<crate::fork::Proposal, String>),
+    /// A selection proposed (0056), and its pull request when `gh` opened one.
+    ProposedSelection(Result<crate::fork::Proposal, String>, Option<Result<String, String>>),
     Updated(Result<crate::fork::Update, String>),
     PullRequest(Result<String, String>),
     /// Albums and covers of tracks by their address (`fetch_art`).
@@ -2725,6 +2727,23 @@ impl Session {
                 }
                 None
             }
+            Job::ProposedSelection(result, opened) => {
+                self.catalog_busy = false;
+                match (result, opened) {
+                    (Ok(proposal), _) if proposal.existing.is_some() => {
+                        self.tell(Notice::ProposalUpdated { url: proposal.existing.clone().unwrap_or_default() })
+                    }
+                    (Ok(_), Some(Ok(url))) => self.tell(Notice::PullRequestOpened { url }),
+                    (Ok(_), Some(Err(why))) => self.tell(Notice::PullRequestFailed { why }),
+                    (Ok(proposal), None) => self.tell(Notice::ProposalInBrowser {
+                        count: proposal.count,
+                        head: proposal.head.clone(),
+                        upstream: proposal.upstream.clone(),
+                    }),
+                    (Err(why), _) => self.tell(Notice::CatalogFailed { gesture: crate::frontier::CatalogGesture::Propose, why }),
+                }
+                None
+            }
             Job::PullRequest(result) => {
                 match result {
                     Ok(url) => self.tell(Notice::PullRequestOpened { url }),
@@ -2878,6 +2897,32 @@ impl Session {
         let (_, _, _, _, played) = self.engine_state();
         let mut stops = crate::engine::encore(&self.catalog, slug, &self.learned, &self.tail, self.comfort, &played, 1, &mut self.rng);
         stops.pop()
+    }
+
+    /// "Propose" in "my catalog" (0056): the selection pushed, then its
+    /// pull request opened at once — the screen was the confirmation.
+    pub fn propose_selection(&mut self, slugs: Vec<String>, word: Option<String>) {
+        if self.catalog_busy {
+            self.tell(Notice::CatalogBusy);
+            return;
+        }
+        self.tell(Notice::CatalogWorking { gesture: crate::frontier::CatalogGesture::Propose });
+        self.catalog_busy = true;
+        let dir = self.catalog_dir.clone();
+        let tx = self.jobs_tx.clone();
+        tokio::task::spawn_local(async move {
+            let job = tokio::task::spawn_blocking(move || {
+                let proposal = crate::fork::propose_selection(&dir, &slugs, word.as_deref());
+                let opened = match &proposal {
+                    Ok(p) if p.through_gh && p.existing.is_none() => Some(crate::fork::create_pull_request(p)),
+                    _ => None,
+                };
+                Job::ProposedSelection(proposal, opened)
+            })
+            .await
+            .unwrap_or_else(|e| Job::Proposed(Err(format!("interrupted ({e})"))));
+            let _ = tx.send(job);
+        });
     }
 
     /// `y` on a pushed proposal: open its pull request, behind.

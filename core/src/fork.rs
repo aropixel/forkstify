@@ -565,7 +565,11 @@ impl Diff {
         if !self.edited.is_empty() {
             body.push_str(&format!("## Edited cards ({}) — please read\n\n", self.edited.len()));
             for change in &self.edited {
-                body.push_str(&format!("- {} +{} −{} · {}\n", change.slug, change.added, change.removed, change.sections));
+                if change.added + change.removed == 0 {
+                    body.push_str(&format!("- {} · {}\n", change.slug, change.sections));
+                } else {
+                    body.push_str(&format!("- {} +{} −{} · {}\n", change.slug, change.added, change.removed, change.sections));
+                }
                 if !change.note.is_empty() {
                     body.push_str(&format!("  source: {}\n", change.note));
                 }
@@ -634,11 +638,17 @@ pub fn propose(dir: &Path) -> Result<Proposal, String> {
     if crate::git::commit_folders_on(dir, &diff.base, "HEAD", &["cards", "discography"], &message, PROPOSAL_BRANCH)?.is_none() {
         return Err("nothing to propose once the cards are compared".to_string());
     }
+    send(dir, &origin_url, &upstream_url, title, body, diff.new.len() + diff.edited.len())
+}
+
+/// The proposal branch pushed, and what follows: the open pull request
+/// updated, or `gh` ready to open one, or the browser's comparison page.
+fn send(dir: &Path, origin_url: &str, upstream_url: &str, title: String, body: String, count: usize) -> Result<Proposal, String> {
     crate::git::push(dir, "origin", &[format!("+refs/heads/{PROPOSAL_BRANCH}:refs/heads/{PROPOSAL_BRANCH}")])?;
 
-    let owner = short_repo(&origin_url).split('/').next().unwrap_or("me").to_string();
+    let owner = short_repo(origin_url).split('/').next().unwrap_or("me").to_string();
     let head = format!("{owner}:{PROPOSAL_BRANCH}");
-    let upstream = short_repo(&upstream_url);
+    let upstream = short_repo(upstream_url);
     let through_gh = gh_ready();
     let account = through_gh.then(|| gh(&["api", "user", "--jq", ".login"]).ok()).flatten();
     // GitHub only opens a pull request between repositories of one fork
@@ -646,7 +656,7 @@ pub fn propose(dir: &Path) -> Result<Proposal, String> {
     // public (Joel, 20/09/2026: "Head repository can't be blank…"). Said
     // in one sentence, with the way out, rather than GraphQL's list.
     if through_gh {
-        let origin_repo = short_repo(&origin_url);
+        let origin_repo = short_repo(origin_url);
         let parent = gh(&["api", &format!("repos/{origin_repo}"), "--jq", ".parent.full_name // empty"]).unwrap_or_default();
         if parent != upstream {
             return Err(format!(
@@ -696,7 +706,196 @@ pub fn propose(dir: &Path) -> Result<Proposal, String> {
         );
         let _ = std::process::Command::new("xdg-open").arg(&url).spawn();
     }
-    Ok(Proposal { title, body, count: diff.new.len() + diff.edited.len(), head, upstream, existing, through_gh, account })
+    Ok(Proposal { title, body, count, head, upstream, existing, through_gh, account })
+}
+
+// --- "my catalog", changed by me: propose a selection (0056) ---
+
+/// One card changed here, told as a person reads it (0056, 3): what
+/// changed, and the before and after of what can be shown. Links are
+/// never in it — they are mine, never proposed (0055).
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub struct CardChange {
+    pub slug: String,
+    pub name: String,
+    /// A card the reference does not have.
+    pub new: bool,
+    /// What changed, as codes the interface words: `name`, `tags`, `tops`,
+    /// `description`, `mbid`, `spotify`, `dates`, `origin`, `doors`,
+    /// `discography`.
+    pub what: Vec<String>,
+    pub tags_before: Vec<String>,
+    pub tags_after: Vec<String>,
+    pub tops_before: Vec<String>,
+    pub tops_after: Vec<String>,
+    pub description_before: Option<String>,
+    pub description_after: Option<String>,
+}
+
+/// What "changed by me" can propose, or why it cannot yet.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub struct Changes {
+    pub cards: Vec<CardChange>,
+    /// Proposing is not possible from here, said why: the service store
+    /// (0056, 5), the local mode, no reference fetched.
+    pub unavailable: Option<String>,
+}
+
+fn parse_card(text: &str) -> Option<crate::catalog::Card> {
+    toml::from_str(text).ok()
+}
+
+/// The cards and discographies changed here, without fetching: against
+/// where the fork last met the reference, as `changed_cards` (0056).
+pub fn changes(dir: &Path) -> Changes {
+    let unavailable = if crate::store::is_service() {
+        Some("proposing from the service is not there yet — a git catalog proposes".to_string())
+    } else if crate::sync::is_local(dir) {
+        Some("local mode — make a fork of the reference to propose to it".to_string())
+    } else {
+        None
+    };
+    let Ok(base) = base(dir) else {
+        return Changes { cards: vec![], unavailable: Some(unavailable.unwrap_or_else(|| "the reference has not been fetched yet".to_string())) };
+    };
+    if crate::store::is_service() {
+        return Changes { cards: vec![], unavailable };
+    }
+    let from = crate::git::merge_base(dir, "HEAD", &base).unwrap_or(base);
+    let mut cards: std::collections::BTreeMap<String, CardChange> = Default::default();
+    for (kind, path) in crate::git::changes(dir, &from, None, "cards").unwrap_or_default() {
+        if kind == 'D' {
+            continue;
+        }
+        let slug = slug_of(&path);
+        let Some(mine) = std::fs::read_to_string(dir.join(&path)).ok().and_then(|t| parse_card(&t)) else { continue };
+        let theirs = crate::git::show(dir, &from, &path).and_then(|t| parse_card(&t));
+        let mut what = Vec::new();
+        if let Some(theirs) = &theirs {
+            let mut differs = |code: &str, yes: bool| {
+                if yes {
+                    what.push(code.to_string());
+                }
+            };
+            differs("name", mine.name != theirs.name);
+            differs("mbid", mine.mbid != theirs.mbid);
+            differs("spotify", mine.spotify != theirs.spotify);
+            differs("tags", mine.tags != theirs.tags);
+            differs("tops", mine.tops != theirs.tops);
+            differs("doors", mine.doors != theirs.doors);
+            differs("dates", mine.begin != theirs.begin || mine.end != theirs.end);
+            differs("origin", mine.origin != theirs.origin);
+            differs("description", mine.description != theirs.description);
+            if what.is_empty() {
+                continue; // only links differ: mine, never proposed (0055)
+            }
+        }
+        let theirs = theirs.as_ref();
+        cards.insert(
+            slug.clone(),
+            CardChange {
+                name: mine.name.clone(),
+                new: theirs.is_none(),
+                what,
+                tags_before: theirs.map(|c| c.tags.clone()).unwrap_or_default(),
+                tags_after: mine.tags.clone(),
+                tops_before: theirs.map(|c| c.tops.clone()).unwrap_or_default(),
+                tops_after: mine.tops.clone(),
+                description_before: theirs.and_then(|c| c.description.clone()),
+                description_after: mine.description.clone(),
+                slug,
+            },
+        );
+    }
+    for (kind, path) in crate::git::changes(dir, &from, None, "discography").unwrap_or_default() {
+        if kind == 'D' {
+            continue;
+        }
+        let slug = slug_of(&path);
+        let entry = cards.entry(slug.clone()).or_insert_with(|| CardChange {
+            name: std::fs::read_to_string(dir.join(format!("cards/{slug}.toml")))
+                .ok()
+                .and_then(|t| parse_card(&t))
+                .map(|c| c.name)
+                .unwrap_or_else(|| crate::generate::pretty(&slug)),
+            slug: slug.clone(),
+            new: false,
+            what: vec![],
+            tags_before: vec![],
+            tags_after: vec![],
+            tops_before: vec![],
+            tops_after: vec![],
+            description_before: None,
+            description_after: None,
+        });
+        entry.what.push("discography".to_string());
+    }
+    let mut cards: Vec<CardChange> = cards.into_values().collect();
+    cards.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
+    Changes { cards, unavailable }
+}
+
+/// Propose a selection (0056): only these artists' cards and
+/// discographies on the proposal branch, a card edited here carrying the
+/// reference's links rather than mine (0055); the pull request titled from
+/// the selection, with a word for whoever reviews it.
+pub fn propose_selection(dir: &Path, slugs: &[String], word: Option<&str>) -> Result<Proposal, String> {
+    git_only()?;
+    if crate::sync::is_local(dir) {
+        return Err("local mode — nothing to propose from: make a fork of the reference first".to_string());
+    }
+    let upstream_url = remote_url(dir, "upstream").ok_or("no upstream remote — this catalog is not a fork of the reference")?;
+    let origin_url = remote_url(dir, "origin").ok_or("no origin remote")?;
+    fetch_reference(dir)?;
+    let base = base(dir)?;
+    let chosen: Vec<CardChange> = changes(dir).cards.into_iter().filter(|c| slugs.contains(&c.slug)).collect();
+    if chosen.is_empty() {
+        return Err("nothing chosen to propose".to_string());
+    }
+    let mut files = Vec::new();
+    let (mut new, mut edited, mut discographies) = (Vec::new(), Vec::new(), Vec::new());
+    for change in &chosen {
+        if change.what.iter().any(|w| w != "discography") || change.new {
+            let path = format!("cards/{}.toml", change.slug);
+            let Some(mine) = crate::git::show(dir, "HEAD", &path) else { continue };
+            let text = match crate::git::show(dir, &base, &path) {
+                Some(reference) => crate::edit::links_as_reference(&mine, &reference),
+                None => mine,
+            };
+            files.push((path, Some(text)));
+            if change.new { &mut new } else { &mut edited }.push(change);
+        }
+        if change.what.iter().any(|w| w == "discography") {
+            let path = format!("discography/{}.toml", change.slug);
+            if let Some(text) = crate::git::show(dir, "HEAD", &path) {
+                files.push((path, Some(text)));
+                discographies.push(change.slug.clone());
+            }
+        }
+    }
+    let diff = Diff {
+        base: base.clone(),
+        new: new.iter().map(|c| Change { slug: c.slug.clone(), name: c.name.clone(), summary: c.tags_after.iter().take(2).cloned().collect::<Vec<_>>().join(", "), added: 0, removed: 0, sections: String::new(), note: String::new() }).collect(),
+        edited: edited.iter().map(|c| Change { slug: c.slug.clone(), name: c.name.clone(), summary: String::new(), added: 0, removed: 0, sections: c.what.iter().filter(|w| *w != "discography").cloned().collect::<Vec<_>>().join(", "), note: String::new() }).collect(),
+        removed: 0,
+        discographies,
+        updated: None,
+    };
+    let title = diff.title();
+    let mut body = String::new();
+    if let Some(word) = word.map(str::trim).filter(|w| !w.is_empty()) {
+        body.push_str(word);
+        body.push_str("\n\n");
+    }
+    body.push_str(&diff.body());
+    old_worktree(dir);
+    let message = format!("{title}\n\n{}", body.trim_end());
+    if crate::git::commit_files_on(dir, &base, &files, &message, PROPOSAL_BRANCH)?.is_none() {
+        return Err("nothing to propose once compared with the reference".to_string());
+    }
+    send(dir, &origin_url, &upstream_url, title, body, chosen.len())
 }
 
 /// `y` on the proposal: the pull request, through gh.

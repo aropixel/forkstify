@@ -150,6 +150,12 @@ export function notice(n: Notice): string {
     case "CardGenerated": return v.was ? `${v.name}'s card remade` : `${v.name}'s card is ready`;
     case "CardReadyBranch": return `${v.name}'s card is ready — branch ${v.n}`;
     case "CardReadyNothing": return `${v.name}'s card is ready, but nothing of it plays yet`;
+    case "CatalogWorking": return ({ Diff: "comparing with the shared catalog…", Propose: "proposing to the shared catalog…", Update: "bringing the shared catalog's changes in…" } as Record<string, string>)[v.gesture] ?? "the catalog is working…";
+    case "CatalogFailed": return v.why;
+    case "ProposalUpdated": return `your proposal is updated — ${v.url}`;
+    case "ProposalInBrowser": return `${v.count} card(s) pushed — finish the pull request in your browser`;
+    case "PullRequestOpened": return `pull request opened — ${v.url}`;
+    case "PullRequestFailed": return `the pull request was not opened: ${v.why}`;
     case "Failed": return v.why;
     default: return kind;
   }

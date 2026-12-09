@@ -14,6 +14,13 @@ the version it cuts, so this file cannot fall behind.
 
 ### Added
 
+- **Propose your changes from "my catalog"**: turn on *changed by me*
+  and every artist you changed is there, whatever its state, with what
+  changed said in plain words — tags, top tracks, a new artist, its
+  discography — and opened as you would read it. Untick what is only
+  your taste, add a word for whoever reviews it, and propose: one pull
+  request with just what you chose (opened at once when GitHub's `gh`
+  is connected, in your browser otherwise). Your links never go.
 - **Links are yours.** A link now has a strength, from 1 to 5, and
   optionally how the two are linked and why, in a few words of your own
   (the ones you already used are suggested). Whatever you draw, change or

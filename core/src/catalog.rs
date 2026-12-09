@@ -50,7 +50,7 @@ pub struct Link {
 /// A door (0011): one track singled out as the way *out* of an artist
 /// towards a direction. `to` points at tags, never at artists. It is an
 /// additional criterion, never the main one.
-#[derive(Deserialize)]
+#[derive(Deserialize, PartialEq)]
 pub struct Door {
     pub track: String,
     #[serde(default)]

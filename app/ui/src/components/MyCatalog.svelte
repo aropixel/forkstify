@@ -10,13 +10,16 @@
   // My catalog, as a list (mockup "My catalog A · list", Joel,
   // 2026-12-04): every card, who it is, how well you know them, what ties
   // them to the rest — your links ringed apart from the shared catalog's
-  // links — when they last played, and what you changed. The catalog's
-  // gestures (diff, propose, update) come with their own screens.
+  // links — when they last played, and what you changed. With "changed by
+  // me" on, it is where a selection is proposed to the shared catalog
+  // (0056): across every state, a box per artist, the change in plain
+  // words, one pull request.
   import { onMount } from "svelte";
   import { ask, send } from "../lib/frontier";
   import { go } from "../lib/route.svelte";
   import { label } from "../lib/wording";
   import type { CatalogRow } from "../lib/bindings/CatalogRow";
+  import type { CardChange } from "../lib/bindings/CardChange";
   import Cover from "./Cover.svelte";
   import Icon from "./Icon.svelte";
 
@@ -29,6 +32,52 @@
 
   const load = () => ask("Catalog").then((r) => { if (typeof r === "object" && "Catalog" in r) rows = r.Catalog; });
   onMount(load);
+
+  // --- "changed by me": propose a selection (0056)
+  const proposing = $derived(only.includes("changed by me"));
+  let changes = $state<Record<string, CardChange> | null>(null);
+  let unavailable = $state<string | null>(null);
+  /** The boxes unticked: everything is chosen until then. */
+  let unticked = $state<string[]>([]);
+  /** A state picked while proposing; every state otherwise. */
+  let scope = $state<Standing | null>(null);
+  let opened = $state<string | null>(null);
+  let word = $state("");
+  let sending = $state(false);
+  const readChanges = () => ask("Changes").then((r) => {
+    if (typeof r === "object" && "Changes" in r) {
+      changes = Object.fromEntries(r.Changes.cards.map((c) => [c.slug, c]));
+      unavailable = r.Changes.unavailable;
+    }
+  });
+  $effect(() => { if (proposing && changes === null) readChanges(); });
+  const changed = (a: CatalogRow) => (changes ? a.slug in changes : a.changed !== null);
+  const chosen = $derived(proposing && changes ? Object.keys(changes).filter((s) => !unticked.includes(s) && shownSlugs.has(s)) : []);
+  const tick = (slug: string) => (unticked = unticked.includes(slug) ? unticked.filter((s) => s !== slug) : [...unticked, slug]);
+  async function propose() {
+    sending = true;
+    await send({ ProposeSelection: { slugs: chosen, word: word.trim() || null } });
+    sending = false;
+    // the push runs behind; its outcome comes as a notice
+  }
+  /** What changed, in plain words (0056, 3). */
+  function said(c: CardChange): string[] {
+    const n = (k: number, one: string) => `${k} ${one}${k === 1 ? "" : "s"}`;
+    if (c.new) return ["new artist", ...(c.what.includes("discography") ? ["discography"] : [])];
+    return c.what.map((w) => {
+      switch (w) {
+        case "tags": {
+          const moved = c.tags_after.filter((t) => !c.tags_before.includes(t)).length + c.tags_before.filter((t) => !c.tags_after.includes(t)).length;
+          return n(moved || 1, "tag");
+        }
+        case "tops": return "top tracks";
+        case "mbid": return "MusicBrainz identity";
+        case "spotify": return "Spotify id";
+        case "dates": return "dates";
+        default: return w;
+      }
+    });
+  }
   // the row's gestures: the artist changes state, the list reads again
   async function gesture(a: CatalogRow, g: "Add" | "Exclude" | "Include") {
     await send({ Artist: { aim: { Card: { slug: a.slug, name: a.name } }, gesture: g } });
@@ -46,13 +95,14 @@
   const narrow: Record<Only, (a: CatalogRow) => boolean> = {
     "liked": (a) => a.liked,
     "never played": (a) => a.days === null,
-    "changed by me": (a) => a.changed !== null,
+    "changed by me": (a) => changed(a),
   };
-  const usable = (o: Only) => o !== "liked" || standing === "added";
+  const usable = (o: Only) => o !== "liked" || (standing === "added" && !proposing);
   const toggle = (o: Only) => { if (usable(o)) only = only.includes(o) ? only.filter((x) => x !== o) : [...only, o]; };
   const counts = $derived.by(() => {
     const n: Record<Standing, number> = { "added": 0, "to discover": 0, "excluded": 0 };
-    for (const a of rows ?? []) n[standingOf(a)]++;
+    // while proposing, the changed cards in each state
+    for (const a of rows ?? []) if (!proposing || changed(a)) n[standingOf(a)]++;
     return n;
   });
   const standings: { s: Standing; tip: string }[] = [
@@ -69,12 +119,14 @@
   const shown = $derived.by(() => {
     if (!rows) return [];
     const q = fold(query.trim());
-    const found = rows.filter((a) => standingOf(a) === standing && only.every((o) => !usable(o) || narrow[o](a)) && (!q || fold(a.name).includes(q) || a.tags.some((t) => fold(t).includes(q))));
+    const inState = (a: CatalogRow) => (proposing ? scope === null || standingOf(a) === scope : standingOf(a) === standing);
+    const found = rows.filter((a) => inState(a) && only.every((o) => !usable(o) || narrow[o](a)) && (!q || fold(a.name).includes(q) || a.tags.some((t) => fold(t).includes(q))));
     // the core sends them by name: a stable sort keeps that order on ties
     found.sort(order[sort]);
     // the newcomers first, in the list of the undecided
     return standing === "to discover" ? found.sort((x, y) => Number(isNew(y)) - Number(isNew(x))) : found;
   });
+  const shownSlugs = $derived(new Set(shown.map((a) => a.slug)));
 
   function ago(days: number | null): string {
     if (days === null) return "never played";
@@ -97,7 +149,7 @@
   <section class="top" aria-label="my catalog">
     <div class="title">
       <h1 class="mono">my catalog</h1>
-      <span class="meta grow">{rows ? (standing === "added" ? `${shown.length} artists in your forkstify` : standing === "to discover" ? `${shown.length} cards you have not decided on` : `${shown.length} artists out of your forkstify`) : "reading the cards…"}</span>
+      <span class="meta grow">{rows ? proposing ? `${shown.length} artists you changed — tick what to propose to the shared catalog` : (standing === "added" ? `${shown.length} artists in your forkstify` : standing === "to discover" ? `${shown.length} cards you have not decided on` : `${shown.length} artists out of your forkstify`) : "reading the cards…"}</span>
       <button class="btn" onclick={add}><Icon name="plus" size={16} /> add an artist</button>
     </div>
     <div class="tools">
@@ -105,11 +157,12 @@
       <input id="cq" class="in" type="search" placeholder="an artist or a tag" bind:value={query} />
       <div class="seg" role="group" aria-label="which artists">
         {#each standings as { s, tip }}
-          <button class:on={standing === s} class={s === "added" ? "st-added" : s === "to discover" ? "st-disc" : "st-excl"} aria-pressed={standing === s} title={tip}
-            onclick={() => (standing = s)}><span class="dot" aria-hidden="true"></span>{s} <span class="n mono">{rows ? counts[s] : ""}</span></button>
+          {@const on = proposing ? scope === s : standing === s}
+          <button class:on class={s === "added" ? "st-added" : s === "to discover" ? "st-disc" : "st-excl"} aria-pressed={on} title={tip}
+            onclick={() => (proposing ? (scope = scope === s ? null : s) : (standing = s))}><span class="dot" aria-hidden="true"></span>{s} <span class="n mono">{rows ? counts[s] : ""}</span></button>
         {/each}
       </div>
-      {#if standing === "to discover" && news.length}
+      {#if !proposing && standing === "to discover" && news.length}
         <p class="news meta"><b>{news.length} new</b> since the update of the catalog on {news[0].arrived} — add the ones you want in your forkstify,
           exclude the others; until then they come up in your branches now and then.</p>
       {/if}
@@ -129,9 +182,13 @@
   </section>
 
   <section class="list" aria-label="artists">
-    <div class="row head small meta" aria-hidden="true"><span></span><span>artist</span><span>familiarity</span><span>links</span><span>last played</span><span></span></div>
+    <div class="row head small meta" class:boxed={proposing} aria-hidden="true">{#if proposing}<span></span>{/if}<span></span><span>artist</span><span>familiarity</span><span>links</span><span>last played</span><span></span></div>
     {#each shown as a (a.slug)}
-      <div class="row" class:disc={standingOf(a) === "to discover"} class:excl={a.excluded}>
+      {@const c = proposing && changes ? changes[a.slug] : undefined}
+      <div class="row" class:boxed={proposing} class:disc={standingOf(a) === "to discover"} class:excl={a.excluded}>
+        {#if proposing}
+          <input type="checkbox" class="box" aria-label="propose {a.name}" disabled={!c} checked={!!c && !unticked.includes(a.slug)} onchange={() => tick(a.slug)} />
+        {/if}
         <button class="pic" tabindex="-1" aria-hidden="true" onclick={() => go({ name: "artist", slug: a.slug })}><Cover url={a.cover} size={40} /></button>
         <div class="who">
           <button class="mono name" onclick={() => go({ name: "artist", slug: a.slug })}>{a.name}{#if isNew(a)}<span class="new">new</span>{/if}</button>
@@ -158,14 +215,61 @@
           {:else if a.excluded}
             <button class="btn s" aria-label="include {a.name} again" onclick={() => gesture(a, "Include")}>include again</button>
           {/if}
-          {#if a.changed}<span class="small edit">{a.changed} by you</span>{/if}
+          {#if c}
+            <button class="small edit what" aria-expanded={opened === a.slug} onclick={() => (opened = opened === a.slug ? null : a.slug)}>{said(c).join(" · ")} <span aria-hidden="true">{opened === a.slug ? "▴" : "▾"}</span></button>
+          {:else if a.changed}<span class="small edit">{a.changed} by you</span>{/if}
           {#if a.liked}<span class="heart" role="img" aria-label="liked"><Icon name="heart" size={16} /></span>{/if}
         </span>
       </div>
+      {#if c && opened === a.slug}
+        <div class="change">
+          {#if c.new}
+            <p class="small meta">a card the shared catalog does not have yet</p>
+            {#if c.tags_after.length}<div class="chips">{#each c.tags_after as t}<span class="chip">{t}</span>{/each}</div>{/if}
+            {#if c.tops_after.length}<p class="small"><span class="meta">top tracks</span> {c.tops_after.join(" · ")}</p>{/if}
+            {#if c.description_after}<p class="small">{c.description_after}</p>{/if}
+          {:else}
+            {#if c.what.includes("tags")}
+              <div class="chips"><span class="small meta">tags</span>
+                {#each c.tags_after as t}<span class="chip" class:plus={!c.tags_before.includes(t)}>{t}</span>{/each}
+                {#each c.tags_before.filter((t) => !c.tags_after.includes(t)) as t}<span class="chip minus" title="removed">{t}</span>{/each}
+              </div>
+            {/if}
+            {#if c.what.includes("tops")}
+              <div class="tops small">
+                <div><span class="meta">before</span>{#each c.tops_before as t}<span>{t}</span>{:else}<span class="meta">none</span>{/each}</div>
+                <div><span class="meta">now</span>{#each c.tops_after as t}<span class:plus={!c.tops_before.includes(t)}>{t}</span>{/each}</div>
+              </div>
+            {/if}
+            {#if c.what.includes("description")}
+              <p class="small"><span class="meta">before</span> {c.description_before ?? "none"}</p>
+              <p class="small"><span class="meta">now</span> {c.description_after ?? "none"}</p>
+            {/if}
+            {#if c.what.some((w) => ["mbid", "spotify", "name", "dates", "origin", "doors"].includes(w))}
+              <p class="small meta">and its {c.what.filter((w) => ["mbid", "spotify", "name", "dates", "origin", "doors"].includes(w)).map((w) => ({ mbid: "MusicBrainz identity", spotify: "Spotify id", doors: "doors" } as Record<string, string>)[w] ?? w).join(", ")} — open the card to see them</p>
+            {/if}
+          {/if}
+          {#if c.what.includes("discography")}<p class="small meta">its discography — MusicBrainz data, nothing to read</p>{/if}
+        </div>
+      {/if}
     {:else}
       {#if rows}<p class="meta pad">no artist here{query.trim() ? ` for “${query.trim()}”` : ""}</p>{/if}
     {/each}
   </section>
+
+  {#if proposing}
+    <section class="bar" aria-label="propose to the shared catalog">
+      {#if unavailable}
+        <span class="meta">{unavailable}</span>
+      {:else}
+        <span class="mono"><b>{chosen.length}</b> chosen</span>
+        <label for="pw" class="hidden">a word for whoever reviews it</label>
+        <input id="pw" class="in" type="text" placeholder="a word for whoever reviews it (optional)" bind:value={word} />
+        <button class="btn primary" disabled={!chosen.length || sending} onclick={propose}>{sending ? "proposing…" : "propose to the shared catalog"}</button>
+        <span class="small meta">one pull request — your links never go</span>
+      {/if}
+    </section>
+  {/if}
 </main>
 
 <style>
@@ -229,6 +333,24 @@
   .more { margin-left: var(--space-3); }
   .marks { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-3); justify-self: stretch; white-space: nowrap; }
   .edit { font-weight: 700; color: var(--role-edit); }
+  .what { overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .what:hover { text-decoration: underline; }
+  .row.boxed { grid-template-columns: 20px 40px minmax(0, 1fr) 96px 150px 110px 260px; }
+  .box { width: 18px; height: 18px; accent-color: var(--role-edit); }
+  .change { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-5) var(--space-6) var(--space-6) 76px;
+    border-bottom: 1px solid var(--rule-color); background: var(--surface-terminal); }
+  .change p { margin: 0; }
+  .chips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+  .chip { padding: 0 var(--space-4); border-radius: 999px; border: 1px solid var(--text-dim); font-size: var(--text-term); color: var(--text-primary); }
+  .chip.plus { border-color: var(--role-edit); color: var(--role-edit); font-weight: 700; }
+  .chip.minus { text-decoration: line-through; color: var(--text-meta); }
+  .tops { display: flex; flex-wrap: wrap; gap: var(--space-9); }
+  .tops > div { display: flex; flex-direction: column; }
+  .tops .plus { color: var(--role-edit); font-weight: 700; }
+  .bar { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-5) var(--space-8);
+    padding: var(--space-6) var(--space-9); background: var(--surface-raised); border-top: 1px solid var(--role-edit); }
+  .primary { background: var(--role-edit); border-color: var(--role-edit); color: var(--text-on-accent); font-weight: 700; }
+  .primary:disabled { opacity: .4; cursor: default; }
   .heart { display: flex; color: var(--role-playing); }
   .heart :global(svg path) { fill: currentColor; }
 </style>

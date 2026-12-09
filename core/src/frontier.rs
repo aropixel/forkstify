@@ -96,6 +96,10 @@ pub enum Command {
     ReloadCatalog,
     /// A catalog gesture, run in the background.
     Catalog(CatalogGesture),
+    /// Propose these artists' changes to the reference as one pull
+    /// request, with a word for whoever reviews it (0056) — opened at once
+    /// when `gh` is there, otherwise the browser's comparison page.
+    ProposeSelection { slugs: Vec<String>, word: Option<String> },
     /// The album of the track on this row — what plays when `None` — as
     /// Spotify has it, fetched behind (`tA` outside the discography); the
     /// answer comes back as `Answer::Album`.
@@ -418,6 +422,7 @@ impl Session {
                 }
             }
             Command::Catalog(gesture) => self.catalog_gesture(gesture),
+            Command::ProposeSelection { slugs, word } => self.propose_selection(slugs, word),
             Command::Generate { name, mbid, spotify } => self.generate_named(&name, mbid, spotify),
             Command::SpotifyAlbum { row } => {
                 if !self.spotify_album(row) {
