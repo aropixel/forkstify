@@ -9,6 +9,7 @@
   import type { Tuning } from "../lib/bindings/Tuning";
   import type { TuningView } from "../lib/bindings/TuningView";
   import { COMFORT } from "../lib/wording";
+  import { t, plural } from "../lib/i18n/index.svelte";
   import SettingsNav from "./SettingsNav.svelte";
 
   let { comfort }: { comfort: number } = $props();
@@ -114,7 +115,8 @@
 
   const round = (x: number, dec: number) => parseFloat(x.toFixed(dec));
   const num = (x: number, dec: number) => String(parseFloat(x.toFixed(dec)));
-  const show = (k: Key, x: number) => P[k][5] + num(x, P[k][4]) + P[k][6];
+  // the unit, " days", is a word of its own in the dictionary
+  const show = (k: Key, x: number) => P[k][5] + num(x, P[k][4]) + (P[k][6] ? " " + t(P[k][6].trim()) : "");
   const lo = (k: Key) => (P[k][2] ? P[k][0] + P[k][3] : P[k][0]);
   const ok = (k: Key, x: number) =>
     Number.isFinite(x) && (k === "more_often" && x === 0 ? true : (P[k][2] ? x > P[k][0] : x >= P[k][0]) && x <= P[k][1]);
@@ -173,13 +175,13 @@
     const changed = r.keys.some((k) => v(k) !== view!.defaults[k]);
     const out = r.keys.find((k) => !ok(k, v(k)));
     const err = crossed && (r.keys[0] === "weight_floor" || r.keys[0] === "weight_ceiling")
-      ? "floor above ceiling: the lowest is higher than the highest" : out ? `out of range: ${P[out][7]}` : "";
+      ? t("floor above ceiling: the lowest is higher than the highest") : out ? t("out of range: {range}", { range: t(P[out][7]) }) : "";
     const help = isMore
-      ? (mirror ? "Set as the exact opposite of “less often”: one “more often” cancels one “less often”." : "Each time you say “more often”, the artist's chances are multiplied by this.")
-      : r.help;
-    const defText = isMore ? "the exact opposite" : r.keys.map((k) => show(k, view!.defaults[k])).join(" and ");
+      ? (mirror ? t("Set as the exact opposite of “less often”: one “more often” cancels one “less often”.") : t("Each time you say “more often”, the artist's chances are multiplied by this."))
+      : t(r.help);
+    const defText = isMore ? t("the exact opposite") : r.keys.map((k) => show(k, view!.defaults[k])).join(` ${t("and")} `);
     const reset = () => put(Object.fromEntries(r.keys.map((k) => [k, view!.defaults[k]])) as Partial<Tuning>);
-    return { ...r, help, isMore, changed, err, defText, reset, fields: r.keys.map((k, i) => field(k, r.keys.length === 2 ? (i === 0 ? "cocoon · 5" : "exploration · 0") : "")) };
+    return { ...r, help, isMore, changed, err, defText, reset, fields: r.keys.map((k, i) => field(k, r.keys.length === 2 ? (i === 0 ? t("cocoon · 5") : t("exploration · 0")) : "")) };
   }
 
   // --- the graphs, as in the mockup ---
@@ -207,7 +209,7 @@
         const x = X(w);
         if (force || labels.every((q) => q.y !== y || Math.abs(parseFloat(q.x) - x) > 34)) labels.push({ x: f1(x), y, t });
       };
-      ends = tick(fl, 12) + tick(ce, 12); add(fl, "floor " + num(fl, 2), 74, true); add(ce, "ceiling " + num(ce, 2), 74, true);
+      ends = tick(fl, 12) + tick(ce, 12); add(fl, t("floor {n}", { n: num(fl, 2) }), 74, true); add(ce, t("ceiling {n}", { n: num(ce, 2) }), 74, true);
       if (fl <= 1 && ce >= 1) { one = tick(1, 10); add(1, "×1", 24, true); }
       let w = le, n = 0;
       while (le < 1 && w > fl && n < 12) { less += tick(w, 6); add(w, "×" + num(w, 2), 24); w *= le; n++; }
@@ -221,7 +223,7 @@
     const ref = vals.plays_reference, phl = vals.plays_half_life, pmax = Math.max(20, ref * 4);
     const XP = (p: number) => 40 + p / pmax * 332, XD = (d: number) => 40 + d / 730 * 332, Y2 = (w: number) => 80 - w * 65;
     return {
-      fam: curve((p) => p / (p + ref), 0, pmax, XP, Y1), mark: "M" + f1(XP(ref)) + " 130V" + f1(Y1(0.5)) + "H40", rx: f1(XP(ref)), rt: num(ref, 0), maxT: num(pmax, 0) + " plays",
+      fam: curve((p) => p / (p + ref), 0, pmax, XP, Y1), mark: "M" + f1(XP(ref)) + " 130V" + f1(Y1(0.5)) + "H40", rx: f1(XP(ref)), rt: num(ref, 0), maxT: num(pmax, 0) + " " + t("plays"),
       fade: curve((d) => Math.pow(0.5, d / phl), 0, 730, XD, Y2), mark2: phl <= 730 ? "M" + f1(XD(phl)) + " 80V" + f1(Y2(0.5)) + "H40" : "M0 0",
     };
   });
@@ -244,19 +246,19 @@
 
 <SettingsNav />
 {#if !view || !vals}
-  <p class="meta pad">reading the numbers…</p>
+  <p class="meta pad">{t("reading the numbers…")}</p>
 {:else}
   <main>
     <div class="intro">
       <div class="col">
-        <h1>the engine, laid bare</h1>
-        <p>Every number forkstify uses to choose a track or build a branch. Each one says what it does in plain words. Click a bar to change it, or use − and + for a fine step; the small mark under a bar is the default. They are the <span class="mono">[tuning]</span> section of <span class="mono">config.toml</span>: this page writes there, nothing else. Nothing moves until you press <b>apply</b>: then the file is written and the engine uses the new numbers at once, from the next draw.</p>
+        <h1>{t("the engine, laid bare")}</h1>
+        <p>{t("Every number forkstify uses to choose a track or build a branch. Each one says what it does in plain words. Click a bar to change it, or use − and + for a fine step; the small mark under a bar is the default.")} {t("They are the")} <span class="mono">[tuning]</span> {t("section of")} <span class="mono">config.toml</span>{t(": this page writes there, nothing else. Nothing moves until you press")} <b>{t("apply")}</b>{t(": then the file is written and the engine uses the new numbers at once, from the next draw.")}</p>
       </div>
       <div class="line">
         <div class="col right">
-          <span class={nChanged ? "chg" : "meta"}>{nChanged ? `${nChanged} changed from the defaults` : "all at their defaults"}</span>
+          <span class={nChanged ? "chg" : "meta"}>{nChanged ? plural(nChanged, "1 changed from the defaults", "{n} changed from the defaults") : t("all at their defaults")}</span>
         </div>
-        <button class="btn" class:off={!nChanged} aria-disabled={!nChanged} onclick={() => nChanged && resetAll()}>reset all to defaults</button>
+        <button class="btn" class:off={!nChanged} aria-disabled={!nChanged} onclick={() => nChanged && resetAll()}>{t("reset all to defaults")}</button>
       </div>
     </div>
 
@@ -264,29 +266,29 @@
       <section class="sec" class:vec={s.vec} class:old={s.old} aria-labelledby="sec-{s.n}">
         <div class="sec-h">
           <span class="mono meta" aria-hidden="true">{s.n}</span>
-          <h2 id="sec-{s.n}" class="mono">{s.title}</h2>
-          <span class="meta">{s.note}</span>
+          <h2 id="sec-{s.n}" class="mono">{t(s.title)}</h2>
+          <span class="meta">{t(s.note)}</span>
           {#if s.old}
             <span class="grow"></span>
-            <button class="btn sbtn" aria-expanded={legacy} onclick={() => (legacy = !legacy)}>{legacy ? "hide" : `show ${s.rows.length} settings`}</button>
+            <button class="btn sbtn" aria-expanded={legacy} onclick={() => (legacy = !legacy)}>{legacy ? t("hide") : plural(s.rows.length, "show {n} setting", "show {n} settings")}</button>
           {/if}
         </div>
         {#if s.n === 4 && g4}
           <div class="mixbar">
             <div class="line between">
-              <span class="b">for 1 top, a draw weighs…</span>
-              <span class="small meta">liked is read at comfort {comfort}, the one set at the top of the window</span>
+              <span class="b">{t("for 1 top, a draw weighs…")}</span>
+              <span class="small meta">{t("liked is read at comfort {comfort}, the one set at the top of the window", { comfort })}</span>
             </div>
             <svg viewBox="0 0 400 14" preserveAspectRatio="none" class="svg" style="height: 14px"
-              role="img" aria-label="for 1 top track, a liked track weighs {g4.t2} and a discography track {g4.t3}">
+              role="img" aria-label={t("for 1 top track, a liked track weighs {liked} and a discography track {tail}", { liked: g4.t2, tail: g4.t3 })}>
               <rect class="f-top" x="0" y="0" height="14" width={g4.w1}></rect>
               <rect class="f-liked" x={g4.w1} y="0" height="14" width={g4.w2}></rect>
               <rect class="f-tail" x={g4.w1 + g4.w2} y="0" height="14" width={g4.w3}></rect>
             </svg>
             <div class="cap">
-              <span class="key"><span class="sw sq sw-top"></span>top <span class="mono b">1</span></span>
-              <span class="key"><span class="sw sq sw-liked"></span>liked <span class="mono b">{g4.t2}</span></span>
-              <span class="key"><span class="sw sq sw-tail"></span>discography <span class="mono b">{g4.t3}</span></span>
+              <span class="key"><span class="sw sq sw-top"></span>{t("top")} <span class="mono b">1</span></span>
+              <span class="key"><span class="sw sq sw-liked"></span>{t("liked")} <span class="mono b">{g4.t2}</span></span>
+              <span class="key"><span class="sw sq sw-tail"></span>{t("discography")} <span class="mono b">{g4.t3}</span></span>
             </div>
           </div>
         {/if}
@@ -295,9 +297,9 @@
             {#each s.rows.map(rowOf) as r}
               <div class="tr" class:ch={r.changed && !r.err} class:er={!!r.err} class:auto={r.isMore && mirror}>
                 <div class="col gap2">
-                  <span class="b">{r.label}</span>
+                  <span class="b">{t(r.label)}</span>
                   <span>{r.help}</span>
-                  <span class="small meta"><span class="mono">{r.keys.join(" · ")}</span> · {P[r.keys[0]][7]}{#if r.changed} · <span class="chg">changed</span> · <button class="lnk small" onclick={r.reset}>back to {r.defText}</button>{/if}</span>
+                  <span class="small meta"><span class="mono">{r.keys.join(" · ")}</span> · {t(P[r.keys[0]][7])}{#if r.changed} · <span class="chg">{t("changed")}</span> · <button class="lnk small" onclick={r.reset}>{t("back to {value}", { value: r.defText })}</button>{/if}</span>
                   {#if r.err}<span class="small err" role="alert">{r.err}</span>{/if}
                 </div>
                 <div class="col gap5">
@@ -311,9 +313,9 @@
                         {/each}
                       </div>
                       <div class="sl-ctl">
-                        <button class="stp" class:off={f.atLo} aria-label="lower {f.k}" aria-disabled={f.atLo} onclick={f.dec}>−</button>
+                        <button class="stp" class:off={f.atLo} aria-label={t("lower {key}", { key: f.k })} aria-disabled={f.atLo} onclick={f.dec}>−</button>
                         <span class="sl-v mono" role="status">{f.text}</span>
-                        <button class="stp" class:off={f.atHi} aria-label="raise {f.k}" aria-disabled={f.atHi} onclick={f.inc}>+</button>
+                        <button class="stp" class:off={f.atHi} aria-label={t("raise {key}", { key: f.k })} aria-disabled={f.atHi} onclick={f.inc}>+</button>
                       </div>
                       <div class="sl-ends mono" aria-hidden="true"><span>{f.loText}</span><span>{f.hiText}</span></div>
                     </div>
@@ -321,7 +323,7 @@
                   {#if r.isMore}
                     <button role="checkbox" aria-checked={mirror} class="mir" class:mir-on={mirror}
                       onclick={() => put({ more_often: mirror ? round(1 / vals!.less_often, 2) : 0 })}>
-                      <span class="chk" aria-hidden="true">✓</span>exact opposite of “less often”</button>
+                      <span class="chk" aria-hidden="true">✓</span>{t("exact opposite of “less often”")}</button>
                   {/if}
                 </div>
               </div>
@@ -329,55 +331,55 @@
           </div>
           <figure class="fig">
             {#if s.fig === "rest" && g1}
-              <svg viewBox="0 0 380 160" class="svg" role="img" aria-label="after playing, a track restarts at {vals.track_cooldown_floor} of its weight and an artist at {vals.artist_cooldown_floor}, then both climb back to 1">
+              <svg viewBox="0 0 380 160" class="svg" role="img" aria-label={t("after playing, a track restarts at {track} of its weight and an artist at {artist}, then both climb back to 1", { track: vals.track_cooldown_floor, artist: vals.artist_cooldown_floor })}>
                 <path class="ax" d="M40 10V130H372"></path><path class="mk" d="M40 15H372"></path>
                 <text class="gl" x="34" y="19" text-anchor="end">1</text><text class="gl" x="34" y="76" text-anchor="end">0.5</text><text class="gl" x="34" y="134" text-anchor="end">0</text>
-                <text class="gl" x="40" y="146">today</text><text class="gl" x="117" y="146" text-anchor="middle">7</text><text class="gl" x="194" y="146" text-anchor="middle">14</text>
-                <text class="gl" x="271" y="146" text-anchor="middle">21</text><text class="gl" x="372" y="146" text-anchor="end">30 days</text>
+                <text class="gl" x="40" y="146">{t("today")}</text><text class="gl" x="117" y="146" text-anchor="middle">7</text><text class="gl" x="194" y="146" text-anchor="middle">14</text>
+                <text class="gl" x="271" y="146" text-anchor="middle">21</text><text class="gl" x="372" y="146" text-anchor="end">{t("30 days")}</text>
                 <path class="c c-art" d={g1.artist}></path><path class="c c-trk" d={g1.track}></path>
               </svg>
               <figcaption class="cap">
-                <span class="key"><span class="sw sw-trk"></span>a track</span>
-                <span class="key"><span class="sw sw-art"></span>an artist</span>
-                <span>share of weight kept, day after day</span>
+                <span class="key"><span class="sw sw-trk"></span>{t("a track")}</span>
+                <span class="key"><span class="sw sw-art"></span>{t("an artist")}</span>
+                <span>{t("share of weight kept, day after day")}</span>
               </figcaption>
             {:else if s.fig === "taste" && g2}
-              <svg viewBox="0 0 380 92" class="svg" role="img" aria-label="notches from the floor to the ceiling">
+              <svg viewBox="0 0 380 92" class="svg" role="img" aria-label={t("notches from the floor to the ceiling")}>
                 <path class="ax" d="M20 44H360"></path>
                 <path class="c c-less" d={g2.less}></path><path class="c c-more" d={g2.more}></path>
                 <path class="c c-one" d={g2.one}></path><path class="c c-end" d={g2.ends}></path>
                 {#each g2.labels as q}<text class="gl" x={q.x} y={q.y} text-anchor="middle">{q.t}</text>{/each}
               </svg>
-              <figcaption class="cap"><span>each “less often” moves an artist one notch left, each “more often” one notch right, between the floor and the ceiling</span></figcaption>
+              <figcaption class="cap"><span>{t("each “less often” moves an artist one notch left, each “more often” one notch right, between the floor and the ceiling")}</span></figcaption>
             {:else if s.fig === "fam" && g3}
-              <svg viewBox="0 0 380 160" class="svg" role="img" aria-label="familiarity rises with plays and reaches one half at {g3.rt} plays">
+              <svg viewBox="0 0 380 160" class="svg" role="img" aria-label={t("familiarity rises with plays and reaches one half at {n} plays", { n: g3.rt })}>
                 <path class="ax" d="M40 10V130H372"></path>
                 <text class="gl" x="34" y="19" text-anchor="end">1</text><text class="gl" x="34" y="76" text-anchor="end">0.5</text><text class="gl" x="34" y="134" text-anchor="end">0</text>
                 <path class="mk" d={g3.mark}></path><path class="c c-art" d={g3.fam}></path>
                 <text class="gl" x="40" y="146">0</text><text class="gl" x={g3.rx} y="146" text-anchor="middle">{g3.rt}</text><text class="gl" x="372" y="146" text-anchor="end">{g3.maxT}</text>
               </svg>
-              <figcaption class="cap"><span>familiarity, by number of plays still counted</span></figcaption>
-              <svg viewBox="0 0 380 110" class="svg" style="margin-top: var(--space-6)" role="img" aria-label="a play counts for half after {vals.plays_half_life} days">
+              <figcaption class="cap"><span>{t("familiarity, by number of plays still counted")}</span></figcaption>
+              <svg viewBox="0 0 380 110" class="svg" style="margin-top: var(--space-6)" role="img" aria-label={t("a play counts for half after {n} days", { n: vals.plays_half_life })}>
                 <path class="ax" d="M40 10V80H372"></path>
                 <text class="gl" x="34" y="19" text-anchor="end">1</text><text class="gl" x="34" y="84" text-anchor="end">0</text>
                 <path class="mk" d={g3.mark2}></path><path class="c c-trk" d={g3.fade}></path>
-                <text class="gl" x="40" y="96">today</text><text class="gl" x="206" y="96" text-anchor="middle">1 year</text><text class="gl" x="372" y="96" text-anchor="end">2 years</text>
+                <text class="gl" x="40" y="96">{t("today")}</text><text class="gl" x="206" y="96" text-anchor="middle">{t("1 year")}</text><text class="gl" x="372" y="96" text-anchor="end">{t("2 years")}</text>
               </svg>
-              <figcaption class="cap"><span>what one play still counts for, as it ages</span></figcaption>
+              <figcaption class="cap"><span>{t("what one play still counts for, as it ages")}</span></figcaption>
             {:else if s.fig === "leap" && g6}
-              <div class="line" role="group" aria-label="comfort used for the diagram">
-                <span class="small meta">at comfort</span>
+              <div class="line" role="group" aria-label={t("comfort used for the diagram")}>
+                <span class="small meta">{t("at comfort")}</span>
                 <div class="cells">
                   {#each COMFORT as word, n}
                     <button class="cz mono" class:fill={n <= leapComfort} class:cur={n === leapComfort} class:first={n === 0} class:last={n === 5}
-                      aria-label="diagram at comfort {n}, {word}" aria-pressed={n === leapComfort} onclick={() => (leapComfort = n)}>
+                      aria-label={t("diagram at comfort {n}, {word}", { n, word: t(word) })} aria-pressed={n === leapComfort} onclick={() => (leapComfort = n)}>
                       <span class="bar" aria-hidden="true"></span><span class="n">{n}</span>
                     </button>
                   {/each}
                 </div>
               </div>
               <svg viewBox="0 0 380 70" class="svg" style="margin-top: var(--space-5)" role="img"
-                aria-label="at comfort {leapComfort}: no leap under {g6.t1}, leap if a genre is shared up to {g6.t2}, free leap above">
+                aria-label={t("at comfort {n}: no leap under {low}, leap if a genre is shared up to {high}, free leap above", { n: leapComfort, low: g6.t1, high: g6.t2 })}>
                 <rect class="z0" x="10" y="14" height="18" width={g6.w0}></rect>
                 <rect class="z1" x={g6.x1} y="14" height="18" width={g6.w1}></rect>
                 <rect class="z2" x={g6.x2} y="14" height="18" width={g6.w2}></rect>
@@ -387,9 +389,9 @@
                 <text class="gl gl-b" x={g6.x2} y={g6.y2} text-anchor="middle">{g6.t2}</text>
               </svg>
               <figcaption class="cap column">
-                <span class="key"><span class="sw sq sw-z0"></span>under {g6.t1} · no leap</span>
-                <span class="key"><span class="sw sq sw-z1"></span>{g6.t1} to {g6.t2} · leap if a genre is shared</span>
-                <span class="key"><span class="sw sq sw-z2"></span>above {g6.t2} · leap</span>
+                <span class="key"><span class="sw sq sw-z0"></span>{t("under {low} · no leap", { low: g6.t1 })}</span>
+                <span class="key"><span class="sw sq sw-z1"></span>{t("{low} to {high} · leap if a genre is shared", { low: g6.t1, high: g6.t2 })}</span>
+                <span class="key"><span class="sw sq sw-z2"></span>{t("above {high} · leap", { high: g6.t2 })}</span>
               </figcaption>
             {/if}
           </figure>
@@ -398,13 +400,13 @@
     {/each}
     <div class="applybar">
       <span class="grow">
-        {#if pending}<span class="chg">{pending} not applied yet</span> · <button class="lnk" onclick={discard}>discard</button>
-          {#if !sane}<span class="err"> · fix the values in red to apply</span>{/if}
-        {:else if applied}<span class="meta" role="status">applied, in force now</span>
-        {:else}<span class="meta">the numbers on this page are those in force</span>{/if}
-        {#if failed}<span class="err" role="alert"> · {failed}</span>{/if}
+        {#if pending}<span class="chg">{plural(pending, "1 not applied yet", "{n} not applied yet")}</span> · <button class="lnk" onclick={discard}>{t("discard")}</button>
+          {#if !sane}<span class="err"> · {t("fix the values in red to apply")}</span>{/if}
+        {:else if applied}<span class="meta" role="status">{t("applied, in force now")}</span>
+        {:else}<span class="meta">{t("the numbers on this page are those in force")}</span>{/if}
+        {#if failed}<span class="err" role="alert"> · {t(failed)}</span>{/if}
       </span>
-      <button class="btn apply" class:off={!pending || !sane || applying} aria-disabled={!pending || !sane || applying} onclick={apply}>apply</button>
+      <button class="btn apply" class:off={!pending || !sane || applying} aria-disabled={!pending || !sane || applying} onclick={apply}>{t("apply")}</button>
     </div>
   </main>
 {/if}

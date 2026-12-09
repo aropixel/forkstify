@@ -13,6 +13,7 @@
     setupSoundPhone, setupSoundBrowser, setupCancel, setupImport, setupPlaylists,
     setupCountPlaylists, setupComfort, setupCoverage, setupCover, send } from "../lib/frontier";
   import { COMFORT } from "../lib/wording";
+  import { t, plural } from "../lib/i18n/index.svelte";
   import type { PlaylistChoice } from "../lib/bindings/PlaylistChoice";
   import type { CoverageView } from "../lib/bindings/CoverageView";
   import type { Covered } from "../lib/bindings/Covered";
@@ -75,6 +76,9 @@
   const at = $derived(AT[step]);
 
   const fmt = (n: number) => n.toLocaleString("en-US");
+  /** The holes `plural` leaves, filled: `{count}` a number written out, `{when}`… */
+  const fill = (said: string, vars: Record<string, string | number>) =>
+    said.replace(/\{(\w+)\}/g, (hole, k) => (k in vars ? String(vars[k]) : hole));
   /** The library is imported, now or before. */
   const harvested = $derived(imp === "done" || !!setup?.harvested);
 
@@ -86,16 +90,16 @@
     const skip = n < at && !!skipped[n];
     const isDone = n === 2 || (n < at && !skip);
     return {
-      n, title, cur,
+      n, title: t(title), cur,
       mark: isDone ? "✓" : skip ? "–" : String(n),
-      note: n === 2 && setup ? `profile ${setup.profile}` : skip ? "skipped" : n === 3 ? "required" : "",
+      note: n === 2 && setup ? t("profile {name}", { name: setup.profile }) : skip ? t("skipped") : n === 3 ? t("required") : "",
       cls: cur ? "cur" : isDone ? "done" : skip ? "skip" : "",
       // back to a step already passed; the profile is not a step here yet
       can: n < at && n !== 2 && !(n === 4 && setup?.catalog && !done),
     };
   }));
 
-  const kicker = $derived(`step ${at} of 9 · ` + (at === 3 || at === 4 ? "required" : at === 1 || at === 9 ? TITLES[at - 1] : "can be skipped"));
+  const kicker = $derived(t("step {at} of 9 · ", { at }) + (at === 3 || at === 4 ? t("required") : at === 1 || at === 9 ? t(TITLES[at - 1]) : t("can be skipped")));
 
   /** What lets a step go on. */
   const complete = $derived.by((): boolean => {
@@ -214,7 +218,7 @@
     access = null;
     try {
       const found = await setupCheck(url, token.trim() || null);
-      access = { ok: true, text: found === "Empty" ? "✓ reachable, empty — the shared catalog will be pushed into it" : "✓ reachable — its catalog will be used" };
+      access = { ok: true, text: found === "Empty" ? t("✓ reachable, empty — the shared catalog will be pushed into it") : t("✓ reachable — its catalog will be used") };
     } catch (why) {
       access = { ok: false, text: String(why) };
     } finally {
@@ -267,7 +271,7 @@
     if (!b) return { text: imp === "done" ? "✓" : "", pct: imp === "done" ? 100 : 0, full: imp === "done" };
     const full = imp === "done" || (b.total > 0 && b.done >= b.total);
     if (b.total === 0) return { text: (full ? "✓ " : "") + fmt(b.done), pct: full ? 100 : 50, full };
-    return { text: full ? `✓ ${fmt(b.total)}` : `${fmt(b.done)} of ${fmt(b.total)}`, pct: Math.round((100 * b.done) / b.total), full };
+    return { text: full ? `✓ ${fmt(b.total)}` : t("{done} of {total}", { done: fmt(b.done), total: fmt(b.total) }), pct: Math.round((100 * b.done) / b.total), full };
   }
 
   // --- step 6 ---
@@ -281,7 +285,7 @@
   }
 
   const ticked = $derived(lists.filter((p) => p.ticked));
-  const OWNER: Record<string, string> = { you: "you", spotify: "Spotify", "someone else": "someone else" };
+  const OWNER: Record<string, string> = { you: "you", spotify: "Spotify", "someone else": "someone else" }; // shown through t()
 
   function countPlaylists() {
     pl = "counting";
@@ -346,14 +350,14 @@
   // --- step 9 ---
 
   const summary = $derived.by((): { label: string; value: string; off: boolean }[] => {
-    const sk = (n: number) => (skipped[n] ? "skipped · redo it from setup, in the header" : null);
+    const sk = (n: number) => (skipped[n] ? t("skipped · redo it from setup, in the header") : null);
     return [
-      { label: "profile", value: setup?.profile ?? "", off: false },
-      { label: "sound", value: soundWho ? `connected as ${soundWho}` : "connected", off: false },
-      { label: "catalog", value: done ?? "ready", off: false },
-      { label: "what you know", value: sk(5) ?? (artists !== null ? `${fmt(artists)} artists` + (counted !== null ? ` · ${counted} playlists` : "") : "nothing imported"), off: !!skipped[5] || artists === null },
-      { label: "comfort zone", value: `${comfort} · ${COMFORT[comfort]}`, off: false },
-      { label: "coverage", value: sk(8) ?? (covered ? `${covered.made} cards created for your most played artists` : cov && cov.missing.length === 0 ? "every artist you play often has a card" : "nothing created"), off: !!skipped[8] || !covered },
+      { label: t("profile"), value: setup?.profile ?? "", off: false },
+      { label: t("sound"), value: soundWho ? t("connected as {who}", { who: soundWho }) : t("connected"), off: false },
+      { label: t("catalog"), value: done ?? t("ready"), off: false },
+      { label: t("what you know"), value: sk(5) ?? (artists !== null ? fill(plural(artists, "{count} artist", "{count} artists"), { count: fmt(artists) }) + (counted !== null ? " · " + plural(counted, "{n} playlist", "{n} playlists") : "") : t("nothing imported")), off: !!skipped[5] || artists === null },
+      { label: t("comfort zone"), value: `${comfort} · ${t(COMFORT[comfort])}`, off: false },
+      { label: t("coverage"), value: sk(8) ?? (covered ? plural(covered.made, "{n} card created for your most played artists", "{n} cards created for your most played artists") : cov && cov.missing.length === 0 ? t("every artist you play often has a card") : t("nothing created")), off: !!skipped[8] || !covered },
     ];
   });
 
@@ -400,13 +404,13 @@
 
 <div class="su" class:only>
   {#if !only}
-    <aside class="rail" aria-label="setup steps">
+    <aside class="rail" aria-label={t("setup steps")}>
       <span class="mono wordmark">forkstify</span>
       <ol class="steps">
         {#each rail as r}
           <li>
             <button class="step {r.cls}" aria-current={r.cur ? "step" : undefined} disabled={!r.can || busy}
-              aria-label="step {r.n}, {r.title}{r.cls === 'done' ? ', done' : r.cls === 'skip' ? ', skipped' : r.cur ? ', current' : ''}"
+              aria-label={t("step {n}, {title}", { n: r.n, title: r.title }) + (r.cls === "done" ? t(", done") : r.cls === "skip" ? t(", skipped") : r.cur ? t(", current") : "")}
               onclick={() => { setupCancel(); enter(OF[r.n]); }}>
               <span class="dot" aria-hidden="true">{r.mark}</span>
               <span class="step-t">{r.title}</span>
@@ -415,218 +419,220 @@
           </li>
         {/each}
       </ol>
-      <p class="rail-foot">About 5 minutes. Everything but sound can be skipped, and redone later from setup, in the header.</p>
+      <p class="rail-foot">{t("About 5 minutes. Everything but sound can be skipped, and redone later from setup, in the header.")}</p>
     </aside>
   {/if}
 
   <main class="stage">
     <div class="col">
       {#if only}
-        <button class="lnk back" onclick={leave}>← back to setup</button>
+        <button class="lnk back" onclick={leave}>← {t("back to setup")}</button>
       {:else}
         <span class="kick">{kicker}</span>
       {/if}
 
       {#if step === "welcome"}
-        <h1 class="h">let's get forkstify playing</h1>
-        <p class="p">forkstify plays music <span class="b">by branches</span>: you start from an artist, it plays a few tracks, then offers several directions. You pick one, or let it pick. Either way it tells you why, in one sentence.</p>
-        <div class="box"><h2 class="box-t">You need Spotify Premium</h2><p class="p">forkstify plays through your own Spotify account. A free account can't be used: better to know now than after ten minutes of setup.</p></div>
+        <h1 class="h">{t("let's get forkstify playing")}</h1>
+        <p class="p">{t("forkstify plays music")} <span class="b">{t("by branches")}</span>{t(": you start from an artist, it plays a few tracks, then offers several directions. You pick one, or let it pick. Either way it tells you why, in one sentence.")}</p>
+        <div class="box"><h2 class="box-t">{t("You need Spotify Premium")}</h2><p class="p">{t("forkstify plays through your own Spotify account. A free account can't be used: better to know now than after ten minutes of setup.")}</p></div>
         <div class="stack">
-          <p class="p b">What this setup does</p>
-          <div class="row top"><span class="n">1</span><p class="p grow"><span class="b">Connects Spotify for sound.</span> The only step you can't skip. Nothing to type.</p></div>
-          <div class="row top"><span class="n">2</span><p class="p grow"><span class="b">Learns what you already know</span> from your library and playlists. It stays on this computer.</p></div>
-          <div class="row top"><span class="n">3</span><p class="p grow"><span class="b">Sets how adventurous it may be</span> when it chooses for you.</p></div>
+          <p class="p b">{t("What this setup does")}</p>
+          <div class="row top"><span class="n">1</span><p class="p grow"><span class="b">{t("Connects Spotify for sound.")}</span> {t("The only step you can't skip. Nothing to type.")}</p></div>
+          <div class="row top"><span class="n">2</span><p class="p grow"><span class="b">{t("Learns what you already know")}</span> {t("from your library and playlists. It stays on this computer.")}</p></div>
+          <div class="row top"><span class="n">3</span><p class="p grow"><span class="b">{t("Sets how adventurous it may be")}</span> {t("when it chooses for you.")}</p></div>
         </div>
-        <p class="p meta">About 5 minutes. Anything you skip can be done later, on its own, from setup, in the header.</p>
+        <p class="p meta">{t("About 5 minutes. Anything you skip can be done later, on its own, from setup, in the header.")}</p>
 
       {:else if step === "sound"}
-        <h1 class="h">connect Spotify for sound</h1>
-        <p class="p">forkstify becomes one of your Spotify devices, like a speaker. You choose it from your phone: nothing to type, and no password ever goes through forkstify.</p>
+        <h1 class="h">{t("connect Spotify for sound")}</h1>
+        <p class="p">{t("forkstify becomes one of your Spotify devices, like a speaker. You choose it from your phone: nothing to type, and no password ever goes through forkstify.")}</p>
         <div class="row top wide">
-          <div class="phone" aria-label="what you will see on your phone">
-            <span class="small meta phone-t">on your phone · connect to a device</span>
-            <span class="dev">this phone</span>
+          <div class="phone" aria-label={t("what you will see on your phone")}>
+            <span class="small meta phone-t">{t("on your phone · connect to a device")}</span>
+            <span class="dev">{t("this phone")}</span>
             <span class="dev me" class:on={sound === "connected"}>{@render devices()}<span class="mono">{setup?.device ?? "forkstify"}</span></span>
-            <span class="dev">living room speaker</span>
+            <span class="dev">{t("living room speaker")}</span>
           </div>
           <div class="stack how">
-            <div class="row"><span class="n">1</span><span>Open <span class="b">Spotify</span> on your phone</span></div>
-            <div class="row"><span class="n">2</span><span>Tap the <span class="b">devices</span> icon {@render devices()}</span></div>
-            <div class="row"><span class="n">3</span><span>Choose <span class="mono b">{setup?.device ?? "forkstify"}</span></span></div>
+            <div class="row"><span class="n">1</span><span>{t("Open")} <span class="b">Spotify</span> {t("on your phone")}</span></div>
+            <div class="row"><span class="n">2</span><span>{t("Tap the")} <span class="b">{t("devices")}</span> {t("icon")} {@render devices()}</span></div>
+            <div class="row"><span class="n">3</span><span>{t("Choose")} <span class="mono b">{setup?.device ?? "forkstify"}</span></span></div>
             {#if sound === "waiting"}
-              <div class="box" role="status"><h2 class="box-t">{@render pulse()}waiting for your phone…</h2>
-                <div class="row"><button class="lnk" onclick={() => (sound = "hidden")}>my phone doesn't show forkstify</button><button class="lnk" onclick={soundThroughBrowser}>use the browser instead</button></div></div>
+              <div class="box" role="status"><h2 class="box-t">{@render pulse()}{t("waiting for your phone…")}</h2>
+                <div class="row"><button class="lnk" onclick={() => (sound = "hidden")}>{t("my phone doesn't show forkstify")}</button><button class="lnk" onclick={soundThroughBrowser}>{t("use the browser instead")}</button></div></div>
             {:else if sound === "browser"}
-              <div class="box" role="status"><h2 class="box-t">{@render pulse()}waiting for your browser…</h2><p class="p">A Spotify page has opened in your browser. Approve it there, then come back here.</p>
-                <div class="row"><button class="lnk" onclick={() => setupReopen()}>open the page again</button><button class="lnk" onclick={listenForPhone}>back to the phone way</button></div></div>
+              <div class="box" role="status"><h2 class="box-t">{@render pulse()}{t("waiting for your browser…")}</h2><p class="p">{t("A Spotify page has opened in your browser. Approve it there, then come back here.")}</p>
+                <div class="row"><button class="lnk" onclick={() => setupReopen()}>{t("open the page again")}</button><button class="lnk" onclick={listenForPhone}>{t("back to the phone way")}</button></div></div>
             {:else if sound === "hidden"}
-              <div class="box"><h2 class="box-t">Your phone doesn't show forkstify?</h2>
-                <p class="p">Two usual reasons. Your phone and this computer are not on the same Wi-Fi. Or this computer blocks incoming connections: Windows asks “Allow access?” the first time forkstify opens, and some Linux firewalls block it without asking.</p>
-                <p class="p">You don't have to fix it: the browser way works without it.</p>
-                <div class="row"><button class="btn pri" onclick={soundThroughBrowser}>connect through the browser</button><button class="btn" onclick={listenForPhone}>keep waiting for my phone</button></div></div>
+              <div class="box"><h2 class="box-t">{t("Your phone doesn't show forkstify?")}</h2>
+                <p class="p">{t("Two usual reasons. Your phone and this computer are not on the same Wi-Fi. Or this computer blocks incoming connections: Windows asks “Allow access?” the first time forkstify opens, and some Linux firewalls block it without asking.")}</p>
+                <p class="p">{t("You don't have to fix it: the browser way works without it.")}</p>
+                <div class="row"><button class="btn pri" onclick={soundThroughBrowser}>{t("connect through the browser")}</button><button class="btn" onclick={listenForPhone}>{t("keep waiting for my phone")}</button></div></div>
             {:else if sound === "failed"}
-              <div class="box bad" role="alert"><h2 class="box-t">Spotify didn't answer</h2><p class="p">Nothing was changed. Check that this computer is online, then try again.</p>
+              <div class="box bad" role="alert"><h2 class="box-t">{t("Spotify didn't answer")}</h2><p class="p">{t("Nothing was changed. Check that this computer is online, then try again.")}</p>
                 {#if soundWhy}<p class="p small meta mono">{soundWhy}</p>{/if}
-                <div class="row"><button class="btn" onclick={listenForPhone}>try again</button><button class="lnk" onclick={soundThroughBrowser}>use the browser instead</button></div></div>
+                <div class="row"><button class="btn" onclick={listenForPhone}>{t("try again")}</button><button class="lnk" onclick={soundThroughBrowser}>{t("use the browser instead")}</button></div></div>
             {:else}
-              <div class="box ok" role="status"><h2 class="box-t">✓ connected{soundWho ? ` as ${soundWho}` : ""}</h2><p class="p">{setup?.device} is {soundWho ? "now" : "already"} one of your Spotify devices. You can put your phone down.</p></div>
+              <div class="box ok" role="status"><h2 class="box-t">✓ {soundWho ? t("connected as {who}", { who: soundWho }) : t("connected")}</h2><p class="p">{soundWho ? t("{device} is now one of your Spotify devices. You can put your phone down.", { device: setup?.device ?? "" }) : t("{device} is already one of your Spotify devices. You can put your phone down.", { device: setup?.device ?? "" })}</p></div>
             {/if}
           </div>
         </div>
 
       {:else if step === "catalog"}
-        <h1 class="h">where should your catalog live?</h1>
-        <p class="p">Your catalog is the artist cards and the links between them: what branches are built from. It starts as a copy of the shared catalog, and it is yours to edit.</p>
+        <h1 class="h">{t("where should your catalog live?")}</h1>
+        <p class="p">{t("Your catalog is the artist cards and the links between them: what branches are built from. It starts as a copy of the shared catalog, and it is yours to edit.")}</p>
         {#if !done}
-          <div role="radiogroup" aria-label="where your catalog lives" class="stack">
+          <div role="radiogroup" aria-label={t("where your catalog lives")} class="stack">
             <button role="radio" aria-checked={where === "local"} class="opt" class:on={where === "local"} disabled={!!working} onclick={() => (where = "local")}>
-              <span class="radio" aria-hidden="true"></span><span class="stack tight"><span class="b">on this computer</span><span>Nothing to create. It works right away.</span></span></button>
+              <span class="radio" aria-hidden="true"></span><span class="stack tight"><span class="b">{t("on this computer")}</span><span>{t("Nothing to create. It works right away.")}</span></span></button>
             <button role="radio" aria-checked={where === "git"} class="opt" class:on={where === "git"} disabled={!!working} onclick={() => (where = "git")}>
-              <span class="radio" aria-hidden="true"></span><span class="stack tight"><span class="b">in a git repository of yours</span><span>Any host: GitHub, Forgejo, Gitea, your own server. You keep control of the storage and can sync several computers.</span></span></button>
+              <span class="radio" aria-hidden="true"></span><span class="stack tight"><span class="b">{t("in a git repository of yours")}</span><span>{t("Any host: GitHub, Forgejo, Gitea, your own server. You keep control of the storage and can sync several computers.")}</span></span></button>
             {#if where === "git" && setup}
               <div class="stack indent">
-                <label for="repo" class="small meta">repository address</label>
-                <div class="row"><input id="repo" class="field grow" type="text" placeholder="https://… or git@…" bind:value={url} disabled={!!working} />
-                  <button class="btn" onclick={check} disabled={!url.trim() || checking || !!working}>{checking ? "checking…" : "check access"}</button></div>
+                <label for="repo" class="small meta">{t("repository address")}</label>
+                <div class="row"><input id="repo" class="field grow" type="text" placeholder={t("https://… or git@…")} bind:value={url} disabled={!!working} />
+                  <button class="btn" onclick={check} disabled={!url.trim() || checking || !!working}>{checking ? t("checking…") : t("check access")}</button></div>
                 {#if url.trim().startsWith("https://")}
-                  <label class="small meta" for="token">access token — only if the host asks for one; SSH addresses use your SSH key</label>
-                  <input id="token" class="field" type="password" placeholder="kept on this computer only" bind:value={token} disabled={!!working} />
+                  <label class="small meta" for="token">{t("access token — only if the host asks for one; SSH addresses use your SSH key")}</label>
+                  <input id="token" class="field" type="password" placeholder={t("kept on this computer only")} bind:value={token} disabled={!!working} />
                 {/if}
                 {#if access}<p class="p small" class:okc={access.ok} class:warn={!access.ok}>{access.text}</p>{/if}
                 {#if !url.trim()}
-                  <p class="p small meta">{setup.gh ? "I don't have one yet: leave the address empty, and forkstify forks the shared catalog on your GitHub account (gh)." : "No repository yet? Create an empty one on your host and paste its address: the shared catalog will be pushed into it."}</p>
+                  <p class="p small meta">{setup.gh ? t("I don't have one yet: leave the address empty, and forkstify forks the shared catalog on your GitHub account (gh).") : t("No repository yet? Create an empty one on your host and paste its address: the shared catalog will be pushed into it.")}</p>
                 {/if}
               </div>
             {/if}
             <button role="radio" aria-checked={where === "service"} class="opt" class:on={where === "service"} disabled={!!working} onclick={() => (where = "service")}>
-              <span class="radio" aria-hidden="true"></span><span class="stack tight"><span class="b">on a forkstify service</span><span>An account, and sync with nothing to manage. You sign in in your browser: no password goes through forkstify.</span></span></button>
+              <span class="radio" aria-hidden="true"></span><span class="stack tight"><span class="b">{t("on a forkstify service")}</span><span>{t("An account, and sync with nothing to manage. You sign in in your browser: no password goes through forkstify.")}</span></span></button>
             {#if where === "service"}
               <div class="stack indent">
-                <label class="small meta" for="service">the service's address</label>
+                <label class="small meta" for="service">{t("the service's address")}</label>
                 <input id="service" class="field" type="text" placeholder="https://…" bind:value={address} disabled={!!working} />
               </div>
             {/if}
           </div>
           {#if unsigned}
             <div class="stack">
-              <p class="p small meta">forkstify saves your catalog's changes with git, which signs them. This computer has no git identity yet: it is written in the catalog only.</p>
+              <p class="p small meta">{t("forkstify saves your catalog's changes with git, which signs them. This computer has no git identity yet: it is written in the catalog only.")}</p>
               <div class="row">
-                <input class="field grow" type="text" placeholder="your name" aria-label="your name" bind:value={name} disabled={!!working} />
-                <input class="field grow" type="email" placeholder="your email" aria-label="your email" bind:value={mail} disabled={!!working} />
+                <input class="field grow" type="text" placeholder={t("your name")} aria-label={t("your name")} bind:value={name} disabled={!!working} />
+                <input class="field grow" type="email" placeholder={t("your email")} aria-label={t("your email")} bind:value={mail} disabled={!!working} />
               </div>
             </div>
           {/if}
-          <p class="p meta">You can change your mind later without losing anything.</p>
+          <p class="p meta">{t("You can change your mind later without losing anything.")}</p>
         {/if}
         {#if working === "browser"}
-          <div class="box" role="status"><h2 class="box-t">{@render pulse()}waiting for your browser…</h2><p class="p">The service's sign-in page has opened in your browser. Sign in or create your account there, then come back here.</p>
-            {#if browserUrl}<div class="row"><button class="lnk" onclick={() => setupReopen()}>open the page again</button></div>{/if}</div>
+          <div class="box" role="status"><h2 class="box-t">{@render pulse()}{t("waiting for your browser…")}</h2><p class="p">{t("The service's sign-in page has opened in your browser. Sign in or create your account there, then come back here.")}</p>
+            {#if browserUrl}<div class="row"><button class="lnk" onclick={() => setupReopen()}>{t("open the page again")}</button></div>{/if}</div>
         {:else if working === "fetching"}
-          <div class="box" role="status"><h2 class="box-t">{@render pulse()}getting the shared catalog…</h2></div>
+          <div class="box" role="status"><h2 class="box-t">{@render pulse()}{t("getting the shared catalog…")}</h2></div>
         {:else if done}
-          <div class="box ok" role="status"><h2 class="box-t">✓ your catalog is ready</h2><p class="p">{done}.</p></div>
+          <div class="box ok" role="status"><h2 class="box-t">✓ {t("your catalog is ready")}</h2><p class="p">{done}.</p></div>
         {:else}
-          <div class="row"><button class="btn pri" onclick={getCatalog} disabled={!choosable}>use this and get the shared catalog</button></div>
+          <div class="row"><button class="btn pri" onclick={getCatalog} disabled={!choosable}>{t("use this and get the shared catalog")}</button></div>
         {/if}
-        {#if failed}<div class="box bad" role="alert"><h2 class="box-t">That didn't work</h2><p class="p small mono">{failed}</p></div>{/if}
+        {#if failed}<div class="box bad" role="alert"><h2 class="box-t">{t("That didn't work")}</h2><p class="p small mono">{failed}</p></div>{/if}
 
       {:else if step === "import"}
-        <h1 class="h">import your Spotify library</h1>
-        <p class="p">What you liked and who you follow become “what you know”. It is read with the Spotify sign-in of the sound: nothing more to authorize. Usually under a minute; you can stop at any time.</p>
-        <p class="p row top">{@render lock()}<span class="grow"><span class="b">It only reads, and it stays on this computer.</span> forkstify never posts, never follows, never changes a playlist. What comes from Spotify is never published, not even if you share your catalog later.</span></p>
+        <h1 class="h">{t("import your Spotify library")}</h1>
+        <p class="p">{t("What you liked and who you follow become “what you know”. It is read with the Spotify sign-in of the sound: nothing more to authorize. Usually under a minute; you can stop at any time.")}</p>
+        <p class="p row top">{@render lock()}<span class="grow"><span class="b">{t("It only reads, and it stays on this computer.")}</span> {t("forkstify never posts, never follows, never changes a playlist. What comes from Spotify is never published, not even if you share your catalog later.")}</span></p>
           <div class="box">
             {#each SOURCES as source}
               {@const b = bar(source)}
               <div class="stack bar-row">
-                <div class="row between"><span class="b">{source}</span><span class="mono small">{b.text}</span></div>
+                <div class="row between"><span class="b">{t(source)}</span><span class="mono small">{b.text}</span></div>
                 <div class="bar" class:full={b.full}><span style="width: {b.pct}%"></span></div>
               </div>
             {/each}
           </div>
           {#if imp === "idle"}
-            <div class="row"><button class="btn pri" onclick={importLibrary}>import my library</button></div>
+            <div class="row"><button class="btn pri" onclick={importLibrary}>{t("import my library")}</button></div>
           {:else if imp === "running"}
-            <div class="row" role="status">{@render pulse()}<span>importing…</span><button class="btn" onclick={stopImport}>cancel</button></div>
+            <div class="row" role="status">{@render pulse()}<span>{t("importing…")}</span><button class="btn" onclick={stopImport}>{t("cancel")}</button></div>
           {:else if imp === "cancelled"}
-            <div class="row" role="status"><span>Stopped. Nothing was changed{setup?.harvested ? ": your previous import stays" : ""}.</span><button class="btn" onclick={importLibrary}>start again</button></div>
+            <div class="row" role="status"><span>{setup?.harvested ? t("Stopped. Nothing was changed: your previous import stays.") : t("Stopped. Nothing was changed.")}</span><button class="btn" onclick={importLibrary}>{t("start again")}</button></div>
           {:else if imp === "failed"}
-            <div class="box bad" role="alert"><h2 class="box-t">Spotify stopped answering on the way</h2><p class="p">Nothing was changed. Check that this computer is online, then try again.</p>
+            <div class="box bad" role="alert"><h2 class="box-t">{t("Spotify stopped answering on the way")}</h2><p class="p">{t("Nothing was changed. Check that this computer is online, then try again.")}</p>
               {#if impWhy}<p class="p small meta mono">{impWhy}</p>{/if}
-              <div class="row"><button class="btn" onclick={importLibrary}>try again</button></div></div>
+              <div class="row"><button class="btn" onclick={importLibrary}>{t("try again")}</button></div></div>
           {:else}
-            <div class="box ok" role="status"><h2 class="box-t">✓ imported</h2>
-              <p class="p">forkstify {before ? "knows" : "now knows"} {fmt(artists ?? 0)} artists from your library{before ? `, imported on ${before}` : ""}.</p>
-              {#if before}<div class="row"><button class="btn" onclick={importLibrary}>import again</button></div>{/if}</div>
+            <div class="box ok" role="status"><h2 class="box-t">✓ {t("imported")}</h2>
+              <p class="p">{before
+                ? fill(plural(artists ?? 0, "forkstify knows {count} artist from your library, imported on {when}.", "forkstify knows {count} artists from your library, imported on {when}."), { count: fmt(artists ?? 0), when: before })
+                : fill(plural(artists ?? 0, "forkstify now knows {count} artist from your library.", "forkstify now knows {count} artists from your library."), { count: fmt(artists ?? 0) })}</p>
+              {#if before}<div class="row"><button class="btn" onclick={importLibrary}>{t("import again")}</button></div>{/if}</div>
           {/if}
 
       {:else if step === "playlists"}
-        <h1 class="h">which playlists count as known?</h1>
-        <p class="p">Tracks in the playlists you check count as music you know, like your liked tracks. Leave out the ones you only follow out of curiosity.</p>
+        <h1 class="h">{t("which playlists count as known?")}</h1>
+        <p class="p">{t("Tracks in the playlists you check count as music you know, like your liked tracks. Leave out the ones you only follow out of curiosity.")}</p>
         {#if !harvested}
-          <div class="box"><p class="p">Import your library first (step 5): the playlists add to it.</p></div>
+          <div class="box"><p class="p">{t("Import your library first (step 5): the playlists add to it.")}</p></div>
         {:else if pl === "loading" || pl === "idle"}
-          <div class="row" role="status">{@render pulse()}<span>listing your playlists…</span></div>
+          <div class="row" role="status">{@render pulse()}<span>{t("listing your playlists…")}</span></div>
         {:else if pl === "failed" && lists.length === 0}
-          <div class="box bad" role="alert"><h2 class="box-t">Spotify didn't answer</h2>
+          <div class="box bad" role="alert"><h2 class="box-t">{t("Spotify didn't answer")}</h2>
             {#if plWhy}<p class="p small meta mono">{plWhy}</p>{/if}
-            <div class="row"><button class="btn" onclick={listPlaylists}>try again</button></div></div>
+            <div class="row"><button class="btn" onclick={listPlaylists}>{t("try again")}</button></div></div>
         {:else}
           <div class="stack lists">
-            <div class="pl head small" aria-hidden="true"><span></span><span>playlist</span><span>tracks</span><span>by</span></div>
+            <div class="pl head small" aria-hidden="true"><span></span><span>{t("playlist")}</span><span>{t("tracks")}</span><span>{t("by")}</span></div>
             {#each lists as p}
               <button role="checkbox" aria-checked={p.ticked} class="pl" class:on={p.ticked} disabled={pl === "counting"} onclick={() => (p.ticked = !p.ticked)}>
-                <span class="chk" aria-hidden="true">✓</span><span class="pl-n mono">{p.name}</span><span class="mono small">{fmt(p.tracks)}</span><span class="small">{OWNER[p.owner] ?? p.owner}</span>
+                <span class="chk" aria-hidden="true">✓</span><span class="pl-n mono">{p.name}</span><span class="mono small">{fmt(p.tracks)}</span><span class="small">{OWNER[p.owner] ? t(OWNER[p.owner]) : p.owner}</span>
               </button>
             {:else}
-              <p class="p meta">You have no playlists.</p>
+              <p class="p meta">{t("You have no playlists.")}</p>
             {/each}
           </div>
-          <p class="p"><span class="b">{ticked.length} playlists count as known · {fmt(ticked.reduce((n, p) => n + p.tracks, 0))} tracks</span> <span class="meta">· your choice is remembered for next time.</span></p>
+          <p class="p"><span class="b">{plural(ticked.length, "{n} playlist counts as known", "{n} playlists count as known")} · {fill(plural(ticked.reduce((n, p) => n + p.tracks, 0), "{count} track", "{count} tracks"), { count: fmt(ticked.reduce((n, p) => n + p.tracks, 0)) })}</span> <span class="meta">· {t("your choice is remembered for next time.")}</span></p>
           {#if pl === "counting"}
-            <div class="row" role="status">{@render pulse()}<span class="mono">counting{counting ? ` ${counting.source} · ${fmt(counting.done)} of ${fmt(counting.total)}` : "…"}</span></div>
+            <div class="row" role="status">{@render pulse()}<span class="mono">{counting ? t("counting {source} · {done} of {total}", { source: t(counting.source), done: fmt(counting.done), total: fmt(counting.total) }) : t("counting…")}</span></div>
           {/if}
           {#if plWhy}<p class="p small warn">{plWhy}</p>{/if}
         {/if}
 
       {:else if step === "comfort"}
-        <h1 class="h">how far may it go on its own?</h1>
-        <p class="p">When a fork comes and you don't choose, <span class="b">forkstify chooses on its own</span>. The comfort zone says how close to what you know it has to stay. You can change it at any moment while listening.</p>
-        <div class="box" role="group" aria-label="comfort zone">
-          <div class="row between base"><span class="meta">comfort zone</span><span class="mono dial-word">{comfort} · {COMFORT[comfort]}</span></div>
+        <h1 class="h">{t("how far may it go on its own?")}</h1>
+        <p class="p">{t("When a fork comes and you don't choose,")} <span class="b">{t("forkstify chooses on its own")}</span>{t(". The comfort zone says how close to what you know it has to stay. You can change it at any moment while listening.")}</p>
+        <div class="box" role="group" aria-label={t("comfort zone")}>
+          <div class="row between base"><span class="meta">{t("comfort zone")}</span><span class="mono dial-word">{comfort} · {t(COMFORT[comfort])}</span></div>
           <div class="cbs">
             {#each COMFORT as word, n}
               <button class="cb" class:fill={n <= comfort} class:cur={n === comfort} class:first={n === 0} class:last={n === 5}
-                aria-label="comfort {n}, {word}" aria-pressed={n === comfort} onclick={() => (comfort = n)}><span class="cb-bar"></span><span>{n}</span></button>
+                aria-label={t("comfort {n}, {word}", { n, word: t(word) })} aria-pressed={n === comfort} onclick={() => (comfort = n)}><span class="cb-bar"></span><span>{n}</span></button>
             {/each}
           </div>
-          <div class="row between small meta"><span>0 · {COMFORT[0]}</span><span>5 · {COMFORT[5]}</span></div>
-          <p class="p">{LINES[comfort]}</p>
+          <div class="row between small meta"><span>0 · {t(COMFORT[0])}</span><span>5 · {t(COMFORT[5])}</span></div>
+          <p class="p">{t(LINES[comfort])}</p>
         </div>
 
       {:else if step === "coverage"}
-        <h1 class="h">cover the artists you play most</h1>
+        <h1 class="h">{t("cover the artists you play most")}</h1>
         {#if !harvested}
-          <div class="box"><p class="p">Import your library first (step 5): the cards to make come from it.</p></div>
+          <div class="box"><p class="p">{t("Import your library first (step 5): the cards to make come from it.")}</p></div>
         {:else if covState === "loading" || covState === "idle"}
-          <div class="row" role="status">{@render pulse()}<span>looking at your catalog…</span></div>
+          <div class="row" role="status">{@render pulse()}<span>{t("looking at your catalog…")}</span></div>
         {:else if covState === "failed" && !cov}
-          <div class="box bad" role="alert"><h2 class="box-t">That didn't work</h2>
+          <div class="box bad" role="alert"><h2 class="box-t">{t("That didn't work")}</h2>
             {#if covWhy}<p class="p small meta mono">{covWhy}</p>{/if}
-            <div class="row"><button class="btn" onclick={readCoverage}>try again</button></div></div>
+            <div class="row"><button class="btn" onclick={readCoverage}>{t("try again")}</button></div></div>
         {:else if cov}
           {@const n = cov.missing.length}
-          <p class="p">A branch can only start from an artist that has a card. <span class="b">{cov.top_with} of your {cov.top} most present artists already have one.</span>
-            {#if n > 0}forkstify can create {n} more cards to cover the rest, about 3 seconds each.{/if}</p>
+          <p class="p">{t("A branch can only start from an artist that has a card.")} <span class="b">{t("{with} of your {top} most present artists already have one.", { with: cov.top_with, top: cov.top })}</span>
+            {#if n > 0}{plural(n, "forkstify can create {n} more card to cover the rest, about 3 seconds each.", "forkstify can create {n} more cards to cover the rest, about 3 seconds each.")}{/if}</p>
           {#if n === 0}
-            <div class="box ok" role="status"><h2 class="box-t">✓ every artist you play often has a card</h2></div>
+            <div class="box ok" role="status"><h2 class="box-t">✓ {t("every artist you play often has a card")}</h2></div>
           {:else if covState === "ready"}
-            {#if cov.more > 0}<p class="p small meta">{cov.more} more after these, for another time.</p>{/if}
-            <div class="row"><button class="btn pri" onclick={makeCards}>create {n} cards</button></div>
+            {#if cov.more > 0}<p class="p small meta">{t("{n} more after these, for another time.", { n: cov.more })}</p>{/if}
+            <div class="row"><button class="btn pri" onclick={makeCards}>{plural(n, "create {n} card", "create {n} cards")}</button></div>
           {:else}
             <div class="box">
               <div class="row between">
-                <h2 class="box-t">{#if covState === "running" || covState === "vectorizing"}{@render pulse()}{/if}{covState === "running" ? "creating cards…" : covState === "vectorizing" ? `vectorizing${cov.model_cached ? "…" : " — the first time, the model downloads (241 MB)"}` : covState === "stopped" ? `stopped · ${covered?.made ?? 0} cards kept` : covState === "done" ? `✓ ${covered?.made ?? 0} cards created` : "stopped"}</h2>
-                <span class="mono small">{covDone} of {n}</span>
+                <h2 class="box-t">{#if covState === "running" || covState === "vectorizing"}{@render pulse()}{/if}{covState === "running" ? t("creating cards…") : covState === "vectorizing" ? (cov.model_cached ? t("vectorizing…") : t("vectorizing — the first time, the model downloads (241 MB)")) : covState === "stopped" ? plural(covered?.made ?? 0, "stopped · {n} card kept", "stopped · {n} cards kept") : covState === "done" ? "✓ " + plural(covered?.made ?? 0, "{n} card created", "{n} cards created") : t("stopped")}</h2>
+                <span class="mono small">{t("{done} of {total}", { done: covDone, total: n })}</span>
               </div>
               <div class="bar cat" class:full={covDone >= n}><span style="width: {Math.round((100 * covDone) / n)}%"></span></div>
               <div class="cv">
@@ -636,9 +642,9 @@
                 {/each}
               </div>
               {#if covState === "running"}
-                <div class="row"><button class="btn" onclick={() => setupCancel()}>stop here</button><span class="meta">cards already created are kept</span></div>
+                <div class="row"><button class="btn" onclick={() => setupCancel()}>{t("stop here")}</button><span class="meta">{t("cards already created are kept")}</span></div>
               {:else if covState === "stopped"}
-                <div class="row"><button class="btn" onclick={makeCards}>create the rest</button><span class="meta">or continue: you can do it later from setup, in the header</span></div>
+                <div class="row"><button class="btn" onclick={makeCards}>{t("create the rest")}</button><span class="meta">{t("or continue: you can do it later from setup, in the header")}</span></div>
               {/if}
               {#each covFailed as f}<p class="p small meta">✕ {f.why}</p>{/each}
               {#if covered?.note}<p class="p small warn">{covered.note}</p>{/if}
@@ -648,13 +654,13 @@
         {/if}
 
       {:else}
-        <h1 class="h">you're ready</h1>
+        <h1 class="h">{t("you're ready")}</h1>
         <div class="stack sums">
           {#each summary as r}<div class="sum" class:sum-off={r.off}><span class="meta">{r.label}</span><span class="sum-v mono">{r.value}</span></div>{/each}
         </div>
         <div class="stack go-row">
-          <button class="btn go" onclick={finish}>open forkstify</button>
-          <span class="meta">Then pick an artist on the home page, or let forkstify draw one.</span>
+          <button class="btn go" onclick={finish}>{t("open forkstify")}</button>
+          <span class="meta">{t("Then pick an artist on the home page, or let forkstify draw one.")}</span>
         </div>
         {#if failed}<p class="p warn">{failed}</p>{/if}
       {/if}
@@ -663,14 +669,14 @@
     {#if step !== "ready"}
       <div class="foot">
         {#if only}
-          <button class="btn" onclick={leave}>back to setup</button>
+          <button class="btn" onclick={leave}>{t("back to setup")}</button>
         {:else if at > 1}
-          <button class="btn" onclick={previous} disabled={busy}>back</button>
+          <button class="btn" onclick={previous} disabled={busy}>{t("back")}</button>
         {/if}
         <span class="grow"></span>
-        {#if canSkip}<button class="lnk" onclick={skip} disabled={busy}>skip for now</button>{/if}
-        <button class="btn pri" class:off={!complete || busy} aria-disabled={!complete || busy} title={complete ? "" : NEED[step] ?? ""}
-          onclick={next}>{only ? "done" : step === "welcome" ? "get started" : "continue"}</button>
+        {#if canSkip}<button class="lnk" onclick={skip} disabled={busy}>{t("skip for now")}</button>{/if}
+        <button class="btn pri" class:off={!complete || busy} aria-disabled={!complete || busy} title={complete ? "" : t(NEED[step] ?? "")}
+          onclick={next}>{only ? t("done") : step === "welcome" ? t("get started") : t("continue")}</button>
       </div>
     {/if}
   </main>

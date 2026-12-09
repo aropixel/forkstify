@@ -9,7 +9,8 @@ import { go } from "./route.svelte";
 import type { Command } from "./bindings/Command";
 import type { State } from "./bindings/State";
 
-/** One row of the table: the keys as typed, and what they do. */
+/** One row of the table: the keys as typed, and what they do. The words
+ * stay English here: `Shortcuts.svelte` shows them through `t()` (0058). */
 export type Key = { keys: string; does: string };
 export type Group = { title: string; word: string; keys: Key[] };
 
@@ -41,7 +42,8 @@ export const TABLE: Group[] = [
   { title: "a", word: "the artist", keys: [
     { keys: "al", does: "more often" },
     { keys: "as", does: "less often" },
-    { keys: "ab", does: "never again" },
+    { keys: "aa", does: "add to your forkstify" },
+    { keys: "ax", does: "exclude from your forkstify" },
     { keys: "ad", does: "its card" },
     { keys: "ag", does: "search them on the web" },
   ] },

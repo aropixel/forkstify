@@ -6,6 +6,7 @@
   import { go, route } from "../lib/route.svelte";
   import type { State } from "../lib/bindings/State";
   import Cover from "./Cover.svelte";
+  import { t } from "../lib/i18n/index.svelte";
   import Icon from "./Icon.svelte";
   let { view }: { view: State } = $props();
   const at = $derived(view.past.length);
@@ -17,28 +18,28 @@
   const toPlayer = () => (listening ? window.scrollTo({ top: 0, behavior: "smooth" }) : go({ name: "listening" }));
 </script>
 
-<section class="mini" aria-label="now playing">
+<section class="mini" aria-label={t("now playing")}>
   <Cover url={info?.cover ?? null} size={40} alt="" />
   <div class="what mono">
-    <button class="title" title={listening ? "back to the player" : "back to listening"} onclick={toPlayer}>{current.title}</button>
-    <span class="small meta">{#if current.slug}<button class="link" title="open the card"
-      onclick={() => go({ name: "artist", slug: current.slug })}>{current.artist}</button>{:else}{current.artist}{/if}{view.paused ? " · paused" : ""}</span>
+    <button class="title" title={t(listening ? "back to the player" : "back to listening")} onclick={toPlayer}>{current.title}</button>
+    <span class="small meta">{#if current.slug}<button class="link" title={t("open the card")}
+      onclick={() => go({ name: "artist", slug: current.slug })}>{current.artist}</button>{:else}{current.artist}{/if}{view.paused ? ` · ${t("paused")}` : ""}</span>
   </div>
   <div class="group">
-    <button class="ico" aria-label="previous track" title="previous" onclick={() => send("Previous")}><Icon name="previous" /></button>
-    <button class="ico main" aria-label={view.paused ? "play" : "pause"} title={view.paused ? "play" : "pause"} onclick={() => send("TogglePause")}>
+    <button class="ico" aria-label={t("previous track")} title={t("previous")} onclick={() => send("Previous")}><Icon name="previous" /></button>
+    <button class="ico main" aria-label={t(view.paused ? "play" : "pause")} title={t(view.paused ? "play" : "pause")} onclick={() => send("TogglePause")}>
       <Icon name={view.paused ? "play" : "pause"} />
     </button>
-    <button class="ico" aria-label="next track" title="next" onclick={() => send("Next")}><Icon name="next" /></button>
+    <button class="ico" aria-label={t("next track")} title={t("next")} onclick={() => send("Next")}><Icon name="next" /></button>
     <button class="ico repeat" class:on={view.repeat} aria-pressed={view.repeat}
-      aria-label={view.repeat ? "looping on this track: stop looping" : "loop on this track"} title={view.repeat ? "looping on this track" : "loop on this track"}
+      aria-label={t(view.repeat ? "looping on this track: stop looping" : "loop on this track")} title={t(view.repeat ? "looping on this track" : "loop on this track")}
       onclick={() => send({ Repeat: { on: !view.repeat } })}><Icon name="repeat" /></button>
     <button class="ico heart" class:liked={info?.liked} aria-pressed={info?.liked ?? false}
-      aria-label={info?.liked ? "liked: remove the like" : "like: more often"} title={info?.liked ? "liked" : "more often"}
+      aria-label={t(info?.liked ? "liked: remove the like" : "like: more often")} title={t(info?.liked ? "liked" : "more often")}
       onclick={() => send({ Track: { aim: { Row: null }, gesture: "Like" } })}><Icon name="heart" /></button>
   </div>
-  {#if !listening}<button class="back mono" onclick={() => go({ name: "listening" })}><span class="accent">↩</span> listening</button>{/if}
-  <div class="needle" role="img" aria-label="progress"><div style="width:{share}%"></div></div>
+  {#if !listening}<button class="back mono" onclick={() => go({ name: "listening" })}><span class="accent">↩</span> {t("listening")}</button>{/if}
+  <div class="needle" role="img" aria-label={t("progress")}><div style="width:{share}%"></div></div>
 </section>
 
 <style>

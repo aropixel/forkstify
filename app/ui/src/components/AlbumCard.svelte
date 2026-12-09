@@ -4,6 +4,7 @@
   import { ask, onDiscography, onSpotifyAlbum, queueTrack, send, type SpotifyAlbum } from "../lib/frontier";
   import { go, names, route } from "../lib/route.svelte";
   import { plays } from "../lib/wording";
+  import { t, plural } from "../lib/i18n/index.svelte";
   import type { AlbumCard } from "../lib/bindings/AlbumCard";
   import type { AlbumTrack } from "../lib/bindings/AlbumTrack";
   import Cover from "./Cover.svelte";
@@ -84,12 +85,12 @@
 
 {#if missing && lone && head}
   <main>
-    {#if lone.carded && !fromCard(lone.slug)}<nav class="back"><button class="small" onclick={() => go({ name: "artist", slug: lone!.slug })}>{lone.artist}'s card →</button></nav>{/if}
+    {#if lone.carded && !fromCard(lone.slug)}<nav class="back"><button class="small" onclick={() => go({ name: "artist", slug: lone!.slug })}>{t("{name}'s card →", { name: lone.artist })}</button></nav>{/if}
     <section class="album">
       <div class="who">
-        <Cover url={head.cover ?? null} size={212} alt="cover of {head.album}" />
+        <Cover url={head.cover ?? null} size={212} alt={t("cover of {title}", { title: head.album })} />
         <div class="titles">
-          <span class="meta">{head.single ? "single / EP" : "album"} · {head.released.slice(0, 4) || "—"} · as Spotify has it, not in the discography</span>
+          <span class="meta">{t(head.single ? "single / EP" : "album")} · {head.released.slice(0, 4) || "—"} · {t("as Spotify has it, not in the discography")}</span>
           <h1 class="mono">{head.album}</h1>
           {#if lone.carded}<button class="mono artist" onclick={() => go({ name: "artist", slug: lone!.slug })}>{lone.artist}</button>
           {:else}<span class="mono artist plain">{lone.artist}</span>{/if}
@@ -98,18 +99,18 @@
     </section>
     <section class="rest">
       <div class="tracks">
-        <div class="head"><h2>tracks</h2><span class="small meta">{lone.tracks.length} tracks, in album order{lone.carded ? "" : " · its artist has no card: these can be queued, not started from"}</span></div>
-        {#each lone.tracks as t}
-          <div class="row" class:asked={t.uri === lone.uri}>
-            <span class="mono n">{t.number || ""}</span>
-            <div class="mono what"><span class="t">{t.title}</span>
-              <span class="small meta">{t.uri === lone.uri ? "the track you opened it from · " : ""}{time(t.duration_ms)}</span></div>
+        <div class="head"><h2>{t("tracks")}</h2><span class="small meta">{plural(lone.tracks.length, "{n} track, in album order", "{n} tracks, in album order")}{lone.carded ? "" : ` · ${t("its artist has no card: these can be queued, not started from")}`}</span></div>
+        {#each lone.tracks as tk}
+          <div class="row" class:asked={tk.uri === lone.uri}>
+            <span class="mono n">{tk.number || ""}</span>
+            <div class="mono what"><span class="t">{tk.title}</span>
+              <span class="small meta">{tk.uri === lone.uri ? `${t("the track you opened it from")} · ` : ""}{time(tk.duration_ms)}</span></div>
             <div class="acts">
-              <button class="ico" title="play it next" aria-label="play {t.title} next"
-                onclick={() => queueTrack({ slug: lone!.slug, artist: lone!.artist, title: t.title, uri: t.uri }, true)}><Icon name="next_up" size={20} /></button>
-              <button class="ico" title="add it to the queue" aria-label="add {t.title} to the queue"
-                onclick={() => queueTrack({ slug: lone!.slug, artist: lone!.artist, title: t.title, uri: t.uri }, false)}><Icon name="queue" size={20} /></button>
-              {#if lone.carded}<button class="ico go" title="start a journey from this track" onclick={() => startLone(t)}>→</button>{/if}
+              <button class="ico" title={t("play it next")} aria-label={t("play {title} next", { title: tk.title })}
+                onclick={() => queueTrack({ slug: lone!.slug, artist: lone!.artist, title: tk.title, uri: tk.uri }, true)}><Icon name="next_up" size={20} /></button>
+              <button class="ico" title={t("add it to the queue")} aria-label={t("add {title} to the queue", { title: tk.title })}
+                onclick={() => queueTrack({ slug: lone!.slug, artist: lone!.artist, title: tk.title, uri: tk.uri }, false)}><Icon name="queue" size={20} /></button>
+              {#if lone.carded}<button class="ico go" title={t("start a journey from this track")} onclick={() => startLone(tk)}>→</button>{/if}
             </div>
           </div>
         {/each}
@@ -117,55 +118,55 @@
     </section>
   </main>
 {:else if missing}
-  <p class="pad meta">{title || "this album"} — {fetching ? "not in the discography as matched: asking Spotify for it…" : why ?? "not in the discography"}</p>
+  <p class="pad meta">{title || t("this album")} — {fetching ? t("not in the discography as matched: asking Spotify for it…") : why ?? t("not in the discography")}</p>
 {:else if album}
   <main>
     <!-- the artist's name below is a link too, but not one you think of
          clicking (Joel, 2026-12-02): the way back says so -->
-    {#if !fromCard(slug)}<nav class="back"><button class="small" onclick={() => go({ name: "artist", slug })}>{album.artist}'s card →</button></nav>{/if}
+    {#if !fromCard(slug)}<nav class="back"><button class="small" onclick={() => go({ name: "artist", slug })}>{t("{name}'s card →", { name: album.artist })}</button></nav>{/if}
     <section class="album">
       <div class="who">
-        <Cover url={album.release.cover} size={212} alt="cover of {album.release.title}" />
+        <Cover url={album.release.cover} size={212} alt={t("cover of {title}", { title: album.release.title })} />
         <div class="titles">
-          <span class="meta">{album.release.single ? "single / EP" : "album"} · {album.release.year ?? "—"}</span>
+          <span class="meta">{t(album.release.single ? "single / EP" : "album")} · {album.release.year ?? "—"}</span>
           <h1 class="mono">{album.release.title}</h1>
           <button class="mono artist" onclick={() => go({ name: "artist", slug })}>{album.artist}</button>
-          <div><button class="btn" onclick={startAlbum}><span class="accent">→</span> start a journey from this album</button></div>
+          <div><button class="btn" onclick={startAlbum}><span class="accent">→</span> {t("start a journey from this album")}</button></div>
         </div>
       </div>
       <div class="draws">
-        <h2>what the engine draws from it</h2>
-        <span class="mono"><span class="top">♪</span> {nTop} top track{nTop === 1 ? "" : "s"} <span class="meta">play first</span></span>
-        <span class="mono"><span class="top">♥︎</span> {nLiked} liked <span class="meta">come back more often</span></span>
-        <span class="mono"><span class="tail">·</span> {nTail} in the long tail <span class="meta">only when the comfort zone is wide</span></span>
+        <h2>{t("what the engine draws from it")}</h2>
+        <span class="mono"><span class="top">♪</span> {plural(nTop, "{n} top track", "{n} top tracks")} <span class="meta">{t("play first")}</span></span>
+        <span class="mono"><span class="top">♥︎</span> {t("{n} liked", { n: nLiked })} <span class="meta">{t("come back more often")}</span></span>
+        <span class="mono"><span class="tail">·</span> {t("{n} in the long tail", { n: nTail })} <span class="meta">{t("only when the comfort zone is wide")}</span></span>
       </div>
     </section>
     <section class="rest">
       <div class="tracks">
-        <div class="head"><h2>tracks</h2><span class="small meta">{album.tracks.length} tracks, in album order</span></div>
-        {#each album.tracks as t}
-          <div class="row" class:banned={t.banned}>
-            <span class="mono n">{t.number || ""}</span>
+        <div class="head"><h2>{t("tracks")}</h2><span class="small meta">{plural(album.tracks.length, "{n} track, in album order", "{n} tracks, in album order")}</span></div>
+        {#each album.tracks as tk}
+          <div class="row" class:banned={tk.banned}>
+            <span class="mono n">{tk.number || ""}</span>
             <div class="mono what">
-              <span class="t">{t.title}</span>
-              <span class="small meta"><span class:top={t.card_top || t.liked} class:tail={!t.card_top && !t.liked}>{t.liked ? "♥︎" : t.card_top ? "♪" : "·"}</span>
-                {t.banned ? "never again" : t.card_top ? "top" : t.liked ? "liked" : "long tail"} · {plays(t.plays)}{t.duration_ms ? ` · ${time(t.duration_ms)}` : ""}</span>
+              <span class="t">{tk.title}</span>
+              <span class="small meta"><span class:top={tk.card_top || tk.liked} class:tail={!tk.card_top && !tk.liked}>{tk.liked ? "♥︎" : tk.card_top ? "♪" : "·"}</span>
+                {t(tk.banned ? "never again" : tk.card_top ? "top" : tk.liked ? "liked" : "long tail")} · {plays(tk.plays)}{tk.duration_ms ? ` · ${time(tk.duration_ms)}` : ""}</span>
             </div>
             <div class="acts">
-              <button class="ico mono" class:on={t.card_top} aria-pressed={!!t.card_top} title={t.card_top ? "a top track — click to remove" : "make it a top track"} onclick={() => toggleTop(t)}>♪</button>
-              <button class="ico heart" class:liked={t.liked} aria-pressed={t.liked} title={t.liked ? "liked — click to remove" : "more often"} onclick={() => track(t, "Like")}><Icon name="heart" size={20} /></button>
-              <button class="ico danger" title="never again" aria-label="never again: never play this track" onclick={() => track(t, "Ban")}><Icon name="never" size={20} /></button>
-              <button class="ico" title="play it next" aria-label="play {t.title} next"
-                onclick={() => queueTrack({ slug, artist: album!.artist, title: t.title, uri: t.uri }, true)}><Icon name="next_up" size={20} /></button>
-              <button class="ico" title="add it to the queue" aria-label="add {t.title} to the queue"
-                onclick={() => queueTrack({ slug, artist: album!.artist, title: t.title, uri: t.uri }, false)}><Icon name="queue" size={20} /></button>
-              <button class="ico go" title="start a journey from this track" onclick={() => startTrack(t)}>→</button>
+              <button class="ico mono" class:on={tk.card_top} aria-pressed={!!tk.card_top} title={t(tk.card_top ? "a top track — click to remove" : "make it a top track")} onclick={() => toggleTop(tk)}>♪</button>
+              <button class="ico heart" class:liked={tk.liked} aria-pressed={tk.liked} title={t(tk.liked ? "liked — click to remove" : "more often")} onclick={() => track(tk, "Like")}><Icon name="heart" size={20} /></button>
+              <button class="ico danger" title={t("never again")} aria-label={t("never again: never play this track")} onclick={() => track(tk, "Ban")}><Icon name="never" size={20} /></button>
+              <button class="ico" title={t("play it next")} aria-label={t("play {title} next", { title: tk.title })}
+                onclick={() => queueTrack({ slug, artist: album!.artist, title: tk.title, uri: tk.uri }, true)}><Icon name="next_up" size={20} /></button>
+              <button class="ico" title={t("add it to the queue")} aria-label={t("add {title} to the queue", { title: tk.title })}
+                onclick={() => queueTrack({ slug, artist: album!.artist, title: tk.title, uri: tk.uri }, false)}><Icon name="queue" size={20} /></button>
+              <button class="ico go" title={t("start a journey from this track")} onclick={() => startTrack(tk)}>→</button>
             </div>
           </div>
         {/each}
       </div>
       <div class="others">
-        <div class="head"><h2>more from {album.artist}</h2><span class="small meta">{album.others.length} releases, newest first</span></div>
+        <div class="head"><h2>{t("more from {name}", { name: album.artist })}</h2><span class="small meta">{plural(album.others.length, "{n} release, newest first", "{n} releases, newest first")}</span></div>
         <div class="tiles">{#each album.others as release}<ReleaseTile {slug} {release} />{/each}</div>
       </div>
     </section>

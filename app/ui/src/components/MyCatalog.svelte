@@ -22,6 +22,7 @@
   import type { CardChange } from "../lib/bindings/CardChange";
   import Cover from "./Cover.svelte";
   import Icon from "./Icon.svelte";
+  import { t, plural } from "../lib/i18n/index.svelte";
 
   let rows = $state<CatalogRow[] | null>(null);
   let query = $state(kept.query);
@@ -62,18 +63,17 @@
   }
   /** What changed, in plain words (0056, 3). */
   function said(c: CardChange): string[] {
-    const n = (k: number, one: string) => `${k} ${one}${k === 1 ? "" : "s"}`;
-    if (c.new) return ["new artist", ...(c.what.includes("discography") ? ["discography"] : [])];
+    if (c.new) return [t("new artist"), ...(c.what.includes("discography") ? [t("discography")] : [])];
     return c.what.map((w) => {
       switch (w) {
         case "tags": {
           const moved = c.tags_after.filter((t) => !c.tags_before.includes(t)).length + c.tags_before.filter((t) => !c.tags_after.includes(t)).length;
-          return n(moved || 1, "tag");
+          return plural(moved || 1, "{n} tag", "{n} tags");
         }
-        case "mbid": return "MusicBrainz identity";
-        case "spotify": return "Spotify id";
-        case "dates": return "dates";
-        default: return w;
+        case "mbid": return t("MusicBrainz identity");
+        case "spotify": return t("Spotify id");
+        // the core's codes: name, doors, dates, origin, description, discography
+        default: return t(w);
       }
     });
   }
@@ -128,15 +128,17 @@
   const shownSlugs = $derived(new Set(shown.map((a) => a.slug)));
 
   function ago(days: number | null): string {
-    if (days === null) return "never played";
-    if (days < 1) return "today";
-    if (days < 7) return `${days}d`;
-    if (days < 60) return `${Math.round(days / 7)}w`;
-    if (days < 365) return `${Math.round(days / 30)}mo`;
-    return `${Math.round(days / 365)}y`;
+    if (days === null) return t("never played");
+    if (days < 1) return t("today");
+    if (days < 7) return t("{n}d", { n: days });
+    if (days < 60) return t("{n}w", { n: Math.round(days / 7) });
+    if (days < 365) return t("{n}mo", { n: Math.round(days / 30) });
+    return t("{n}y", { n: Math.round(days / 365) });
   }
   const tieWord = (a: CatalogRow) =>
-    `${a.tied} link${a.tied === 1 ? "" : "s"}: ${a.ties.map((t) => t.name).join(", ")}${a.tied > a.ties.length ? ` and ${a.tied - a.ties.length} more` : ""}`;
+    // plural fills {n} only: the names go in after
+    plural(a.tied, "{n} link: {names}", "{n} links: {names}").replace("{names}", a.ties.map((tie) => tie.name).join(", ")) +
+    (a.tied > a.ties.length ? ` ${t("and {n} more", { n: a.tied - a.ties.length })}` : "");
   // "add an artist": the home's search makes the card of whoever it finds
   function add() {
     go({ name: "home" });
@@ -145,62 +147,61 @@
 </script>
 
 <main>
-  <section class="top" aria-label="my catalog">
+  <section class="top" aria-label={t("my catalog")}>
     <div class="title">
-      <h1 class="mono">my catalog</h1>
-      <span class="meta grow">{rows ? proposing ? `${shown.length} artists you changed — tick what to propose to the shared catalog` : (standing === "added" ? `${shown.length} artists in your forkstify` : standing === "to discover" ? `${shown.length} cards you have not decided on` : `${shown.length} artists out of your forkstify`) : "reading the cards…"}</span>
-      <button class="btn" onclick={add}><Icon name="plus" size={16} /> add an artist</button>
+      <h1 class="mono">{t("my catalog")}</h1>
+      <span class="meta grow">{rows ? proposing ? t("{n} artists you changed — tick what to propose to the shared catalog", { n: shown.length }) : (standing === "added" ? t("{n} artists in your forkstify", { n: shown.length }) : standing === "to discover" ? t("{n} cards you have not decided on", { n: shown.length }) : t("{n} artists out of your forkstify", { n: shown.length })) : t("reading the cards…")}</span>
+      <button class="btn" onclick={add}><Icon name="plus" size={16} /> {t("add an artist")}</button>
     </div>
     <div class="tools">
-      <label for="cq" class="hidden">search my catalog</label>
-      <input id="cq" class="in" type="search" placeholder="an artist or a tag" bind:value={query} />
-      <div class="seg" role="group" aria-label="which artists">
+      <label for="cq" class="hidden">{t("search my catalog")}</label>
+      <input id="cq" class="in" type="search" placeholder={t("an artist or a tag")} bind:value={query} />
+      <div class="seg" role="group" aria-label={t("which artists")}>
         {#each standings as { s, tip }}
           {@const on = proposing ? scope === s : standing === s}
-          <button class:on class={s === "added" ? "st-added" : s === "to discover" ? "st-disc" : "st-excl"} aria-pressed={on} title={tip}
-            onclick={() => (proposing ? (scope = scope === s ? null : s) : (standing = s))}><span class="dot" aria-hidden="true"></span>{s} <span class="n mono">{rows ? counts[s] : ""}</span></button>
+          <button class:on class={s === "added" ? "st-added" : s === "to discover" ? "st-disc" : "st-excl"} aria-pressed={on} title={t(tip)}
+            onclick={() => (proposing ? (scope = scope === s ? null : s) : (standing = s))}><span class="dot" aria-hidden="true"></span>{t(s)} <span class="n mono">{rows ? counts[s] : ""}</span></button>
         {/each}
       </div>
       {#if !proposing && standing === "to discover" && news.length}
-        <p class="news meta"><b>{news.length} new</b> since the update of the catalog on {news[0].arrived} — add the ones you want in your forkstify,
-          exclude the others; until then they come up in your branches now and then.</p>
+        <p class="news meta"><b>{t("{n} new", { n: news.length })}</b> {t("since the update of the catalog on {date} — add the ones you want in your forkstify, exclude the others; until then they come up in your branches now and then.", { date: news[0].arrived ?? "" })}</p>
       {/if}
-      <div class="group" role="group" aria-label="only"><span class="small meta">only:</span>
+      <div class="group" role="group" aria-label={t("only")}><span class="small meta">{t("only:")}</span>
         {#each ["liked", "never played", "changed by me"] as const as o}
           <button class="btn s" class:on={usable(o) && only.includes(o)} class:off={!usable(o)} aria-pressed={usable(o) && only.includes(o)} aria-disabled={!usable(o)}
-            title={usable(o) ? "" : "only an artist you added can be liked"} onclick={() => toggle(o)}>{o}</button>
+            title={usable(o) ? "" : t("only an artist you added can be liked")} onclick={() => toggle(o)}>{t(`${o}|filter`)}</button>
         {/each}
       </div>
-      <div class="group" role="group" aria-label="sort">
-        <span class="small meta">sorted:</span>
+      <div class="group" role="group" aria-label={t("sort")}>
+        <span class="small meta">{t("sorted:")}</span>
         {#each ["a–z", "familiarity", "last played"] as const as o}
-          <button class="btn s" class:on={sort === o} aria-pressed={sort === o} onclick={() => (sort = o)}>{o}</button>
+          <button class="btn s" class:on={sort === o} aria-pressed={sort === o} onclick={() => (sort = o)}>{t(o)}</button>
         {/each}
       </div>
     </div>
   </section>
 
-  <section class="list" aria-label="artists">
-    <div class="row head small meta" class:boxed={proposing} aria-hidden="true">{#if proposing}<span></span>{/if}<span></span><span>artist</span><span>familiarity</span><span>links</span><span>last played</span><span></span></div>
+  <section class="list" aria-label={t("artists")}>
+    <div class="row head small meta" class:boxed={proposing} aria-hidden="true">{#if proposing}<span></span>{/if}<span></span><span>{t("artist")}</span><span>{t("familiarity")}</span><span>{t("links")}</span><span>{t("last played")}</span><span></span></div>
     {#each shown as a (a.slug)}
       {@const c = proposing && changes ? changes[a.slug] : undefined}
       <div class="row" class:boxed={proposing} class:disc={standingOf(a) === "to discover"} class:excl={a.excluded}>
         {#if proposing}
-          <input type="checkbox" class="box" aria-label="propose {a.name}" disabled={!c} checked={!!c && !unticked.includes(a.slug)} onchange={() => tick(a.slug)} />
+          <input type="checkbox" class="box" aria-label={t("propose {name}", { name: a.name })} disabled={!c} checked={!!c && !unticked.includes(a.slug)} onchange={() => tick(a.slug)} />
         {/if}
         <button class="pic" tabindex="-1" aria-hidden="true" onclick={() => go({ name: "artist", slug: a.slug })}><Cover url={a.cover} size={40} /></button>
         <div class="who">
-          <button class="mono name" onclick={() => go({ name: "artist", slug: a.slug })}>{a.name}{#if isNew(a)}<span class="new">new</span>{/if}</button>
+          <button class="mono name" onclick={() => go({ name: "artist", slug: a.slug })}>{a.name}{#if isNew(a)}<span class="new">{t("new")}</span>{/if}</button>
           <span class="small meta">{a.tags.slice(0, 3).join(" · ")}</span>
         </div>
-        <span class="fam" role="img" aria-label="familiarity {a.familiarity} of 5" title="familiarity {a.familiarity} of 5">
+        <span class="fam" role="img" aria-label={t("familiarity {n} of 5", { n: a.familiarity })} title={t("familiarity {n} of 5", { n: a.familiarity })}>
           {#each [1, 2, 3, 4, 5] as i}<span class="s" class:on={i <= a.familiarity}></span>{/each}
         </span>
-        <span class="ties" role="img" aria-label={a.tied ? tieWord(a) : "no link yet"}>
-          {#each a.ties as t}
-            <button class="tie" class:mine={t.mine} title="{t.name} · {t.mine ? 'your link' : `link, ${label(t.kind)}`}"
-              onclick={() => go({ name: "artist", slug: t.slug })}>
-              {#if t.cover}<img src={t.cover} alt="" loading="lazy" />{:else}<span class="mono">{t.name.slice(0, 1)}</span>{/if}
+        <span class="ties" role="img" aria-label={a.tied ? tieWord(a) : t("no link yet")}>
+          {#each a.ties as tie}
+            <button class="tie" class:mine={tie.mine} title={`${tie.name} · ${tie.mine ? t("your link") : t("link, {how}", { how: label(tie.kind) })}`}
+              onclick={() => go({ name: "artist", slug: tie.slug })}>
+              {#if tie.cover}<img src={tie.cover} alt="" loading="lazy" />{:else}<span class="mono">{tie.name.slice(0, 1)}</span>{/if}
             </button>
           {/each}
           {#if a.tied > a.ties.length}<span class="mono small meta more">+{a.tied - a.ties.length}</span>{/if}
@@ -209,57 +210,57 @@
         <span class="mono small meta">{ago(a.days)}</span>
         <span class="marks">
           {#if standingOf(a) === "to discover"}
-            <button class="btn s add" aria-label="add {a.name} to my forkstify" onclick={() => gesture(a, "Add")}>add</button>
-            <button class="btn s quiet" aria-label="exclude {a.name}" onclick={() => gesture(a, "Exclude")}>exclude</button>
+            <button class="btn s add" aria-label={t("add {name} to my forkstify", { name: a.name })} onclick={() => gesture(a, "Add")}>{t("add")}</button>
+            <button class="btn s quiet" aria-label={t("exclude {name}", { name: a.name })} onclick={() => gesture(a, "Exclude")}>{t("exclude")}</button>
           {:else if a.excluded}
-            <button class="btn s" aria-label="include {a.name} again" onclick={() => gesture(a, "Include")}>include again</button>
+            <button class="btn s" aria-label={t("include {name} again", { name: a.name })} onclick={() => gesture(a, "Include")}>{t("include again")}</button>
           {/if}
           {#if c}
             <button class="small edit what" aria-expanded={opened === a.slug} onclick={() => (opened = opened === a.slug ? null : a.slug)}>{said(c).join(" · ")} <span aria-hidden="true">{opened === a.slug ? "▴" : "▾"}</span></button>
-          {:else if a.changed}<span class="small edit">{a.changed} by you</span>{/if}
-          {#if a.liked}<span class="heart" role="img" aria-label="liked"><Icon name="heart" size={16} /></span>{/if}
+          {:else if a.changed}<span class="small edit">{a.changed === "added" ? t("added by you") : a.changed === "edited" ? t("edited by you") : `${a.changed} by you`}</span>{/if}
+          {#if a.liked}<span class="heart" role="img" aria-label={t("liked")}><Icon name="heart" size={16} /></span>{/if}
         </span>
       </div>
       {#if c && opened === a.slug}
         <div class="change">
           {#if c.new}
-            <p class="small meta">a card the shared catalog does not have yet</p>
+            <p class="small meta">{t("a card the shared catalog does not have yet")}</p>
             {#if c.tags_after.length}<div class="chips">{#each c.tags_after as t}<span class="chip">{t}</span>{/each}</div>{/if}
-            {#if c.tops_after.length}<p class="small"><span class="meta">top tracks</span> {c.tops_after.join(" · ")}</p>{/if}
+            {#if c.tops_after.length}<p class="small"><span class="meta">{t("top tracks")}</span> {c.tops_after.join(" · ")}</p>{/if}
             {#if c.description_after}<p class="small">{c.description_after}</p>{/if}
           {:else}
             {#if c.what.includes("tags")}
-              <div class="chips"><span class="small meta">tags</span>
+              <div class="chips"><span class="small meta">{t("tags")}</span>
                 {#each c.tags_after as t}<span class="chip" class:plus={!c.tags_before.includes(t)}>{t}</span>{/each}
-                {#each c.tags_before.filter((t) => !c.tags_after.includes(t)) as t}<span class="chip minus" title="removed">{t}</span>{/each}
+                {#each c.tags_before.filter((tag) => !c.tags_after.includes(tag)) as tag}<span class="chip minus" title={t("removed")}>{tag}</span>{/each}
               </div>
             {/if}
             {#if c.what.includes("description")}
-              <p class="small"><span class="meta">before</span> {c.description_before ?? "none"}</p>
-              <p class="small"><span class="meta">now</span> {c.description_after ?? "none"}</p>
+              <p class="small"><span class="meta">{t("before")}</span> {c.description_before ?? t("none")}</p>
+              <p class="small"><span class="meta">{t("now|description")}</span> {c.description_after ?? t("none")}</p>
             {/if}
             {#if c.what.some((w) => ["mbid", "spotify", "name", "dates", "origin", "doors"].includes(w))}
-              <p class="small meta">and its {c.what.filter((w) => ["mbid", "spotify", "name", "dates", "origin", "doors"].includes(w)).map((w) => ({ mbid: "MusicBrainz identity", spotify: "Spotify id", doors: "doors" } as Record<string, string>)[w] ?? w).join(", ")} — open the card to see them</p>
+              <p class="small meta">{t("and its {what} — open the card to see them", { what: c.what.filter((w) => ["mbid", "spotify", "name", "dates", "origin", "doors"].includes(w)).map((w) => t(({ mbid: "MusicBrainz identity", spotify: "Spotify id", doors: "doors" } as Record<string, string>)[w] ?? w)).join(", ") })}</p>
             {/if}
           {/if}
-          {#if c.what.includes("discography")}<p class="small meta">its discography — MusicBrainz data, nothing to read</p>{/if}
+          {#if c.what.includes("discography")}<p class="small meta">{t("its discography — MusicBrainz data, nothing to read")}</p>{/if}
         </div>
       {/if}
     {:else}
-      {#if rows}<p class="meta pad">no artist here{query.trim() ? ` for “${query.trim()}”` : ""}</p>{/if}
+      {#if rows}<p class="meta pad">{query.trim() ? t("no artist here for “{q}”", { q: query.trim() }) : t("no artist here")}</p>{/if}
     {/each}
   </section>
 
   {#if proposing}
-    <section class="bar" aria-label="propose to the shared catalog">
+    <section class="bar" aria-label={t("propose to the shared catalog")}>
       {#if unavailable}
         <span class="meta">{unavailable}</span>
       {:else}
-        <span class="mono"><b>{chosen.length}</b> chosen</span>
-        <label for="pw" class="hidden">a word for whoever reviews it</label>
-        <input id="pw" class="in" type="text" placeholder="a word for whoever reviews it (optional)" bind:value={word} />
-        <button class="btn primary" disabled={!chosen.length || sending} onclick={propose}>{sending ? "proposing…" : "propose to the shared catalog"}</button>
-        <span class="small meta">one pull request — your links never go</span>
+        <span class="mono"><b>{chosen.length}</b> {t("chosen")}</span>
+        <label for="pw" class="hidden">{t("a word for whoever reviews it")}</label>
+        <input id="pw" class="in" type="text" placeholder={t("a word for whoever reviews it (optional)")} bind:value={word} />
+        <button class="btn primary" disabled={!chosen.length || sending} onclick={propose}>{sending ? t("proposing…") : t("propose to the shared catalog")}</button>
+        <span class="small meta">{t("one pull request — your links never go")}</span>
       {/if}
     </section>
   {/if}

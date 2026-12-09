@@ -14,6 +14,14 @@ the version it cuts, so this file cannot fall behind.
 
 ### Added
 
+- **The app in French.** A profile page, first of the settings (the gear),
+  chooses the language — English or French — at once, for this profile.
+  The catalog's names, tags and words stay as they are written; the
+  terminal stays in English.
+- **A profile page**: the profile and its folders, your catalog's fork
+  and the shared catalog, the sync's last word with *sync now*, what is
+  yours, your Spotify device, and the other profiles to switch to
+  (forkstify closes and opens again on the one you pick).
 - **Propose your changes from "my catalog"**: turn on *changed by me*
   and every artist you changed is there, whatever its state, with what
   changed said in plain words — tags, a new artist, its discography —
@@ -119,8 +127,8 @@ the version it cuts, so this file cannot fall behind.
   the corner, over the page: a gesture done for a few seconds — with
   *undo* after a like, an exclusion or an inclusion —, something under way
   until it ends, a failure until you close it. The button beside "?"
-  opens what happened in the session; whether your forkstify is synced is
-  a dot beside your profile.
+  opens what happened in the session. The profile and the sync left the
+  header: a sync that failed shows as a red dot on the gear.
 
 ### Fixed
 

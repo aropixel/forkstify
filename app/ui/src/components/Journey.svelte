@@ -4,6 +4,7 @@
   import { send } from "../lib/frontier";
   import { go } from "../lib/route.svelte";
   import { mark, reason } from "../lib/wording";
+  import { t, plural } from "../lib/i18n/index.svelte";
   import type { State } from "../lib/bindings/State";
   import type { Stop } from "../lib/bindings/Stop";
   import Cover from "./Cover.svelte";
@@ -12,24 +13,24 @@
 
   const rows = $derived([...view.past, ...(view.current ? [view.current] : []), ...view.queue] as Stop[]);
   const at = $derived(view.past.length);
-  const plays = (n: number) => (n === 0 ? "never played" : `${n} play${n > 1 ? "s" : ""}`);
+  const plays = (n: number) => (n === 0 ? t("never played") : plural(n, "{n} play", "{n} plays"));
   const why = (stop: Stop, i: number) =>
-    stop.head ? `${stop.head.label}: ${reason(stop.head.reason)}` : i === 0 ? "seed" : stop.encore ? `encore: more of ${stop.artist}` : "";
+    stop.head ? `${stop.head.label}: ${reason(stop.head.reason)}` : i === 0 ? t("seed") : stop.encore ? t("encore: more of {name}", { name: stop.artist }) : "";
 </script>
 
-<section aria-label="the journey">
+<section aria-label={t("the journey")}>
   <div class="head">
-    <span class="title">the journey</span>
-    <span class="meta">{rows.length} tracks · you are at {at + 1} · {view.queue.length} still to play · {view.journey.forks}
-      fork{view.journey.forks === 1 ? "" : "s"} so far, {view.journey.artists} artist{view.journey.artists === 1 ? "" : "s"} traversed</span>
+    <span class="title">{t("the journey")}</span>
+    <span class="meta">{plural(rows.length, "{n} track", "{n} tracks")} · {t("you are at {n}", { n: at + 1 })} · {t("{n} still to play", { n: view.queue.length })} ·
+      {plural(view.journey.forks, "{n} fork so far", "{n} forks so far")}, {plural(view.journey.artists, "{n} artist traversed", "{n} artists traversed")}</span>
   </div>
   {#each rows as stop, i}
     {@const info = view.rows[i]}
     <div class="row" class:played={i < at} class:now={i === at && view.current}>
-      <button class="jump" aria-label="play {stop.title} now" title={i < at ? "go back to it" : i === at ? "" : "jump to it"}
+      <button class="jump" aria-label={t("play {title} now", { title: stop.title })} title={i < at ? t("go back to it") : i === at ? "" : t("jump to it")}
         onclick={() => i !== at && send({ JumpTo: { row: i } })}>
         <span class="mono n">{i === at && view.current ? "▶︎" : i + 1}</span>
-        <Cover url={info?.cover ?? null} size={40} alt={info?.album ? `cover of ${info.album}` : ""} />
+        <Cover url={info?.cover ?? null} size={40} alt={info?.album ? t("cover of {title}", { title: info.album }) : ""} />
         <span class="mono what">
           <span class="t">{stop.title}</span>
           <span>{stop.artist}</span>
@@ -38,20 +39,20 @@
       </button>
       <!-- outside the row's button: a button holds no other -->
       {#if info?.album}
-        <button class="mono small album link" title="open the album"
+        <button class="mono small album link" title={t("open the album")}
           onclick={() => go({ name: "album", slug: stop.slug, title: info.album!, row: i })}>{info.album}</button>
       {:else}
         <span class="mono small album">{info?.album ?? ""}</span>
       {/if}
       <span class="mono small meta end">
         <span class="src {stop.source}" aria-hidden="true">{mark(stop.source)}</span>
-        <span>{stop.encore ? "encore" : plays(info?.plays ?? 0)}</span>
+        <span>{stop.encore ? t("encore") : plays(info?.plays ?? 0)}</span>
         <span class="heart">{info?.liked ? "♥" : ""}</span>
         {#if i > at}
-          <button class="x" aria-label="remove {stop.title} from the journey" title="remove" onclick={() => send({ RemoveQueued: { row: i } })}>×</button>
+          <button class="x" aria-label={t("remove {title} from the journey", { title: stop.title })} title={t("remove")} onclick={() => send({ RemoveQueued: { row: i } })}>×</button>
           <span class="move">
-            <button class="mv" aria-label="move {stop.title} up" title="earlier" disabled={i === at + 1} onclick={() => send({ MoveQueued: { row: i, step: -1 } })}>▴</button>
-            <button class="mv" aria-label="move {stop.title} down" title="later" disabled={i === rows.length - 1} onclick={() => send({ MoveQueued: { row: i, step: 1 } })}>▾</button>
+            <button class="mv" aria-label={t("move {title} up", { title: stop.title })} title={t("earlier")} disabled={i === at + 1} onclick={() => send({ MoveQueued: { row: i, step: -1 } })}>▴</button>
+            <button class="mv" aria-label={t("move {title} down", { title: stop.title })} title={t("later")} disabled={i === rows.length - 1} onclick={() => send({ MoveQueued: { row: i, step: 1 } })}>▾</button>
           </span>
         {:else}
           <span aria-hidden="true"></span><span aria-hidden="true"></span>
@@ -61,8 +62,8 @@
   {/each}
   <div class="horizon">
     <span class="mono n">{rows.length + 1}</span>
-    <span class="mono label">→ horizon</span>
-    <span class="mono small">nothing drawn beyond: choose a branch to go on</span>
+    <span class="mono label">→ {t("horizon")}</span>
+    <span class="mono small">{t("nothing drawn beyond: choose a branch to go on")}</span>
     <span class="line" aria-hidden="true"></span>
   </div>
 </section>

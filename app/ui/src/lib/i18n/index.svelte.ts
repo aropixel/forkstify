@@ -24,9 +24,16 @@ export function setLanguage(code: Language): Promise<void> {
   });
 }
 
-/** One sentence, in the language in force; `{name}` holes filled from `vars`. */
-export function t(en: string, vars?: Record<string, string | number>): string {
-  const said = DICTIONARIES[lang.code][en] ?? en;
+/** One sentence, in the language in force; `{name}` holes filled from `vars`.
+ * A key may carry a context after a bar — `t("close|strength")` — when one
+ * English word says two things another language tells apart: the English
+ * shown is what comes before the bar, and a dictionary without the
+ * context falls back on the bare word. */
+export function t(key: string, vars?: Record<string, string | number>): string {
+  const bar = key.indexOf("|");
+  const en = bar < 0 ? key : key.slice(0, bar);
+  const words = DICTIONARIES[lang.code];
+  const said = words[key] ?? words[en] ?? en;
   if (!vars) return said;
   return said.replace(/\{(\w+)\}/g, (hole, name) => (name in vars ? String(vars[name]) : hole));
 }

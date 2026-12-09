@@ -5,6 +5,7 @@
   import { send } from "../lib/frontier";
   import { go } from "../lib/route.svelte";
   import { nature, reason } from "../lib/wording";
+  import { t, plural } from "../lib/i18n/index.svelte";
   import type { State } from "../lib/bindings/State";
   import Icon from "./Icon.svelte";
   import Gauge from "./Gauge.svelte";
@@ -21,32 +22,32 @@
   });
 </script>
 
-<aside aria-label="next fork" style="--trunk-top: {trunkTop}px">
+<aside aria-label={t("next fork")} style="--trunk-top: {trunkTop}px">
   <div class="stick">
   <div class="intro">
-    <span class="mono fork">{view.wandering ? "wander" : view.queue.length === 0 ? "fork now" : `fork in ${view.queue.length} track${view.queue.length === 1 ? "" : "s"}`}</span>
-    <span>choose one, or forkstify will when the fork comes</span>
-    <span class="meta">{view.branches.length} branch{view.branches.length === 1 ? "" : "es"}{gaps ? ` · ${gaps} artist${gaps === 1 ? "" : "s"} without a card yet` : ""}</span>
+    <span class="mono fork">{view.wandering ? t("wander") : view.queue.length === 0 ? t("fork now") : plural(view.queue.length, "fork in {n} track", "fork in {n} tracks")}</span>
+    <span>{t("choose one, or forkstify will when the fork comes")}</span>
+    <span class="meta">{plural(view.branches.length, "{n} branch", "{n} branches")}{gaps ? ` · ${plural(gaps, "{n} artist without a card yet", "{n} artists without a card yet")}` : ""}</span>
   </div>
   <div class="actions">
     <button class="btn" onclick={() => send("Reroll")}><span class="accent"><Icon name="reroll" size={18} /></span>
-      {view.wandering ? "back to the journey" : "other branches"}</button>
+      {t(view.wandering ? "back to the journey" : "other branches")}</button>
     {#if !view.wandering}
-      <button class="btn" title="directions far from the journey — they hold until you take one, or go back"
-        onclick={() => send({ Wander: { artist: null } })}><span class="accent">↗</span> wander</button>
+      <button class="btn" title={t("directions far from the journey — they hold until you take one, or go back")}
+        onclick={() => send({ Wander: { artist: null } })}><span class="accent">↗</span> {t("wander")}</button>
     {/if}
     {#if view.queue.length === 0 && view.branches.length > 0}
-      <button class="btn" onclick={() => send("Auto")}>let forkstify choose</button>
+      <button class="btn" onclick={() => send("Auto")}>{t("let forkstify choose")}</button>
     {/if}
     {#if view.journey.forks > 0}
-      <button class="btn" title="undo the last branch taken" onclick={() => send("ForkUndo")}><span class="accent">↶</span> back a branch</button>
+      <button class="btn" title={t("undo the last branch taken")} onclick={() => send("ForkUndo")}><span class="accent">↶</span> {t("back a branch")}</button>
     {/if}
   </div>
-  <div class="size small meta" role="group" aria-label="how many tracks a branch holds">
-    <span>tracks per branch</span>
-    <button class="step" aria-label="one fewer" disabled={view.size <= 1} onclick={() => send({ Size: { n: view.size - 1 } })}>−</button>
+  <div class="size small meta" role="group" aria-label={t("how many tracks a branch holds")}>
+    <span>{t("tracks per branch")}</span>
+    <button class="step" aria-label={t("one fewer")} disabled={view.size <= 1} onclick={() => send({ Size: { n: view.size - 1 } })}>−</button>
     <span class="mono bright">{view.size}</span>
-    <button class="step" aria-label="one more" disabled={view.size >= 9} onclick={() => send({ Size: { n: view.size + 1 } })}>+</button>
+    <button class="step" aria-label={t("one more")} disabled={view.size >= 9} onclick={() => send({ Size: { n: view.size + 1 } })}>+</button>
   </div>
   <div class="trunk" bind:this={trunk}>
     <div class="list">
@@ -54,7 +55,7 @@
         {@const covers = (view.branch_rows[i] ?? []).map((r) => r.cover).filter(Boolean).slice(0, 3)}
         <article>
           <span class="twig" aria-hidden="true"></span>
-          <button class="mos" aria-label="add branch {i + 1} at the horizon"
+          <button class="mos" aria-label={t("add branch {n} at the horizon", { n: i + 1 })}
             onclick={() => send({ Fork: { branch: i + 1, when: "EndOfBranch" } })}>
             <span class="mono mos-n">{i + 1}</span>
             {#each covers as url}<img src={url} alt="" />{/each}
@@ -77,10 +78,10 @@
         <article>
           <span class="twig off gap" aria-hidden="true"></span>
           <div class="nearby">
-            <span class="small meta">nearby, without a card yet{whys.length === 1 ? ` (${whys[0]})` : ""}</span>
+            <span class="small meta">{t("nearby, without a card yet")}{whys.length === 1 ? ` (${whys[0]})` : ""}</span>
             <div class="chips">
               {#each view.gaps as gap, i}
-                <button class="mono small chip" title={gap.pending ? "its card is being made…" : `${reason(gap.why)} — look at it before keeping its card`}
+                <button class="mono small chip" title={gap.pending ? t("its card is being made…") : `${reason(gap.why)} — ${t("look at it before keeping its card")}`}
                   onclick={() => go({ name: "artist", slug: gap.slug, hint: gap.name })}>
                   <span class="meta">{view.branches.length + i + 1}</span> {gap.name}{#if gap.pending}<span class="meta">…</span>{/if}</button>
               {/each}

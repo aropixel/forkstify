@@ -64,6 +64,12 @@ in plain words, one pull request of the chosen paths; git only.
   Undo: the core offers the exact inverse of a gesture when there is one
   (`Session::take_undo`, emitted as `undo` after the notices; like ↔ like,
   exclude ↔ include) — the queue an exclusion emptied is not refilled.
+- **0058** (2026-12-09): the profile page (`Question::Profile` →
+  `ProfileView`; the session keeps the sync's last word from the notices;
+  the host's `sync_now` and `switch_profile` — close as the window would,
+  then spawn `--profile <name>`), `[interface] language`, the gear's red
+  dot. The app's words go through `t()` (`lib/i18n`), keyed by the
+  English, French dictionaries per screen under `lib/i18n/fr/`.
 - **Next**: Joel tries 0055 and 0057 (both migrations run at the first
   launch) and 0056 on his fork.
 

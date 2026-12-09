@@ -7,6 +7,7 @@
   import { onMount } from "svelte";
   import { openArtist } from "../lib/frontier";
   import Icon from "./Icon.svelte";
+  import { t } from "../lib/i18n/index.svelte";
 
   let { name, mbid, spotify, consequence, onsubmit, oncancel }: {
     name: string;
@@ -36,30 +37,30 @@
 </script>
 
 <div class="scrim">
-  <button class="away" aria-label="close without saving" onclick={oncancel}></button>
+  <button class="away" aria-label={t("close without saving")} onclick={oncancel}></button>
   <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="ids-title"><form class="inner" onsubmit={submit}>
     <div class="top">
       <div class="col">
-        <h2 id="ids-title">who is {name}?</h2>
-        <span class="small meta">paste a link to their page — or the bare id. Leave a field empty to keep it.</span>
+        <h2 id="ids-title">{t("who is {name}?", { name })}</h2>
+        <span class="small meta">{t("paste a link to their page — or the bare id. Leave a field empty to keep it.")}</span>
       </div>
-      <button type="button" class="ico" aria-label="close" title="close" onclick={oncancel}><Icon name="close" /></button>
+      <button type="button" class="ico" aria-label={t("close")} title={t("close")} onclick={oncancel}><Icon name="close" /></button>
     </div>
 
     <div class="col field">
       <label for="ids-mb">MusicBrainz</label>
-      <span class="small meta">now: {#if mbid}<button type="button" class="link" onclick={() => openArtist("musicbrainz", mbid!)}>{mbid}</button>{:else}none{/if}</span>
+      <span class="small meta">{t("now:")} {#if mbid}<button type="button" class="link" onclick={() => openArtist("musicbrainz", mbid!)}>{mbid}</button>{:else}{t("none")}{/if}</span>
       <input id="ids-mb" class="in mono" type="text" placeholder="https://musicbrainz.org/artist/…" bind:value={musicbrainz} bind:this={first} />
     </div>
     <div class="col field">
       <label for="ids-sp">Spotify</label>
-      <span class="small meta">now: {#if spotify}<button type="button" class="link" onclick={() => openArtist("spotify", spotify!)}>{spotify}</button>{:else}none{/if}</span>
+      <span class="small meta">{t("now:")} {#if spotify}<button type="button" class="link" onclick={() => openArtist("spotify", spotify!)}>{spotify}</button>{:else}{t("none")}{/if}</span>
       <input id="ids-sp" class="in mono" type="text" placeholder="https://open.spotify.com/artist/…" bind:value={spotifyLink} />
     </div>
 
     <div class="row">
-      <button type="submit" class="btn primary" disabled={!filled}>save</button>
-      <button type="button" class="btn" onclick={oncancel}>cancel</button>
+      <button type="submit" class="btn primary" disabled={!filled}>{t("save")}</button>
+      <button type="button" class="btn" onclick={oncancel}>{t("cancel")}</button>
       <span class="small meta">{consequence}</span>
     </div>
   </form></div>

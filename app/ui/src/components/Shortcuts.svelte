@@ -4,6 +4,7 @@
   // grammar (`docs/keybindings.md`).
   import { onMount } from "svelte";
   import { TABLE } from "../lib/keys";
+  import { t } from "../lib/i18n/index.svelte";
   let { onclose }: { onclose: () => void } = $props();
   let closer = $state<HTMLButtonElement | null>(null);
   onMount(() => {
@@ -15,21 +16,21 @@
 </script>
 
 <div class="scrim">
-  <button class="away" aria-label="close" onclick={onclose}></button>
+  <button class="away" aria-label={t("close")} onclick={onclose}></button>
   <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="keys-title">
     <div class="top">
       <div class="col">
-        <h2 id="keys-title">shortcuts</h2>
-        <span class="small meta">a first key picks what you act on, the next one says what to do — on what plays</span>
+        <h2 id="keys-title">{t("shortcuts")}</h2>
+        <span class="small meta">{t("a first key picks what you act on, the next one says what to do — on what plays")}</span>
       </div>
-      <button class="btn" bind:this={closer} onclick={onclose}>close</button>
+      <button class="btn" bind:this={closer} onclick={onclose}>{t("close")}</button>
     </div>
     <div class="groups">
       {#each TABLE as group}
         <div class="group">
-          <div class="row head">{#if group.title}<kbd class="mono">{group.title}</kbd>{/if}<span>{group.word}</span></div>
+          <div class="row head">{#if group.title}<kbd class="mono">{group.title}</kbd>{/if}<span>{t(group.word)}</span></div>
           {#each group.keys as k}
-            <div class="row"><kbd class="mono">{k.keys}</kbd><span class="small">{k.does}</span></div>
+            <div class="row"><kbd class="mono">{k.keys}</kbd><span class="small">{t(k.does)}</span></div>
           {/each}
         </div>
       {/each}

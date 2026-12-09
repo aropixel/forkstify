@@ -18,6 +18,7 @@
   import ArtistPreview from "./ArtistPreview.svelte";
   import IdsEditor from "./IdsEditor.svelte";
   import ReleaseTile from "./ReleaseTile.svelte";
+  import { t, plural } from "../lib/i18n/index.svelte";
 
   let { slug, hint = null }: { slug: string; hint?: string | null } = $props();
   let card = $state<ArtistCard | null>(null);
@@ -90,12 +91,12 @@
 
   function written(w: Written) {
     const was = card!.links.find((l) => l.to === w.to);
-    change({ Link: { from: slug, to: w.to, strength: w.strength, how: w.how, why: w.why } }, `link to ${w.name}`,
+    change({ Link: { from: slug, to: w.to, strength: w.strength, how: w.how, why: w.why } }, t("link to {name}", { name: w.name }),
       was ? restore(was) : { LinkReset: { from: slug, to: w.to } });
   }
-  const removeLink = (l: LinkRow) => change({ Unlink: { from: slug, to: l.to } }, `link to ${l.name} removed`, restore(l));
+  const removeLink = (l: LinkRow) => change({ Unlink: { from: slug, to: l.to } }, t("link to {name} removed", { name: l.name }), restore(l));
   const resetLink = (l: LinkRow) =>
-    change({ LinkReset: { from: slug, to: l.to } }, `link to ${l.name} back to the shared catalog's`, restore(l));
+    change({ LinkReset: { from: slug, to: l.to } }, t("link to {name} back to the shared catalog's", { name: l.name }), restore(l));
   async function resetTops() {
     await send({ TopsReset: { slug } });
     load();
@@ -107,7 +108,7 @@
     load();
   }
   const why = (g: Guess) =>
-    `close in the vectors (${Math.round(g.closeness * 100)}%)${g.shared.length ? ` · shares ${g.shared.join(", ")}` : ""}`;
+    t("close in the vectors ({n}%)", { n: Math.round(g.closeness * 100) }) + (g.shared.length ? ` · ${t("shares {tags}", { tags: g.shared.join(", ") })}` : "");
   const kindOf = (l: LinkRow) => (l.mine ? "mine" : l.kind === "audience" ? "aud" : "cat");
 </script>
 
@@ -118,53 +119,53 @@
   <main>
     <section class="card">
       <div class="who">
-        <span class="meta">{card.excluded ? "excluded · " : card.added ? "" : "to discover · "}artist card{card.origin ? ` · ${card.origin}` : ""}{card.begin ? ` · since ${card.begin.slice(0, 4)}` : ""}</span>
+        <span class="meta">{card.excluded ? `${t("excluded")} · ` : card.added ? "" : `${t("to discover")} · `}{t("artist card")}{card.origin ? ` · ${card.origin}` : ""}{card.begin ? ` · ${t("since {year}", { year: card.begin.slice(0, 4) })}` : ""}</span>
         <h1 class="mono">{card.name}</h1>
         {#if card.tags.length}<div class="tags mono">{#each card.tags as tag}<span class="tag">{tag}</span>{/each}</div>{/if}
         {#if card.description}<p>{card.description}</p>{/if}
         <span class="small meta ids">
-          {#if card.mbid}<button class="idl" title="its MusicBrainz page" onclick={() => openArtist("musicbrainz", card!.mbid!)}>MusicBrainz ↗</button>{:else}no MusicBrainz id{/if}
+          {#if card.mbid}<button class="idl" title={t("its MusicBrainz page")} onclick={() => openArtist("musicbrainz", card!.mbid!)}>MusicBrainz ↗</button>{:else}{t("no MusicBrainz id")}{/if}
           ·
-          {#if card.spotify}<button class="idl" title="its Spotify page" onclick={() => openArtist("spotify", card!.spotify!)}>Spotify ↗</button>
-          {:else if card.seeking_spotify}looking for its Spotify id…
-          {:else}<span class="warn">no Spotify id: its albums cannot be matched</span>{/if}
-          · <button class="idl" title="paste its MusicBrainz or Spotify link" onclick={() => (identity = true)}>who is it?</button>
+          {#if card.spotify}<button class="idl" title={t("its Spotify page")} onclick={() => openArtist("spotify", card!.spotify!)}>Spotify ↗</button>
+          {:else if card.seeking_spotify}{t("looking for its Spotify id…")}
+          {:else}<span class="warn">{t("no Spotify id: its albums cannot be matched")}</span>{/if}
+          · <button class="idl" title={t("paste its MusicBrainz or Spotify link")} onclick={() => (identity = true)}>{t("who is it?")}</button>
         </span>
         <div class="acts">
-          <button class="btn" onclick={startHere}><span class="accent">→</span> start a journey from here</button>
+          <button class="btn" onclick={startHere}><span class="accent">→</span> {t("start a journey from here")}</button>
           {#if !card.added && !card.excluded}
-            <button class="btn" title="to discover: neither added nor excluded yet — add it to your forkstify" onclick={() => gesture("Add")}><Icon name="plus" size={16} /> add to my forkstify</button>
+            <button class="btn" title={t("to discover: neither added nor excluded yet — add it to your forkstify")} onclick={() => gesture("Add")}><Icon name="plus" size={16} /> {t("add to my forkstify")}</button>
           {/if}
           <div class="group">
             <button class="ico heart" class:liked={card.liked} aria-pressed={card.liked}
-              title={card.liked ? "liked — click to remove" : "more often"} aria-label={card.liked ? "remove from the liked" : "more often"}
+              title={card.liked ? t("liked — click to remove") : t("more often")} aria-label={card.liked ? t("remove from the liked") : t("more often")}
               onclick={() => gesture(card!.liked ? "Unlike" : "Like")}><Icon name="heart" /></button>
-            <button class="ico" title="less often" aria-label="less often: play this artist less" onclick={() => gesture("Skip")}><Icon name="less" /></button>
-            <button class="ico web" title="search them on the web" aria-label="search {card.name} on the web" onclick={() => searchWeb(card!.name)}>web</button>
+            <button class="ico" title={t("less often")} aria-label={t("less often: play this artist less")} onclick={() => gesture("Skip")}><Icon name="less" /></button>
+            <button class="ico web" title={t("search them on the web")} aria-label={t("search {name} on the web", { name: card.name })} onclick={() => searchWeb(card!.name)}>{t("web")}</button>
             <button class="ico danger" class:on={card.excluded} aria-pressed={card.excluded}
-              title={card.excluded ? "excluded — click to include again" : "exclude: out of your forkstify — branches, map, catalog, search"}
-              aria-label={card.excluded ? "include this artist again" : "exclude this artist from your forkstify"}
+              title={card.excluded ? t("excluded — click to include again") : t("exclude: out of your forkstify — branches, map, catalog, search")}
+              aria-label={card.excluded ? t("include this artist again") : t("exclude this artist from your forkstify")}
               onclick={() => gesture(card!.excluded ? "Include" : "Exclude")}><Icon name="never" /></button>
           </div>
         </div>
       </div>
       <div class="tops">
-        <div class="head"><h2>top tracks</h2><span class="small meta">what plays first{card.tops_changed ? " · as you changed them, never proposed" : ""}</span>
-          {#if card.tops_changed}<div><button class="link small" title="forget your changes to the top tracks" onclick={resetTops}>back to the shared catalog's</button></div>{/if}</div>
+        <div class="head"><h2>{t("top tracks")}</h2><span class="small meta">{t("what plays first")}{card.tops_changed ? ` · ${t("as you changed them, never proposed")}` : ""}</span>
+          {#if card.tops_changed}<div><button class="link small" title={t("forget your changes to the top tracks")} onclick={resetTops}>{t("back to the shared catalog's|tops")}</button></div>{/if}</div>
         {#each card.tops as top}
           <div class="top-row">
             <Cover url={top.cover} size={36} alt="" />
             <span class="mono what"><span class="t">{top.title}</span>
               {#if top.album}<button class="small meta album" onclick={() => go({ name: "album", slug, title: top.album!, track: top.uri ? { title: top.title, uri: top.uri } : undefined })}>{top.album}</button>{/if}</span>
             <button class="like" class:liked={top.liked} aria-pressed={top.liked}
-              aria-label={top.liked ? `liked: remove the like on ${top.title}` : `like ${top.title}: more often`}
-              title={top.liked ? "liked — click to remove" : "more often"}
+              aria-label={top.liked ? t("liked: remove the like on {title}", { title: top.title }) : t("like {title}: more often", { title: top.title })}
+              title={top.liked ? t("liked — click to remove") : t("more often")}
               onclick={() => likeTop(top.title)}><Icon name="heart" size={18} /></button>
-            <button class="like q" title="play it next" aria-label="play {top.title} next"
+            <button class="like q" title={t("play it next")} aria-label={t("play {title} next", { title: top.title })}
               onclick={() => queueTrack({ slug, artist: card!.name, title: top.title, uri: top.uri }, true)}><Icon name="next_up" size={18} /></button>
-            <button class="like q" title="add it to the queue" aria-label="add {top.title} to the queue"
+            <button class="like q" title={t("add it to the queue")} aria-label={t("add {title} to the queue", { title: top.title })}
               onclick={() => queueTrack({ slug, artist: card!.name, title: top.title, uri: top.uri }, false)}><Icon name="queue" size={18} /></button>
-            <button class="go" title="start a journey from this track" onclick={() => startTop(top.title, top.uri)}>→</button>
+            <button class="go" title={t("start a journey from this track")} onclick={() => startTop(top.title, top.uri)}>→</button>
           </div>
         {/each}
       </div>
@@ -172,37 +173,37 @@
 
     <section class="rest">
       <div class="links">
-        <span class="meta">where a branch can go from here, and why</span>
+        <span class="meta">{t("where a branch can go from here, and why")}</span>
         {#if undo}
-          <div class="undo small"><span>{undo.what} — saved</span>
-            <button class="link" onclick={takeBack}>undo</button></div>
+          <div class="undo small"><span>{t("{what} — saved", { what: undo.what })}</span>
+            <button class="link" onclick={takeBack}>{t("undo")}</button></div>
         {/if}
 
-        <div class="head"><h2>links</h2><span class="small meta">the shared catalog's, and <span class="mark">yours</span> — what you draw or change stays yours, never proposed</span></div>
+        <div class="head"><h2>{t("links")}</h2><span class="small meta">{t("the shared catalog's, and")} <span class="mark">{t("yours")}</span> {t("— what you draw or change stays yours, never proposed")}</span></div>
         {#each card.links as link}
           <article class:mine-row={link.mine}>
             <div class="mono line">
-              <span class="kind {kindOf(link)}">{link.mine && link.kind === "mine" ? "your link" : label(link.kind)}</span>
+              <span class="kind {kindOf(link)}">{link.mine && link.kind === "mine" ? t("your link") : label(link.kind)}</span>
               <span class="accent">→</span>
               {#if link.carded}<button class="to" onclick={() => go({ name: "artist", slug: link.to })}>{link.name}</button>
-              {:else}<button class="to dim-name" title="no card yet: look at it before keeping it" onclick={() => go({ name: "artist", slug: link.to })}>{link.name}</button>{/if}
-              {#if link.mine}<span class="mark small" title="drawn or changed by you — never proposed">yours</span>{/if}
+              {:else}<button class="to dim-name" title={t("no card yet: look at it before keeping it")} onclick={() => go({ name: "artist", slug: link.to })}>{link.name}</button>{/if}
+              {#if link.mine}<span class="mark small" title={t("drawn or changed by you — never proposed")}>{t("yours")}</span>{/if}
               <span class="grow"></span>
               <Gauge value={link.proximity} kind={kindOf(link)} />
-              <button class="link small" onclick={() => (open = { what: "link", link })}>{link.kind === "audience" ? "confirm" : "edit"}</button>
-              {#if link.replaced}<button class="link small" title="forget your change: the shared catalog's link again" onclick={() => resetLink(link)}>shared catalog's</button>{/if}
-              <button class="x" aria-label="remove the link to {link.name}" title="remove, for you" onclick={() => removeLink(link)}>×</button>
+              <button class="link small" onclick={() => (open = { what: "link", link })}>{link.kind === "audience" ? t("confirm") : t("edit")}</button>
+              {#if link.replaced}<button class="link small" title={t("forget your change: the shared catalog's link again")} onclick={() => resetLink(link)}>{t("shared catalog's")}</button>{/if}
+              <button class="x" aria-label={t("remove the link to {name}", { name: link.name })} title={t("remove, for you")} onclick={() => removeLink(link)}>×</button>
             </div>
             {#if link.why.length}<div class="whys">{#each link.why as w}<span class="why small">{w}</span>{/each}</div>
             {:else if link.note}<span class="mono small note">{link.note}</span>{/if}
           </article>
         {:else}
-          <span class="small meta">no link yet</span>
+          <span class="small meta">{t("no link yet")}</span>
         {/each}
 
-        <div class="head"><h2>guessed for you</h2><span class="small meta">near in the vectors{card.agent ? ", or proposed by Claude" : ""}, linked by nothing yet: keep or dismiss</span>
-          {#if card.asking}<span class="small meta asking">asking Claude… the music goes on</span>
-          {:else if card.agent}<div><button class="link small" title="Claude Code reads your liked artists and proposes links — it uses your Claude account" onclick={askClaude}>{card.proposed.length ? "ask Claude again" : "ask Claude"}</button></div>{/if}
+        <div class="head"><h2>{t("guessed for you")}</h2><span class="small meta">{card.agent ? t("near in the vectors, or proposed by Claude, linked by nothing yet: keep or dismiss") : t("near in the vectors, linked by nothing yet: keep or dismiss")}</span>
+          {#if card.asking}<span class="small meta asking">{t("asking Claude… the music goes on")}</span>
+          {:else if card.agent}<div><button class="link small" title={t("Claude Code reads your liked artists and proposes links — it uses your Claude account")} onclick={askClaude}>{card.proposed.length ? t("ask Claude again") : t("ask Claude")}</button></div>{/if}
         </div>
         {#each card.proposed as p}
           <article class="proposed">
@@ -211,8 +212,8 @@
               <button class="to" onclick={() => go({ name: "artist", slug: p.slug })}>{p.name}</button>
               <span class="grow"></span>
               <Gauge value={p.proximity} kind="vec" />
-              <button class="link small" onclick={() => (open = { what: "proposed", p })}>keep</button>
-              <button class="link small" title="it will not be proposed again" onclick={() => dismiss(p.slug)}>dismiss</button>
+              <button class="link small" onclick={() => (open = { what: "proposed", p })}>{t("keep")}</button>
+              <button class="link small" title={t("it will not be proposed again")} onclick={() => dismiss(p.slug)}>{t("dismiss")}</button>
             </div>
             <span class="mono small note">{label(p.kind)} — {p.reason}</span>
           </article>
@@ -220,26 +221,26 @@
         {#each card.guessed as guess}
           <article class="guess">
             <div class="mono line">
-              <span class="kind vec">guessed</span><span class="accent">→</span>
+              <span class="kind vec">{t("guessed")}</span><span class="accent">→</span>
               <button class="to" onclick={() => go({ name: "artist", slug: guess.slug })}>{guess.name}</button>
               <span class="grow"></span>
-              <button class="link small" onclick={() => (open = { what: "guess", guess })}>keep</button>
-              <button class="link small" title="it will not be guessed again" onclick={() => dismiss(guess.slug)}>dismiss</button>
+              <button class="link small" onclick={() => (open = { what: "guess", guess })}>{t("keep")}</button>
+              <button class="link small" title={t("it will not be guessed again")} onclick={() => dismiss(guess.slug)}>{t("dismiss")}</button>
             </div>
             <span class="mono small note">{why(guess)}</span>
           </article>
         {:else}
-          {#if !card.proposed.length}<span class="small meta">nothing near that is not linked already</span>{/if}
+          {#if !card.proposed.length}<span class="small meta">{t("nothing near that is not linked already")}</span>{/if}
         {/each}
 
-        <div><button class="btn" aria-haspopup="dialog" onclick={() => (open = { what: "add" })}><span class="accent">+</span> add an artist</button></div>
+        <div><button class="btn" aria-haspopup="dialog" onclick={() => (open = { what: "add" })}><span class="accent">+</span> {t("add an artist")}</button></div>
         {#if open}
           {@const o = open}
           {#if o.what === "add"}
             <LinkEditor from={slug} fromName={card.name} kinds={card.kinds} words={card.words} onsubmit={written} oncancel={() => (open = null)} />
           {:else if o.what === "link"}
             <LinkEditor from={slug} fromName={card.name} kinds={card.kinds} words={card.words} target={{ slug: o.link.to, name: o.link.name }}
-              title={o.link.kind === "audience" ? `confirm ${card.name} → ${o.link.name}` : null}
+              title={o.link.kind === "audience" ? t("confirm {from} → {to}", { from: card.name, to: o.link.name }) : null}
               initial={{ strength: o.link.proximity, how: howOf(o.link), why: o.link.why }}
               onsubmit={written} oncancel={() => (open = null)} />
           {:else if o.what === "proposed"}
@@ -253,8 +254,8 @@
         {/if}
       </div>
       <div class="disco">
-        <div class="head"><h2>discography</h2>
-          <span class="small meta">{card.loading ? "being fetched from MusicBrainz and Spotify…" : `${card.releases.length} releases, newest first · what the engine draws from`}</span></div>
+        <div class="head"><h2>{t("discography")}</h2>
+          <span class="small meta">{card.loading ? t("being fetched from MusicBrainz and Spotify…") : plural(card.releases.length, "{n} release, newest first · what the engine draws from", "{n} releases, newest first · what the engine draws from")}</span></div>
         <div class="tiles">
           {#each card.releases as release}<ReleaseTile {slug} {release} />{/each}
         </div>
@@ -262,7 +263,7 @@
     </section>
     {#if identity}
       <IdsEditor name={card.name} mbid={card.mbid} spotify={card.spotify} oncancel={() => (identity = false)} onsubmit={setIds}
-        consequence="a Spotify link sets its id and matches its albums again; another MusicBrainz artist makes the whole card again (git keeps the old one)" />
+        consequence={t("a Spotify link sets its id and matches its albums again; another MusicBrainz artist makes the whole card again (git keeps the old one)")} />
     {/if}
   </main>
 {:else}

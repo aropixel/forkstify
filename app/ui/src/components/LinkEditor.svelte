@@ -11,6 +11,7 @@
   import { onMount } from "svelte";
   import { ask } from "../lib/frontier";
   import { label } from "../lib/wording";
+  import { t } from "../lib/i18n/index.svelte";
   import type { Kind } from "../lib/bindings/Kind";
   import Gauge from "./Gauge.svelte";
   import Icon from "./Icon.svelte";
@@ -74,8 +75,8 @@
     else if (e.key === "Backspace" && !typed && why.length) why = why.slice(0, -1);
   }
   const offered = $derived(words.filter((w) => !why.some((x) => fold(x) === fold(w)) && (!typed.trim() || fold(w).includes(fold(typed)))).slice(0, 8));
-  const heading = $derived(title ?? (target ? `${fromName} → ${target.name}` : `add an artist next to ${fromName}`));
-  const preview = $derived(why.length ? why.join(" · ") : how ? label(how) : `your link, strength ${strength}`);
+  const heading = $derived(title ?? (target ? `${fromName} → ${target.name}` : t("add an artist next to {name}", { name: fromName })));
+  const preview = $derived(why.length ? why.join(" · ") : how ? label(how) : t("your link, strength {n}", { n: strength }));
   const submit = () => {
     const all = typed.trim() ? [...why, typed.trim()] : why;
     if (to) onsubmit({ to: to.slug, name: to.name, strength, how, why: all });
@@ -83,46 +84,47 @@
 </script>
 
 <div class="scrim">
-  <button class="away" aria-label="close without saving" onclick={oncancel}></button>
+  <button class="away" aria-label={t("close without saving")} onclick={oncancel}></button>
   <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="link-title">
     <div class="top">
       <div class="col">
         <h2 id="link-title">{heading}</h2>
-        <span class="small meta">a branch can then go from one to the other — your link, never proposed</span>
+        <span class="small meta">{t("a branch can then go from one to the other — your link, never proposed")}</span>
       </div>
-      <button class="ico" aria-label="close" title="close" onclick={oncancel}><Icon name="close" /></button>
+      <button class="ico" aria-label={t("close")} title={t("close")} onclick={oncancel}><Icon name="close" /></button>
     </div>
 
     {#if !target}
       <div class="col field">
-        <label for="link-q">which artist?</label>
+        <label for="link-q">{t("which artist?")}</label>
         {#if to}
-          <div class="picked mono"><b>{to.name}</b> <span class="small cat">in the catalog</span>
-            <button class="link small" onclick={() => { to = null; query = ""; }}>change</button></div>
+          <div class="picked mono"><b>{to.name}</b> <span class="small cat">{t("in the catalog")}</span>
+            <button class="link small" onclick={() => { to = null; query = ""; }}>{t("change")}</button></div>
         {:else}
-          <input id="link-q" class="in mono" type="search" placeholder="an artist in your catalog" bind:value={query} bind:this={search} />
+          <input id="link-q" class="in mono" type="search" placeholder={t("an artist in your catalog")} bind:value={query} bind:this={search} />
           {#each found as artist}
             <button class="res" onclick={() => { to = artist; query = ""; }}>
-              <span class="mono bright">{artist.name}</span><span class="small cat">in the catalog</span></button>
+              <span class="mono bright">{artist.name}</span><span class="small cat">{t("in the catalog")}</span></button>
           {/each}
         {/if}
       </div>
     {/if}
 
     <div class="col field">
-      <span id="link-strength">how strong, for you?</span>
+      <span id="link-strength">{t("how strong, for you?")}</span>
       <div class="row">
         <div class="px" role="group" aria-labelledby="link-strength">
           {#each [1, 2, 3, 4, 5] as n}
             <button class="mono" class:on={n === strength} aria-pressed={n === strength} onclick={() => (strength = n)}>{n}</button>
           {/each}
         </div>
-        <span class="small meta">{["", "far", "a little", "quite close", "close", "inseparable"][strength]}</span>
+        <!-- "close" alone is the button's "fermer": an empty hole keys the strength's "proche" apart -->
+        <span class="small meta">{["", t("far"), t("a little"), t("quite close"), t("close|strength"), t("inseparable")][strength]}</span>
       </div>
     </div>
 
     <div class="col field">
-      <span id="link-type">how are they linked? <span class="opt">optional</span></span>
+      <span id="link-type">{t("how are they linked?")} <span class="opt">{t("optional")}</span></span>
       <div class="row" role="group" aria-labelledby="link-type">
         {#each kinds as k}
           <button class="chip" class:on={k.kind === how} aria-pressed={k.kind === how} onclick={() => (how = how === k.kind ? null : k.kind)}>{label(k.kind)}</button>
@@ -131,23 +133,23 @@
     </div>
 
     <div class="col field">
-      <label for="link-why">why? <span class="opt">optional · a few words, Enter between them</span></label>
+      <label for="link-why">{t("why?")} <span class="opt">{t("optional · a few words, Enter between them")}</span></label>
       <div class="tokens">
         {#each why as w, i}
-          <span class="token">{w}<button aria-label="remove {w}" onclick={() => (why = why.filter((_, j) => j !== i))}><Icon name="close" size={12} /></button></span>
+          <span class="token">{w}<button aria-label={t("remove {w}", { w })} onclick={() => (why = why.filter((_, j) => j !== i))}><Icon name="close" size={12} /></button></span>
         {/each}
-        <input id="link-why" class="bare" type="text" placeholder={why.length ? "" : "late night, the voice…"} bind:value={typed} onkeydown={typing} />
+        <input id="link-why" class="bare" type="text" placeholder={why.length ? "" : t("late night, the voice…")} bind:value={typed} onkeydown={typing} />
       </div>
       {#if offered.length}
         <div class="row">
-          <span class="small meta">already used:</span>
+          <span class="small meta">{t("already used:")}</span>
           {#each offered as w}<button class="chip s" onclick={() => addWord(w)}>{w}</button>{/each}
         </div>
       {/if}
     </div>
 
     <div class="preview">
-      <span class="small meta">how it will read at a fork</span>
+      <span class="small meta">{t("how it will read at a fork")}</span>
       <div class="row between">
         <div class="col mono">
           <span class="bright"><b>{fromName}</b> <span class="accent" aria-hidden="true">→</span> <b>{to?.name ?? "…"}</b></span>
@@ -158,9 +160,9 @@
     </div>
 
     <div class="row">
-      <button class="btn primary" disabled={!to} onclick={submit}>{target ? "save it" : "add it"}</button>
-      <button class="btn" onclick={oncancel}>cancel</button>
-      <span class="small meta">it stays in your forkstify</span>
+      <button class="btn primary" disabled={!to} onclick={submit}>{target ? t("save it") : t("add it")}</button>
+      <button class="btn" onclick={oncancel}>{t("cancel")}</button>
+      <span class="small meta">{t("it stays in your forkstify")}</span>
     </div>
   </div>
 </div>

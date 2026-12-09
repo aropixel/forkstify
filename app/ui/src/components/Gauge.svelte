@@ -1,9 +1,10 @@
 <script lang="ts">
   // A closeness, 1 to 5, as segments — coloured by where it comes from.
   let { value, kind = "cat" }: { value: number; kind?: "cat" | "vec" | "aud" | "mine" } = $props();
+  import { t } from "../lib/i18n/index.svelte";
 </script>
 
-<span class="gauge {kind}" role="img" aria-label="closeness {value} of 5" title="closeness {value} of 5">
+<span class="gauge {kind}" role="img" aria-label={t("closeness {value} of 5", { value })} title={t("closeness {value} of 5", { value })}>
   {#each [1, 2, 3, 4, 5] as i}<span class="s" class:on={i <= value}></span>{/each}
 </span>
 

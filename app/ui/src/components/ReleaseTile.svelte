@@ -4,18 +4,19 @@
   import type { Release } from "../lib/bindings/Release";
   import { go } from "../lib/route.svelte";
   import Cover from "./Cover.svelte";
+  import { t, plural } from "../lib/i18n/index.svelte";
   let { slug, release, here = false }: { slug: string; release: Release; here?: boolean } = $props();
   const draws = $derived(
     release.tops || release.liked
-      ? [release.tops && `${release.tops} top${release.tops > 1 ? "s" : ""}`, release.liked && `${release.liked} liked`].filter(Boolean).join(" · ")
-      : "long tail",
+      ? [release.tops && plural(release.tops, "{n} top", "{n} tops"), release.liked && t("{n} liked", { n: release.liked })].filter(Boolean).join(" · ")
+      : t("long tail"),
   );
 </script>
 
 <button class="tile" class:here onclick={() => go({ name: "album", slug, title: release.title })}>
   <Cover url={release.cover} size={120} alt="" />
   <span class="mono t">{release.title}</span>
-  <span class="small meta">{release.year ?? "—"} · {release.single ? "single / EP" : "album"}</span>
+  <span class="small meta">{release.year ?? "—"} · {t(release.single ? "single / EP" : "album")}</span>
   {#if !here}<span class="mono small" class:top={release.tops || release.liked}>{draws}</span>{/if}
 </button>
 

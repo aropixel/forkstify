@@ -13,6 +13,7 @@
   import Gauge from "./Gauge.svelte";
   import Icon from "./Icon.svelte";
   import IdsEditor from "./IdsEditor.svelte";
+  import { t } from "../lib/i18n/index.svelte";
 
   let { slug, hint = null, onkept }: { slug: string; hint?: string | null; onkept: () => void } = $props();
   let p = $state<Preview | null>(null);
@@ -61,50 +62,50 @@
   <main>
     <section class="card">
       <div class="who">
-        <span class="banner small">not in your catalog yet — nothing is written until you keep it</span>
+        <span class="banner small">{t("not in your catalog yet — nothing is written until you keep it")}</span>
         <h1 class="mono">{p.name}</h1>
         {#if facts}<span class="meta">{facts}</span>{/if}
         {#if p.tags.length}<div class="tags">{#each p.tags as tag}<span class="tag small mono">{tag}</span>{/each}</div>{/if}
         {#if p.description}<p class="desc">{p.description}</p>{/if}
-        {#if p.drafting}<p class="meta">drafting its card — MusicBrainz takes a few seconds…</p>{/if}
-        {#if p.failed}<p class="meta">its card could not be drafted: {p.failed} <button class="link" onclick={draft}>try again</button></p>{/if}
+        {#if p.drafting}<p class="meta">{t("drafting its card — MusicBrainz takes a few seconds…")}</p>{/if}
+        {#if p.failed}<p class="meta">{t("its card could not be drafted:")} {p.failed} <button class="link" onclick={draft}>{t("try again")}</button></p>{/if}
         <div class="acts">
           {#if p.excluded}
-            <span class="meta">excluded: out of your forkstify — never offered, never played.</span>
-            <button class="btn" onclick={() => interested(true)}>include again</button>
+            <span class="meta">{t("excluded: out of your forkstify — never offered, never played.")}</span>
+            <button class="btn" onclick={() => interested(true)}>{t("include again")}</button>
           {:else}
             <button class="btn primary" disabled={!p.ready || keeping !== null} onclick={() => keep(false)}>
-              {keeping === "card" ? "writing its card…" : "keep this card"}</button>
-            <button class="btn" disabled={!p.ready || keeping !== null} title="keeps the card: a journey starts from a card"
-              onclick={() => keep(true)}><span class="accent">→</span> {keeping === "journey" ? "writing its card…" : "keep it and start a journey"}</button>
-            <button class="btn" disabled={keeping !== null} title="out of your forkstify: never offered as a gap or a suggestion, never played" onclick={() => interested(false)}>exclude</button>
+              {keeping === "card" ? t("writing its card…") : t("keep this card")}</button>
+            <button class="btn" disabled={!p.ready || keeping !== null} title={t("keeps the card: a journey starts from a card")}
+              onclick={() => keep(true)}><span class="accent">→</span> {keeping === "journey" ? t("writing its card…") : t("keep it and start a journey")}</button>
+            <button class="btn" disabled={keeping !== null} title={t("out of your forkstify: never offered as a gap or a suggestion, never played")} onclick={() => interested(false)}>{t("exclude")}</button>
           {/if}
-          <button class="btn" title="search them on the web" onclick={() => searchWeb(p!.name)}>web</button>
+          <button class="btn" title={t("search them on the web")} onclick={() => searchWeb(p!.name)}>{t("web")}</button>
         </div>
-        <span class="small meta">{p.ready && !p.spotify ? "no Spotify id found: its albums will not be matched · " : ""}<button class="idl"
-          title="paste its MusicBrainz or Spotify link" disabled={p.drafting} onclick={() => (identity = true)}>wrong artist, or none? paste its links</button></span>
+        <span class="small meta">{p.ready && !p.spotify ? t("no Spotify id found: its albums will not be matched · ") : ""}<button class="idl"
+          title={t("paste its MusicBrainz or Spotify link")} disabled={p.drafting} onclick={() => (identity = true)}>{t("wrong artist, or none? paste its links")}</button></span>
       </div>
 
       <div class="tops">
-        <div class="head"><h2>top tracks</h2><span class="small meta">listen before keeping: they go in the queue</span></div>
-        {#each p.tops as t}
+        <div class="head"><h2>{t("top tracks")}</h2><span class="small meta">{t("listen before keeping: they go in the queue")}</span></div>
+        {#each p.tops as tr}
           <div class="row">
-            <Cover url={t.cover} size={44} alt="" />
-            <div class="mono what"><span class="t">{t.title}</span>{#if t.album}<span class="small meta">{t.album}</span>{/if}</div>
-            <button class="ico" title="play it next" aria-label="play {t.title} next"
-              onclick={() => queueTrack({ slug, artist: p!.name, title: t.title, uri: t.uri }, true)}><Icon name="next_up" size={20} /></button>
-            <button class="ico" title="add it to the queue" aria-label="add {t.title} to the queue"
-              onclick={() => queueTrack({ slug, artist: p!.name, title: t.title, uri: t.uri }, false)}><Icon name="queue" size={20} /></button>
+            <Cover url={tr.cover} size={44} alt="" />
+            <div class="mono what"><span class="t">{tr.title}</span>{#if tr.album}<span class="small meta">{tr.album}</span>{/if}</div>
+            <button class="ico" title={t("play it next")} aria-label={t("play {title} next", { title: tr.title })}
+              onclick={() => queueTrack({ slug, artist: p!.name, title: tr.title, uri: tr.uri }, true)}><Icon name="next_up" size={20} /></button>
+            <button class="ico" title={t("add it to the queue")} aria-label={t("add {title} to the queue", { title: tr.title })}
+              onclick={() => queueTrack({ slug, artist: p!.name, title: tr.title, uri: tr.uri }, false)}><Icon name="queue" size={20} /></button>
           </div>
         {:else}
-          <span class="small meta">{p.ready ? "none found" : "…"}</span>
+          <span class="small meta">{p.ready ? t("none found") : "…"}</span>
         {/each}
       </div>
     </section>
 
     <section class="rest">
       <div class="col">
-        <div class="head"><h2>who points at it</h2><span class="small meta">in your catalog</span></div>
+        <div class="head"><h2>{t("who points at it")}</h2><span class="small meta">{t("in your catalog")}</span></div>
         {#each p.pointed as ptr}
           <div class="mono line">
             <button class="to" onclick={() => go({ name: "artist", slug: ptr.slug })}>{ptr.name}</button>
@@ -113,10 +114,10 @@
           </div>
           {#if ptr.note}<span class="small meta note">{ptr.note}</span>{/if}
         {:else}
-          <span class="small meta">no card points at it</span>
+          <span class="small meta">{t("no card points at it")}</span>
         {/each}
         {#if p.links.length}
-          <div class="head"><h2>its links</h2><span class="small meta">as its card would carry them</span></div>
+          <div class="head"><h2>{t("its links")}</h2><span class="small meta">{t("as its card would carry them")}</span></div>
           {#each p.links as link}
             <div class="mono line">
               <span class="kind {kindOf(link.kind)}">{label(link.kind)}</span> <span class="accent">→</span>
@@ -127,11 +128,11 @@
         {/if}
       </div>
       <div class="col">
-        <div class="head"><h2>releases</h2><span class="small meta">as MusicBrainz has them</span></div>
+        <div class="head"><h2>{t("releases")}</h2><span class="small meta">{t("as MusicBrainz has them")}</span></div>
         {#each p.releases as r}
           <div class="mono line"><span class="meta year">{r.year ?? "—"}</span><span class="bright">{r.title}</span><span class="small meta">{r.kind}</span></div>
         {:else}
-          <span class="small meta">{p.ready ? "none known" : "…"}</span>
+          <span class="small meta">{p.ready ? t("none known") : "…"}</span>
         {/each}
         {#if p.caveats.length}<p class="small meta">{p.caveats.join(" · ")}</p>{/if}
       </div>
@@ -139,7 +140,7 @@
   </main>
   {#if identity}
     <IdsEditor name={p.name} mbid={p.mbid} spotify={p.spotify} oncancel={() => (identity = false)} onsubmit={redraft}
-      consequence="its card is drafted again from them — still nothing written" />
+      consequence={t("its card is drafted again from them — still nothing written")} />
   {/if}
 {:else}
   <p class="pad meta">…</p>

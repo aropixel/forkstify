@@ -24,6 +24,7 @@
   import type { Proposals } from "../lib/bindings/Proposals";
   import { go } from "../lib/route.svelte";
   import { label } from "../lib/wording";
+  import { t, plural } from "../lib/i18n/index.svelte";
   import { layout, type Point } from "../lib/layout";
   import type { CatalogRow } from "../lib/bindings/CatalogRow";
   import type { Edge } from "../lib/bindings/Edge";
@@ -202,7 +203,7 @@
     load();
   }
   const why = (g: { closeness: number; shared: string[] }) =>
-    `close in the vectors (${Math.round(g.closeness * 100)}%)${g.shared.length ? ` · shares ${g.shared.join(", ")}` : ""}`;
+    `${t("close in the vectors ({n}%)", { n: Math.round(g.closeness * 100) })}${g.shared.length ? ` · ${t("shares {tags}", { tags: g.shared.join(", ") })}` : ""}`;
 
   // the map's filters are kept on this machine, per profile, as the places
   const keepFilters = () => localStorage.setItem(`${key}.filters`, JSON.stringify({ steps, least, fewest, standings }));
@@ -360,12 +361,12 @@
     go({ name: "listening" });
   }
   function ago(days: number | null): string {
-    if (days === null) return "never played";
-    if (days < 1) return "played today";
-    if (days < 7) return `played ${days}d ago`;
-    if (days < 60) return `played ${Math.round(days / 7)}w ago`;
-    if (days < 365) return `played ${Math.round(days / 30)}mo ago`;
-    return `played ${Math.round(days / 365)}y ago`;
+    if (days === null) return t("never played");
+    if (days < 1) return t("played today");
+    if (days < 7) return t("played {n}d ago", { n: days });
+    if (days < 60) return t("played {n}w ago", { n: Math.round(days / 7) });
+    if (days < 365) return t("played {n}mo ago", { n: Math.round(days / 30) });
+    return t("played {n}y ago", { n: Math.round(days / 365) });
   }
   // a name shows when there is room for it, or when it matters
   const named = (r: CatalogRow, dot: boolean) => !dot && (r.slug === sel || dist.get(r.slug) === 0 || dist.get(r.slug) === 1
@@ -390,62 +391,62 @@
 </script>
 
 <main>
-  <section class="top" aria-label="my connections">
+  <section class="top" aria-label={t("my connections")}>
     <div class="title">
-      <h1 class="mono">my connections</h1>
-      <span class="meta grow">{rows ? `${kept.length} artists · ${drawn.length} links between them, ${drawn.filter((e) => e.mine).length} of them yours` : "reading the cards…"}</span>
-      <button class="btn" onclick={() => { go({ name: "home" }); setTimeout(() => document.getElementById("q")?.focus(), 50); }}><Icon name="plus" size={16} /> add an artist</button>
+      <h1 class="mono">{t("my connections")}</h1>
+      <span class="meta grow">{rows ? `${plural(kept.length, "{n} artist", "{n} artists")} · ${plural(drawn.length, "{n} link between them", "{n} links between them")}, ${t("{n} of them yours", { n: drawn.filter((e) => e.mine).length })}` : t("reading the cards…")}</span>
+      <button class="btn" onclick={() => { go({ name: "home" }); setTimeout(() => document.getElementById("q")?.focus(), 50); }}><Icon name="plus" size={16} /> {t("add an artist")}</button>
     </div>
     <div class="tools">
-      <div class="group" role="group" aria-label="show"><span class="small meta">show:</span>
+      <div class="group" role="group" aria-label={t("show")}><span class="small meta">{t("show:")}</span>
         {#each ["all", "mine"] as const as o}
-          <button class="btn s" class:on={show === o} aria-pressed={show === o} onclick={() => (show = o)}>{o}</button>
+          <button class="btn s" class:on={show === o} aria-pressed={show === o} onclick={() => (show = o)}>{t(o)}</button>
         {/each}
       </div>
-      <div class="group" role="group" aria-label="which artists"><span class="small meta">artists:</span>
+      <div class="group" role="group" aria-label={t("which artists")}><span class="small meta">{t("artists:")}</span>
         {#each STANDINGS as o}
-          <button class="chk {o.c}" class:on={standings[o.k]} role="checkbox" aria-checked={standings[o.k]} title={o.tip}
-            onclick={() => { standings = { ...standings, [o.k]: !standings[o.k] }; keepFilters(); }}><span class="box" aria-hidden="true"></span>{o.k} <span class="mono meta">{rows ? counts[o.k] : ""}</span></button>
+          <button class="chk {o.c}" class:on={standings[o.k]} role="checkbox" aria-checked={standings[o.k]} title={t(o.tip)}
+            onclick={() => { standings = { ...standings, [o.k]: !standings[o.k] }; keepFilters(); }}><span class="box" aria-hidden="true"></span>{t(o.k)} <span class="mono meta">{rows ? counts[o.k] : ""}</span></button>
         {/each}
       </div>
-      <div class="group" role="group" aria-label="around the artist picked"><span class="small meta">around:</span>
+      <div class="group" role="group" aria-label={t("around the artist picked")}><span class="small meta">{t("around:")}</span>
         {#each [1, 2, 3] as n}
-          <button class="btn s" class:on={steps === n} aria-pressed={steps === n} onclick={() => { steps = n; keepFilters(); }}>{n} {n === 1 ? "step" : "steps"}</button>
+          <button class="btn s" class:on={steps === n} aria-pressed={steps === n} onclick={() => { steps = n; keepFilters(); }}>{plural(n, "{n} step", "{n} steps")}</button>
         {/each}
       </div>
-      <div class="group" role="group" aria-label="familiarity at least"><span class="small meta">known at least:</span>
+      <div class="group" role="group" aria-label={t("familiarity at least")}><span class="small meta">{t("known at least:")}</span>
         {#each [0, 1, 2, 3, 4, 5] as n}
-          <button class="btn s" class:on={least === n} aria-pressed={least === n} aria-label={n ? `familiarity ${n} or more` : "any familiarity"}
-            onclick={() => { least = n; keepFilters(); }}>{n || "any"}</button>
+          <button class="btn s" class:on={least === n} aria-pressed={least === n} aria-label={n ? t("familiarity {n} or more", { n }) : t("any familiarity")}
+            onclick={() => { least = n; keepFilters(); }}>{n || t("any")}</button>
         {/each}
       </div>
-      <div class="group" role="group" aria-label="few links"><span class="small meta">few links:</span>
+      <div class="group" role="group" aria-label={t("few links")}><span class="small meta">{t("few links:")}</span>
         {#each [null, 0, 1, 2, 3, 5] as n}
           <button class="btn s" class:on={fewest === n} aria-pressed={fewest === n}
-            title={n === null ? "every artist alike" : n === 0 ? "the artists with no link, brought onto the map" : `the artists with ${n} link${n > 1 ? "s" : ""} or fewer`}
-            onclick={() => { fewest = n; keepFilters(); }}>{n === null ? "off" : n === 0 ? "none" : `≤ ${n}`}{n === null ? "" : ` (${countAt(n)})`}</button>
+            title={n === null ? t("every artist alike") : n === 0 ? t("the artists with no link, brought onto the map") : plural(n, "the artists with {n} link or fewer", "the artists with {n} links or fewer")}
+            onclick={() => { fewest = n; keepFilters(); }}>{n === null ? t("off") : n === 0 ? t("none") : `≤ ${n}`}{n === null ? "" : ` (${countAt(n)})`}</button>
         {/each}
       </div>
       <form class="group" onsubmit={findIt}>
-        <label for="mq" class="hidden">find an artist on the map</label>
-        <input id="mq" class="in" type="search" placeholder="find an artist" bind:value={find} />
+        <label for="mq" class="hidden">{t("find an artist on the map")}</label>
+        <input id="mq" class="in" type="search" placeholder={t("find an artist")} bind:value={find} />
       </form>
       <div class="legend small meta">
-        <span><span class="line cat" aria-hidden="true"></span>link</span>
-        <span><span class="ring" aria-hidden="true"></span>liked</span>
-        {#if standings["to discover"] || linking}<span><span class="ring disc" aria-hidden="true"></span>to discover</span>{/if}
-        {#if standings["excluded"]}<span><span class="ring excl" aria-hidden="true"></span>excluded</span>{/if}
-        <span>bigger = more familiar</span>
-        <span>far away: dots, but the most familiar</span>
+        <span><span class="line cat" aria-hidden="true"></span>{t("link")}</span>
+        <span><span class="ring" aria-hidden="true"></span>{t("liked")}</span>
+        {#if standings["to discover"] || linking}<span><span class="ring disc" aria-hidden="true"></span>{t("to discover")}</span>{/if}
+        {#if standings["excluded"]}<span><span class="ring excl" aria-hidden="true"></span>{t("excluded")}</span>{/if}
+        <span>{t("bigger = more familiar")}</span>
+        <span>{t("far away: dots, but the most familiar")}</span>
       </div>
     </div>
   </section>
 
-  <section class="panel" aria-label="connections map">
+  <section class="panel" aria-label={t("connections map")}>
     <div class="map" class:linking class:deep={!hov && focus !== null} bind:this={box} bind:clientWidth={width} bind:clientHeight={height}
       onwheel={onWheel} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={() => { press = null; band = null; }}
       onpointerover={over} onpointerleave={leave}
-      role="application" aria-label="the map: drag to move, ctrl-drag to move an artist with its ties, wheel to zoom, shift-drag from one artist to another to link them">
+      role="application" aria-label={t("the map: drag to move, ctrl-drag to move an artist with its ties, wheel to zoom, shift-drag from one artist to another to link them")}>
       <div class="world" style="transform: translate({view.x}px, {view.y}px) scale({view.k})">
         <!-- a box wide enough for any place, so a line can be clicked
              wherever it lies; the box itself lets clicks through -->
@@ -469,7 +470,7 @@
             <button class="node" class:dot={l.dot} class:few={thin(r.slug) && focus === null} class:liked={r.liked} class:excluded={r.excluded} class:disc={!r.added && !r.excluded} class:sel={r.slug === sel}
               class:dim={focus !== null ? !dist.has(r.slug) : fewest !== null && !thin(r.slug)}
               data-slug={r.slug} style="left:{p.x}px; top:{p.y}px; width:{l.w}px; height:{l.w}px{thin(r.slug) && focus === null ? `; outline-width:${2 * far}px; outline-offset:${3 * far}px` : ""}"
-              aria-pressed={r.slug === sel} aria-label="{r.name}, familiarity {r.familiarity} of 5{r.liked ? ', liked' : ''}"
+              aria-pressed={r.slug === sel} aria-label={t("{name}, familiarity {n} of 5", { name: r.name, n: r.familiarity }) + (r.liked ? `, ${t("liked")}` : "")}
               onkeydown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); pick(sel === r.slug ? null : r.slug); } }}>
               {#if l.dot}<span class="pip"></span>
               {:else if r.cover}<img src={r.cover} alt="" loading="lazy" draggable="false" />{:else}<span class="mono initial">{r.name.slice(0, 1)}</span>{/if}
@@ -478,48 +479,48 @@
           {/if}
         {/each}
       </div>
-      <div class="zoom" role="group" aria-label="zoom">
-        <button class="btn s" aria-label="zoom in" onclick={() => zoomAt(width / 2, height / 2, 1.4)}>+</button>
-        <button class="btn s" aria-label="zoom out" onclick={() => zoomAt(width / 2, height / 2, 1 / 1.4)}>−</button>
-        <button class="btn s" onclick={fit}>whole map</button>
+      <div class="zoom" role="group" aria-label={t("zoom")}>
+        <button class="btn s" aria-label={t("zoom in")} onclick={() => zoomAt(width / 2, height / 2, 1.4)}>+</button>
+        <button class="btn s" aria-label={t("zoom out")} onclick={() => zoomAt(width / 2, height / 2, 1 / 1.4)}>−</button>
+        <button class="btn s" onclick={fit}>{t("whole map")}</button>
         {#if sure}
-          <button class="btn s warn" onclick={() => { sure = false; load(true); }}>rearrange: lose your placements</button>
-          <button class="btn s" onclick={() => (sure = false)}>keep them</button>
+          <button class="btn s warn" onclick={() => { sure = false; load(true); }}>{t("rearrange: lose your placements")}</button>
+          <button class="btn s" onclick={() => (sure = false)}>{t("keep them")}</button>
         {:else}
-          <button class="btn s" title="place every artist again, by their ties" onclick={() => (sure = true)}>rearrange</button>
+          <button class="btn s" title={t("place every artist again, by their ties")} onclick={() => (sure = true)}>{t("rearrange")}</button>
         {/if}
       </div>
-      {#if linking && picked}<p class="hint small">click the artist to tie {picked.name} to — esc to cancel</p>{/if}
+      {#if linking && picked}<p class="hint small">{t("click the artist to tie {name} to — esc to cancel", { name: picked.name })}</p>{/if}
     </div>
 
-    <aside aria-label="selected artist" aria-live="polite">
+    <aside aria-label={t("selected artist")} aria-live="polite">
       {#if tie}
-        {@const t = tie}
-        {@const a = bySlug.get(t.from)}
-        {@const b = bySlug.get(t.to)}
+        {@const tl = tie}
+        {@const a = bySlug.get(tl.from)}
+        {@const b = bySlug.get(tl.to)}
         <div class="col">
-          <span class="small meta">{t.mine ? "your link — drawn or changed by you, never proposed" : "a link of the shared catalog"}</span>
-          <h2 class="mono"><button class="name" onclick={() => pick(t.from)}>{a?.name ?? t.from}</button>
-            <span class="accent" aria-hidden="true">→</span> <button class="name" onclick={() => pick(t.to)}>{b?.name ?? t.to}</button></h2>
+          <span class="small meta">{tl.mine ? t("your link — drawn or changed by you, never proposed") : t("a link of the shared catalog")}</span>
+          <h2 class="mono"><button class="name" onclick={() => pick(tl.from)}>{a?.name ?? tl.from}</button>
+            <span class="accent" aria-hidden="true">→</span> <button class="name" onclick={() => pick(tl.to)}>{b?.name ?? tl.to}</button></h2>
         </div>
         <div class="col facts">
-          <span class="near"><span class="small meta">how strong</span> <Gauge value={t.proximity} kind={t.mine ? "mine" : t.kind === "audience" ? "aud" : "cat"} /> <span class="mono small">{t.proximity} of 5</span></span>
-          {#if howOf(t)}<span><span class="small meta">how</span> <b class="bright">{label(t.kind)}</b></span>{/if}
-          {#if t.why.length}<span class="whys"><span class="small meta">why</span> {#each t.why as w}<span class="why small">{w}</span>{/each}</span>
-          {:else if t.note}<span><span class="small meta">why</span> <span class="bright">{t.note}</span></span>{/if}
-          {#if t.kind === "audience"}<span class="small meta">what a service reports, not a similarity</span>{/if}
+          <span class="near"><span class="small meta">{t("how strong")}</span> <Gauge value={tl.proximity} kind={tl.mine ? "mine" : tl.kind === "audience" ? "aud" : "cat"} /> <span class="mono small">{t("{n} of 5", { n: tl.proximity })}</span></span>
+          {#if howOf(tl)}<span><span class="small meta">{t("how")}</span> <b class="bright">{label(tl.kind)}</b></span>{/if}
+          {#if tl.why.length}<span class="whys"><span class="small meta">{t("why")}</span> {#each tl.why as w}<span class="why small">{w}</span>{/each}</span>
+          {:else if tl.note}<span><span class="small meta">{t("why")}</span> <span class="bright">{tl.note}</span></span>{/if}
+          {#if tl.kind === "audience"}<span class="small meta">{t("what a service reports, not a similarity")}</span>{/if}
         </div>
         <div class="row">
-          <button class="btn" onclick={() => { editing = { from: t.from, to: t.to }; }}>{t.kind === "audience" ? "confirm it" : "change it"}</button>
-          {#if t.replaced}<button class="btn" title="forget your change" onclick={() => backToShared(t)}>back to the shared catalog's</button>{/if}
-          <button class="btn danger" title="for you only" onclick={() => untie(t)}>remove it</button>
+          <button class="btn" onclick={() => { editing = { from: tl.from, to: tl.to }; }}>{tl.kind === "audience" ? t("confirm it") : t("change it")}</button>
+          {#if tl.replaced}<button class="btn" title={t("forget your change")} onclick={() => backToShared(tl)}>{t("back to the shared catalog's")}</button>{/if}
+          <button class="btn danger" title={t("for you only")} onclick={() => untie(tl)}>{t("remove it")}</button>
         </div>
         <div class="row">
-          <button class="btn s" onclick={() => go({ name: "artist", slug: t.from })}>open {a?.name ?? t.from}</button>
-          <button class="btn s" onclick={() => go({ name: "artist", slug: t.to })}>open {b?.name ?? t.to}</button>
+          <button class="btn s" onclick={() => go({ name: "artist", slug: tl.from })}>{t("open {name}", { name: a?.name ?? tl.from })}</button>
+          <button class="btn s" onclick={() => go({ name: "artist", slug: tl.to })}>{t("open {name}", { name: b?.name ?? tl.to })}</button>
         </div>
       {:else if !picked}
-        <p class="meta">pick an artist to see what it is tied to.</p>
+        <p class="meta">{t("pick an artist to see what it is tied to.")}</p>
       {:else}
         <div class="who">
           <Cover url={picked.cover} size={88} />
@@ -527,42 +528,42 @@
             <h2 class="mono">{picked.name}</h2>
             <span class="small meta">{picked.tags.slice(0, 3).join(" · ")}</span>
             <span class="small meta fam">
-              <span class="segs" role="img" aria-label="familiarity {picked.familiarity} of 5">{#each [1, 2, 3, 4, 5] as i}<span class="s" class:on={i <= picked.familiarity}></span>{/each}</span>
+              <span class="segs" role="img" aria-label={t("familiarity {n} of 5", { n: picked.familiarity })}>{#each [1, 2, 3, 4, 5] as i}<span class="s" class:on={i <= picked.familiarity}></span>{/each}</span>
               {ago(picked.days)}</span>
           </div>
         </div>
         <div class="row">
-          <button class="btn play" onclick={() => start(picked.slug)}>start a journey</button>
-          <button class="btn" onclick={() => go({ name: "artist", slug: picked.slug })}>open the card</button>
+          <button class="btn play" onclick={() => start(picked.slug)}>{t("start a journey")}</button>
+          <button class="btn" onclick={() => go({ name: "artist", slug: picked.slug })}>{t("open the card")}</button>
           {#if !picked.added && !picked.excluded}
-            <button class="btn s" title="to discover: add it to your forkstify" onclick={() => add(picked)}>add</button>
+            <button class="btn s" title={t("to discover: add it to your forkstify")} onclick={() => add(picked)}>{t("add")}</button>
           {/if}
-          <button class="btn s" class:danger={!picked.excluded} title={picked.excluded ? "back in your forkstify: played, proposed, on the map" : "out of your forkstify: never played nor proposed, off the map, the catalog and the search"}
-            onclick={() => exclude(picked)}>{picked.excluded ? "include again" : "exclude"}</button>
+          <button class="btn s" class:danger={!picked.excluded} title={picked.excluded ? t("back in your forkstify: played, proposed, on the map") : t("out of your forkstify: never played nor proposed, off the map, the catalog and the search")}
+            onclick={() => exclude(picked)}>{picked.excluded ? t("include again") : t("exclude")}</button>
         </div>
         <div class="col ties">
-          <h3>links</h3>
-          {#each pickedTies as t}
-            <button class="nb" onclick={() => (tie = t.edge)}>
-              <span class="mono bright">{bySlug.get(t.slug)?.name ?? t.slug}{#if t.edge.mine} <span class="yours small">yours</span>{/if}</span>
-              <span class="small meta">strength {t.edge.proximity}{howOf(t.edge) ? ` · ${label(t.edge.kind)}` : ""}{t.edge.why.length ? ` — ${t.edge.why.join(" · ")}` : t.edge.note ? ` — ${t.edge.note}` : ""}</span>
+          <h3>{t("links")}</h3>
+          {#each pickedTies as pt}
+            <button class="nb" onclick={() => (tie = pt.edge)}>
+              <span class="mono bright">{bySlug.get(pt.slug)?.name ?? pt.slug}{#if pt.edge.mine} <span class="yours small">{t("yours")}</span>{/if}</span>
+              <span class="small meta">{t("strength {n}", { n: pt.edge.proximity })}{howOf(pt.edge) ? ` · ${label(pt.edge.kind)}` : ""}{pt.edge.why.length ? ` — ${pt.edge.why.join(" · ")}` : pt.edge.note ? ` — ${pt.edge.note}` : ""}</span>
             </button>
           {:else}
-            <span class="small meta">none inside your catalog yet</span>
+            <span class="small meta">{t("none inside your catalog yet")}</span>
           {/each}
         </div>
         {#if card && card.slug === picked.slug}
           {@const c = card}
           <div class="col ties">
-            <h3 class="vec">proposed</h3>
-            <span class="small meta">near in the vectors{c.agent ? ", or proposed by Claude" : ""}, linked by nothing yet</span>
+            <h3 class="vec">{t("proposed")}</h3>
+            <span class="small meta">{c.agent ? t("near in the vectors, or proposed by Claude, linked by nothing yet") : t("near in the vectors, linked by nothing yet")}</span>
             {#each c.proposed as p (p.slug)}
               <div class="prop">
                 <button class="nb" onclick={() => (editing = { from: c.slug, to: p.slug, name: p.name, initial: { strength: p.proximity, how: p.kind, why: [] } })}>
                   <span class="mono bright"><span class="ai small">claude</span> {p.name}</span>
                   <span class="small meta">{label(p.kind)} — {p.reason}</span>
                 </button>
-                <button class="lnk small" title="it will not be proposed again" onclick={() => dismiss(p.slug)}>dismiss</button>
+                <button class="lnk small" title={t("it will not be proposed again")} onclick={() => dismiss(p.slug)}>{t("dismiss")}</button>
               </div>
             {/each}
             {#each c.guessed as g (g.slug)}
@@ -571,30 +572,30 @@
                   <span class="mono bright">{g.name}</span>
                   <span class="small meta">{why(g)}</span>
                 </button>
-                <button class="lnk small" title="it will not be guessed again" onclick={() => dismiss(g.slug)}>dismiss</button>
+                <button class="lnk small" title={t("it will not be guessed again")} onclick={() => dismiss(g.slug)}>{t("dismiss")}</button>
               </div>
             {:else}
-              {#if !c.proposed.length}<span class="small meta">nothing near that is not linked already</span>{/if}
+              {#if !c.proposed.length}<span class="small meta">{t("nothing near that is not linked already")}</span>{/if}
             {/each}
-            {#if c.asking}<span class="small meta asking">asking Claude… the music goes on</span>
-            {:else if c.agent}<button class="btn s start" title="Claude Code reads your liked artists and proposes links — it uses your Claude account" onclick={askClaude}>{c.proposed.length ? "ask Claude again" : "ask Claude"}</button>{/if}
-            <span class="small meta">click one to link it</span>
+            {#if c.asking}<span class="small meta asking">{t("asking Claude… the music goes on")}</span>
+            {:else if c.agent}<button class="btn s start" title={t("Claude Code reads your liked artists and proposes links — it uses your Claude account")} onclick={askClaude}>{c.proposed.length ? t("ask Claude again") : t("ask Claude")}</button>{/if}
+            <span class="small meta">{t("click one to link it")}</span>
           </div>
         {/if}
         <button class="btn start" class:on={linking} aria-pressed={linking} onclick={() => (linking = !linking)}>
-          <Icon name="plus" size={16} /> {linking ? "now click the other artist" : "link to another artist"}</button>
+          <Icon name="plus" size={16} /> {linking ? t("now click the other artist") : t("link to another artist")}</button>
       {/if}
       <!-- always in sight (Joel, 2026-12-04): the gestures the map hides -->
-      <div class="col gestures" aria-label="on the map">
-        <h3 class="how">on the map</h3>
+      <div class="col gestures" aria-label={t("on the map")}>
+        <h3 class="how">{t("on the map")}</h3>
         <dl>
-          <dt>drag</dt><dd>move an artist, or the map</dd>
-          <dt><kbd class="mono">ctrl</kbd> + drag</dt><dd>move an artist with everyone it is tied to{navigator.platform.startsWith("Mac") ? " (cmd on a Mac)" : ""}</dd>
-          <dt><kbd class="mono">shift</kbd> + drag</dt><dd>from one artist to another: link them</dd>
-          <dt>hover</dt><dd>an artist and its ties, lit</dd>
-          <dt>click a line</dt><dd>what ties the two</dd>
-          <dt>wheel</dt><dd>zoom</dd>
-          <dt><kbd class="mono">esc</kbd></dt><dd>stop linking</dd>
+          <dt>{t("drag")}</dt><dd>{t("move an artist, or the map")}</dd>
+          <dt><kbd class="mono">ctrl</kbd> + {t("drag")}</dt><dd>{t("move an artist with everyone it is tied to")}{navigator.platform.startsWith("Mac") ? ` ${t("(cmd on a Mac)")}` : ""}</dd>
+          <dt><kbd class="mono">shift</kbd> + {t("drag")}</dt><dd>{t("from one artist to another: link them")}</dd>
+          <dt>{t("hover")}</dt><dd>{t("an artist and its ties, lit")}</dd>
+          <dt>{t("click a line")}</dt><dd>{t("what ties the two")}</dd>
+          <dt>{t("wheel")}</dt><dd>{t("zoom")}</dd>
+          <dt><kbd class="mono">esc</kbd></dt><dd>{t("stop linking")}</dd>
         </dl>
       </div>
     </aside>

@@ -7,6 +7,7 @@
   import { COMFORT } from "../lib/wording";
   import { back, route } from "../lib/route.svelte";
   import Setup from "./Setup.svelte";
+  import { t, plural } from "../lib/i18n/index.svelte";
   import SettingsNav from "./SettingsNav.svelte";
   import type { SetupState } from "../lib/bindings/SetupState";
   import type { CoverageView } from "../lib/bindings/CoverageView";
@@ -43,41 +44,44 @@
   }
 
   const fmt = (n: number) => n.toLocaleString("en-US");
+  /** The holes `plural` leaves, filled: `{count}` a number written out, `{when}`… */
+  const fill = (said: string, vars: Record<string, string | number>) =>
+    said.replace(/\{(\w+)\}/g, (hole, k) => (k in vars ? String(vars[k]) : hole));
 
   type Item = { key: Key; title: string; done: boolean; line: string; action: string | null; blocked: string | null; detail: string };
   const groups = $derived.by((): { title: string; note: string; items: Item[] }[] => {
     const s = setup;
     if (!s) return [];
     const n = cov?.missing.length ?? 0;
-    const needs = (what: string) => `needs “${what}” first`;
+    const needs = (what: string) => t("needs “{what}” first", { what: t(what) });
     return [
-      { title: "required", note: "nothing plays without it", items: [
-        { key: "sound", title: "Connect Spotify for sound", done: s.sound,
-          line: s.sound ? `connected · ${s.device}` : "forkstify becomes one of your Spotify devices. Needs Spotify Premium.",
-          action: s.sound ? "reconnect" : "connect", blocked: null,
-          detail: `Open Spotify on your phone, tap the devices icon, choose ${s.device}. Nothing to type, and no password goes through forkstify. If your phone doesn't show it, the browser way works too. The same sign-in reads your library: there is nothing else to authorize.` },
+      { title: t("required"), note: t("nothing plays without it"), items: [
+        { key: "sound", title: t("Connect Spotify for sound"), done: s.sound,
+          line: s.sound ? t("connected · {device}", { device: s.device }) : t("forkstify becomes one of your Spotify devices. Needs Spotify Premium."),
+          action: s.sound ? t("reconnect") : t("connect"), blocked: null,
+          detail: t("Open Spotify on your phone, tap the devices icon, choose {device}. Nothing to type, and no password goes through forkstify. If your phone doesn't show it, the browser way works too. The same sign-in reads your library: there is nothing else to authorize.", { device: s.device }) },
       ] },
-      { title: "recommended", note: "so it knows what you know", items: [
-        { key: "catalog", title: "Where your catalog lives", done: s.catalog,
-          line: s.catalog_where ?? "no catalog yet", action: null, blocked: null,
-          detail: "Your catalog is the artist cards and the links between them. Moving it elsewhere is not in the app yet: from a terminal, `forkstify service join <address>` moves a git catalog to a service account." },
-        { key: "import", title: "Import your Spotify library", done: !!s.harvested,
-          line: s.harvested ? `${fmt(s.artists)} artists known · imported on ${s.harvested} · stays on this computer` : "Liked tracks, liked albums, followed artists. Usually under a minute.",
-          action: s.harvested ? "re-import my library" : "import", blocked: s.sound ? null : needs("connect Spotify for sound"),
-          detail: "It only reads, with the sound's Spotify sign-in. What comes from Spotify stays on this computer and is never published. You can stop at any time: nothing is changed then." },
+      { title: t("recommended"), note: t("so it knows what you know"), items: [
+        { key: "catalog", title: t("Where your catalog lives"), done: s.catalog,
+          line: s.catalog_where ?? t("no catalog yet"), action: null, blocked: null,
+          detail: t("Your catalog is the artist cards and the links between them. Moving it elsewhere is not in the app yet: from a terminal, `forkstify service join <address>` moves a git catalog to a service account.") },
+        { key: "import", title: t("Import your Spotify library"), done: !!s.harvested,
+          line: s.harvested ? fill(plural(s.artists, "{count} artist known · imported on {when} · stays on this computer", "{count} artists known · imported on {when} · stays on this computer"), { count: fmt(s.artists), when: s.harvested }) : t("Liked tracks, liked albums, followed artists. Usually under a minute."),
+          action: s.harvested ? t("re-import my library") : t("import"), blocked: s.sound ? null : needs("connect Spotify for sound"),
+          detail: t("It only reads, with the sound's Spotify sign-in. What comes from Spotify stays on this computer and is never published. You can stop at any time: nothing is changed then.") },
       ] },
-      { title: "when you want", note: "each has a sensible default", items: [
-        { key: "playlists", title: "Pick the playlists that count as known", done: s.playlists > 0,
-          line: s.playlists > 0 ? `${s.playlists} playlists` : "Tracks in the playlists you check count as music you know.",
-          action: s.playlists > 0 ? "pick again" : "pick", blocked: s.harvested ? null : needs("import your Spotify library"),
-          detail: "Your own playlists come first. Your choice is remembered for next time." },
-        { key: "comfort", title: "Set your comfort zone", done: true,
-          line: `${comfort} · ${COMFORT[comfort]}`, action: "change", blocked: null,
-          detail: `How far from what you know forkstify may go when it chooses for you, from 5, ${COMFORT[5]}, to 0, ${COMFORT[0]}. You can change it at any moment while listening, in the header.` },
-        { key: "coverage", title: "Cover the artists you play most", done: !!cov && n === 0,
-          line: cov ? `${cov.top_with} of your ${cov.top} most present artists have a card` + (n > 0 ? ` · ${n} more would cover the rest` : "") : "A card for each artist you play often.",
-          action: n > 0 ? `create ${n} cards` : "check again", blocked: s.harvested ? null : needs("import your Spotify library"),
-          detail: "A branch can only start from an artist that has a card. About 3 seconds each. You can stop at any time: what is created is kept." },
+      { title: t("when you want"), note: t("each has a sensible default"), items: [
+        { key: "playlists", title: t("Pick the playlists that count as known"), done: s.playlists > 0,
+          line: s.playlists > 0 ? plural(s.playlists, "{n} playlist", "{n} playlists") : t("Tracks in the playlists you check count as music you know."),
+          action: s.playlists > 0 ? t("pick again") : t("pick"), blocked: s.harvested ? null : needs("import your Spotify library"),
+          detail: t("Your own playlists come first. Your choice is remembered for next time.") },
+        { key: "comfort", title: t("Set your comfort zone"), done: true,
+          line: `${comfort} · ${t(COMFORT[comfort])}`, action: t("change"), blocked: null,
+          detail: t("How far from what you know forkstify may go when it chooses for you, from 5, {cocoon}, to 0, {exploration}. You can change it at any moment while listening, in the header.", { cocoon: t(COMFORT[5]), exploration: t(COMFORT[0]) }) },
+        { key: "coverage", title: t("Cover the artists you play most"), done: !!cov && n === 0,
+          line: cov ? t("{with} of your {top} most present artists have a card", { with: cov.top_with, top: cov.top }) + (n > 0 ? t(" · {n} more would cover the rest", { n }) : "") : t("A card for each artist you play often."),
+          action: n > 0 ? plural(n, "create {n} card", "create {n} cards") : t("check again"), blocked: s.harvested ? null : needs("import your Spotify library"),
+          detail: t("A branch can only start from an artist that has a card. About 3 seconds each. You can stop at any time: what is created is kept.") },
       ] },
     ];
   });
@@ -90,21 +94,21 @@
 {:else}
   <SettingsNav />
   <main class="page">
-    <h1>setup</h1>
-    <p class="meta">Redo any step on its own. Nothing else is touched.</p>
+    <h1>{t("setup")}</h1>
+    <p class="meta">{t("Redo any step on its own. Nothing else is touched.")}</p>
     {#if !setup}
-      <p class="meta">reading where things stand…</p>
+      <p class="meta">{t("reading where things stand…")}</p>
     {/if}
     {#each groups as g}
       <section aria-label={g.title}>
         <h2>{g.title} <span>· {g.note}</span></h2>
         {#each g.items as i}
           <div class="it" class:done={i.done}>
-            <span class="dot mono" role="img" aria-label={i.done ? "done" : "to do"}>{i.done ? "✓" : ""}</span>
+            <span class="dot mono" role="img" aria-label={i.done ? t("done") : t("to do")}>{i.done ? "✓" : ""}</span>
             <div class="what">
               <button class="title" aria-expanded={open === i.key} onclick={() => (open = open === i.key ? null : i.key)}>{i.title}</button>
               <span class="meta small">{i.line}</span>
-              {#if redone[i.key]}<span class="small note">{redone[i.key]}</span>{/if}
+              {#if redone[i.key]}<span class="small note">{t(redone[i.key] ?? "")}</span>{/if}
             </div>
             {#if i.action}
               <button class="btn" class:pri={!i.done && !i.blocked} disabled={!!i.blocked}
@@ -115,7 +119,7 @@
         {/each}
       </section>
     {/each}
-    {#if route.behind.length}<p><button class="btn" onclick={back}>back to forkstify</button></p>{/if}
+    {#if route.behind.length}<p><button class="btn" onclick={back}>{t("back to forkstify")}</button></p>{/if}
   </main>
 {/if}
 

@@ -1,4 +1,10 @@
 // French (0058): one dictionary per screen, keyed by the English sentence.
 import { common } from "./common";
+import { wording } from "./wording";
+import { listening } from "./listening";
+import { cards } from "./cards";
+import { connections } from "./connections";
+import { engine } from "./engine";
+import { setup } from "./setup";
 
-export const fr: Record<string, string> = { ...common };
+export const fr: Record<string, string> = { ...common, ...wording, ...listening, ...cards, ...connections, ...engine, ...setup };

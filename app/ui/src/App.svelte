@@ -7,7 +7,7 @@
   import { hear, offer } from "./lib/notices.svelte";
   import Notices from "./components/Notices.svelte";
   import ProfilePage from "./components/ProfilePage.svelte";
-  import { loadLanguage } from "./lib/i18n/index.svelte";
+  import { loadLanguage, t } from "./lib/i18n/index.svelte";
   import type { State } from "./lib/bindings/State";
   import Header from "./components/Header.svelte";
   import NowPlaying from "./components/NowPlaying.svelte";
@@ -96,12 +96,12 @@
   </div>
   <!-- the way back, on every screen once there is one to go back to -->
   {#if !failure && view && route.behind.length}
-    <nav class="back"><button class="small" title="back to {whereBack()} (alt+←)" aria-label="back to {whereBack()}" onclick={back}>← {whereBack()}</button></nav>
+    <nav class="back"><button class="small" title="{t('back to {where}', { where: whereBack() ?? '' })} (alt+←)" aria-label={t("back to {where}", { where: whereBack() ?? "" })} onclick={back}>← {whereBack()}</button></nav>
   {/if}
   {#if failure}
     <p class="failure">{failure}</p>
   {:else if !view}
-    <p class="meta pad">opening the session…</p>
+    <p class="meta pad">{t("opening the session…")}</p>
   {:else if route.screen.name === "home"}
     <Home comfort={view.journey.comfort} />
   {:else if route.screen.name === "catalog"}
@@ -120,8 +120,8 @@
     {#key route.screen.slug + route.screen.title + (route.screen.row ?? "")}<AlbumCard slug={route.screen.slug} title={route.screen.title} row={route.screen.row ?? null} track={route.screen.track ?? null} />{/key}
   {:else if !view.current && view.queue.length === 0}
     <section class="pad start">
-      <p class="mono big">nothing plays yet</p>
-      <button class="btn" onclick={() => go({ name: "home" })}>start from the home</button>
+      <p class="mono big">{t("nothing plays yet")}</p>
+      <button class="btn" onclick={() => go({ name: "home" })}>{t("start from the home")}</button>
     </section>
   {:else}
     <main>

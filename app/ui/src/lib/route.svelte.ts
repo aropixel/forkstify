@@ -1,5 +1,6 @@
 // Which screen is up. The app's own business (0033 §5): the core knows
 // nothing of screens.
+import { t } from "./i18n/index.svelte";
 export type Screen =
   | { name: "listening" }
   | { name: "home" }
@@ -58,19 +59,20 @@ export function back() {
   }
 }
 
-/** Where back leads, in words: "back to my catalog". */
+/** Where back leads, in words: "back to my catalog" — in the listener's
+ * language, a card's or an album's name as it is. */
 export function whereBack(): string | null {
   const left = route.behind.at(-1)?.screen;
   if (!left) return null;
   switch (left.name) {
-    case "listening": return "listening";
-    case "home": return "the home";
-    case "catalog": return "my catalog";
-    case "connections": return "my connections";
-    case "profile": return "the profile";
-    case "setup": return "setup";
-    case "engine": return "the engine";
-    case "artist": return names[left.slug] ?? "the card";
-    case "album": return left.title || "the album";
+    case "listening": return t("listening");
+    case "home": return t("the home");
+    case "catalog": return t("my catalog");
+    case "connections": return t("my connections");
+    case "profile": return t("the profile");
+    case "setup": return t("setup");
+    case "engine": return t("the engine");
+    case "artist": return names[left.slug] ?? t("the card");
+    case "album": return left.title || t("the album");
   }
 }

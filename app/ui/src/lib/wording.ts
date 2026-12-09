@@ -1,6 +1,9 @@
 // The app's words for what the core says (0033 §4): reasons and notices
 // are values; here is how the app puts them, in English. The terminal has
-// its own (`src/wording.rs`): the same sense, without the keys.
+// its own (`src/wording.rs`): the same sense, without the keys. Every
+// sentence goes through `t()` (0058): what these return is already in the
+// listener's language — callers do not wrap it again.
+import { t, plural } from "./i18n/index.svelte";
 import type { Notice } from "./bindings/Notice";
 import type { Reason } from "./bindings/Reason";
 import type { Source } from "./bindings/Source";
@@ -20,23 +23,23 @@ const LABELS: Record<string, string> = {
 
 /** A link type in words. */
 export function label(kind: string): string {
-  return LABELS[kind] ?? kind;
+  return LABELS[kind] ? t(LABELS[kind]) : kind;
 }
 
-const tags = (shared: string[]) => (shared.length ? ` · shared tags: ${shared.join(", ")}` : "");
+const tags = (shared: string[]) => (shared.length ? ` · ${t("shared tags: {tags}", { tags: shared.join(", ") })}` : "");
 const note = (n: string | null) => (n ? ` — ${n}` : "");
 
 /** A reason, in one sentence (the project's rule). */
 export function reason(r: Reason): string {
-  if (r === "Universe") return "stay within the journey's universe";
-  if (r === "Inserted") return "inserted by you";
+  if (r === "Universe") return t("stay within the journey's universe");
+  if (r === "Inserted") return t("inserted by you");
   if ("Link" in r) return `${label(r.Link.kind)}${note(r.Link.note)}${tags(r.Link.shared_tags)}`;
-  if ("Via" in r) return `via ${r.Via.artist}: ${reason(r.Via.reason)}`;
-  if ("Backed" in r) return `${reason(r.Backed.reason)} · linked to ${r.Backed.artists} artists of the branch`;
-  if ("Close" in r) return `close to the branch's center (${r.Close.score.toFixed(2)})${tags(r.Close.shared_tags)}`;
-  if ("WanderTo" in r) return `wander — to ${r.WanderTo.artist}, as asked`;
-  if ("WanderFar" in r) return `wander — far from the journey (${r.WanderFar.score.toFixed(2)})`;
-  return `${label(r.Gap.kind)}${note(r.Gap.note)} · around ${r.Gap.around}`;
+  if ("Via" in r) return t("via {artist}: {reason}", { artist: r.Via.artist, reason: reason(r.Via.reason) });
+  if ("Backed" in r) return `${reason(r.Backed.reason)} · ${t("linked to {n} artists of the branch", { n: r.Backed.artists })}`;
+  if ("Close" in r) return `${t("close to the branch's center ({score})", { score: r.Close.score.toFixed(2) })}${tags(r.Close.shared_tags)}`;
+  if ("WanderTo" in r) return t("wander — to {artist}, as asked", { artist: r.WanderTo.artist });
+  if ("WanderFar" in r) return t("wander — far from the journey ({score})", { score: r.WanderFar.score.toFixed(2) });
+  return `${label(r.Gap.kind)}${note(r.Gap.note)} · ${t("around {artist}", { artist: r.Gap.around })}`;
 }
 
 /** Where a reason comes from: a written link, the vectors, or what a
@@ -57,13 +60,13 @@ export function mark(source: Source): string {
 }
 
 /** The comfort dial's words, as the terminal says them (0001): 5 is the
- * cocoon, 0 exploration. */
+ * cocoon, 0 exploration. The English words: shown through `t()`. */
 export const COMFORT = ["exploration", "adventurous", "curious", "balanced", "careful", "cocoon"];
 
 /** A notice in one line — the app's words, no keys. */
 export function notice(n: Notice): string {
   if (typeof n === "string") {
-    return ({
+    const said = ({
       AtFirstTrack: "already at the first track",
       DeadEnd: "dead end — go back a branch, or start somewhere else",
       SoundLost: "Spotify's session was lost — opening it again…",
@@ -81,83 +84,100 @@ export function notice(n: Notice): string {
       NothingUnderNeedle: "nothing is playing",
       CatalogBusy: "the catalog is busy — one gesture at a time",
       GenerateUsage: "give an artist's name to make their card",
-    } as Record<string, string>)[n] ?? n;
+    } as Record<string, string>)[n];
+    return said ? t(said) : n;
   }
   const [kind, v] = Object.entries(n)[0] as [string, any];
   switch (kind) {
     case "Skipped": {
       const why = { UnreadableUri: "unreadable address", NotOnSpotify: "not on Spotify", Refused: "Spotify would not play it here", Silent: "nothing came out" }[v.why as string];
-      return `${v.title} — ${v.artist}: ${why}, skipped`;
+      return t("{title} — {artist}: {why}, skipped", { title: v.title, artist: v.artist, why: why ? t(why) : v.why });
     }
     case "Interrupted":
-      return `playback interrupted: ${v.why}. The track stays first in line — ${v.sound_alive ? "it will be tried again" : "the session opens again by itself"}.`;
-    case "NothingWouldPlay": return `nothing would play — ${v.branches} branches in a row went silent; tracks may be unavailable in your region`;
-    case "OnlyGaps": return `nothing to play right away — ${v.count} card(s) to make`;
-    case "SoundRetry": return `Spotify's session — ${v.why}; trying again in ${v.wait_secs}s`;
-    case "SoundBack": return v.paused ? "Spotify's session is back (paused)" : "Spotify's session is back";
+      return t(v.sound_alive
+        ? "playback interrupted: {why}. The track stays first in line — it will be tried again."
+        : "playback interrupted: {why}. The track stays first in line — the session opens again by itself.", { why: v.why });
+    case "NothingWouldPlay": return t("nothing would play — {n} branches in a row went silent; tracks may be unavailable in your region", { n: v.branches });
+    case "OnlyGaps": return t("nothing to play right away — {n} card(s) to make", { n: v.count });
+    case "SoundRetry": return t("Spotify's session — {why}; trying again in {n}s", { why: v.why, n: v.wait_secs });
+    case "SoundBack": return v.paused ? t("Spotify's session is back (paused)") : t("Spotify's session is back");
     case "Playing": return `${v.title} — ${v.artist}`;
-    case "NoCardYet": return `${v.artist} has no card yet — its card is on its way`;
+    case "NoCardYet": return t("{artist} has no card yet — its card is on its way", { artist: v.artist });
     case "EncoreShort": {
-      const why = v.why === "TailComing" ? "its discography is coming, ask again in a moment"
-        : v.why === "CocoonClosed" ? "the long tail is closed at this comfort"
-        : v.why === "TailExhausted" ? "everything has played"
+      const why = v.why === "TailComing" ? t("its discography is coming, ask again in a moment")
+        : v.why === "CocoonClosed" ? t("the long tail is closed at this comfort")
+        : v.why === "TailExhausted" ? t("everything has played")
         : v.why.TailFailed;
-      return v.served === 0 ? `nothing unplayed left from ${v.name} — ${why}` : `only ${v.served} from ${v.name} — ${why}`;
+      return v.served === 0
+        ? t("nothing unplayed left from {name} — {why}", { name: v.name, why })
+        : t("only {n} from {name} — {why}", { n: v.served, name: v.name, why });
     }
-    case "GapHasCard": return `branch ${v.n} already has its card`;
-    case "NothingToPlayFrom": return `nothing to play from ${v.name}`;
-    case "WanderUnknown": return `no "${v.target}" in the catalog`;
-    case "WanderNothingOf": return `nothing of ${v.name} left to play — the branches stay as they were`;
-    case "Wandering": return v.to ? `wandering to ${v.to}` : "wandering far from the journey";
-    case "Rerolled": return v.from_playlist ? "branches from the journey again" : "other branches";
-    case "CardExists": return `${v.name} already has a card`;
-    case "CardUnderway": return `${v.name}'s card is already being made`;
-    case "GeneratingCard": return v.was ? `remaking ${v.name}'s card (was ${v.was})…` : `making ${v.name}'s card — a few seconds…`;
-    case "CardUnderwayRetry": return `${v.artist}'s card is being made — try again in a moment`;
-    case "NothingToLearn": return `${v.artist} is off the catalog — nothing to learn`;
-    case "TrackLiked": return `♥ ${v.title} — more often`;
-    case "TrackUnliked": return `♡ ${v.title} — like removed`;
-    case "TrackSkipped": return `${v.title} — less often${v.then === "MovedOn" ? ", skipped" : v.then === "Dequeued" ? ", out of the queue" : ""}`;
-    case "TrackBanned": return `${v.title} — never again`;
-    case "TrackMarked": return `${v.title} — set aside`;
-    case "MarkFailed": return `not set aside: ${v.why}`;
-    case "ArtistMore": return `${v.artist} — more often`;
-    case "ArtistLess": return `${v.artist} — less often`;
-    case "ArtistExcluded": return `${v.artist} — excluded: out of your forkstify (${v.removed} track(s) out of the queue)`;
-    case "ArtistIncluded": return `${v.artist} — included again, proposed and played again`;
-    case "ArtistAdded": return `${v.artist} — added to your forkstify`;
-    case "SpotifyIdNotFound": return `${v.name}: no Spotify id found for sure — its albums cannot be matched; paste its Spotify link on its card`;
-    case "IdNotUnderstood": return `not a ${v.what} link nor id: ${v.text}`;
-    case "ArtistUnliked": return `${v.artist} — out of the liked`;
-    case "Edited": return v.not_committed ? `${v.summary} — written, not committed (${v.not_committed})` : `${v.summary} — saved`;
-    case "NothingDone": return `nothing done: ${v.why}`;
-    case "Queued": return `${v.title}${v.count > 1 ? ` and ${v.count - 1} more` : ""} — ${v.next ? "plays next" : "added to the queue"}`;
-    case "Synced": return `synced: ${v.word}`;
-    case "SyncFailed": return `not synced: ${v.why} — tried again later`;
-    case "NothingToSuggest": return `${v.name}: every artist you like is already tied to it, or dismissed`;
-    case "Suggested": return v.count ? `${v.count} suggestion(s) from Claude for ${v.name}` : `nothing close enough for ${v.name} among your artists, says Claude`;
-    case "SuggestFailed": return `Claude could not suggest for ${v.name}: ${v.why}`;
-    case "Linked": return `${v.from} → ${v.to} — your link, strength ${v.strength}`;
-    case "Unlinked": return `${v.from} → ${v.to} — unlinked, for you`;
-    case "LinkReset": return `${v.from} → ${v.to} — back to the shared catalog's link`;
-    case "TopsSet": return `${v.name} — your top tracks: ${[v.added ? `${v.added} added` : "", v.removed ? `${v.removed} taken out` : ""].filter(Boolean).join(", ")}`;
-    case "TopsReset": return `${v.name} — back to the shared catalog's top tracks`;
-    case "WholeAlbum": return `${v.name} — the whole album`;
-    case "DiscographyMatched": return `${v.name}'s discography — ${v.count} tracks found on Spotify`;
-    case "DiscographyNoMatch": return `${v.name}'s discography — nothing found on Spotify`;
-    case "DiscographyFailed": return `${v.name}'s discography — ${v.why}`;
+    case "GapHasCard": return t("branch {n} already has its card", { n: v.n });
+    case "NothingToPlayFrom": return t("nothing to play from {name}", { name: v.name });
+    case "WanderUnknown": return t("no \"{target}\" in the catalog", { target: v.target });
+    case "WanderNothingOf": return t("nothing of {name} left to play — the branches stay as they were", { name: v.name });
+    case "Wandering": return v.to ? t("wandering to {artist}", { artist: v.to }) : t("wandering far from the journey");
+    case "Rerolled": return v.from_playlist ? t("branches from the journey again") : t("other branches");
+    case "CardExists": return t("{name} already has a card", { name: v.name });
+    case "CardUnderway": return t("{name}'s card is already being made", { name: v.name });
+    case "GeneratingCard": return v.was
+      ? t("remaking {name}'s card (was {was})…", { name: v.name, was: v.was })
+      : t("making {name}'s card — a few seconds…", { name: v.name });
+    case "CardUnderwayRetry": return t("{artist}'s card is being made — try again in a moment", { artist: v.artist });
+    case "NothingToLearn": return t("{artist} is off the catalog — nothing to learn", { artist: v.artist });
+    case "TrackLiked": return `♥ ${v.title} — ${t("more often")}`;
+    case "TrackUnliked": return `♡ ${v.title} — ${t("like removed")}`;
+    case "TrackSkipped": return `${v.title} — ${v.then === "MovedOn" ? t("less often, skipped") : v.then === "Dequeued" ? t("less often, out of the queue") : t("less often")}`;
+    case "TrackBanned": return `${v.title} — ${t("never again")}`;
+    case "TrackMarked": return `${v.title} — ${t("set aside")}`;
+    case "MarkFailed": return t("not set aside: {why}", { why: v.why });
+    case "ArtistMore": return `${v.artist} — ${t("more often")}`;
+    case "ArtistLess": return `${v.artist} — ${t("less often")}`;
+    case "ArtistExcluded": return `${v.artist} — ${t("excluded: out of your forkstify ({n} track(s) out of the queue)", { n: v.removed })}`;
+    case "ArtistIncluded": return `${v.artist} — ${t("included again, proposed and played again")}`;
+    case "ArtistAdded": return `${v.artist} — ${t("added to your forkstify")}`;
+    case "SpotifyIdNotFound": return t("{name}: no Spotify id found for sure — its albums cannot be matched; paste its Spotify link on its card", { name: v.name });
+    case "IdNotUnderstood": return t("not a {what} link nor id: {text}", { what: v.what, text: v.text });
+    case "ArtistUnliked": return `${v.artist} — ${t("out of the liked")}`;
+    case "Edited": return v.not_committed
+      ? `${v.summary} — ${t("written, not committed ({why})", { why: v.not_committed })}`
+      : `${v.summary} — ${t("saved")}`;
+    case "NothingDone": return t("nothing done: {why}", { why: v.why });
+    case "Queued": {
+      const what = v.count > 1 ? t("{title} and {n} more", { title: v.title, n: v.count - 1 }) : v.title;
+      return `${what} — ${v.next ? t("plays next") : t("added to the queue")}`;
+    }
+    case "Synced": return t("synced: {word}", { word: v.word });
+    case "SyncFailed": return t("not synced: {why} — tried again later", { why: v.why });
+    case "NothingToSuggest": return t("{name}: every artist you like is already tied to it, or dismissed", { name: v.name });
+    case "Suggested": return v.count
+      ? t("{n} suggestion(s) from Claude for {name}", { n: v.count, name: v.name })
+      : t("nothing close enough for {name} among your artists, says Claude", { name: v.name });
+    case "SuggestFailed": return t("Claude could not suggest for {name}: {why}", { name: v.name, why: v.why });
+    case "Linked": return `${v.from} → ${v.to} — ${t("your link, strength {n}", { n: v.strength })}`;
+    case "Unlinked": return `${v.from} → ${v.to} — ${t("unlinked, for you")}`;
+    case "LinkReset": return `${v.from} → ${v.to} — ${t("back to the shared catalog's link")}`;
+    case "TopsSet": return `${v.name} — ${t("your top tracks: {what}", { what: [v.added ? t("{n} added", { n: v.added }) : "", v.removed ? t("{n} taken out", { n: v.removed }) : ""].filter(Boolean).join(", ") })}`;
+    case "TopsReset": return `${v.name} — ${t("back to the shared catalog's top tracks")}`;
+    case "WholeAlbum": return `${v.name} — ${t("the whole album")}`;
+    case "DiscographyMatched": return t("{name}'s discography — {n} tracks found on Spotify", { name: v.name, n: v.count });
+    case "DiscographyNoMatch": return t("{name}'s discography — nothing found on Spotify", { name: v.name });
+    case "DiscographyFailed": return t("{name}'s discography — {why}", { name: v.name, why: v.why });
     case "GenerationFailed": return `${v.name} — ${v.why}`;
-    case "ModelDownloading": return `first card: the model is downloading (241 MB)…`;
-    case "AdoptFailed": return `${v.name}'s card — ${v.why}`;
-    case "CardGenerated": return v.was ? `${v.name}'s card remade` : `${v.name}'s card is ready`;
-    case "CardReadyBranch": return `${v.name}'s card is ready — branch ${v.n}`;
-    case "CardReadyNothing": return `${v.name}'s card is ready, but nothing of it plays yet`;
-    case "CatalogWorking": return ({ Diff: "comparing with the shared catalog…", Propose: "proposing to the shared catalog…", Update: "bringing the shared catalog's changes in…" } as Record<string, string>)[v.gesture] ?? "the catalog is working…";
+    case "ModelDownloading": return t("first card: the model is downloading (241 MB)…");
+    case "AdoptFailed": return t("{name}'s card — {why}", { name: v.name, why: v.why });
+    case "CardGenerated": return v.was ? t("{name}'s card remade", { name: v.name }) : t("{name}'s card is ready", { name: v.name });
+    case "CardReadyBranch": return t("{name}'s card is ready — branch {n}", { name: v.name, n: v.n });
+    case "CardReadyNothing": return t("{name}'s card is ready, but nothing of it plays yet", { name: v.name });
+    case "CatalogWorking": {
+      const said = ({ Diff: "comparing with the shared catalog…", Propose: "proposing to the shared catalog…", Update: "bringing the shared catalog's changes in…" } as Record<string, string>)[v.gesture];
+      return t(said ?? "the catalog is working…");
+    }
     case "CatalogFailed": return v.why;
-    case "ProposalUpdated": return `your proposal is updated — ${v.url}`;
-    case "ProposalInBrowser": return `${v.count} card(s) pushed — finish the pull request in your browser`;
-    case "PullRequestOpened": return `pull request opened — ${v.url}`;
-    case "PullRequestFailed": return `the pull request was not opened: ${v.why}`;
+    case "ProposalUpdated": return t("your proposal is updated — {url}", { url: v.url });
+    case "ProposalInBrowser": return t("{n} card(s) pushed — finish the pull request in your browser", { n: v.count });
+    case "PullRequestOpened": return t("pull request opened — {url}", { url: v.url });
+    case "PullRequestFailed": return t("the pull request was not opened: {why}", { why: v.why });
     case "Failed": return v.why;
     default: return kind;
   }
@@ -166,19 +186,20 @@ export function notice(n: Notice): string {
 
 /** A home block's title and what it means. */
 export function block(b: Block): [string, string] {
-  return {
+  const [title, means] = {
     Regulars: ["your regulars", "what you play most"],
     NeverPlayed: ["never played", "cards in the catalog you have not heard here yet"],
     Neglected: ["neglected", "you played them a lot, a while ago"],
   }[b] as [string, string];
+  return [t(title), t(means)];
 }
 
 /** Why a door is on the home. */
 export function door(why: Why): string {
-  if (why === "NeverPlayed") return "in the catalog, never played";
-  if ("Familiarity" in why) return `familiarity ${Math.round(why.Familiarity * 100)}%`;
-  if ("TrackSeed" in why) return `a track: it plays, then the branches fork from ${why.TrackSeed.artist}`;
-  return `last played ${why.Neglected.months} months ago`;
+  if (why === "NeverPlayed") return t("in the catalog, never played");
+  if ("Familiarity" in why) return t("familiarity {n}%", { n: Math.round(why.Familiarity * 100) });
+  if ("TrackSeed" in why) return t("a track: it plays, then the branches fork from {artist}", { artist: why.TrackSeed.artist });
+  return t("last played {n} months ago", { n: why.Neglected.months });
 }
 
 /** Familiarity 0–5 as a bar. */
@@ -187,5 +208,5 @@ export function bar(n: number): [string, string] {
 }
 
 export function plays(n: number): string {
-  return n === 0 ? "never played" : `${n} play${n > 1 ? "s" : ""}`;
+  return n === 0 ? t("never played") : plural(n, "{n} play", "{n} plays");
 }

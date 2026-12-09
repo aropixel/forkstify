@@ -6,6 +6,7 @@
   import type { Found } from "../lib/bindings/Found";
   import { go } from "../lib/route.svelte";
   import { bar, block, door } from "../lib/wording";
+  import { t } from "../lib/i18n/index.svelte";
   import type { Home } from "../lib/bindings/Home";
   import type { Artist } from "../lib/bindings/Artist";
   import type { Seed } from "../lib/bindings/Seed";
@@ -45,12 +46,12 @@
   }
   function playFound(f: Found) {
     if (!("Track" in f.hit)) return;
-    const t = f.hit.Track;
-    if (t.slug) start({ Track: { slug: t.slug, title: t.title, uri: t.uri || null } });
-    else makeCard(t.artist, t.spotify, [t.title, t.uri]);
+    const tr = f.hit.Track;
+    if (tr.slug) start({ Track: { slug: tr.slug, title: tr.title, uri: tr.uri || null } });
+    else makeCard(tr.artist, tr.spotify, [tr.title, tr.uri]);
   }
   const spotifyNote = (f: Found) =>
-    "Spotify" in f.note ? `${f.note.Spotify.album}${f.note.Spotify.year ? ` · ${f.note.Spotify.year}` : ""}${f.note.Spotify.carded ? "" : " · no card yet: one will be made"}` : "";
+    "Spotify" in f.note ? `${f.note.Spotify.album}${f.note.Spotify.year ? ` · ${f.note.Spotify.year}` : ""}${f.note.Spotify.carded ? "" : ` · ${t("no card yet: one will be made")}`}` : "";
   $effect(() => {
     const q = filter.trim();
     if (!q) { found = []; return; }
@@ -79,62 +80,62 @@
     <section class="doors-in">
       {#if home.resume}
         <div class="resume">
-          <span class="meta">interrupted journey (paused at track {home.resume.at} of {home.resume.total})</span>
-          <h1 class="mono">resume at {home.resume.title}</h1>
+          <span class="meta">{t("interrupted journey (paused at track {at} of {total})", { at: home.resume.at, total: home.resume.total })}</span>
+          <h1 class="mono">{t("resume at {title}", { title: home.resume.title })}</h1>
           <span class="mono">{home.resume.artist}</span>
           <div class="stops">
             {#each home.resume.stops as stop, i}
               <div class="st" class:now={i === 0}>
-                <span class="label small">{i === 0 ? "here" : i === 1 ? "next" : "then"}</span>
+                <span class="label small">{t(i === 0 ? "here" : i === 1 ? "next" : "then")}</span>
                 <span class="mono t">{stop.title}</span>
                 <span class="mono small">{stop.artist}</span>
               </div>
             {/each}
           </div>
-          <div><button class="btn" onclick={resume}><Icon name="play" size={18} /> resume the journey</button></div>
+          <div><button class="btn" onclick={resume}><Icon name="play" size={18} /> {t("resume the journey")}</button></div>
         </div>
       {/if}
       <div class="start">
-        <label for="q">start from an artist or a track</label>
-        <input id="q" class="mono" type="search" placeholder="an artist, a track" bind:value={filter} />
+        <label for="q">{t("start from an artist or a track")}</label>
+        <input id="q" class="mono" type="search" placeholder={t("an artist, a track")} bind:value={filter} />
         {#if found.length}
           <div class="found">
             {#each found as artist}
               <div class="line">
                 {#if artist.slug}
                   <button class="mono name" onclick={() => card(artist.slug)}>{artist.name}</button>
-                  <button class="go" title="start a journey from {artist.name}" onclick={() => start({ Artist: artist.slug! })}>→</button>
+                  <button class="go" title={t("start a journey from {name}", { name: artist.name })} onclick={() => start({ Artist: artist.slug! })}>→</button>
                 {:else}
-                  <button class="mono name dim" title="no card yet: look at it before keeping it"
+                  <button class="mono name dim" title={t("no card yet: look at it before keeping it")}
                     onclick={() => go({ name: "artist", slug: artist.key, hint: artist.name })}>{artist.name}</button>
-                  <span class="small meta">no card yet</span>
+                  <span class="small meta">{t("no card yet")}</span>
                 {/if}
               </div>
             {/each}
           </div>
         {:else if filter.trim()}
-          <span class="small meta">nothing in the catalog by that name</span>
+          <span class="small meta">{t("nothing in the catalog by that name")}</span>
         {/if}
         {#if filter.trim().length >= 3}
           <div class="found">
-            <span class="small meta">{spotify ? (spotify.why ? `Spotify: ${spotify.why}` : spotify.found.length ? "on Spotify" : "nothing on Spotify") : "asking Spotify…"}</span>
+            <span class="small meta">{spotify ? (spotify.why ? `Spotify: ${spotify.why}` : t(spotify.found.length ? "on Spotify" : "nothing on Spotify")) : t("asking Spotify…")}</span>
             {#each spotify?.found ?? [] as f}
               {#if "Track" in f.hit}
-                {@const t = f.hit.Track}
+                {@const tr = f.hit.Track}
                 <div class="line">
-                  <span class="mono what"><span class="t">{t.title}</span> <span class="meta">— {t.artist}</span>
+                  <span class="mono what"><span class="t">{tr.title}</span> <span class="meta">— {tr.artist}</span>
                     <span class="small meta">{spotifyNote(f)}</span></span>
-                  <button class="go" disabled={making === t.artist} title={t.slug ? "start a journey from this track" : "make the artist's card, then start from this track"}
-                    onclick={() => playFound(f)}>{making === t.artist ? "…" : "→"}</button>
+                  <button class="go" disabled={making === tr.artist} title={t(tr.slug ? "start a journey from this track" : "make the artist's card, then start from this track")}
+                    onclick={() => playFound(f)}>{making === tr.artist ? "…" : "→"}</button>
                 </div>
               {/if}
             {/each}
           </div>
         {/if}
-        <span class="meta">or let forkstify pick</span>
+        <span class="meta">{t("or let forkstify pick")}</span>
         <div class="pick">
-          <button class="btn" onclick={drawn}><Icon name="reroll" size={18} /> start at random</button>
-          <span class="small meta">weighted toward what you know, at this comfort</span>
+          <button class="btn" onclick={drawn}><Icon name="reroll" size={18} /> {t("start at random")}</button>
+          <span class="small meta">{t("weighted toward what you know, at this comfort")}</span>
         </div>
       </div>
     </section>
@@ -151,24 +152,24 @@
               {:else}
                 <button class="mono name" onclick={() => card("Artist" in d.seed ? d.seed.Artist : null)}>{d.label}</button>
               {/if}
-              <button class="go" title="start a journey here" onclick={() => start(d.seed)}>→</button>
+              <button class="go" title={t("start a journey here")} onclick={() => start(d.seed)}>→</button>
             </div>
             <span class="small meta why">{door(d.why)}</span>
           {/each}
         </div>
       {/each}
       <div class="col">
-        <div class="head"><h2>collection</h2><span class="small meta">liked artists, by familiarity</span></div>
+        <div class="head"><h2>{t("collection")}</h2><span class="small meta">{t("liked artists, by familiarity")}</span></div>
         {#each home.collection as artist}
           {@const [full, empty] = bar(artist.familiarity)}
           <div class="line">
             {#if artist.slug}
               <button class="mono name" onclick={() => card(artist.slug)}>{artist.name}</button>
             {:else}
-              <button class="mono name dim" title="no card yet: look at it before keeping it"
+              <button class="mono name dim" title={t("no card yet: look at it before keeping it")}
                 onclick={() => go({ name: "artist", slug: artist.key, hint: artist.name })}>{artist.name}</button>
             {/if}
-            <span class="mono bar" role="img" aria-label="familiarity {artist.familiarity} of 5"><span class="full">{full}</span><span class="dim">{empty}</span></span>
+            <span class="mono bar" role="img" aria-label={t("familiarity {n} of 5", { n: artist.familiarity })}><span class="full">{full}</span><span class="dim">{empty}</span></span>
           </div>
         {/each}
       </div>
