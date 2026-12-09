@@ -47,6 +47,15 @@ in plain words, one pull request of the chosen paths; git only.
   `migrated-0057` moves changed card tops into the layer; an edited card
   goes to the reference with the reference's tops, and "tops" is no
   longer a change "my catalog" lists.
+- **Touch-ups** (2026-12-09, Joel): the next fork in the app follows the
+  mockup "Listening forks 4" (`Branches.svelte`: stops as artist + title,
+  the reason under them, the branch's weight as a gauge, the gaps as
+  numbered chips); the map draws every link alike (*show: mine* and the
+  panel still tell yours); the header's shortcuts are a "?" button beside
+  the gear; `--space-4`, `--space-7`, `--space-10` were used but never
+  defined in `tokens.css` (the state buttons of "my catalog" had no
+  padding) — added with the design system's values; the proposal's
+  checkbox is drawn by hand (WebKitGTK's overflowed).
 - **Next**: Joel tries 0055 and 0057 (both migrations run at the first
   launch) and 0056 on his fork.
 

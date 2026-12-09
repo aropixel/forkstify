@@ -20,11 +20,14 @@
     <button class:on={route.screen.name === "connections"} aria-current={route.screen.name === "connections" ? "page" : undefined}
       onclick={() => go({ name: "connections" })}>my connections</button>
     <span class="meta small">profile {profile}</span>
-    <button class="small" aria-haspopup="dialog" title="the keyboard's shortcuts" onclick={onkeys}>shortcuts <kbd class="mono">?</kbd></button>
   </nav>
+  <div class="tools">
+  <button class="gear mono help" aria-haspopup="dialog" aria-label="shortcuts" title="the keyboard's shortcuts"
+    onclick={onkeys}>?</button>
   <!-- the settings: setup and the engine, one door (Joel's mockup, 2026-12-06) -->
   <button class="gear" class:on={settings} aria-current={settings ? "page" : undefined} aria-label="settings" title="settings"
     onclick={() => go({ name: "engine" })}><Icon name="settings" stroke={1.5} /></button>
+  </div>
   <div class="dial" role="group" aria-label="comfort zone">
     <div class="words">
       <span class="meta">comfort zone</span>
@@ -54,7 +57,8 @@
     border-radius: 6px; color: var(--text-meta); }
   .gear:hover { background: var(--surface-raised); }
   .gear.on { color: var(--text-bright); background: var(--surface-raised); }
-  kbd { padding: 0 var(--space-2); border: 1px solid var(--text-dim); border-radius: 4px; }
+  .tools { flex: none; display: flex; gap: var(--space-2); }
+  .help { font-size: var(--text-lg); font-weight: 700; }
   .dial { display: flex; align-items: center; gap: var(--space-9); }
   .words { display: flex; flex-direction: column; line-height: 1.3; }
   .word { color: var(--role-comfort); font-weight: 700; }

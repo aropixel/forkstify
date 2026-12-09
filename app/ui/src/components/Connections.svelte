@@ -1,8 +1,8 @@
 <script lang="ts">
   // My connections, as a map (mockup "My catalog · connections map",
   // Joel, 2026-12-04): every card a disc, bigger the more familiar, ringed
-  // when liked; the card's links in blue, one's own connections dashed in
-  // green. Pick one to see what it is tied to. Beyond the mockup (Joel,
+  // when liked; every link drawn alike, one kind of link (Joel,
+  // 2026-12-09 — yours are told apart in the panel, and by "show: mine"). Pick one to see what it is tied to. Beyond the mockup (Joel,
   // the same day): the artists can be moved — where they stand is kept on
   // this machine, per profile —, the map zooms, and a link is written on
   // it, dragged from one artist to another with shift held or with
@@ -432,7 +432,6 @@
       </form>
       <div class="legend small meta">
         <span><span class="line cat" aria-hidden="true"></span>link</span>
-        <span><span class="line mine" aria-hidden="true"></span>yours — drawn or changed by you</span>
         <span><span class="ring" aria-hidden="true"></span>liked</span>
         {#if standings["to discover"] || linking}<span><span class="ring disc" aria-hidden="true"></span>to discover</span>{/if}
         {#if standings["excluded"]}<span><span class="ring excl" aria-hidden="true"></span>excluded</span>{/if}
@@ -454,7 +453,7 @@
           {#each lines as e, i}
             {@const a = pos[e.from]}{@const b = pos[e.to]}
             {#if a && b}
-              <line class:mine={e.mine} class:on={same(tie, e) || (focus !== null && (e.from === focus || e.to === focus))}
+              <line class:on={same(tie, e) || (focus !== null && (e.from === focus || e.to === focus))}
                 class:picked={same(tie, e)} class:dim={(tie !== null && !same(tie, e)) || (tie === null && focus !== null && !(dist.has(e.from) && dist.has(e.to)))
                   || (tie === null && focus === null && fewest !== null && !thin(e.from) && !thin(e.to))}
                 x1={a.x} y1={a.y} x2={b.x} y2={b.y} />
@@ -639,7 +638,6 @@
   .legend { flex-grow: 1; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: var(--space-3) var(--space-8); }
   .legend > span { display: inline-flex; align-items: center; gap: var(--space-3); }
   .line { width: 22px; border-top: 2px solid var(--role-catalog); }
-  .line.mine { border-top: 2px dashed var(--role-edit); }
   .ring { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--role-playing); }
   .ring.disc { border: 2px dashed var(--role-vector); }
   .ring.excl { border: 0; background: var(--text-dim); }
@@ -653,7 +651,6 @@
   .edges line.hit { stroke: transparent; stroke-width: 12; opacity: 1; pointer-events: stroke; cursor: pointer; }
   .edges line.picked { stroke: var(--role-branch); }
   .edges line { stroke: var(--role-catalog); stroke-width: 1.5; opacity: .55; vector-effect: non-scaling-stroke; }
-  .edges line.mine { stroke: var(--role-edit); stroke-dasharray: 5 4; }
   .edges line.on { opacity: 1; stroke-width: 3; }
   .edges line.dim { opacity: .12; }
   .edges line.band { stroke: var(--role-branch); stroke-width: 2; stroke-dasharray: 4 3; opacity: 1; }

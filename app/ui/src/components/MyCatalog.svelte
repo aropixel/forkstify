@@ -329,7 +329,15 @@
   .what { overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
   .what:hover { text-decoration: underline; }
   .row.boxed { grid-template-columns: 20px 40px minmax(0, 1fr) 96px 150px 110px 260px; }
-  .box { width: 18px; height: 18px; accent-color: var(--role-edit); }
+  /* drawn here: WebKitGTK's own box draws a check too big for it */
+  .box { appearance: none; -webkit-appearance: none; margin: 0; flex: none; width: 18px; height: 18px; box-sizing: border-box;
+    border: 2px solid var(--text-dim); border-radius: 4px; display: grid; place-content: center; cursor: pointer; }
+  .box::before { content: ""; width: 9px; height: 5px; box-sizing: border-box; border: solid var(--text-on-accent);
+    border-width: 0 0 2px 2px; transform: translateY(-1px) rotate(-45deg); visibility: hidden; }
+  .box:checked { background: var(--role-edit); border-color: var(--role-edit); }
+  .box:checked::before { visibility: visible; }
+  .box:disabled { opacity: .4; cursor: default; }
+  .box:focus-visible { outline: var(--border-focus); outline-offset: 2px; }
   .change { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-5) var(--space-6) var(--space-6) 76px;
     border-bottom: 1px solid var(--rule-color); background: var(--surface-terminal); }
   .change p { margin: 0; }

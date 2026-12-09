@@ -16,8 +16,8 @@ the version it cuts, so this file cannot fall behind.
 
 - **Propose your changes from "my catalog"**: turn on *changed by me*
   and every artist you changed is there, whatever its state, with what
-  changed said in plain words — tags, top tracks, a new artist, its
-  discography — and opened as you would read it. Untick what is only
+  changed said in plain words — tags, a new artist, its discography —
+  and opened as you would read it. Untick what is only
   your taste, add a word for whoever reviews it, and propose: one pull
   request with just what you chose (opened at once when GitHub's `gh`
   is connected, in your browser otherwise). Your links never go.
@@ -108,6 +108,20 @@ the version it cuts, so this file cannot fall behind.
 - **An update from the reference no longer stops on a card you changed
   too**: yours is kept, the reference's is set aside; `o` opens both side
   by side.
+- **The next fork reads track first**: each branch lists its artists with
+  the track they would play, the reason under them, and how strong it is
+  on the right; the artists without a card yet are small buttons
+  underneath.
+- **Every link looks the same on "my connections"**: yours are still told
+  apart in the side panel and by *show: mine*.
+- **The shortcuts are a "?" button** beside the settings, in the header.
+
+### Fixed
+
+- **"My catalog"'s added / to discover / excluded buttons** had lost their
+  spacing, the labels and counts touching each other (a few spacings of
+  the app pointed at nothing).
+- **The boxes to tick when proposing** drew a check too big for them.
 
 ### Added
 

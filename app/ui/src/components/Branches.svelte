@@ -4,9 +4,10 @@
   // lets forkstify choose when the fork comes.
   import { send } from "../lib/frontier";
   import { go } from "../lib/route.svelte";
-  import { mark, nature, reason } from "../lib/wording";
+  import { nature, reason } from "../lib/wording";
   import type { State } from "../lib/bindings/State";
   import Icon from "./Icon.svelte";
+  import Gauge from "./Gauge.svelte";
 
   let { view }: { view: State } = $props();
   const gaps = $derived(view.gaps.length);
@@ -58,34 +59,35 @@
             <span class="mono mos-n">{i + 1}</span>
             {#each covers as url}<img src={url} alt="" />{/each}
           </button>
+          <!-- Fork 4: the tracks first, artist then title, the reason
+               under them, the strength on the right (Joel, 2026-12-09) -->
           <div class="body">
-            <div class="mono chain">
-              {#each branch.artists as name, k}{#if k > 0}<span class="accent" aria-hidden="true">→</span>{/if}<span>{name}</span>{/each}
-            </div>
-            <span class="mono small reason {nature(branch.reason)}">{reason(branch.reason)}</span>
-            <div class="mono small stops">
+            <div class="text">
               {#each branch.stops as stop}
-                <span><span class="src {stop.source}" aria-hidden="true">{mark(stop.source)}</span>
-                  <span class="bright">{stop.title}</span> <span class="dim">—</span> {stop.artist}</span>
+                <span class="mono stop"><span class="bright">{stop.artist}</span> <span class="small meta">{stop.title}</span></span>
+              {/each}
+              <span class="mono small reason">{reason(branch.reason)}</span>
+            </div>
+            <Gauge value={branch.weight} kind={nature(branch.reason)} />
+          </div>
+        </article>
+      {/each}
+      {#if gaps}
+        {@const whys = [...new Set(view.gaps.map((g) => reason(g.why)))]}
+        <article>
+          <span class="twig off gap" aria-hidden="true"></span>
+          <div class="nearby">
+            <span class="small meta">nearby, without a card yet{whys.length === 1 ? ` (${whys[0]})` : ""}</span>
+            <div class="chips">
+              {#each view.gaps as gap, i}
+                <button class="mono small chip" title={gap.pending ? "its card is being made…" : `${reason(gap.why)} — look at it before keeping its card`}
+                  onclick={() => go({ name: "artist", slug: gap.slug, hint: gap.name })}>
+                  <span class="meta">{view.branches.length + i + 1}</span> {gap.name}{#if gap.pending}<span class="meta">…</span>{/if}</button>
               {/each}
             </div>
           </div>
         </article>
-      {/each}
-      {#each view.gaps as gap, i}
-        <article>
-          <span class="twig off" aria-hidden="true"></span>
-          <span class="mos off" aria-hidden="true"><span class="mono mos-n">{view.branches.length + i + 1}</span></span>
-          <div class="body">
-            <button class="mono bright-ish gapname" title="look at it before keeping its card"
-              onclick={() => go({ name: "artist", slug: gap.slug, hint: gap.name })}>{gap.name}</button>
-            <span class="mono small {nature(gap.why)}">{reason(gap.why)}</span>
-            <span class="small meta">no card yet ·
-              {#if gap.pending}its card is being made…{:else}<button class="link" onclick={() => go({ name: "artist", slug: gap.slug, hint: gap.name })}>look at it</button>{/if}
-            </span>
-          </div>
-        </article>
-      {/each}
+      {/if}
     </div>
   </div>
   </div>
@@ -118,20 +120,17 @@
   .mos:hover { background: var(--role-branch); color: var(--text-on-accent); }
   .mos-n { display: flex; align-items: center; justify-content: center; font-weight: 700; }
   .mos img { display: block; width: 32px; height: 32px; object-fit: cover; }
-  .mos.off { border: 2px dashed var(--text-dim); color: var(--text-meta); }
-  .body { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; flex-grow: 1; }
-  .chain { display: flex; flex-wrap: wrap; gap: 0 var(--gap-cell); font-weight: 700; color: var(--text-bright); }
-  .reason { line-height: 1.4; }
-  .vec { color: var(--role-vector); }
-  .aud { color: var(--text-meta); }
-  .stops { display: flex; flex-direction: column; margin: var(--space-3) 0; }
+  .body { flex-grow: 1; min-width: 0; display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-8); }
+  .body > :global(.gauge) { margin-top: 6px; }
+  .text { display: flex; flex-direction: column; min-width: 0; }
+  .stop { line-height: 1.45; }
+  .stop .bright { font-weight: 700; }
+  .reason { margin-top: var(--space-6); line-height: 1.4; }
   .bright { color: var(--text-bright); }
-  .bright-ish { font-weight: 700; }
-  .gapname { text-align: left; }
-  .gapname:hover { opacity: .5; }
-  .dim { color: var(--text-dim); }
-  .src.Top, .src.Liked { color: var(--role-playing); }
-  .src.Tail { color: var(--role-vector); }
-  .link { color: var(--role-edit); text-decoration: underline; }
-  .link:hover { opacity: .5; }
+  .twig.gap { margin-top: 24px; }
+  .nearby { min-width: 0; display: flex; flex-direction: column; gap: var(--space-3); padding-top: 15px; }
+  .chips { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+  .chip { min-height: 32px; box-sizing: border-box; padding: 0 var(--space-5); border: 1px dashed var(--text-dim); border-radius: 6px;
+    display: inline-flex; align-items: center; gap: var(--gap-cell); color: var(--text-primary); }
+  .chip:hover { background: var(--surface-raised); }
 </style>

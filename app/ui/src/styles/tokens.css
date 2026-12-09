@@ -72,10 +72,13 @@
   --space-1: 2px;
   --space-2: 5px;
   --space-3: 6px;
+  --space-4: 7.5px;
   --space-5: 8px;
   --space-6: 12px;
+  --space-7: 14px;
   --space-8: 16px;
   --space-9: 24px;
+  --space-10: 40px;
   --gap-cell: 1ch;
   --gap-tokens: 2ch;
 
