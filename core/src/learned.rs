@@ -36,6 +36,10 @@ pub struct Top {
     pub skipped: u32,
     #[serde(default, skip_serializing_if = "is_false")]
     pub blacklisted: bool,
+    /// Mine (0057): `true` a top for me the card does not have, `false`
+    /// one of the card's I took out; nothing when it is as the card says.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub top: Option<bool>,
 }
 
 #[derive(Serialize, Deserialize, Clone)]
@@ -544,6 +548,47 @@ impl Learned {
         for (from, to, link) in self.all_links() {
             weave_pair(catalog, from, to, Some(link));
         }
+        for (slug, card) in catalog.cards.iter_mut() {
+            card.tops = self.tops_over(slug, &card.tops);
+        }
+    }
+
+    /// An artist's tops as I have them (0057): the card's, less those I
+    /// took out, then those I added — the same whether asked once or twice.
+    pub fn tops_over(&self, slug: &str, card: &[String]) -> Vec<String> {
+        let Some(artist) = self.artists.get(slug) else { return card.to_vec() };
+        let mut tops: Vec<String> = card.iter().filter(|t| artist.tops.get(*t).and_then(|x| x.top) != Some(false)).cloned().collect();
+        for (title, top) in &artist.tops {
+            if top.top == Some(true) && !tops.contains(title) {
+                tops.push(title.clone());
+            }
+        }
+        tops
+    }
+
+    /// Whether one of the card's tracks is a top for me: `None` puts it
+    /// back as the card says.
+    pub fn set_top(&mut self, slug: &str, title: &str, top: Option<bool>) {
+        if top.is_none() && !self.artists.get(slug).is_some_and(|a| a.tops.contains_key(title)) {
+            return;
+        }
+        self.entry(slug).tops.entry(title.to_string()).or_default().top = top;
+    }
+
+    /// Back to the card's tops: my changes to them forgotten. False when
+    /// there were none.
+    pub fn reset_tops(&mut self, slug: &str) -> bool {
+        let Some(artist) = self.artists.get_mut(slug) else { return false };
+        let mut any = false;
+        for top in artist.tops.values_mut() {
+            any |= top.top.take().is_some();
+        }
+        any
+    }
+
+    /// Whether I changed this artist's tops (0057).
+    pub fn tops_changed(&self, slug: &str) -> bool {
+        self.artists.get(slug).is_some_and(|a| a.tops.values().any(|t| t.top.is_some()))
     }
 
     /// My link between the two, whichever of them holds it, and which.
@@ -806,6 +851,7 @@ fn merge_artist_at(base: Option<&str>, ours: &str, theirs: &str, today: i64) -> 
                 liked: merge_flag(bt.liked, at.liked, tt.liked),
                 skipped: (at.skipped + tt.skipped).saturating_sub(bt.skipped),
                 blacklisted: merge_flag(bt.blacklisted, at.blacklisted, tt.blacklisted),
+                top: moved(&bt.top, &at.top, &tt.top),
             },
         );
     }
@@ -1178,7 +1224,7 @@ mod tests {
         let mut artist = Artist { plays: 12.4, last: Some("2026-09-04".into()), weight: 0.8, ..Default::default() };
         artist.tops.insert(
             "A Forest".into(),
-            Top { plays: 5.0, last: Some("2026-09-04".into()), liked: true, skipped: 2, blacklisted: false },
+            Top { plays: 5.0, last: Some("2026-09-04".into()), liked: true, skipped: 2, blacklisted: false, top: None },
         );
         let text = toml::to_string_pretty(&artist).expect("serializable");
         assert!(text.contains("plays = 12.4"), "{text}");
@@ -1252,6 +1298,28 @@ mod tests {
         assert!(!learned.is_added("low", "Low"), "excluded wins over the library");
         learned.include_artist("low");
         assert!(learned.is_added("low", "Low"));
+    }
+
+    /// 0057: my tops over the card's — one taken out, one added — the
+    /// same twice over, and a change on one machine kept by the merge.
+    #[test]
+    fn my_tops_are_laid_over_the_card() {
+        let card = vec!["A".to_string(), "B".to_string()];
+        let mut learned = Learned::blank();
+        learned.set_top("x", "B", Some(false));
+        learned.set_top("x", "C", Some(true));
+        let tops = learned.tops_over("x", &card);
+        assert_eq!(tops, vec!["A".to_string(), "C".to_string()]);
+        assert_eq!(learned.tops_over("x", &tops), tops, "idempotent");
+        assert!(learned.tops_changed("x"));
+        let base = "plays = 1.0\n";
+        let ours = toml::to_string(&learned.artists["x"]).unwrap();
+        let merged = parse(&merge_artist(Some(base), &ours, base).unwrap()).unwrap();
+        assert_eq!(merged.tops["B"].top, Some(false));
+        assert_eq!(merged.tops["C"].top, Some(true));
+        assert!(learned.reset_tops("x"));
+        assert_eq!(learned.tops_over("x", &card), card);
+        assert!(!learned.tops_changed("x"));
     }
 
     /// 0055: my links are laid over the cards' — one replaced, one

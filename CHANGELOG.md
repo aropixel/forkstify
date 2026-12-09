@@ -21,6 +21,11 @@ the version it cuts, so this file cannot fall behind.
   your taste, add a word for whoever reviews it, and propose: one pull
   request with just what you chose (opened at once when GitHub's `gh`
   is connected, in your browser otherwise). Your links never go.
+- **Top tracks are yours too.** The shared catalog's top tracks are
+  where you start; the ones you add or take out stay in your forkstify,
+  never proposed, and "back to the shared catalog's" on the artist's
+  card forgets your changes. The tops you had changed in cards move
+  into your own layer at the first launch of this version.
 - **Links are yours.** A link now has a strength, from 1 to 5, and
   optionally how the two are linked and why, in a few words of your own
   (the ones you already used are suggested). Whatever you draw, change or

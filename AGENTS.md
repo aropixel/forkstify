@@ -204,6 +204,11 @@ The detail is in `docs/decisions/`. In summary:
   *connection* goes, a one-time migration moves my card links and
   connections into the layer
   ([0055](docs/decisions/0055-links-are-mine.md)).
+- **Top tracks are mine**: the reference's tops are the defaults, my
+  changes a layer in `learned/` (`top = true|false` on the track), laid
+  over in memory, never proposed; a new card keeps its own tops; a
+  one-time migration
+  ([0057](docs/decisions/0057-top-tracks-are-mine.md)).
 - **Proposing a selection, from "my catalog"**: *changed by me* is the way
   in, across every state; a box per artist, the change in plain words,
   one pull request with the chosen paths only; git store only for now

@@ -225,6 +225,8 @@ pub fn notice(notice: &Notice) -> Vec<String> {
         Notice::Linked { from, to, strength } => vec![format!("✓ {from} → {to} — your link, strength {strength}")],
         Notice::Unlinked { from, to } => vec![format!("✕ {from} → {to} — unlinked, for you")],
         Notice::LinkReset { from, to } => vec![format!("↺ {from} → {to} — back to the shared catalog's link")],
+        Notice::TopsSet { name, added, removed } => vec![format!("✓ {name} — your tops: +{added} −{removed}")],
+        Notice::TopsReset { name } => vec![format!("↺ {name} — back to the shared catalog's tops")],
         Notice::CardEdited { name, not_committed: None } => vec![format!("✓ {name} — edited by hand, committed")],
         Notice::CardEdited { name, not_committed: Some(why) } => vec![format!("⏹ {name} — edited, not committed: {why}")],
         Notice::CardUnreadable { name, why } => {

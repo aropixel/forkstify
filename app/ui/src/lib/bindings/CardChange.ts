@@ -3,7 +3,8 @@
 /**
  * One card changed here, told as a person reads it (0056, 3): what
  * changed, and the before and after of what can be shown. Links are
- * never in it — they are mine, never proposed (0055).
+ * never in it, nor an edited card's tops — they are mine, never proposed
+ * (0055, 0057); a new card's tops are what it is born with.
  */
 export type CardChange = { slug: string, name: string, 
 /**
@@ -11,8 +12,8 @@ export type CardChange = { slug: string, name: string,
  */
 new: boolean, 
 /**
- * What changed, as codes the interface words: `name`, `tags`, `tops`,
+ * What changed, as codes the interface words: `name`, `tags`,
  * `description`, `mbid`, `spotify`, `dates`, `origin`, `doors`,
  * `discography`.
  */
-what: Array<string>, tags_before: Array<string>, tags_after: Array<string>, tops_before: Array<string>, tops_after: Array<string>, description_before: string | null, description_after: string | null, };
+what: Array<string>, tags_before: Array<string>, tags_after: Array<string>, tops_after: Array<string>, description_before: string | null, description_after: string | null, };

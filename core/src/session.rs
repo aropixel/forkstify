@@ -456,6 +456,53 @@ fn migrate_links(dir: &std::path::Path, learned: &mut Learned, catalog: &Catalog
     true
 }
 
+/// 0057, once: the tops I had changed in the cards move into the learned
+/// layer, and the cards get the reference's tops back, in one commit.
+fn migrate_tops(dir: &std::path::Path, learned: &mut Learned) -> bool {
+    let marker = crate::config::state_dir().join("migrated-0057");
+    if marker.exists() {
+        return false;
+    }
+    if crate::fork::reference_card(dir, "-").is_err() && !crate::sync::is_local(dir) {
+        return false;
+    }
+    let tops = |text: &str| toml::from_str::<crate::catalog::Card>(text).map(|c| c.tops).unwrap_or_default();
+    let mut paths = Vec::new();
+    let mut slugs: Vec<String> = crate::fork::changed_cards(dir).into_iter().filter(|(_, added)| !added).map(|(s, _)| s).collect();
+    slugs.sort();
+    for slug in slugs {
+        let Ok(Some(reference)) = crate::fork::reference_card(dir, &slug) else { continue };
+        let path = crate::edit::card_path(dir, &slug);
+        let Ok(mine) = std::fs::read_to_string(&path) else { continue };
+        let (ours, theirs) = (tops(&mine), tops(&reference));
+        if ours == theirs {
+            continue;
+        }
+        for title in ours.iter().filter(|t| !theirs.contains(t)) {
+            learned.set_top(&slug, title, Some(true));
+        }
+        for title in theirs.iter().filter(|t| !ours.contains(t)) {
+            learned.set_top(&slug, title, Some(false));
+        }
+        if std::fs::write(&path, crate::edit::array_as_reference(&mine, &reference, "tops")).is_ok() {
+            paths.push(path);
+        }
+    }
+    let _ = std::fs::create_dir_all(crate::config::state_dir());
+    let _ = std::fs::write(&marker, crate::learned::today_iso());
+    let Some(first) = paths.first().cloned() else { return false };
+    let edit = crate::edit::Edit {
+        summary: format!("Top tracks moved to the learned layer ({} card(s), 0057)", paths.len()),
+        body: Some("My top tracks are mine and never proposed: the cards go back to the reference's tops.".to_string()),
+        path: first,
+        also: paths[1..].to_vec(),
+        removed: Vec::new(),
+        kind: "edit",
+    };
+    let _ = crate::edit::commit(dir, &edit);
+    true
+}
+
 impl Session {
     // --- reading the session (0032, level 1): what the interfaces show;
     // changing it goes through commands ---
@@ -536,7 +583,7 @@ impl Session {
         let mut learned = learned;
         migrate_added(&mut learned);
         let mut catalog = catalog;
-        if migrate_links(&catalog_dir, &mut learned, &catalog) {
+        if migrate_links(&catalog_dir, &mut learned, &catalog) | migrate_tops(&catalog_dir, &mut learned) {
             // the cards moved on disk: read again, my links laid over
             if let Ok(mut again) = Catalog::load(&catalog_dir) {
                 learned.weave_into(&mut again);
@@ -2190,6 +2237,9 @@ impl Session {
         for (from, to) in pairs {
             self.relink(&from, &to);
         }
+        if let Some(c) = self.catalog.cards.get_mut(slug) {
+            c.tops = self.learned.tops_over(slug, &c.tops);
+        }
     }
 
     /// An artist's name: the card's, else its slug spelled out.
@@ -2197,13 +2247,55 @@ impl Session {
         self.catalog.cards.get(slug).map(|c| c.name.clone()).unwrap_or_else(|| crate::generate::pretty(slug))
     }
 
-    /// Write a card's tops and commit them. False when nothing was written.
+    /// An artist's tops changed, for me (0057): in the learned layer,
+    /// never in the card — the card's are the defaults. False when it
+    /// changes nothing.
     pub fn set_tops(&mut self, slug: &str, add: &[String], remove: &[String]) -> bool {
-        let name = self.name_of(slug);
-        let done = crate::edit::set_tops(&self.catalog_dir, slug, &name, add, remove);
-        let written = done.is_ok();
-        self.report(done);
-        written
+        let Some(card) = self.disk_tops(slug) else {
+            self.tell(Notice::NothingDone { why: "no card".to_string() });
+            return false;
+        };
+        let before = self.learned.tops_over(slug, &card);
+        for title in remove {
+            self.learned.set_top(slug, title, card.contains(title).then_some(false));
+        }
+        for title in add {
+            self.learned.set_top(slug, title, (!card.contains(title)).then_some(true));
+        }
+        let after = self.learned.tops_over(slug, &card);
+        let added = after.iter().filter(|t| !before.contains(t)).count();
+        let removed = before.iter().filter(|t| !after.contains(t)).count();
+        if added + removed == 0 {
+            self.tell(Notice::NothingDone { why: "the tops already said so".to_string() });
+            return false;
+        }
+        if let Some(c) = self.catalog.cards.get_mut(slug) {
+            c.tops = after;
+        }
+        self.tell(Notice::TopsSet { name: self.name_of(slug), added, removed });
+        self.recompute();
+        true
+    }
+
+    /// Back to the card's tops (0057).
+    pub fn reset_tops(&mut self, slug: &str) -> bool {
+        if !self.learned.reset_tops(slug) {
+            return false;
+        }
+        if let Some(card) = self.disk_tops(slug) {
+            if let Some(c) = self.catalog.cards.get_mut(slug) {
+                c.tops = card;
+            }
+        }
+        self.tell(Notice::TopsReset { name: self.name_of(slug) });
+        self.recompute();
+        true
+    }
+
+    /// The tops the card on disk says: the defaults mine are laid over.
+    fn disk_tops(&self, slug: &str) -> Option<Vec<String>> {
+        let text = std::fs::read_to_string(crate::edit::card_path(&self.catalog_dir, slug)).ok()?;
+        toml::from_str::<crate::catalog::Card>(&text).ok().map(|c| c.tops)
     }
 
     /// A card edited by hand on disk: read it again, take it in, commit it.

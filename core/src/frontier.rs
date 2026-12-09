@@ -71,6 +71,8 @@ pub enum Command {
     Unlink { from: String, to: String },
     /// Back to the shared catalog's link between the two.
     LinkReset { from: String, to: String },
+    /// Back to the shared catalog's tops for this artist (0057).
+    TopsReset { slug: String },
     /// A guessed link dismissed: remembered, it does not come back.
     Decline { from: String, to: String },
     /// Ask the agent what to tie this artist to — on demand only, in the
@@ -363,6 +365,11 @@ impl Session {
             }
             Command::LinkReset { from, to } => {
                 if !self.reset_link(&from, &to) {
+                    return Applied::Refused;
+                }
+            }
+            Command::TopsReset { slug } => {
+                if !self.reset_tops(&slug) {
                     return Applied::Refused;
                 }
             }

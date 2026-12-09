@@ -136,6 +136,10 @@ pub enum Notice {
     Unlinked { from: String, to: String },
     /// Back to the shared catalog's link between two artists.
     LinkReset { from: String, to: String },
+    /// An artist's tops changed, for me (0057): how many added and taken out.
+    TopsSet { name: String, added: usize, removed: usize },
+    /// Back to the shared catalog's tops for an artist (0057).
+    TopsReset { name: String },
     /// A card edited by hand, committed — or not (`why`).
     CardEdited { name: String, not_committed: Option<String> },
     /// A card edited by hand that does not read; nothing committed.

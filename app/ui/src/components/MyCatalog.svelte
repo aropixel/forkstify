@@ -70,7 +70,6 @@
           const moved = c.tags_after.filter((t) => !c.tags_before.includes(t)).length + c.tags_before.filter((t) => !c.tags_after.includes(t)).length;
           return n(moved || 1, "tag");
         }
-        case "tops": return "top tracks";
         case "mbid": return "MusicBrainz identity";
         case "spotify": return "Spotify id";
         case "dates": return "dates";
@@ -235,12 +234,6 @@
                 {#each c.tags_before.filter((t) => !c.tags_after.includes(t)) as t}<span class="chip minus" title="removed">{t}</span>{/each}
               </div>
             {/if}
-            {#if c.what.includes("tops")}
-              <div class="tops small">
-                <div><span class="meta">before</span>{#each c.tops_before as t}<span>{t}</span>{:else}<span class="meta">none</span>{/each}</div>
-                <div><span class="meta">now</span>{#each c.tops_after as t}<span class:plus={!c.tops_before.includes(t)}>{t}</span>{/each}</div>
-              </div>
-            {/if}
             {#if c.what.includes("description")}
               <p class="small"><span class="meta">before</span> {c.description_before ?? "none"}</p>
               <p class="small"><span class="meta">now</span> {c.description_after ?? "none"}</p>
@@ -344,9 +337,6 @@
   .chip { padding: 0 var(--space-4); border-radius: 999px; border: 1px solid var(--text-dim); font-size: var(--text-term); color: var(--text-primary); }
   .chip.plus { border-color: var(--role-edit); color: var(--role-edit); font-weight: 700; }
   .chip.minus { text-decoration: line-through; color: var(--text-meta); }
-  .tops { display: flex; flex-wrap: wrap; gap: var(--space-9); }
-  .tops > div { display: flex; flex-direction: column; }
-  .tops .plus { color: var(--role-edit); font-weight: 700; }
   .bar { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-5) var(--space-8);
     padding: var(--space-6) var(--space-9); background: var(--surface-raised); border-top: 1px solid var(--role-edit); }
   .primary { background: var(--role-edit); border-color: var(--role-edit); color: var(--text-on-accent); font-weight: 700; }

@@ -40,8 +40,15 @@ in plain words, one pull request of the chosen paths; git only.
   unfolded, the bar with the word and "propose". Not tried against
   GitHub yet. Still open: undoing a change of mine (back to the
   reference's card), 0056's consequence; the service store.
-- **Next**: Joel tries 0055 (the migration runs at the first launch) and
-  0056 on his fork.
+- **0057 done** (2026-12-09), top tracks are mine: `learned::Top.top`
+  (`Some(true)` added, `Some(false)` taken out), `tops_over` laid over in
+  `weave_into`/`weave_artist`, `Session::set_tops` writes the layer
+  (`edit::set_tops` gone), `Command::TopsReset`, `ArtistCard.tops_changed`;
+  `migrated-0057` moves changed card tops into the layer; an edited card
+  goes to the reference with the reference's tops, and "tops" is no
+  longer a change "my catalog" lists.
+- **Next**: Joel tries 0055 and 0057 (both migrations run at the first
+  launch) and 0056 on his fork.
 
 ## Added, to discover, excluded (2026-12-08, 0053)
 

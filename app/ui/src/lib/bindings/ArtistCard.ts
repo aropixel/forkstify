@@ -23,6 +23,10 @@ added: boolean,
  */
 familiarity: number, tops: Array<Top>, 
 /**
+ * I changed its tops (0057): "back to the shared catalog's" is offered.
+ */
+tops_changed: boolean, 
+/**
  * Every artist it is linked to, either way, one row each: the shared
  * catalog's links, and mine over them (0055).
  */

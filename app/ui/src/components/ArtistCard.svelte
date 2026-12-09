@@ -96,6 +96,10 @@
   const removeLink = (l: LinkRow) => change({ Unlink: { from: slug, to: l.to } }, `link to ${l.name} removed`, restore(l));
   const resetLink = (l: LinkRow) =>
     change({ LinkReset: { from: slug, to: l.to } }, `link to ${l.name} back to the shared catalog's`, restore(l));
+  async function resetTops() {
+    await send({ TopsReset: { slug } });
+    load();
+  }
   const dismiss = (to: string) => change({ Decline: { from: slug, to } }, "", null);
   // on demand only: each call costs the listener's tokens (Joel, 2026-12-02)
   async function askClaude() {
@@ -145,7 +149,8 @@
         </div>
       </div>
       <div class="tops">
-        <div class="head"><h2>top tracks</h2><span class="small meta">what plays first</span></div>
+        <div class="head"><h2>top tracks</h2><span class="small meta">what plays first{card.tops_changed ? " · as you changed them, never proposed" : ""}</span>
+          {#if card.tops_changed}<div><button class="link small" title="forget your changes to the top tracks" onclick={resetTops}>back to the shared catalog's</button></div>{/if}</div>
         {#each card.tops as top}
           <div class="top-row">
             <Cover url={top.cover} size={36} alt="" />

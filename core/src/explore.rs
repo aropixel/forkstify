@@ -16,7 +16,7 @@
 //!   happen: five commits for a single thought do not read well. It is the
 //!   opposite of a measure (`tl`, `tb`), which is silent, immediate, and
 //!   swept up by 0017 on its own.
-//! * **Nothing is rewritten here**: the screen prepares, `edit::set_tops`
+//! * **Nothing is rewritten here**: the screen prepares, `Session::set_tops`
 //!   writes. The module knows neither the disk nor git.
 
 use crate::catalog::Card;

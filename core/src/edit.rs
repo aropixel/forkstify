@@ -46,15 +46,21 @@ fn array_block(text: &str, key: &str) -> Option<(usize, usize)> {
 /// the links were all that differed, the reference's text as is; else its
 /// `links` array put in place of mine, the rest of the card kept.
 pub fn links_as_reference(mine: &str, reference: &str) -> String {
-    let without = |text: &str| match array_block(text, "links") {
+    array_as_reference(mine, reference, "links")
+}
+
+/// A card with the reference's array `key` in place of its own — links
+/// (0055), tops (0057): what is mine never goes to the reference.
+pub fn array_as_reference(mine: &str, reference: &str, key: &str) -> String {
+    let without = |text: &str| match array_block(text, key) {
         Some((a, b)) => format!("{}{}", &text[..a], &text[b..]).trim().to_string(),
         None => text.trim().to_string(),
     };
     if without(mine) == without(reference) {
         return reference.to_string();
     }
-    let theirs = array_block(reference, "links").map(|(a, b)| &reference[a..b]);
-    match (array_block(mine, "links"), theirs) {
+    let theirs = array_block(reference, key).map(|(a, b)| &reference[a..b]);
+    match (array_block(mine, key), theirs) {
         (Some((a, b)), Some(block)) => format!("{}{block}{}", &mine[..a], &mine[b..]),
         (Some((a, b)), None) => format!("{}{}", &mine[..a], &mine[b..]),
         (None, Some(block)) => format!("{}\n\n{block}", mine.trim_end()),
@@ -158,74 +164,6 @@ pub fn add_door(
 /// diff, the commit only says who and how.
 pub fn edited_by_hand(dir: &Path, slug: &str, name: &str) -> Edit {
     Edit { summary: format!("{name} — edited by hand"), body: None, path: card_path(dir, slug), also: Vec::new(), removed: Vec::new(), kind: "edit" }
-}
-
-/// The **batch** of the discography screen (mockup 1a, 07/09/2026): five
-/// tops get fixed in a row there, and five commits for a single thought do
-/// not reread well. One read, one write, one commit — and the message says
-/// the count, the body says the titles.
-///
-/// Removals go before additions: promoting then removing the same title in
-/// the same batch must leave it out, not in.
-pub fn set_tops(
-    dir: &Path,
-    slug: &str,
-    name: &str,
-    adds: &[String],
-    removes: &[String],
-) -> Result<Edit, String> {
-    if adds.is_empty() && removes.is_empty() {
-        return Err("nothing to write".into());
-    }
-    let path = card_path(dir, slug);
-    let mut text = read(&path)?;
-
-    let mut removed = Vec::new();
-    for title in removes {
-        let needle = quoted(title);
-        let kept: Vec<&str> = text
-            .lines()
-            .filter(|line| {
-                !(line.trim_start().starts_with(&needle) && line.trim_end().ends_with(','))
-            })
-            .collect();
-        if kept.len() != text.lines().count() {
-            text = kept.join("\n") + "\n";
-            removed.push(title.clone());
-        }
-    }
-
-    let mut added = Vec::new();
-    for title in adds {
-        if let Some((from, to)) = array_span(&text, "tops") {
-            if text[from..to].contains(&quoted(title)) {
-                continue;
-            }
-        }
-        text = insert_into_array(&text, "tops", &format!("  {},", quoted(title)));
-        added.push(title.clone());
-    }
-
-    if added.is_empty() && removed.is_empty() {
-        return Err("the card's tops already said so".into());
-    }
-    write(&path, &text)?;
-
-    let mut lines = Vec::new();
-    for title in &added {
-        lines.push(format!("+ {title}"));
-    }
-    for title in &removed {
-        lines.push(format!("− {title}"));
-    }
-    Ok(Edit {
-        summary: format!("{name} — tops: +{} −{}", added.len(), removed.len()),
-        body: Some(lines.join("\n")),
-        path,
-        also: Vec::new(),
-        removed: Vec::new(),
-        kind: "edit",
-    })
 }
 
 /// The card's Spotify id, written or replaced — found from its tops, or

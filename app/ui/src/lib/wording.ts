@@ -140,6 +140,8 @@ export function notice(n: Notice): string {
     case "Linked": return `${v.from} → ${v.to} — your link, strength ${v.strength}`;
     case "Unlinked": return `${v.from} → ${v.to} — unlinked, for you`;
     case "LinkReset": return `${v.from} → ${v.to} — back to the shared catalog's link`;
+    case "TopsSet": return `${v.name} — your top tracks: ${[v.added ? `${v.added} added` : "", v.removed ? `${v.removed} taken out` : ""].filter(Boolean).join(", ")}`;
+    case "TopsReset": return `${v.name} — back to the shared catalog's top tracks`;
     case "WholeAlbum": return `${v.name} — the whole album`;
     case "DiscographyMatched": return `${v.name}'s discography — ${v.count} tracks found on Spotify`;
     case "DiscographyNoMatch": return `${v.name}'s discography — nothing found on Spotify`;

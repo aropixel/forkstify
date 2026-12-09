@@ -713,7 +713,8 @@ fn send(dir: &Path, origin_url: &str, upstream_url: &str, title: String, body: S
 
 /// One card changed here, told as a person reads it (0056, 3): what
 /// changed, and the before and after of what can be shown. Links are
-/// never in it — they are mine, never proposed (0055).
+/// never in it, nor an edited card's tops — they are mine, never proposed
+/// (0055, 0057); a new card's tops are what it is born with.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub struct CardChange {
@@ -721,13 +722,12 @@ pub struct CardChange {
     pub name: String,
     /// A card the reference does not have.
     pub new: bool,
-    /// What changed, as codes the interface words: `name`, `tags`, `tops`,
+    /// What changed, as codes the interface words: `name`, `tags`,
     /// `description`, `mbid`, `spotify`, `dates`, `origin`, `doors`,
     /// `discography`.
     pub what: Vec<String>,
     pub tags_before: Vec<String>,
     pub tags_after: Vec<String>,
-    pub tops_before: Vec<String>,
     pub tops_after: Vec<String>,
     pub description_before: Option<String>,
     pub description_after: Option<String>,
@@ -783,13 +783,12 @@ pub fn changes(dir: &Path) -> Changes {
             differs("mbid", mine.mbid != theirs.mbid);
             differs("spotify", mine.spotify != theirs.spotify);
             differs("tags", mine.tags != theirs.tags);
-            differs("tops", mine.tops != theirs.tops);
             differs("doors", mine.doors != theirs.doors);
             differs("dates", mine.begin != theirs.begin || mine.end != theirs.end);
             differs("origin", mine.origin != theirs.origin);
             differs("description", mine.description != theirs.description);
             if what.is_empty() {
-                continue; // only links differ: mine, never proposed (0055)
+                continue; // only links or tops differ: mine, never proposed (0055, 0057)
             }
         }
         let theirs = theirs.as_ref();
@@ -801,7 +800,6 @@ pub fn changes(dir: &Path) -> Changes {
                 what,
                 tags_before: theirs.map(|c| c.tags.clone()).unwrap_or_default(),
                 tags_after: mine.tags.clone(),
-                tops_before: theirs.map(|c| c.tops.clone()).unwrap_or_default(),
                 tops_after: mine.tops.clone(),
                 description_before: theirs.and_then(|c| c.description.clone()),
                 description_after: mine.description.clone(),
@@ -825,7 +823,6 @@ pub fn changes(dir: &Path) -> Changes {
             what: vec![],
             tags_before: vec![],
             tags_after: vec![],
-            tops_before: vec![],
             tops_after: vec![],
             description_before: None,
             description_after: None,
@@ -861,7 +858,7 @@ pub fn propose_selection(dir: &Path, slugs: &[String], word: Option<&str>) -> Re
             let path = format!("cards/{}.toml", change.slug);
             let Some(mine) = crate::git::show(dir, "HEAD", &path) else { continue };
             let text = match crate::git::show(dir, &base, &path) {
-                Some(reference) => crate::edit::links_as_reference(&mine, &reference),
+                Some(reference) => crate::edit::array_as_reference(&crate::edit::links_as_reference(&mine, &reference), &reference, "tops"),
                 None => mine,
             };
             files.push((path, Some(text)));

@@ -260,6 +260,8 @@ pub struct ArtistCard {
     /// Familiarity, 0–5.
     pub familiarity: u8,
     pub tops: Vec<Top>,
+    /// I changed its tops (0057): "back to the shared catalog's" is offered.
+    pub tops_changed: bool,
     /// Every artist it is linked to, either way, one row each: the shared
     /// catalog's links, and mine over them (0055).
     pub links: Vec<LinkRow>,
@@ -785,6 +787,7 @@ impl Session {
             added: self.learned.is_added(slug, &card.name),
             familiarity: (self.learned.familiarity01(slug, &card.name) * 5.0).round() as u8,
             tops,
+            tops_changed: self.learned.tops_changed(slug),
             // an excluded artist is not shown among the ties (0052): the
             // link stays in the card, for everyone else
             links: rows,
