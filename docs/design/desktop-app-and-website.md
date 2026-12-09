@@ -286,7 +286,7 @@ except the card's artist id.**
 | Data | Source | Where | How long |
 |---|---|---|---|
 | Spotify artist id | the card | reference layer, shared | as long as the card |
-| Album id | MusicBrainz | shared discography | no limit: MusicBrainz data |
+| Album id | MusicBrainz, or pasted by hand ([0059](../decisions/0059-a-release-spotify-album-pasted-by-hand.md)) | shared discography | no limit: a person's word, not Spotify Content |
 | Track list and URIs | Spotify API | **on the machine only**, never uploaded | 30 days, then checked again |
 | Spotify library (liked, playlists, followed) | Spotify API | **on the machine only** | to set — 30 days, like the match |
 | Learned layer | listening | server, private | the account's lifetime |

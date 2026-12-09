@@ -5,6 +5,7 @@ import type { LinkRow } from "./LinkRow";
 import type { Proposed } from "./Proposed";
 import type { Release } from "./Release";
 import type { Top } from "./Top";
+import type { Unmatched } from "./Unmatched";
 
 /**
  * An artist's card, as the card "C" shows it.
@@ -39,6 +40,11 @@ words: Array<string>,
  * The releases, newest first.
  */
 releases: Array<Release>, 
+/**
+ * The releases with no Spotify album, newest first: they do not
+ * play (0059).
+ */
+unmatched: Array<Unmatched>, 
 /**
  * The discography is still being harvested.
  */

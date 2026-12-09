@@ -306,6 +306,9 @@ pub struct ArtistCard {
     pub words: Vec<String>,
     /// The releases, newest first.
     pub releases: Vec<Release>,
+    /// The releases with no Spotify album, newest first: they do not
+    /// play (0059).
+    pub unmatched: Vec<Unmatched>,
     /// The discography is still being harvested.
     pub loading: bool,
     /// "Guessed for you": the nearest cards in the vectors that nothing
@@ -405,6 +408,22 @@ pub struct Release {
     pub plays: u32,
 }
 
+/// A release of the discography no Spotify album was matched to: it does
+/// not play, and shows after the others with a way to paste its album
+/// (0059).
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub struct Unmatched {
+    /// The release group's MBID, the target of `SetReleaseAlbum`.
+    pub mbid: String,
+    pub title: String,
+    pub year: Option<u16>,
+    pub single: bool,
+    /// The album the file names for it, when it holds one that did not
+    /// play.
+    pub spotify: Option<String>,
+}
+
 /// An album, as the album card shows it.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
@@ -415,6 +434,8 @@ pub struct AlbumCard {
     pub tracks: Vec<AlbumTrack>,
     /// The artist's other releases, newest first.
     pub others: Vec<Release>,
+    /// The releases with no Spotify album, newest first (0059).
+    pub unmatched: Vec<Unmatched>,
 }
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -789,6 +810,17 @@ impl Session {
         releases
     }
 
+    /// The releases of the file the match left without an album — known
+    /// only once a match is there and none runs: before, every release
+    /// would look unmatched. A matched release's tracks carry its title
+    /// and kind (`discography::tail_of`).
+    fn unmatched_of(&self, slug: &str) -> Vec<Unmatched> {
+        if !self.tail.has(slug) || self.harvesting.contains_key(slug) {
+            return Vec::new();
+        }
+        unmatched(crate::releases::read(&self.catalog_dir, slug).unwrap_or_default(), self.tail.of(slug))
+    }
+
     fn artist_card(&mut self, slug: &str) -> Option<ArtistCard> {
         self.catalog.cards.get(slug)?;
         // a card born without a Spotify id (MusicBrainz links none) gets
@@ -863,6 +895,7 @@ impl Session {
             links: rows,
             words: self.learned.why_words(),
             releases: self.releases_of(slug),
+            unmatched: self.unmatched_of(slug),
             loading,
             guessed,
             kinds: self.kinds(),
@@ -980,6 +1013,52 @@ impl Session {
             release,
             tracks,
             others: releases.into_iter().filter(|r| r.title != title).collect(),
+            unmatched: self.unmatched_of(slug),
         })
+    }
+}
+
+/// The releases none of the tail's tracks came from, newest first, albums
+/// ahead of singles of the same year.
+fn unmatched(releases: Vec<crate::releases::Release>, tail: &[TailTrack]) -> Vec<Unmatched> {
+    let mut unmatched: Vec<Unmatched> = releases
+        .into_iter()
+        .filter(|r| !tail.iter().any(|t| t.album == r.title && t.single == (r.kind != "album")))
+        .map(|r| Unmatched {
+            year: r.date.get(..4).and_then(|y| y.parse().ok()),
+            single: r.kind != "album",
+            mbid: r.mbid,
+            title: r.title,
+            spotify: r.spotify,
+        })
+        .collect();
+    unmatched.sort_by(|a, b| b.year.cmp(&a.year).then(a.single.cmp(&b.single)));
+    unmatched
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn release(mbid: &str, title: &str, kind: &str, date: &str) -> crate::releases::Release {
+        crate::releases::Release { mbid: mbid.into(), title: title.into(), kind: kind.into(), date: date.into(), spotify: None, tracks: Vec::new() }
+    }
+
+    /// 0059: what the match left without an album shows, and only that —
+    /// a single of an album's title is its own release.
+    #[test]
+    fn a_release_no_track_came_from_is_unmatched() {
+        let track = |album: &str, single: bool| TailTrack { album: album.into(), single, ..Default::default() };
+        let tail = [track("Boire", false), track("Brest", true)];
+        let releases = vec![
+            release("a", "Boire", "album", "1995"),
+            release("b", "Baiser", "album", "1997-04-17"),
+            release("c", "Brest", "single", "2004"),
+            release("d", "Boire", "single", "1995"),
+            release("e", "1964", "album", "2004"),
+        ];
+        let left = unmatched(releases, &tail);
+        let left: Vec<(&str, Option<u16>, bool)> = left.iter().map(|u| (u.mbid.as_str(), u.year, u.single)).collect();
+        assert_eq!(left, [("e", Some(2004), false), ("b", Some(1997), false), ("d", Some(1995), true)]);
     }
 }

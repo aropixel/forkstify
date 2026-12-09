@@ -196,6 +196,48 @@ pub fn set_spotify(dir: &Path, slug: &str, name: &str, id: &str, how: &str) -> R
     })
 }
 
+/// A release's Spotify album, pasted by hand (0059): written into the
+/// release's `spotify` field of `discography/<slug>.toml` — 0028 §1's
+/// place, after `date` and before `tracks` —, replacing the one there.
+/// Patched as a card is, line by line: nothing else of the file moves.
+pub fn set_release_spotify(dir: &Path, slug: &str, name: &str, release: &str, id: &str) -> Result<Edit, String> {
+    let path = crate::releases::path_of(dir, slug);
+    let text = std::fs::read_to_string(&path).map_err(|_| format!("{name} has no discography in the catalog"))?;
+    let mut lines: Vec<String> = text.lines().map(String::from).collect();
+    let head = format!("mbid = {}", quoted(release));
+    // the release's own `mbid` line: the first of its `[[release]]` table
+    let start = (1..lines.len())
+        .find(|&i| lines[i - 1].trim() == "[[release]]" && lines[i].trim() == head)
+        .ok_or_else(|| format!("{name}'s discography has no release {release}"))?;
+    let end = (start..lines.len()).find(|&i| lines[i].trim_start().starts_with("[[")).unwrap_or(lines.len());
+    let title = lines[start..end]
+        .iter()
+        .find_map(|l| l.strip_prefix("title = "))
+        .and_then(|v| toml::from_str::<toml::Value>(&format!("v = {v}")).ok())
+        .and_then(|t| t.get("v").and_then(|v| v.as_str()).map(String::from))
+        .unwrap_or_else(|| release.to_string());
+    let line = format!("spotify = {}", quoted(id));
+    match (start..end).find(|&i| lines[i].starts_with("spotify = ")) {
+        Some(at) if lines[at] == line => return Err(format!("{title} already plays this Spotify album")),
+        Some(at) => lines[at] = line,
+        None => {
+            let at = (start..end)
+                .find(|&i| lines[i].starts_with("tracks = "))
+                .unwrap_or_else(|| (start..end).rev().find(|&i| !lines[i].trim().is_empty()).map_or(end, |i| i + 1));
+            lines.insert(at, line);
+        }
+    }
+    write(&path, &(lines.join("\n") + "\n"))?;
+    Ok(Edit {
+        summary: format!("{name} — {title}: Spotify album set by hand"),
+        body: Some(format!("spotify:album:{id} for the release {release} (0059).")),
+        path,
+        also: Vec::new(),
+        removed: Vec::new(),
+        kind: "edit",
+    })
+}
+
 /// **Generating a card** ([0016]): the only edit that *creates* a file
 /// instead of patching one. The text comes from `generate`, which composes
 /// it like the 316 reference cards — it is not serialized here, for the
@@ -493,6 +535,35 @@ mod tests {
         let text = std::fs::read_to_string(card_path(&dir, "the-cure")).unwrap();
         assert_eq!(text.matches("spotify = ").count(), 1);
         assert!(toml::from_str::<crate::catalog::Card>(&text).is_ok(), "still a card");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    const DISCOGRAPHY: &str = "format = 1\n\n[[release]]\nmbid = \"r-baiser\"\ntitle = \"Baiser\"\ntype = \"album\"\ndate = \"1997-04-17\"\ntracks = [\n  { n = 1, title = \"Le Cul des filles\", mbid = \"t1\" },\n]\n\n[[release]]\nmbid = \"r-boire\"\ntitle = \"Boire\"\ntype = \"album\"\ndate = \"1995\"\nspotify = \"0000000000000000000001\"\ntracks = [\n  { n = 1, title = \"Regarde un peu la France\", mbid = \"r-baiser\" },\n]\n";
+
+    /// 0059: the pasted id goes in the release's table, after `date` and
+    /// before `tracks`, then replaces itself; the rest does not move.
+    #[test]
+    fn a_release_takes_its_spotify_album_in_its_own_table() {
+        let dir = std::env::temp_dir().join(format!("forkstify-release-album-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("discography")).unwrap();
+        let path = crate::releases::path_of(&dir, "miossec");
+        std::fs::write(&path, DISCOGRAPHY).unwrap();
+        let edit = set_release_spotify(&dir, "miossec", "Miossec", "r-baiser", "6ZXjvcWZlVuR3QffDcdjvh").expect("written");
+        assert_eq!(edit.summary, "Miossec — Baiser: Spotify album set by hand");
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert_eq!(text, DISCOGRAPHY.replace("date = \"1997-04-17\"\n", "date = \"1997-04-17\"\nspotify = \"6ZXjvcWZlVuR3QffDcdjvh\"\n"));
+        let releases = crate::releases::read(&dir, "miossec").expect("still a discography");
+        assert_eq!(releases[0].spotify.as_deref(), Some("6ZXjvcWZlVuR3QffDcdjvh"));
+        assert_eq!(releases[1].spotify.as_deref(), Some("0000000000000000000001"), "the other release untouched");
+        assert!(set_release_spotify(&dir, "miossec", "Miossec", "r-baiser", "6ZXjvcWZlVuR3QffDcdjvh").is_err(), "the same id twice");
+        set_release_spotify(&dir, "miossec", "Miossec", "r-boire", "0000000000000000000002").expect("replaced");
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert_eq!(text.matches("spotify = ").count(), 2);
+        assert!(text.contains("spotify = \"0000000000000000000002\"") && !text.contains("0000000000000000000001"));
+        let unknown = set_release_spotify(&dir, "miossec", "Miossec", "t1", "6ZXjvcWZlVuR3QffDcdjvh").err();
+        assert_eq!(unknown.as_deref(), Some("Miossec's discography has no release t1"), "a track's mbid is no release");
+        assert!(set_release_spotify(&dir, "nobody", "Nobody", "r-baiser", "6ZXjvcWZlVuR3QffDcdjvh").is_err());
         let _ = std::fs::remove_dir_all(&dir);
     }
 

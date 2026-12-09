@@ -23,7 +23,7 @@ export type Said = {
 
 const BAD = new Set(["Failed", "CatalogFailed", "PullRequestFailed", "GenerationFailed", "AdoptFailed", "DiscographyFailed",
   "SuggestFailed", "MarkFailed", "SyncFailed", "NothingWouldPlay", "Interrupted", "UnreadableUri", "SpotifyIdNotFound",
-  "CatalogNotReloaded", "IdNotUnderstood", "CardUnreadable", "AlbumFailed", "ReleasesFailed", "Skipped"]);
+  "CatalogNotReloaded", "IdNotUnderstood", "AlbumIdNotUnderstood", "ReleaseUnknown", "CardUnreadable", "AlbumFailed", "ReleasesFailed", "Skipped"]);
 /** said but not worth the corner: the history only */
 const QUIET = new Set(["Playing", "Synced"]);
 const CATALOG_ENDS = new Set(["CatalogFailed", "CatalogUpdated", "CatalogNotReloaded", "ProposalUpdated", "ProposalInBrowser",

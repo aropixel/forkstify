@@ -115,7 +115,11 @@ The detail is in `docs/decisions/`. In summary:
   soundtracks are kept, a file may gather several MBIDs (an artist's
   projects, proposed by the harvest), and `ad` harvests a card that has
   no file yet
-  ([0029](docs/decisions/0029-soundtracks-and-several-artists-in-a-discography.md)).
+  ([0029](docs/decisions/0029-soundtracks-and-several-artists-in-a-discography.md));
+  a release the match misses takes its Spotify album pasted by hand,
+  written in its `spotify` and committed — not only MusicBrainz's link
+  any more —, and a harvest never takes a `spotify` away from the file
+  ([0059](docs/decisions/0059-a-release-spotify-album-pasted-by-hand.md)).
 - **The Spotify library stays on the machine**: its harvest is a local
   cache in the state directory, never in the catalog — it is Spotify
   Content and a fork is public; the counters of `learned/artists/` stay in

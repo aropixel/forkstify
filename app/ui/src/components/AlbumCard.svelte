@@ -10,6 +10,7 @@
   import Cover from "./Cover.svelte";
   import Icon from "./Icon.svelte";
   import ReleaseTile from "./ReleaseTile.svelte";
+  import UnmatchedReleases from "./UnmatchedReleases.svelte";
 
   let { slug, title, row = null, track: known = null }: {
     slug: string; title: string; row?: number | null; track?: { title: string; uri: string } | null;
@@ -168,6 +169,7 @@
       <div class="others">
         <div class="head"><h2>{t("more from {name}", { name: album.artist })}</h2><span class="small meta">{plural(album.others.length, "{n} release, newest first", "{n} releases, newest first")}</span></div>
         <div class="tiles">{#each album.others as release}<ReleaseTile {slug} {release} />{/each}</div>
+        <UnmatchedReleases {slug} unmatched={album.unmatched} onchange={load} />
       </div>
     </section>
   </main>

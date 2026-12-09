@@ -14,6 +14,13 @@ the version it cuts, so this file cannot fall behind.
 
 ### Added
 
+- **An album Spotify has under another title plays again.** On an
+  artist's card, the releases forkstify could not find on Spotify now
+  show after the others, greyed out, with *paste its Spotify link*:
+  paste the album's link (or its id) and it is written into the
+  artist's discography, saved, and the release plays — Miossec's
+  *Baiser* is on Spotify only as its 25th anniversary edition. The
+  album card's "more from" shows them too.
 - **The app in French.** A profile page, first of the settings (the gear),
   chooses the language — English or French — at once, for this profile.
   The catalog's names, tags and words stay as they are written; the

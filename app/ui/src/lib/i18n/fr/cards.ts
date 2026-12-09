@@ -184,4 +184,13 @@ export const cards: Record<string, string> = {
   "save": "enregistrer",
   "cancel": "annuler",
   "closeness {value} of 5": "proximité {value} sur 5",
+  // a release the match missed (0059)
+  "not found on Spotify": "pas trouvées sur Spotify",
+  "{n} release the match missed · it does not play": "{n} sortie que l'association a manquée · elle ne joue pas",
+  "{n} releases the match missed · they do not play": "{n} sorties que l'association a manquées · elles ne jouent pas",
+  "paste its Spotify link": "coller son lien Spotify",
+  "paste its Spotify album link": "coller le lien de son album Spotify",
+  "which album is {title} on Spotify?": "quel album est {title} sur Spotify ?",
+  "paste the album's link from Spotify — or its bare id.": "colle le lien de l'album depuis Spotify — ou son id seul.",
+  "written into the artist's discography and committed; the album then plays as this release": "écrit dans la discographie de l'artiste et commité ; l'album joue ensuite pour cette sortie",
 };

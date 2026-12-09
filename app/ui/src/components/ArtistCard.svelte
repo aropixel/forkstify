@@ -18,6 +18,7 @@
   import ArtistPreview from "./ArtistPreview.svelte";
   import IdsEditor from "./IdsEditor.svelte";
   import ReleaseTile from "./ReleaseTile.svelte";
+  import UnmatchedReleases from "./UnmatchedReleases.svelte";
   import { t, plural } from "../lib/i18n/index.svelte";
 
   let { slug, hint = null }: { slug: string; hint?: string | null } = $props();
@@ -259,6 +260,7 @@
         <div class="tiles">
           {#each card.releases as release}<ReleaseTile {slug} {release} />{/each}
         </div>
+        <UnmatchedReleases {slug} unmatched={card.unmatched} onchange={load} />
       </div>
     </section>
     {#if identity}

@@ -737,8 +737,17 @@ impl Session {
         // the discography too (0027, 0028 §3); a regeneration that found
         // none keeps the old file — unless the artist changed
         let discography = crate::releases::path_of(&self.catalog_dir, &draft.slug);
+        // the same artist found again keeps the albums its file holds,
+        // pasted by hand or not (0059 §4)
+        let kept = (!identity_changed).then(|| crate::releases::read(&self.catalog_dir, &draft.slug)).flatten();
         match &draft.discography {
-            Some(d) => edit.also.push(crate::releases::write_file(&self.catalog_dir, &draft.slug, d)?),
+            Some(d) => {
+                let mut d = d.clone();
+                if let Some(old) = &kept {
+                    crate::releases::keep_albums(&mut d, old);
+                }
+                edit.also.push(crate::releases::write_file(&self.catalog_dir, &draft.slug, &d)?)
+            }
             None if identity_changed && discography.exists() => {
                 std::fs::remove_file(&discography).map_err(|e| format!("old discography not removed ({e})"))?;
                 edit.removed.push(discography);
@@ -3247,6 +3256,44 @@ impl Session {
                     false
                 }
             },
+        }
+    }
+
+    /// A release's Spotify album, pasted by hand (0059; Joel, 2026-12-09:
+    /// Miossec's *Baiser* is on Spotify only as its 25th anniversary
+    /// edition, which the title rule misses): written into the release's
+    /// `spotify` field, committed like a card's id, then the artist's
+    /// match made again — a release with its own album plays that one.
+    pub fn set_release_album(&mut self, slug: &str, release: &str, spotify: &str) -> bool {
+        let Some(card) = self.catalog.cards.get(slug) else { return false };
+        let name = card.name.clone();
+        let text = spotify.trim();
+        let Some(id) = crate::generate::parse_spotify_album(text) else {
+            self.tell(Notice::AlbumIdNotUnderstood { text: text.to_string() });
+            return false;
+        };
+        let known = crate::releases::read(&self.catalog_dir, slug).is_some_and(|all| all.iter().any(|r| r.mbid == release));
+        if !known {
+            self.tell(Notice::ReleaseUnknown { name });
+            return false;
+        }
+        match crate::edit::set_release_spotify(&self.catalog_dir, slug, &name, release, &id) {
+            Ok(edit) => {
+                self.report(Ok(edit));
+                // the service store commits nothing: the file is sent as a
+                // harvest's is, and held for review there (0044 §3)
+                if crate::store::is_service() {
+                    let dir = self.catalog_dir.clone();
+                    std::thread::spawn(move || crate::service::send_discographies(&dir));
+                }
+                self.forget_tail(slug);
+                let _ = self.harvest(slug, false);
+                true
+            }
+            Err(why) => {
+                self.tell(Notice::NothingDone { why });
+                false
+            }
         }
     }
 

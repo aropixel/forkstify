@@ -148,7 +148,10 @@ nobody knows how to do that, and it must not be asked for:
   only `influence` flips into "influenced").
 - **`discography/<slug>.toml`**: what an artist released, from MusicBrainz
   only — release groups and their tracks
-  ([0027](../decisions/0027-the-discography-is-catalog-material.md)).
+  ([0027](../decisions/0027-the-discography-is-catalog-material.md)) —,
+  and a release's Spotify album id when MusicBrainz links it or someone
+  pasted it by hand
+  ([0059](../decisions/0059-a-release-spotify-album-pasted-by-hand.md)).
 - **Outside the repository**: Spotify API caches (title → identifier
   resolution, the discography's Spotify match, cover art), tokens.
 

@@ -229,15 +229,24 @@ pub fn parse_mbid(text: &str) -> Option<String> {
 /// `spotify:artist:<id>` address. A link to a track or an album is not an
 /// artist's.
 pub fn parse_spotify_artist(text: &str) -> Option<String> {
+    parse_spotify(text, "artist")
+}
+
+/// A Spotify album id out of what was pasted (0059): the bare id, a link
+/// to the album (`https://open.spotify.com/album/<id>?si=…`), or its
+/// `spotify:album:<id>` address. A link to a track or an artist is not an
+/// album's.
+pub fn parse_spotify_album(text: &str) -> Option<String> {
+    parse_spotify(text, "album")
+}
+
+fn parse_spotify(text: &str, kind: &str) -> Option<String> {
     let text = text.trim();
     if is_spotify_id(text) {
         return Some(text.to_string());
     }
     let parts: Vec<&str> = text.split(|c: char| matches!(c, '/' | ':' | '?' | '#')).collect();
-    parts
-        .windows(2)
-        .find(|pair| pair[0] == "artist" && is_spotify_id(pair[1]))
-        .map(|pair| pair[1].to_string())
+    parts.windows(2).find(|pair| pair[0] == kind && is_spotify_id(pair[1])).map(|pair| pair[1].to_string())
 }
 
 /// Who MusicBrainz says stands behind a Spotify artist id: the url entity,
@@ -860,6 +869,18 @@ mod tests {
             mbid_linked_to("7bu3H8JO7d0UbMoVzbo70s").expect("MusicBrainz").as_deref(),
             Some("69ee3720-a7cb-4402-b48d-a02c366f2bcf")
         );
+    }
+
+    #[test]
+    fn an_album_is_read_from_its_link_its_address_or_its_id() {
+        let id = "6ZXjvcWZlVuR3QffDcdjvh";
+        assert_eq!(parse_spotify_album(id).as_deref(), Some(id));
+        assert_eq!(parse_spotify_album(&format!(" https://open.spotify.com/intl-fr/album/{id}?si=abc ")).as_deref(), Some(id));
+        assert_eq!(parse_spotify_album(&format!("spotify:album:{id}")).as_deref(), Some(id));
+        assert_eq!(parse_spotify_album(&format!("https://open.spotify.com/artist/{id}")), None, "an artist is no album");
+        assert_eq!(parse_spotify_album(&format!("https://open.spotify.com/track/{id}")), None, "nor a track");
+        assert_eq!(parse_spotify_album("Baiser (25ème Anniversaire)"), None);
+        assert_eq!(parse_spotify_artist(&format!("spotify:album:{id}")), None, "an album is no artist");
     }
 
     #[test]

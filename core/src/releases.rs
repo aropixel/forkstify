@@ -53,7 +53,8 @@ pub struct Release {
     /// The group's first release date, as precise as MusicBrainz has it.
     #[serde(default)]
     pub date: String,
-    /// A Spotify album id, only when MusicBrainz itself links one (0027 §3).
+    /// A Spotify album id: MusicBrainz's link, or one pasted by hand
+    /// (0059) — which a harvest never takes away (`keep_albums`).
     #[serde(default)]
     pub spotify: Option<String>,
     #[serde(default)]
@@ -75,7 +76,7 @@ pub fn read(catalog: &Path, slug: &str) -> Option<Vec<Release>> {
     toml::from_str::<File>(&text).ok().map(|f| f.release)
 }
 
-#[derive(Debug, Default, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct Discography {
     /// The MusicBrainz artists gathered, `(mbid, name)`: the card's first,
     /// then its projects (0029 §2).
@@ -378,6 +379,17 @@ pub fn write_file(catalog: &Path, slug: &str, discography: &Discography) -> Resu
     Ok(path)
 }
 
+/// A harvest written over an existing file keeps the Spotify albums the
+/// file holds (0059 §4): MusicBrainz only fills an empty `spotify`, a
+/// pasted one stays. Matched by the release group's MBID.
+pub fn keep_albums(discography: &mut Discography, old: &[Release]) {
+    for release in &mut discography.releases {
+        if let Some(id) = old.iter().find(|o| o.mbid == release.mbid).and_then(|o| o.spotify.clone()) {
+            release.spotify = Some(id);
+        }
+    }
+}
+
 /// The names of the projects gathered beside the card's artist.
 pub fn projects_of(discography: &Discography) -> Vec<String> {
     discography.artists.iter().skip(1).map(|(_, name)| name.clone()).collect()
@@ -629,6 +641,20 @@ mod tests {
         assert_eq!(changed, vec![('A', "discography/eels.toml".to_string())]);
         assert!(crate::git::dirty(&dir, "cards"), "the card in progress stays out");
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_harvest_keeps_the_albums_the_file_holds() {
+        let mut pasted = release("a", "Baiser", "1997");
+        pasted.spotify = Some("6ZXjvcWZlVuR3QffDcdjvh".into());
+        let mut linked = release("b", "Boire", "1995");
+        linked.spotify = Some("0000000000000000000001".into());
+        let mut fresh = Discography { artists: Vec::new(), releases: vec![release("a", "Baiser", "1997"), release("b", "Boire", "1995"), release("c", "Brûle", "2001")] };
+        fresh.releases[1].spotify = Some("0000000000000000000009".into());
+        fresh.releases[2].spotify = Some("0000000000000000000003".into());
+        keep_albums(&mut fresh, &[pasted, linked]);
+        let ids: Vec<Option<&str>> = fresh.releases.iter().map(|r| r.spotify.as_deref()).collect();
+        assert_eq!(ids, [Some("6ZXjvcWZlVuR3QffDcdjvh"), Some("0000000000000000000001"), Some("0000000000000000000003")]);
     }
 
     #[test]

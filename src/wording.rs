@@ -204,6 +204,8 @@ pub fn notice(notice: &Notice) -> Vec<String> {
             vec![format!("\n{name}: no Spotify id found for sure — its albums cannot be matched; set it on its card")]
         }
         Notice::IdNotUnderstood { what, text } => vec![format!("\nnot a {what} link nor id: {text}")],
+        Notice::AlbumIdNotUnderstood { text } => vec![format!("\nnot a Spotify album link nor id: {text}")],
+        Notice::ReleaseUnknown { name } => vec![format!("\n{name}'s discography has no such release")],
         Notice::Edited { summary, not_committed } => vec![
             match not_committed {
                 None => format!("✓ {summary} — committed"),

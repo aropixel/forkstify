@@ -29,6 +29,11 @@ Joel's.
   100 MB model. A discography has neither problem — and redistributing a
   third party's data in a public repository would raise a terms-of-use
   question we have no reason to create for ourselves.
+- **A release the title match misses takes its album by hand**
+  ([0059](../decisions/0059-a-release-spotify-album-pasted-by-hand.md),
+  2026-12-09): its Spotify album link is pasted on the card, written in
+  the release's `spotify` and committed, and the match goes to that album.
+  A harvest never takes a `spotify` away from the file.
 
 ## The fact that settles the source
 

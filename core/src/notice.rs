@@ -111,6 +111,10 @@ pub enum Notice {
     SpotifyIdNotFound { name: String },
     /// What was pasted is no link nor id of that service.
     IdNotUnderstood { what: String, text: String },
+    /// What was pasted for a release is no Spotify album link nor id (0059).
+    AlbumIdNotUnderstood { text: String },
+    /// The release named is not in the artist's discography file.
+    ReleaseUnknown { name: String },
     /// An edit of the catalog: written, and committed or not (`why`). The
     /// engine takes it into account at the next launch.
     Edited { summary: String, not_committed: Option<String> },

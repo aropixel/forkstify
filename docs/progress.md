@@ -4,6 +4,44 @@ Updated on **2026-12-09**. This file is the entry point for picking the work
 back up: what is done, what is waiting on Joel, what comes next.
 
 
+## A release's Spotify album, pasted by hand (2026-12-09, 0059)
+
+Joel: "add a button to paste the Spotify album link when the match is not
+made, like what we did for artists". The case: Miossec's *Baiser* (1997)
+is on Spotify only as *Baiser (25ème Anniversaire)*; `EDITION_WORDS` are
+English, so the title match misses it, and the release neither played nor
+showed. Decided with Joel
+([0059](decisions/0059-a-release-spotify-album-pasted-by-hand.md),
+superseding 0028 §1 on `spotify`): the gesture is paste; the id goes in
+the release's `spotify` in `discography/<slug>.toml`, committed; the file
+wins over a harvest. Built:
+
+- Core: `generate::parse_spotify_album` (link, `spotify:album:`, bare
+  id; `parse_spotify_artist` shares its code), `edit::set_release_spotify`
+  (the release's table found by its `mbid` line, `spotify` replaced or
+  put before `tracks`, nothing else moved; an `edit` commit),
+  `Command::SetReleaseAlbum { slug, release, spotify }` →
+  `Session::set_release_album`: refused with `Notice::AlbumIdNotUnderstood`
+  or `Notice::ReleaseUnknown`, otherwise committed (sent to the service
+  under that store, held `pending` there, 0044 §3), the tail forgotten and
+  matched again — `match_albums` takes a release's own `spotify` first.
+  `releases::keep_albums`: a card regenerated for the same artist keeps
+  the file's album ids (0059 §4).
+- Screens: `ArtistCard.unmatched` and `AlbumCard.unmatched`
+  (`screens::Unmatched` — mbid, title, year, kind, the file's id): the
+  file's releases no tail track came from, known only once a match is
+  there and none runs.
+- App: `UnmatchedReleases.svelte` after the tiles of the card's
+  discography and of the album card's "more from" — dimmed, "not found on
+  Spotify", *paste its Spotify link* —, `ReleaseAlbumEditor.svelte` (the
+  IdsEditor's look, one field). French for every new string. The terminal
+  lists only matched albums too; nothing added there.
+- Tests: parsing, the file patched (order, replacement, unknown release,
+  a track's mbid refused), the albums kept over a harvest, the unmatched
+  list. `bin/test` green (163 core, 34 terminal), `app/build` complete.
+- **Next**: Joel pastes *Baiser*'s link in the app — not tried against the
+  real Spotify yet. French edition words in `EDITION_WORDS` stay his call.
+
 ## Links are mine; proposing a selection (2026-12-09, 0055, 0056)
 
 Joel, from the proposal mockup: every change to links should stay private,

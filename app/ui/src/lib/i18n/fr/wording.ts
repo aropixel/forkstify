@@ -96,6 +96,8 @@ export const wording: Record<string, string> = {
   "added to your forkstify": "ajouté à ton forkstify",
   "{name}: no Spotify id found for sure — its albums cannot be matched; paste its Spotify link on its card": "{name} : aucun id Spotify trouvé avec certitude — ses albums ne peuvent pas être rapprochés ; colle son lien Spotify sur sa fiche",
   "not a {what} link nor id: {text}": "ni un lien ni un id {what} : {text}",
+  "not a Spotify album link nor id: {text}": "ni un lien ni un id d'album Spotify : {text}",
+  "{name}'s discography has no such release": "la discographie de {name} n'a pas cette sortie",
   "out of the liked": "retiré des aimés",
   "written, not committed ({why})": "écrit, pas commité ({why})",
   "saved": "enregistré",
