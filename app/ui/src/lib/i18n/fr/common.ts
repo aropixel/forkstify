@@ -2,7 +2,7 @@
 // profile page.
 export const common: Record<string, string> = {
   "home": "accueil",
-  "listening": "écoute",
+  "listening": "lecture",
   "my catalog": "mon catalogue",
   "my connections": "mes connexions",
   "settings": "réglages",
