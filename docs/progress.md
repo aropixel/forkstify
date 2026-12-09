@@ -1,7 +1,27 @@
 # Progress
 
-Updated on **2026-12-08**. This file is the entry point for picking the work
+Updated on **2026-12-09**. This file is the entry point for picking the work
 back up: what is done, what is waiting on Joel, what comes next.
+
+
+## Links are mine; proposing a selection (2026-12-09, 0055, 0056)
+
+Joel, from the proposal mockup: every change to links should stay private,
+the reference's links a starting point, one kind of link, never proposed.
+Decided: **0055** — a link = strength 1–5, then optional *how* (a type)
+and *why* (free tokens, suggested from those already used); my changes a
+`links` layer in `learned/artists/` (`strength`, `how`, `why`,
+`removed`), the cards' links never rewritten; a new card keeps its
+sources' links; *connection* goes; a one-time migration. **0056** — "my
+catalog", *changed by me* across every state, a box per artist, the change
+in plain words, one pull request of the chosen paths; git only.
+
+- Mockup: "My catalog · changed by me: propose a selection" (canvas) —
+  its "linked artists" items are now wrong (0055) and go.
+- **Next, not started**: 0055 in the core (the layer, the merge, the
+  engine reading it, the reasons, the migration), then the editor, the
+  map and the card; then 0056 (`fork::propose` with paths, the per-card
+  change exposed to the app, the screen).
 
 ## Added, to discover, excluded (2026-12-08, 0053)
 

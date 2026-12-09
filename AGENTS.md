@@ -197,6 +197,17 @@ The detail is in `docs/decisions/`. In summary:
   by `aa`, a like, the library import or a card made here; provenance is
   not a state, liked is taste; `added = true` in `learned/`
   ([0053](docs/decisions/0053-added-to-discover-excluded.md)).
+- **Links are mine**: one kind of link — a strength 1–5, then optionally
+  how they are linked (a type) and why (free tokens); the reference's
+  links are the defaults, what I change is a private layer in `learned/`,
+  never proposed; a new card keeps its sources' links; the word
+  *connection* goes, a one-time migration moves my card links and
+  connections into the layer
+  ([0055](docs/decisions/0055-links-are-mine.md)).
+- **Proposing a selection, from "my catalog"**: *changed by me* is the way
+  in, across every state; a box per artist, the change in plain words,
+  one pull request with the chosen paths only; git store only for now
+  ([0056](docs/decisions/0056-proposing-a-selection-from-my-catalog.md)).
 - **The engine's numbers are tunable in the configuration**: a `[tuning]`
   section in `config.toml`, one name per number, defaults = the previous
   code, read at launch
