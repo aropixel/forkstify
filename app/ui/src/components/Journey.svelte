@@ -97,8 +97,9 @@
   button.album:hover { text-decoration: underline; color: var(--text-bright); }
   /* every row keeps the same columns, × or not: the album column above
      lines up only if this block is as wide on each row */
-  .end { flex: none; display: grid; grid-template-columns: 1ch 12ch 1ch 32px 20px; gap: 0 var(--space-3); align-items: center;
+  .end { flex: none; display: grid; grid-template-columns: 2ch 13ch 2ch 32px 20px; gap: 0 var(--space-3); align-items: center;
     height: 40px; white-space: nowrap; padding: 10px var(--space-6) 0 var(--space-6); }
+  .src, .heart { text-align: center; }
   .src.Top, .src.Liked { color: var(--role-playing); }
   .src.Tail { color: var(--role-vector); }
   .heart { color: var(--role-playing); }
