@@ -26,18 +26,22 @@
   </div>
   {#each rows as stop, i}
     {@const info = view.rows[i]}
-    <div class="row" class:played={i < at} class:now={i === at && view.current}>
-      <button class="jump" aria-label={t("play {title} now", { title: stop.title })} title={i < at ? t("go back to it") : i === at ? "" : t("jump to it")}
-        onclick={() => i !== at && send({ JumpTo: { row: i } })}>
+    <!-- the whole row plays it; the keyboard's way in is the title, a
+         button — a click on any other button or link stays its own -->
+    <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+    <div class="row" class:played={i < at} class:now={i === at && view.current} class:jumpable={i !== at}
+      onclick={(e) => i !== at && !(e.target as Element).closest("button") && send({ JumpTo: { row: i } })}>
+      <div class="jump" title={i < at ? t("go back to it") : i === at ? "" : t("jump to it")}>
         <span class="mono n">{i === at && view.current ? "▶︎" : i + 1}</span>
         <Cover url={info?.cover ?? null} size={40} alt={info?.album ? t("cover of {title}", { title: info.album }) : ""} />
         <span class="mono what">
-          <span class="t">{stop.title}</span>
-          <span>{stop.artist}</span>
+          <button class="t" aria-label={t("play {title} now", { title: stop.title })}
+            onclick={() => i !== at && send({ JumpTo: { row: i } })}>{stop.title}</button>
+          <span><button class="artist link" title={t("{name}'s card →", { name: stop.artist })}
+            onclick={() => go({ name: "artist", slug: stop.slug, hint: stop.artist })}>{stop.artist}</button></span>
           {#if why(stop, i)}<span class="small meta">{why(stop, i)}</span>{/if}
         </span>
-      </button>
-      <!-- outside the row's button: a button holds no other -->
+      </div>
       {#if info?.album}
         <button class="mono small album link" title={t("open the album")}
           onclick={() => go({ name: "album", slug: stop.slug, title: info.album!, row: i })}>{info.album}</button>
@@ -47,7 +51,7 @@
       <span class="mono small meta end">
         <span class="src {stop.source}" aria-hidden="true">{mark(stop.source)}</span>
         <span>{stop.encore ? t("encore") : plays(info?.plays ?? 0)}</span>
-        <span class="heart">{info?.liked ? "♥" : ""}</span>
+        <span class="heart">{info?.liked && stop.source !== "Liked" ? "♥" : ""}</span>
         {#if i > at}
           <button class="x" aria-label={t("remove {title} from the journey", { title: stop.title })} title={t("remove")} onclick={() => send({ RemoveQueued: { row: i } })}>×</button>
           <span class="move">
@@ -75,12 +79,16 @@
   .row { display: flex; align-items: flex-start; border-bottom: 1px solid var(--rule-color); }
   .jump { flex: 1.4 1 0; min-width: 0; display: grid; grid-template-columns: 3ch 40px minmax(0, 1fr);
     align-items: start; gap: 0 var(--space-6); padding: 10px 0; text-align: left; }
-  .jump:hover { background: var(--surface-raised); }
+  .row.jumpable { cursor: pointer; }
+  .row.jumpable:hover { background: var(--surface-raised); }
   .now { background: var(--surface-raised); }
   .n { text-align: right; color: var(--text-meta); line-height: 40px; }
   .now .n { color: var(--role-playing); }
   .what { min-width: 0; display: flex; flex-direction: column; }
-  .t { font-weight: 700; color: var(--text-bright); }
+  .t { font-weight: 700; color: var(--text-bright); text-align: left; }
+  .artist { text-align: left; }
+  .artist:hover { text-decoration: underline; color: var(--text-bright); }
+  .now .t { cursor: default; }
   .played .t { font-weight: 400; color: var(--text-primary); }
   .played :global(.cover) { opacity: .5; }
   .now :global(.cover) { outline: 2px solid var(--role-playing); outline-offset: 2px; }
