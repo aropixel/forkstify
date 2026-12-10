@@ -3,8 +3,8 @@
 export const common: Record<string, string> = {
   "home": "accueil",
   "listening": "lecture",
-  "my catalog": "mon catalogue",
-  "my connections": "mes connexions",
+  "my catalog": "catalogue",
+  "my connections": "connexions",
   "settings": "réglages",
   "shortcuts": "raccourcis",
   "the keyboard's shortcuts": "les raccourcis clavier",
