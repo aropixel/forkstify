@@ -426,6 +426,14 @@ card "C"**, and an album card.
   `audience` lines are left out, as the vectors leave them out (0026);
   a link is drawn with shift held, from one artist to the other, or with
   "connect to another artist".
+- **Direction** (2026-12-11): **no "show: mine" filter on the map**.
+  Joel's doubt: a link of the shared catalog weighs on the branches as
+  much as one I drew, and one I did not draw is not one I disagree with;
+  yet seeing the links I set may be worth something. Removed for now —
+  reversible —, mine still counted in the header ("N of them yours") and
+  marked "yours" in the panel. **To settle**: whether "the links I set"
+  deserves a view of its own (in "my catalog"'s *changed by me*, rather
+  than a filter that hides what plays).
 - **Decided** (Joel, 2026-12-01): "guessed for you" has **two sources**.
   For everyone, the vector neighbours not yet linked, which the engine
   already computes; **for those who have an AI, it can be plugged in**, as

@@ -2,7 +2,8 @@
   // My connections, as a map (mockup "My catalog · connections map",
   // Joel, 2026-12-04): every card a disc, bigger the more familiar, ringed
   // when liked; every link drawn alike, one kind of link (Joel,
-  // 2026-12-09 — yours are told apart in the panel, and by "show: mine"). Pick one to see what it is tied to. Beyond the mockup (Joel,
+  // 2026-12-09 — yours are told apart in the panel and counted in the header; no
+  // "show: mine" filter since 2026-12-11). Pick one to see what it is tied to. Beyond the mockup (Joel,
   // the same day): the artists can be moved — where they stand is kept on
   // this machine, per profile —, the map zooms, and a link is written on
   // it, dragged from one artist to another with shift held or with
@@ -34,8 +35,6 @@
   import Icon from "./Icon.svelte";
   import LinkEditor, { type Written } from "./LinkEditor.svelte";
 
-  /** Every link, or only mine — drawn or changed by me (0055). */
-  type Show = "all" | "mine";
 
   let rows = $state<CatalogRow[] | null>(null);
   let edges = $state<Edge[]>([]);
@@ -43,7 +42,6 @@
   /** The tokens of why already used (0055), for the link editor. */
   let words = $state<string[]>([]);
   let pos = $state<Record<string, Point>>({});
-  let show = $state<Show>("all");
   let sel = $state<string | null>(null);
   let view = $state({ x: 0, y: 0, k: 1 });
   let box = $state<HTMLDivElement | null>(null);
@@ -95,8 +93,10 @@
     { k: "excluded", c: "st-excl", tip: "out of your forkstify — off the map unless this is on" },
   ];
   const showStanding = (k: Standing) => { standings = { ...standings, [k]: true }; keepFilters(); };
+  // every link, mine or not: one of the shared catalog plays as much as
+  // one I drew, so the map hides none (Joel, 2026-12-11); mine stay told
+  // in the header's count and the panel
   const drawn = $derived(edges.filter((e) => e.kind !== "audience" && !out.has(e.from) && !out.has(e.to)));
-  const shown = $derived(drawn.filter((e) => show === "all" || e.mine));
   const bySlug = $derived(new Map((rows ?? []).map((r) => [r.slug, r])));
   /** How many artists each one is tied to (links and connections, `audience` aside). */
   const degree = $derived.by(() => {
@@ -111,8 +111,8 @@
   /** An artist "few links" stands out. */
   const thin = (slug: string) => fewest !== null && ties(slug) <= fewest;
   const onMap = $derived(new Set(kept.filter((r) => (tiedAtAll.has(r.slug) || fewest !== null) && (r.familiarity >= least || r.slug === sel)).map((r) => r.slug)));
-  /** The lines drawn: as shown, between two artists on the map. */
-  const lines = $derived(shown.filter((e) => onMap.has(e.from) && onMap.has(e.to)));
+  /** The lines drawn: between two artists on the map. */
+  const lines = $derived(drawn.filter((e) => onMap.has(e.from) && onMap.has(e.to)));
   const adj = $derived.by(() => {
     const m = new Map<string, string[]>();
     for (const e of lines) { (m.get(e.from) ?? m.set(e.from, []).get(e.from)!).push(e.to); (m.get(e.to) ?? m.set(e.to, []).get(e.to)!).push(e.from); }
@@ -135,7 +135,7 @@
     return d;
   });
   const picked = $derived(sel ? bySlug.get(sel) ?? null : null);
-  const pickedTies = $derived(shown.filter((e) => e.from === sel || e.to === sel)
+  const pickedTies = $derived(drawn.filter((e) => e.from === sel || e.to === sel)
     .map((e) => ({ slug: e.from === sel ? e.to : e.from, edge: e }))
     .sort((a, b) => Number(b.edge.mine) - Number(a.edge.mine) || b.edge.proximity - a.edge.proximity));
 
@@ -274,7 +274,7 @@
 
   // --- the pointer: an artist moved, linked, or picked; the map panned
   /** `group`: what moves with the artist held — itself, and with ctrl
-   * (cmd on a Mac) everyone it is tied to on the map as shown. */
+   * (cmd on a Mac) everyone it is tied to on the map. */
   type Press = { slug: string | null; edge: Edge | null; group: { slug: string; ox: number; oy: number }[]; sx: number; sy: number; ox: number; oy: number; moved: boolean; link: boolean };
   let press: Press | null = null;
   const world = (e: PointerEvent): Point => {
@@ -398,11 +398,6 @@
       <button class="btn" onclick={() => { go({ name: "home" }); setTimeout(() => document.getElementById("q")?.focus(), 50); }}><Icon name="plus" size={16} /> {t("add an artist")}</button>
     </div>
     <div class="tools">
-      <div class="group" role="group" aria-label={t("show")}><span class="small meta">{t("show:")}</span>
-        {#each ["all", "mine"] as const as o}
-          <button class="btn s" class:on={show === o} aria-pressed={show === o} onclick={() => (show = o)}>{t(o)}</button>
-        {/each}
-      </div>
       <div class="group" role="group" aria-label={t("which artists")}><span class="small meta">{t("artists:")}</span>
         {#each STANDINGS as o}
           <button class="chk {o.c}" class:on={standings[o.k]} role="checkbox" aria-checked={standings[o.k]} title={t(o.tip)}
@@ -620,9 +615,10 @@
   .meta { color: var(--text-meta); }
   .bright { color: var(--text-bright); font-weight: 700; }
   .hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-6) var(--space-9); }
+  .tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-6) var(--space-8); }
+  .tools > form { margin-left: auto; }
   .group { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
-  .in { width: 220px; height: 32px; box-sizing: border-box; padding: 0 var(--space-5); background: var(--surface-panel);
+  .in { width: 180px; height: 32px; box-sizing: border-box; padding: 0 var(--space-5); background: var(--surface-panel);
     color: var(--text-bright); border: 1px solid var(--text-dim); border-radius: 6px; font: inherit; }
   .btn.s { min-height: 32px; padding: 0 var(--space-5); font-size: var(--text-term); }
   .btn.on { border-color: var(--role-branch); background: var(--surface-raised); font-weight: 700; }
@@ -636,7 +632,7 @@
   .st-disc { --seg: var(--role-vector); }
   .st-excl { --seg: var(--text-dim); }
   .btn.warn { border-color: var(--role-danger); color: var(--role-danger); }
-  .legend { flex-grow: 1; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: var(--space-3) var(--space-8); }
+  .legend { flex: 1 0 100%; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: var(--space-3) var(--space-8); }
   .legend > span { display: inline-flex; align-items: center; gap: var(--space-3); }
   .line { width: 22px; border-top: 2px solid var(--role-catalog); }
   .ring { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--role-playing); }

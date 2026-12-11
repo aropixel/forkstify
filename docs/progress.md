@@ -1,7 +1,28 @@
 # Progress
 
-Updated on **2026-12-09**. This file is the entry point for picking the work
+Updated on **2026-12-11**. This file is the entry point for picking the work
 back up: what is done, what is waiting on Joel, what comes next.
+
+
+## Touch-ups from use (2026-12-10 → 12-11)
+
+- The journey: the whole row plays it (the title is the keyboard's way
+  in), the artist opens its card, the hover covers the row, a liked
+  track drawn as liked shows its heart once.
+- The branches: "wander" stays on while wandering, to draw other far
+  directions.
+- The app's French, less literal (Joel's choices): *ailleurs* (wander),
+  *likés*, *branche* for a fork too, *top* on labels and *titres phares*
+  in sentences, *reste de la discographie* (*autre* as a track's label),
+  *pas encore de fiche*, *associer* for every match, *personnel* (yours),
+  *historique*; real plurals instead of "(s)"; neutral wording.
+- Keeping a link Claude proposed fills its *why* with Claude's sentence,
+  as one token.
+- The map: the "show: all / mine" filter is gone — a link of the shared
+  catalog plays as much as one drawn by me, so the map hides none; mine
+  stay counted in the header and marked in the panel. The filters and
+  the search hold one line, the legend goes under them. To settle in
+  `docs/design/desktop-app-and-website.md`.
 
 
 ## A release's Spotify album, pasted by hand (2026-12-09, 0059)
