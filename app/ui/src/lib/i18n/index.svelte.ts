@@ -38,6 +38,12 @@ export function t(key: string, vars?: Record<string, string | number>): string {
   return said.replace(/\{(\w+)\}/g, (hole, name) => (name in vars ? String(vars[name]) : hole));
 }
 
+/** The holes `plural` leaves, filled: `{title}`, `{count}` a number
+ * written out, `{when}`… */
+export function fill(said: string, vars: Record<string, string | number>): string {
+  return said.replace(/\{(\w+)\}/g, (hole, name) => (name in vars ? String(vars[name]) : hole));
+}
+
 /** A count and its noun, singular or plural, in the language in force:
  * `plural(n, "{n} track", "{n} tracks")`. */
 export function plural(n: number, one: string, many: string): string {

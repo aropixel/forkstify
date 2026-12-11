@@ -13,7 +13,7 @@
     setupSoundPhone, setupSoundBrowser, setupCancel, setupImport, setupPlaylists,
     setupCountPlaylists, setupComfort, setupCoverage, setupCover, send } from "../lib/frontier";
   import { COMFORT } from "../lib/wording";
-  import { t, plural } from "../lib/i18n/index.svelte";
+  import { t, plural, fill } from "../lib/i18n/index.svelte";
   import type { PlaylistChoice } from "../lib/bindings/PlaylistChoice";
   import type { CoverageView } from "../lib/bindings/CoverageView";
   import type { Covered } from "../lib/bindings/Covered";
@@ -76,9 +76,6 @@
   const at = $derived(AT[step]);
 
   const fmt = (n: number) => n.toLocaleString("en-US");
-  /** The holes `plural` leaves, filled: `{count}` a number written out, `{when}`… */
-  const fill = (said: string, vars: Record<string, string | number>) =>
-    said.replace(/\{(\w+)\}/g, (hole, k) => (k in vars ? String(vars[k]) : hole));
   /** The library is imported, now or before. */
   const harvested = $derived(imp === "done" || !!setup?.harvested);
 

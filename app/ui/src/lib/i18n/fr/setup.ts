@@ -35,8 +35,8 @@ export const setup: Record<string, string> = {
   "create the cards, or skip for now": "crée les fiches, ou passe pour l'instant",
 
   // welcome
-  "let's get forkstify playing": "faisons jouer forkstify",
-  "forkstify plays music": "forkstify joue la musique",
+  "let's get forkstify playing": "mettons forkstify en route",
+  "forkstify plays music": "forkstify joue de la musique",
   "by branches": "par branches",
   ": you start from an artist, it plays a few tracks, then offers several directions. You pick one, or let it pick. Either way it tells you why, in one sentence.":
     " : tu pars d'un artiste, il joue quelques titres, puis propose plusieurs directions. Tu en choisis une, ou tu le laisses choisir. Dans les deux cas, il te dit pourquoi, en une phrase.",
@@ -86,17 +86,17 @@ export const setup: Record<string, string> = {
     "Rien n'a changé. Vérifie que cet ordinateur est en ligne, puis réessaie.",
   "try again": "réessayer",
   "connected": "connecté",
-  "connected as {who}": "connecté en tant que {who}",
+  "connected as {who}": "compte connecté : {who}",
   "{device} is now one of your Spotify devices. You can put your phone down.":
     "{device} est maintenant un de tes appareils Spotify. Tu peux poser ton téléphone.",
   "{device} is already one of your Spotify devices. You can put your phone down.":
     "{device} est déjà un de tes appareils Spotify. Tu peux poser ton téléphone.",
 
   // the catalog
-  "where should your catalog live?": "où doit vivre ton catalogue ?",
+  "where should your catalog live?": "où ranger ton catalogue ?",
   "Your catalog is the artist cards and the links between them: what branches are built from. It starts as a copy of the shared catalog, and it is yours to edit.":
     "Ton catalogue, ce sont les fiches d'artistes et les liens entre elles : ce dont les branches sont faites. Il part d'une copie du catalogue partagé, et il est à toi de le modifier.",
-  "where your catalog lives": "où vit ton catalogue",
+  "where your catalog lives": "où est ton catalogue",
   "Nothing to create. It works right away.": "Rien à créer. Ça marche tout de suite.",
   "in a git repository of yours": "dans un dépôt git à toi",
   "Any host: GitHub, Forgejo, Gitea, your own server. You keep control of the storage and can sync several computers.":
@@ -133,12 +133,12 @@ export const setup: Record<string, string> = {
   // the import
   "import your Spotify library": "importer ta bibliothèque Spotify",
   "What you liked and who you follow become “what you know”. It is read with the Spotify sign-in of the sound: nothing more to authorize. Usually under a minute; you can stop at any time.":
-    "Ce que tu as aimé et qui tu suis deviennent « ce que tu connais ». C'est lu avec la connexion Spotify du son : rien de plus à autoriser. En général moins d'une minute ; tu peux arrêter à tout moment.",
+    "Ce que tu as liké et les artistes que tu suis deviennent « ce que tu connais ». C'est lu avec la connexion Spotify du son : rien de plus à autoriser. En général moins d'une minute ; tu peux arrêter à tout moment.",
   "It only reads, and it stays on this computer.": "Ça ne fait que lire, et ça reste sur cet ordinateur.",
   "forkstify never posts, never follows, never changes a playlist. What comes from Spotify is never published, not even if you share your catalog later.":
     "forkstify ne publie rien, ne suit personne, ne modifie aucune playlist. Ce qui vient de Spotify n'est jamais publié, même si tu partages ton catalogue plus tard.",
-  "liked tracks": "titres aimés",
-  "liked albums": "albums aimés",
+  "liked tracks": "titres likés",
+  "liked albums": "albums likés",
   "followed artists": "artistes suivis",
   "{done} of {total}": "{done} sur {total}",
   "import my library": "importer ma bibliothèque",
@@ -160,9 +160,9 @@ export const setup: Record<string, string> = {
   // the playlists
   "which playlists count as known?": "quelles playlists comptent comme connues ?",
   "Tracks in the playlists you check count as music you know, like your liked tracks. Leave out the ones you only follow out of curiosity.":
-    "Les titres des playlists que tu coches comptent comme de la musique que tu connais, comme tes titres aimés. Laisse de côté celles que tu ne suis que par curiosité.",
+    "Les titres des playlists que tu coches comptent comme de la musique que tu connais, comme tes titres likés. Laisse de côté celles que tu ne suis que par curiosité.",
   "Import your library first (step 5): the playlists add to it.": "Importe d'abord ta bibliothèque (étape 5) : les playlists s'y ajoutent.",
-  "listing your playlists…": "liste de tes playlists…",
+  "listing your playlists…": "récupération de tes playlists…",
   "playlist": "playlist",
   "tracks": "titres",
   "by": "de",
@@ -174,12 +174,12 @@ export const setup: Record<string, string> = {
   "{count} track": "{count} titre",
   "{count} tracks": "{count} titres",
   "your choice is remembered for next time.": "ton choix est gardé pour la prochaine fois.",
-  "counting {source} · {done} of {total}": "décompte {source} · {done} sur {total}",
-  "counting…": "décompte…",
+  "counting {source} · {done} of {total}": "comptage {source} · {done} sur {total}",
+  "counting…": "comptage…",
 
   // the comfort zone
   "how far may it go on its own?": "jusqu'où peut-il aller seul ?",
-  "When a fork comes and you don't choose,": "Quand une bifurcation arrive et que tu ne choisis pas,",
+  "When a fork comes and you don't choose,": "Quand il faut choisir une branche et que tu ne le fais pas,",
   "forkstify chooses on its own": "forkstify choisit seul",
   ". The comfort zone says how close to what you know it has to stay. You can change it at any moment while listening.":
     ". La zone de confort dit à quel point il doit rester près de ce que tu connais. Tu peux la changer à tout moment pendant l'écoute.",
@@ -226,7 +226,7 @@ export const setup: Record<string, string> = {
     "ou continue : tu pourras le faire plus tard depuis la configuration, dans l'en-tête",
 
   // ready
-  "you're ready": "tu es prêt",
+  "you're ready": "c'est prêt",
   "skipped · redo it from setup, in the header": "passée · à refaire depuis la configuration, dans l'en-tête",
   "connected · {device}": "connecté · {device}",
   "ready": "prêt",
@@ -245,7 +245,7 @@ export const setup: Record<string, string> = {
 
   // the settings' setup page
   "Redo any step on its own. Nothing else is touched.": "Refais n'importe quelle étape à part. Rien d'autre n'est touché.",
-  "reading where things stand…": "lecture de l'état des lieux…",
+  "reading where things stand…": "vérification…",
   "to do": "à faire",
   "needs “{what}” first": "il faut d'abord « {what} »",
   "nothing plays without it": "rien ne joue sans ça",
@@ -261,7 +261,7 @@ export const setup: Record<string, string> = {
   "your playlists count from forkstify's next launch": "tes playlists comptent dès le prochain lancement de forkstify",
   "recommended": "recommandé",
   "so it knows what you know": "pour qu'il sache ce que tu connais",
-  "Where your catalog lives": "Où vit ton catalogue",
+  "Where your catalog lives": "Où est ton catalogue",
   "no catalog yet": "pas encore de catalogue",
   "Your catalog is the artist cards and the links between them. Moving it elsewhere is not in the app yet: from a terminal, `forkstify service join <address>` moves a git catalog to a service account.":
     "Ton catalogue, ce sont les fiches d'artistes et les liens entre elles. Le déplacer ailleurs n'est pas encore dans l'app : depuis un terminal, `forkstify service join <adresse>` déplace un catalogue git vers un compte du service.",
@@ -269,7 +269,7 @@ export const setup: Record<string, string> = {
   "{count} artist known · imported on {when} · stays on this computer": "{count} artiste connu · importé le {when} · reste sur cet ordinateur",
   "{count} artists known · imported on {when} · stays on this computer": "{count} artistes connus · importés le {when} · restent sur cet ordinateur",
   "Liked tracks, liked albums, followed artists. Usually under a minute.":
-    "Titres aimés, albums aimés, artistes suivis. En général moins d'une minute.",
+    "Titres likés, albums likés, artistes suivis. En général moins d'une minute.",
   "re-import my library": "réimporter ma bibliothèque",
   "import": "importer",
   "It only reads, with the sound's Spotify sign-in. What comes from Spotify stays on this computer and is never published. You can stop at any time: nothing is changed then.":

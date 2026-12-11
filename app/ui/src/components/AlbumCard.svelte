@@ -138,7 +138,7 @@
       <div class="draws">
         <h2>{t("what the engine draws from it")}</h2>
         <span class="mono"><span class="top">♪</span> {plural(nTop, "{n} top track", "{n} top tracks")} <span class="meta">{t("play first")}</span></span>
-        <span class="mono"><span class="top">♥︎</span> {t("{n} liked", { n: nLiked })} <span class="meta">{t("come back more often")}</span></span>
+        <span class="mono"><span class="top">♥︎</span> {plural(nLiked, "{n} liked", "{n} liked|many")} <span class="meta">{t("come back more often")}</span></span>
         <span class="mono"><span class="tail">·</span> {t("{n} in the long tail", { n: nTail })} <span class="meta">{t("only when the comfort zone is wide")}</span></span>
       </div>
     </section>

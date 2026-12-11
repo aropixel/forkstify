@@ -7,7 +7,7 @@
   import { COMFORT } from "../lib/wording";
   import { back, route } from "../lib/route.svelte";
   import Setup from "./Setup.svelte";
-  import { t, plural } from "../lib/i18n/index.svelte";
+  import { t, plural, fill } from "../lib/i18n/index.svelte";
   import SettingsNav from "./SettingsNav.svelte";
   import type { SetupState } from "../lib/bindings/SetupState";
   import type { CoverageView } from "../lib/bindings/CoverageView";
@@ -44,9 +44,6 @@
   }
 
   const fmt = (n: number) => n.toLocaleString("en-US");
-  /** The holes `plural` leaves, filled: `{count}` a number written out, `{when}`… */
-  const fill = (said: string, vars: Record<string, string | number>) =>
-    said.replace(/\{(\w+)\}/g, (hole, k) => (k in vars ? String(vars[k]) : hole));
 
   type Item = { key: Key; title: string; done: boolean; line: string; action: string | null; blocked: string | null; detail: string };
   const groups = $derived.by((): { title: string; note: string; items: Item[] }[] => {

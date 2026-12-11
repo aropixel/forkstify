@@ -8,7 +8,7 @@
   let { slug, release, here = false }: { slug: string; release: Release; here?: boolean } = $props();
   const draws = $derived(
     release.tops || release.liked
-      ? [release.tops && plural(release.tops, "{n} top", "{n} tops"), release.liked && t("{n} liked", { n: release.liked })].filter(Boolean).join(" · ")
+      ? [release.tops && plural(release.tops, "{n} top", "{n} tops"), release.liked && plural(release.liked, "{n} liked", "{n} liked|many")].filter(Boolean).join(" · ")
       : t("long tail"),
   );
 </script>

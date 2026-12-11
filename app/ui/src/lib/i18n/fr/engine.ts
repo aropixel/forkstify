@@ -2,7 +2,7 @@
 export const engine: Record<string, string> = {
   // the page
   "reading the numbers…": "lecture des nombres…",
-  "the engine, laid bare": "le moteur, mis à nu",
+  "the engine, laid bare": "sous le capot",
   "Every number forkstify uses to choose a track or build a branch. Each one says what it does in plain words. Click a bar to change it, or use − and + for a fine step; the small mark under a bar is the default.":
     "Tous les nombres dont forkstify se sert pour choisir un titre ou construire une branche. Chacun dit ce qu'il fait avec des mots simples. Clique dans une barre pour le changer, ou utilise − et + pour un réglage fin ; le petit repère sous une barre est la valeur par défaut.",
   "They are the": "Ils forment la section",
@@ -22,7 +22,7 @@ export const engine: Record<string, string> = {
   // a row
   "changed": "modifié",
   "back to {value}": "revenir à {value}",
-  "the exact opposite": "l'exact inverse",
+  "the exact opposite": "l'inverse exact",
   "and": "et",
   "floor above ceiling: the lowest is higher than the highest": "plancher au-dessus du plafond : le plus bas dépasse le plus haut",
   "out of range: {range}": "hors limites : {range}",
@@ -30,7 +30,7 @@ export const engine: Record<string, string> = {
   "raise {key}": "monter {key}",
   "cocoon · 5": "cocon · 5",
   "exploration · 0": "exploration · 0",
-  "exact opposite of “less often”": "exact inverse de « moins souvent »",
+  "exact opposite of “less often”": "inverse exact de « moins souvent »",
 
   // units and ranges
   "days": "jours",
@@ -76,7 +76,7 @@ export const engine: Record<string, string> = {
     "Chaque fois que tu dis « moins souvent », les chances de l'artiste sont multipliées par ce nombre. ×0.7 veut dire 30 % de moins.",
   "Strength of “more often”": "Force de « plus souvent »",
   "Set as the exact opposite of “less often”: one “more often” cancels one “less often”.":
-    "Réglé comme l'exact inverse de « moins souvent » : un « plus souvent » annule un « moins souvent ».",
+    "Réglé comme l'inverse exact de « moins souvent » : un « plus souvent » annule un « moins souvent ».",
   "Each time you say “more often”, the artist's chances are multiplied by this.":
     "Chaque fois que tu dis « plus souvent », les chances de l'artiste sont multipliées par ce nombre.",
   "How low an artist can sink": "Jusqu'où un artiste peut descendre",
@@ -111,15 +111,15 @@ export const engine: Record<string, string> = {
   "the draw": "le tirage",
   "which of an artist's tracks get picked": "quels titres d'un artiste sont choisis",
   "for 1 top, a draw weighs…": "pour 1 titre phare, un tirage pèse…",
-  "liked is read at comfort {comfort}, the one set at the top of the window": "« aimé » est lu au confort {comfort}, celui réglé en haut de la fenêtre",
+  "liked is read at comfort {comfort}, the one set at the top of the window": "« liké » est lu au confort {comfort}, celui réglé en haut de la fenêtre",
   "for 1 top track, a liked track weighs {liked} and a discography track {tail}":
-    "pour 1 titre phare, un titre aimé pèse {liked} et un titre de la discographie {tail}",
-  "top": "phare",
-  "liked": "aimé",
+    "pour 1 titre phare, un titre liké pèse {liked} et un titre du reste de la discographie {tail}",
+  "top": "top",
+  "liked": "liké",
   "discography": "discographie",
   "An artist's top tracks": "Les titres phares d'un artiste",
   "The reference: the two below are read against it.": "La référence : les deux suivants se lisent par rapport à elle.",
-  "Tracks you liked": "Les titres que tu as aimés",
+  "Tracks you liked": "Les titres que tu as likés",
   "How many times more likely than a top. Two values: one for comfort 5 (cocoon), one for comfort 0 (exploration). In between, it slides from one to the other.":
     "Combien de fois plus de chances qu'un titre phare. Deux valeurs : l'une pour le confort 5 (cocon), l'autre pour le confort 0 (exploration). Entre les deux, on glisse de l'une à l'autre.",
   "The rest of the discography": "Le reste de la discographie",
@@ -159,12 +159,12 @@ export const engine: Record<string, string> = {
 
   // 7 · Spotify
   "what is kept from Spotify, and for how long": "ce qui est gardé de Spotify, et combien de temps",
-  "How long a Spotify match is kept": "Combien de temps une correspondance Spotify est gardée",
+  "How long a Spotify match is kept": "Combien de temps une association Spotify est gardée",
   "forkstify matches each artist's albums with Spotify, then does it again after this many days. Spotify's terms forbid keeping its content for good.":
-    "forkstify fait correspondre les albums de chaque artiste avec Spotify, puis recommence au bout de ce nombre de jours. Les conditions de Spotify interdisent de garder son contenu indéfiniment.",
+    "forkstify associe les albums de chaque artiste à ceux de Spotify, puis recommence au bout de ce nombre de jours. Les conditions de Spotify interdisent de garder son contenu indéfiniment.",
 
   // 8 · legacy
-  "legacy": "hérité",
+  "legacy": "anciens réglages",
   "under review · these may be withdrawn": "à l'étude · ces réglages pourraient être retirés",
   "Door weight": "Poids d'une porte",
   "A door's weight on its own. Doors were withdrawn from the card format.": "Le poids d'une porte à elle seule. Les portes ont été retirées du format des fiches.",
@@ -177,7 +177,7 @@ export const engine: Record<string, string> = {
   // the apply bar
   "1 not applied yet": "1 réglage pas encore appliqué",
   "{n} not applied yet": "{n} réglages pas encore appliqués",
-  "discard": "abandonner",
+  "discard": "annuler les modifications",
   "fix the values in red to apply": "corrige les valeurs en rouge pour appliquer",
   "applied, in force now": "appliqué, en vigueur maintenant",
   "the numbers on this page are those in force": "les nombres de cette page sont ceux en vigueur",

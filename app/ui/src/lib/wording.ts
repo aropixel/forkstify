@@ -3,7 +3,7 @@
 // its own (`src/wording.rs`): the same sense, without the keys. Every
 // sentence goes through `t()` (0058): what these return is already in the
 // listener's language — callers do not wrap it again.
-import { t, plural } from "./i18n/index.svelte";
+import { t, plural, fill } from "./i18n/index.svelte";
 import type { Notice } from "./bindings/Notice";
 import type { Reason } from "./bindings/Reason";
 import type { Source } from "./bindings/Source";
@@ -98,7 +98,7 @@ export function notice(n: Notice): string {
         ? "playback interrupted: {why}. The track stays first in line — it will be tried again."
         : "playback interrupted: {why}. The track stays first in line — the session opens again by itself.", { why: v.why });
     case "NothingWouldPlay": return t("nothing would play — {n} branches in a row went silent; tracks may be unavailable in your region", { n: v.branches });
-    case "OnlyGaps": return t("nothing to play right away — {n} card(s) to make", { n: v.count });
+    case "OnlyGaps": return plural(v.count, "nothing to play right away — {n} card to make", "nothing to play right away — {n} cards to make");
     case "SoundRetry": return t("Spotify's session — {why}; trying again in {n}s", { why: v.why, n: v.wait_secs });
     case "SoundBack": return v.paused ? t("Spotify's session is back (paused)") : t("Spotify's session is back");
     case "Playing": return `${v.title} — ${v.artist}`;
@@ -133,7 +133,7 @@ export function notice(n: Notice): string {
     case "MarkFailed": return t("not set aside: {why}", { why: v.why });
     case "ArtistMore": return `${v.artist} — ${t("more often")}`;
     case "ArtistLess": return `${v.artist} — ${t("less often")}`;
-    case "ArtistExcluded": return `${v.artist} — ${t("excluded: out of your forkstify ({n} track(s) out of the queue)", { n: v.removed })}`;
+    case "ArtistExcluded": return `${v.artist} — ${plural(v.removed, "excluded: out of your forkstify ({n} track out of the queue)", "excluded: out of your forkstify ({n} tracks out of the queue)")}`;
     case "ArtistIncluded": return `${v.artist} — ${t("included again, proposed and played again")}`;
     case "ArtistAdded": return `${v.artist} — ${t("added to your forkstify")}`;
     case "SpotifyIdNotFound": return t("{name}: no Spotify id found for sure — its albums cannot be matched; paste its Spotify link on its card", { name: v.name });
@@ -146,14 +146,14 @@ export function notice(n: Notice): string {
       : `${v.summary} — ${t("saved")}`;
     case "NothingDone": return t("nothing done: {why}", { why: v.why });
     case "Queued": {
-      const what = v.count > 1 ? t("{title} and {n} more", { title: v.title, n: v.count - 1 }) : v.title;
+      const what = v.count > 1 ? fill(plural(v.count - 1, "{title} and {n} more|one", "{title} and {n} more"), { title: v.title }) : v.title;
       return `${what} — ${v.next ? t("plays next") : t("added to the queue")}`;
     }
     case "Synced": return t("synced: {word}", { word: v.word });
     case "SyncFailed": return t("not synced: {why} — tried again later", { why: v.why });
     case "NothingToSuggest": return t("{name}: every artist you like is already tied to it, or dismissed", { name: v.name });
     case "Suggested": return v.count
-      ? t("{n} suggestion(s) from Claude for {name}", { n: v.count, name: v.name })
+      ? fill(plural(v.count, "{n} suggestion from Claude for {name}", "{n} suggestions from Claude for {name}"), { name: v.name })
       : t("nothing close enough for {name} among your artists, says Claude", { name: v.name });
     case "SuggestFailed": return t("Claude could not suggest for {name}: {why}", { name: v.name, why: v.why });
     case "Linked": return `${v.from} → ${v.to} — ${t("your link, strength {n}", { n: v.strength })}`;
@@ -177,7 +177,7 @@ export function notice(n: Notice): string {
     }
     case "CatalogFailed": return v.why;
     case "ProposalUpdated": return t("your proposal is updated — {url}", { url: v.url });
-    case "ProposalInBrowser": return t("{n} card(s) pushed — finish the pull request in your browser", { n: v.count });
+    case "ProposalInBrowser": return plural(v.count, "{n} card pushed — finish the pull request in your browser", "{n} cards pushed — finish the pull request in your browser");
     case "PullRequestOpened": return t("pull request opened — {url}", { url: v.url });
     case "PullRequestFailed": return t("the pull request was not opened: {why}", { why: v.why });
     case "Failed": return v.why;
