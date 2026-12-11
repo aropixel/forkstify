@@ -392,10 +392,19 @@ async fn artist_of(session: &Session, id: &str) -> Result<metadata::Artist, Stri
 /// An artist's albums and singles: each group lists the copies of one
 /// release, the first is it.
 fn releases_of(artist: &metadata::Artist) -> Vec<String> {
-    artist
-        .album_group
-        .iter()
-        .chain(artist.single_group.iter())
+    firsts(artist.album_group.iter().chain(artist.single_group.iter()))
+}
+
+/// What a discography's releases are matched against (0060): the albums
+/// and singles, and the compilations — Spotify files Voulzy's
+/// *Recollection* (2008) there, and MusicBrainz's release of it never
+/// played. Only a title match takes one, as any album.
+fn matchable_of(artist: &metadata::Artist) -> Vec<String> {
+    firsts(artist.album_group.iter().chain(artist.single_group.iter()).chain(artist.compilation_group.iter()))
+}
+
+fn firsts<'a>(groups: impl Iterator<Item = &'a metadata::AlbumGroup>) -> Vec<String> {
+    groups
         .filter_map(|group| group.album.first())
         .filter_map(|album| base62(album.gid()).map(|id| format!("spotify:album:{id}")))
         .collect()
@@ -767,7 +776,7 @@ impl Reader {
             let Some(id) = Self::spotify_of(reader, &mbid, &name).await? else { continue };
             let session = reader.lock().await.session().await?;
             let artist = artist_of(&session, &id).await?;
-            let listed: Vec<crate::discography::SpotifyAlbum> = albums_of(&session, &releases_of(&artist))
+            let listed: Vec<crate::discography::SpotifyAlbum> = albums_of(&session, &matchable_of(&artist))
                 .await?
                 .iter()
                 .map(|(uri, album)| crate::discography::SpotifyAlbum {
@@ -828,7 +837,7 @@ impl Reader {
     ) -> Result<(Vec<crate::discography::TailTrack>, bool), String> {
         let session = reader.lock().await.session().await?;
         let artist = artist_of(&session, spotify_id).await?;
-        let found = albums_of(&session, &releases_of(&artist)).await?;
+        let found = albums_of(&session, &matchable_of(&artist)).await?;
         let albums: Vec<crate::discography::SpotifyAlbum> = found
             .iter()
             .map(|(uri, album)| crate::discography::SpotifyAlbum {

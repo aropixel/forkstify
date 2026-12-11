@@ -55,8 +55,9 @@ fn first_disc() -> u32 {
 
 /// The version of the matching rule. A match cached under an older one is
 /// due again, like a month-old one: it plays meanwhile. 2 = credits
-/// dropped from the titles (2026-11-17).
-const MATCH_RULE: u32 = 3;
+/// dropped from the titles (2026-11-17); 4 = the compilations matched
+/// too (0060, 2026-12-11).
+const MATCH_RULE: u32 = 4;
 
 /// One artist's match, as the cache keeps it. `complete` is false when a
 /// call failed on the way: what came is used, and the next need resumes.

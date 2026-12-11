@@ -23,6 +23,10 @@ back up: what is done, what is waiting on Joel, what comes next.
   stay counted in the header and marked in the panel. The filters and
   the search hold one line, the legend goes under them. To settle in
   `docs/design/desktop-app-and-website.md`.
+- The match reads the artist's Spotify compilations too (0060, rule 4):
+  Voulzy's *Recollection* plays. Found while looking at Voulzy: a single
+  Spotify only has on best-ofs (*Désir, désir*) does not play — a
+  track-level match is to settle (`docs/design/catalog.md`).
 
 
 ## A release's Spotify album, pasted by hand (2026-12-09, 0059)

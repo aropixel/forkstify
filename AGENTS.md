@@ -119,7 +119,10 @@ The detail is in `docs/decisions/`. In summary:
   a release the match misses takes its Spotify album pasted by hand,
   written in its `spotify` and committed — not only MusicBrainz's link
   any more —, and a harvest never takes a `spotify` away from the file
-  ([0059](docs/decisions/0059-a-release-spotify-album-pasted-by-hand.md)).
+  ([0059](docs/decisions/0059-a-release-spotify-album-pasted-by-hand.md));
+  the artist's Spotify compilations are matched too, beside its albums
+  and singles, by title only
+  ([0060](docs/decisions/0060-the-compilations-are-matched-too.md)).
 - **The Spotify library stays on the machine**: its harvest is a local
   cache in the state directory, never in the catalog — it is Spotify
   Content and a fork is public; the counters of `learned/artists/` stay in

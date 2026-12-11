@@ -529,3 +529,12 @@ date, would read the same file.
 - **The next concrete step**: prototype the generator in `tools/` and run it
   on the 61 cards called in by batch 1's links — it builds batch 2 and
   validates the cold start.
+- **A release Spotify only holds on compilations** (2026-12-11): Laurent
+  Voulzy's single *Désir, désir* (1984) is, on Spotify, "Désir, désir,
+  Pt. 1" on best-ofs only (*Florilège*, *Saisons*, *21 souvenirs*); no
+  album matches it, so it neither plays nor is found. Proposed: for a
+  release left without an album, match each of its tracks by title in the
+  artist's whole Spotify catalogue, compilations included, "Pt. 1" and
+  version mentions tolerated — the way a top resolves (0048). It would
+  change 0028 §5's rule: a decision of its own. Joel took the
+  compilations first (0060) and kept this for later.
