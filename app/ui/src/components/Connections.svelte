@@ -285,6 +285,9 @@
 
   function down(e: PointerEvent) {
     if (e.button !== 0) return;
+    // the buttons laid over the map keep their click: a capture would take
+    // it from them, and the map would read a click in the void
+    if ((e.target as Element).closest(".zoom")) return;
     const slug = (e.target as HTMLElement).closest("[data-slug]")?.getAttribute("data-slug") ?? null;
     const line = (e.target as Element).closest("[data-edge]")?.getAttribute("data-edge");
     const edge = !slug && line !== undefined && line !== null ? lines[Number(line)] ?? null : null;
