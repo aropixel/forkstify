@@ -134,7 +134,7 @@ export const connections: Record<string, string> = {
   "it will not be guessed again": "il ne sera plus suggéré",
   "dismiss": "écarter",
   "nothing near that is not linked already": "rien de proche qui ne soit déjà lié",
-  "asking Claude… the music goes on": "Claude réfléchit… la musique continue",
+  "Claude is looking for links — playback goes on": "Claude cherche des liens — la lecture continue",
   "Claude Code reads your liked artists and proposes links — it uses your Claude account": "Claude Code lit tes artistes likés et propose des liens — il utilise ton compte Claude",
   "ask Claude again": "redemander à Claude",
   "ask Claude": "demander à Claude",

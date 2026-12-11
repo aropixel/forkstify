@@ -135,7 +135,7 @@ export const cards: Record<string, string> = {
   "guessed for you": "suggestions",
   "near in the vectors, or proposed by Claude, linked by nothing yet: keep or dismiss": "proches dans les vecteurs, ou proposés par Claude, pas encore liés : garde ou écarte",
   "near in the vectors, linked by nothing yet: keep or dismiss": "proches dans les vecteurs, pas encore liés : garde ou écarte",
-  "asking Claude… the music goes on": "Claude réfléchit… la musique continue",
+  "Claude is looking for links — playback goes on": "Claude cherche des liens — la lecture continue",
   "Claude Code reads your liked artists and proposes links — it uses your Claude account": "Claude Code lit tes artistes likés et propose des liens — il utilise ton compte Claude",
   "ask Claude again": "redemander à Claude",
   "ask Claude": "demander à Claude",

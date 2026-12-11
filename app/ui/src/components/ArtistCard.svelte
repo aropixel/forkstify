@@ -203,7 +203,7 @@
         {/each}
 
         <div class="head"><h2>{t("guessed for you")}</h2><span class="small meta">{card.agent ? t("near in the vectors, or proposed by Claude, linked by nothing yet: keep or dismiss") : t("near in the vectors, linked by nothing yet: keep or dismiss")}</span>
-          {#if card.asking}<span class="small meta asking">{t("asking Claude… the music goes on")}</span>
+          {#if card.asking}<span class="small meta asking">{t("Claude is looking for links — playback goes on")}</span>
           {:else if card.agent}<div><button class="link small" title={t("Claude Code reads your liked artists and proposes links — it uses your Claude account")} onclick={askClaude}>{card.proposed.length ? t("ask Claude again") : t("ask Claude")}</button></div>{/if}
         </div>
         {#each card.proposed as p}
@@ -246,7 +246,7 @@
               onsubmit={written} oncancel={() => (open = null)} />
           {:else if o.what === "proposed"}
             <LinkEditor from={slug} fromName={card.name} kinds={card.kinds} words={card.words} target={{ slug: o.p.slug, name: o.p.name }}
-              initial={{ strength: o.p.proximity, how: o.p.kind, why: [] }}
+              initial={{ strength: o.p.proximity, how: o.p.kind, why: o.p.reason ? [o.p.reason] : [] }}
               onsubmit={written} oncancel={() => (open = null)} />
           {:else if o.what === "guess"}
             <LinkEditor from={slug} fromName={card.name} kinds={card.kinds} words={card.words} target={{ slug: o.guess.slug, name: o.guess.name }}

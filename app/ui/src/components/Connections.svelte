@@ -559,7 +559,7 @@
             <span class="small meta">{c.agent ? t("near in the vectors, or proposed by Claude, linked by nothing yet") : t("near in the vectors, linked by nothing yet")}</span>
             {#each c.proposed as p (p.slug)}
               <div class="prop">
-                <button class="nb" onclick={() => (editing = { from: c.slug, to: p.slug, name: p.name, initial: { strength: p.proximity, how: p.kind, why: [] } })}>
+                <button class="nb" onclick={() => (editing = { from: c.slug, to: p.slug, name: p.name, initial: { strength: p.proximity, how: p.kind, why: p.reason ? [p.reason] : [] } })}>
                   <span class="mono bright"><span class="ai small">claude</span> {p.name}</span>
                   <span class="small meta">{label(p.kind)} — {p.reason}</span>
                 </button>
@@ -577,7 +577,7 @@
             {:else}
               {#if !c.proposed.length}<span class="small meta">{t("nothing near that is not linked already")}</span>{/if}
             {/each}
-            {#if c.asking}<span class="small meta asking">{t("asking Claude… the music goes on")}</span>
+            {#if c.asking}<span class="small meta asking">{t("Claude is looking for links — playback goes on")}</span>
             {:else if c.agent}<button class="btn s start" title={t("Claude Code reads your liked artists and proposes links — it uses your Claude account")} onclick={askClaude}>{c.proposed.length ? t("ask Claude again") : t("ask Claude")}</button>{/if}
             <span class="small meta">{t("click one to link it")}</span>
           </div>
