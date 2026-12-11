@@ -139,6 +139,8 @@ export const listening: Record<string, string> = {
   "{n} artists without a card yet": "{n} artistes sans fiche pour l'instant",
   "back to the journey": "retour au parcours",
   "other branches": "autres branches",
+  "wander elsewhere": "autre errance",
+  "other directions far from the journey": "d'autres directions loin du parcours",
   "directions far from the journey — they hold until you take one, or go back": "des directions loin du parcours — elles restent jusqu'à ce que tu en prennes une, ou que tu reviennes",
   "let forkstify choose": "laisser forkstify choisir",
   "undo the last branch taken": "annuler la dernière branche prise",

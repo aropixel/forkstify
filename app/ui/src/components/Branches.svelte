@@ -32,10 +32,10 @@
   <div class="actions">
     <button class="btn" onclick={() => send("Reroll")}><span class="accent"><Icon name="reroll" size={18} /></span>
       {t(view.wandering ? "back to the journey" : "other branches")}</button>
-    {#if !view.wandering}
-      <button class="btn" title={t("directions far from the journey — they hold until you take one, or go back")}
-        onclick={() => send({ Wander: { artist: null } })}><span class="accent">↗</span> {t("wander")}</button>
-    {/if}
+    <!-- while wandering it draws other far directions: a wander is a
+         proposal, and another one may suit better -->
+    <button class="btn" title={t(view.wandering ? "other directions far from the journey" : "directions far from the journey — they hold until you take one, or go back")}
+      onclick={() => send({ Wander: { artist: null } })}><span class="accent">↗</span> {t(view.wandering ? "wander elsewhere" : "wander")}</button>
     {#if view.queue.length === 0 && view.branches.length > 0}
       <button class="btn" onclick={() => send("Auto")}>{t("let forkstify choose")}</button>
     {/if}
