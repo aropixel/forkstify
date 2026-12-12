@@ -1,8 +1,19 @@
 # Progress
 
-Updated on **2026-12-11**. This file is the entry point for picking the work
+Updated on **2026-12-12**. This file is the entry point for picking the work
 back up: what is done, what is waiting on Joel, what comes next.
 
+
+## The app's home: five doors, then the map (2026-12-12, design)
+
+Joel's *Home · both* board is the direction: five numbered doors with
+their reasons (`1`…`5`, fork zero), resume as a strip above them, the
+map below — weighted by the dial, not filtered (0054) —, the search in
+the header. The board was corrected to match the core (the dial's
+direction, the map's greying, the shortcuts: `ax`, `aa`, `ac`, no `tt`).
+**Waiting on Joel**: which five kinds of door — three of them need new
+reasons from the core. Detail and open questions in
+[`design/home-screen.md`](design/home-screen.md). Nothing coded.
 
 ## Touch-ups from use (2026-12-10 → 12-11)
 
