@@ -9,8 +9,9 @@ back up: what is done, what is waiting on Joel, what comes next.
 [`docs/design/albums.md`](design/albums.md). Decided by Joel: a journey
 by album (a whole album, then a fork of three albums, forkstify picks
 when none is chosen), independent of the journey by track — no
-per-artist setting —; an album's own like; a "tracks" entry listing the
-liked tracks. The directions and what is left to settle are in the
+per-artist setting —; an album's own like; a header entry "albums"
+opening on the liked albums, the home left as it is; a "tracks" entry
+listing the liked tracks. The directions and what is left to settle are in the
 note; no decision file yet, no code.
 
 ## A like is given on an album (2026-12-12, 0062)

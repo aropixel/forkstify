@@ -31,6 +31,9 @@ from a track to a track, from an artist to an artist.
 4. **A "tracks" entry**: the liked tracks as a list, in the image of
    "my catalog"'s list of artists. Its navigation is to design: it has to
    stay easy with hundreds of rows.
+5. **The home stays as it is** (0061). Listening by album is a way in of
+   its own: **a new entry of the header, "albums"**, opens on the list of
+   the **liked albums**, from which a journey by album starts.
 
 ## Direction (proposed, not contradicted)
 
@@ -61,12 +64,12 @@ from a track to a track, from an artist to an artist.
 - It weighs in the journey by album; in the journey by track it changes
   nothing (decided 2).
 
-### The home
+### The "albums" entry
 
-- A switch **tracks / albums** at the top of the home. By album, the five
-  doors are five albums with their reasons — a regular album, not played
-  for a while, a new release, far from your habits, to discover — and a
-  circle of the map opens on the artist's albums.
+- The liked albums, one row each: cover, title, artist, year, plays,
+  last listened; filtered by text and by artist, sorted by artist, by
+  plays, by last listened.
+- From a row: start a journey by album from it, open the album card.
 
 ### The liked tracks
 
@@ -85,8 +88,11 @@ from a track to a track, from an artist to an artist.
 - **When forkstify picks the next album**: at the end of the album, or a
   few tracks before so the choice is visible ahead, as a track fork
   shows its branches.
-- **The switch's reach**: the home only, or also the listening screen (a
-  journey by track turning into one by album, and back).
+- **Turning a journey around**: from the listening screen, can a
+  journey by track become one by album, and back? Or does a journey keep
+  the rhythm it started with?
+- **The liked albums list when it is empty**, at first: no album liked
+  yet. What it shows — the albums most listened to, to like from there?
 - **"Recently liked"** as a sort of the tracks list needs the day of the
   like, which `learned/` does not keep: written from now on, the older
   likes without one?
@@ -94,5 +100,5 @@ from a track to a track, from an artist to an artist.
   a sticky filter; the keyboard's way through it.
 - **The album card's heart and the tracks' hearts**: liking the album,
   does it say anything of its tracks? (Proposed: no — decided 3.)
-- **Where the entry lives**: "tracks" beside "my catalog" and "the map"
-  in the header?
+- **Where "tracks" lives**: in the header beside "albums", "my catalog"
+  and "the map"?
