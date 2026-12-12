@@ -401,6 +401,13 @@
   }
   const leave = () => { clearTimeout(hovTimer); hov = null; };
 
+  // the home's map opens on the whole map, once it has a size and its
+  // artists: the places come from the map screen, the view does not
+  let fitted = false;
+  $effect(() => {
+    if (home && rows && width && height && !fitted) { fitted = true; requestAnimationFrame(fit); }
+  });
+
   /** At this comfort, how likely the artist is to come up: fainter, less. */
   const weightClass = (slug: string) => {
     if (!home || home.spin || focus !== null) return "";
@@ -742,7 +749,8 @@
   .near { display: inline-flex; align-items: center; gap: var(--space-3); }
   .danger { border-color: var(--role-danger); color: var(--role-danger); }
   /* the home's map (0061): the map alone, faded by the draw's weights */
-  main.home { flex-grow: 0; }
+  /* a row's item on the home: it takes the width left beside the panel */
+  main.home { flex: 1 1 0; min-width: 0; }
   .home .panel { padding: 0; border: 0; background: none; }
   .home .map { height: 620px; min-height: 0; }
   .node.w1 { opacity: .35; }
