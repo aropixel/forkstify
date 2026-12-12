@@ -512,7 +512,11 @@ fn reservoir(
     // the like's weight and wears its mark (0018)
     let liked_weight = liked_weight(comfort);
     for title in learned.liked_tracks(slug) {
-        match pool.iter_mut().find(|(t, ..)| t == title) {
+        // the song, whatever its spelling: a like kept under the album's
+        // "- 2015 Remaster" is the card's plain top (Joel, 2026-12-12 —
+        // "Hand in My Pocket" came twice in one journey)
+        let key = discography::normalize(title);
+        match pool.iter_mut().find(|(t, ..)| t == title || discography::normalize(t) == key) {
             Some(entry) => {
                 entry.1 = liked_weight;
                 entry.2 = Source::Liked;
@@ -557,7 +561,14 @@ fn reservoir(
             pool.push((track.title.clone(), t.tail_weight * share, Source::Tail));
         }
     }
-    pool.retain(|(title, ..)| !played.contains(title) && !learned.track_banned(slug, title));
+    // one line per song, and a song played under one spelling is played
+    // under all of them
+    let played: HashSet<String> = played.iter().map(|t| discography::normalize(t)).collect();
+    let mut seen = HashSet::new();
+    pool.retain(|(title, ..)| {
+        let key = discography::normalize(title);
+        !played.contains(&key) && seen.insert(key) && !learned.track_banned(slug, title)
+    });
     for entry in &mut pool {
         // a track often skipped falls back in the draw, it is not banned
         entry.1 /= 1.0 + learned.skipped(slug, &entry.0) as f32;
@@ -1388,6 +1399,21 @@ mod tests {
         assert_eq!(weight_of(&pool, "Killing an Arab"), liked_weight(Comfort::new(0)));
         let liked = pool.iter().find(|(t, ..)| t == "Killing an Arab").unwrap();
         assert_eq!(liked.2, Source::Liked);
+    }
+
+    /// A like kept under another spelling of a top is that top: one line,
+    /// liked, and gone once either spelling played (Joel, 2026-12-12).
+    #[test]
+    fn a_like_under_another_spelling_is_its_top() {
+        let card = the_cure();
+        let mut learned = Learned::blank();
+        learned.like_track("the-cure", "A Forest - 2005 Remaster");
+        let pool = reservoir(&card, "the-cure", &learned, &no_tail(), Comfort::new(5), &HashSet::new(), &[]);
+        assert_eq!(pool.len(), 2, "{pool:?}");
+        assert_eq!(pool.iter().find(|(t, ..)| t == "A Forest").unwrap().2, Source::Liked);
+        let played: HashSet<String> = ["A Forest - 2005 Remaster".to_string()].into();
+        let pool = reservoir(&card, "the-cure", &learned, &no_tail(), Comfort::new(5), &played, &[]);
+        assert!(pool.iter().all(|(t, ..)| t != "A Forest"), "{pool:?}");
     }
 
     /// 0018: liking is the one gesture of taste, and it outranks the tops —
