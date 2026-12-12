@@ -223,6 +223,14 @@ The detail is in `docs/decisions/`. In summary:
   commits stay English; `[interface] language` per profile, on a new
   profile page — first of the settings —, the sync a red dot on the gear
   when it failed ([0058](docs/decisions/0058-the-app-speaks-french-too.md)).
+- **The app's home: five doors, then the map**: a resume bar when a
+  journey is saved, five numbered doors with their reasons (`1`…`5`,
+  enter draws, the comfort dial orders them), the map below, weighed
+  not filtered, without the artists to discover; the search in the
+  header; new doors *far from your habits*, *new in my catalog* (an
+  added date in `learned/`) and *to discover*; "liked, never a starting
+  point" waits for a count of journey starts
+  ([0061](docs/decisions/0061-the-app-home-five-doors-then-the-map.md)).
 - **Proposing a selection, from "my catalog"**: *changed by me* is the way
   in, across every state; a box per artist, the change in plain words,
   one pull request with the chosen paths only; git store only for now

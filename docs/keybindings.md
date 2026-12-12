@@ -53,6 +53,12 @@ leader's hints; `/` goes to the home's search. Not there yet: `ta`, `ti`, `ae`, 
 (the journey's rows have their buttons), `s`, `v`, `gg`/`G`, and the `C`
 gestures (their screens are to design).
 
+**On the app's home** (📋 [0061](decisions/0061-the-app-home-five-doors-then-the-map.md),
+2026-12-12): `1`…`5` start from door 1 to 5, **enter** lets forkstify
+pick (the weighted draw), and `r` resumes the saved journey. When a
+session plays, `r` goes back to listening, as it does today. Elsewhere
+the digits and enter keep their meaning (branches, `Auto`).
+
 The app keeps the screens left behind (2026-12-04): **alt+←**, or the
 mouse's back button, returns to the one before, where it was scrolled to
 — as the "← …" over every screen does.

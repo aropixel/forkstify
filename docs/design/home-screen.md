@@ -276,71 +276,61 @@ Both are right, but they are workstreams, not display.
 
 ## The desktop app's home: five doors, then the map (2026-12-12)
 
+**Decided: [0061](../decisions/0061-the-app-home-five-doors-then-the-map.md).**
 Joel drew three directions on the Claude Design canvas *forkstify —
-listening screen*, in the app's pages: **Home · the map as the way in**
-(`Home-Map`), **Home · fork zero: five doors** (`Home-Doors`) and **Home ·
-both** (`Home-Both`). The third is the one kept as a direction:
-**the doors first, each with its reason; the map below**, as "or find
-your own way in". It brings the September home's principle — every
-block is a reason — into the app, and keeps the map's freedom underneath.
+listening screen*: the map (`Home-Map`), five doors (`Home-Doors`) and
+both together (`Home-Both`). He kept `Home-Both`, which is the reference
+for the integration.
 
-### Direction (proposed, uncontradicted)
+### How the board got there
 
-- **Five doors, numbered 1 to 5**, each a seed, a kind, and one sentence
-  of why. The numbers are drawn like the branches', and the keys follow:
-  `1`…`5` start from a door, so the home is **fork zero** — the same
-  gesture as taking a branch. "Other doors" redraws the five.
-- **Resume is not a door.** It is a continuation, not a start, and it
-  does not always exist: a strip above the doors when there is a journey
-  to pick up (`r`), nothing otherwise. The core already shapes it so —
-  `Home.resume` is an `Option`, apart from the blocks
-  (`core/src/screens.rs`).
-- **The map is weighted, not filtered**, as 0054 asks: a circle's
-  opacity follows its weight in the draw at this comfort
-  (`Comfort::favours`, never under 0.25), so nothing is greyed out as
-  "outside the comfort zone" — the first draft did, and contradicted its
-  own doors, which proposed artists the map had dimmed. The line under
-  "let forkstify pick" says how far apart the likeliest and the least
-  likely are.
-- **The dial counts the core's way**: 5 is the cocoon, 0 exploration,
-  with the app's words (`COMFORT` in `app/ui/src/lib/wording.ts`). The
-  first draft ran it the other way round.
-- **The search goes to the header** (`/`), where it is on every screen.
-  The map's column keeps the draw and the selected circle only — five
-  ways in on one page was one too many.
-- **The doors' kinds**: not played for a while · liked, never a starting
-  point · far from your habits · new in my catalog · to discover (0053).
+- A first review found that the dial ran the wrong way (5 must be the
+  cocoon, as in the core). It also found that the map greyed out every
+  artist below a familiarity threshold, which contradicted 0054 and the
+  doors, since they proposed artists the map had dimmed. Resume was one
+  door among five, and the search was one more way in, in the map's
+  column. The shortcuts were out of date (`ab`, `aL`, `tt`), and so was
+  the word "connections".
+- Corrected on the board, then **adjusted by Joel**: resume became a bar
+  across the page under the header, like a player (track, artist, "fork
+  in 3 tracks", a round play button, a progress line), and the doors got
+  a 72 px gap, so their covers shrink and the map rises toward the fold.
 
-### What the core gives today, and what it does not
+### What the core gives, and what 0061 adds
 
-`core/src/doors.rs` has the blocks `Regulars`, `NeverPlayed`, `Neglected`
-and the reasons `Familiarity`, `TrackSeed`, `NeverPlayed`,
-`Neglected { months }`. Against the five kinds:
+`core/src/doors.rs` has the reasons `Familiarity`, `TrackSeed`,
+`NeverPlayed` and `Neglected { months }`. `Home.resume` is already an
+`Option` apart from the blocks, with `at`, `total` and `stops`.
 
-| Door | In the core? |
-|---|---|
-| not played for a while | **yes** — `Neglected { months }` |
-| to discover | the state is there (`added`, 0053), no block nor reason yet |
-| far from your habits | no — needs a distance in links to a known artist ("two links from Syd Matters"), computable from the catalog and the link layer |
-| new in my catalog | no — `added` is a flag, with no date; "3 days ago" needs one, or git's date for a card made here |
-| liked, never a starting point | no — `learned/` does not record where journeys started |
+| Door | Today | To add |
+|---|---|---|
+| a regular | `Familiarity` | — |
+| not played for a while | `Neglected { months }` | — |
+| far from your habits | — | a distance in links to an artist known well |
+| new in my catalog | `added`, a flag | the date it was added, from now on |
+| to discover | the state (0053) | a block and a reason, drawn by weight |
+| liked, never a starting point | — | a count of journeys started per artist; the door waits until that count has a few months of history |
 
-Each new kind is a new reason code at the frontier (0033), worded by
-each interface. The regulars (`Regulars`, drawn once per launch) have
-no door in the drawing: to settle whether they keep one.
+The resume bar needs the date of the pause (`last.json` writes `"just
+now"`) and the queue's length to the next fork.
 
-### To settle
+### Settled by Joel, 2026-12-12
 
-1. **Which five kinds**, given the table above: build the three missing
-   reasons, or draw the home with the ones the core has (regulars,
-   neglected, never played, to discover) and add the others later.
-2. **Does comfort order the doors?** The terminal's home puts the
-   regulars first in the cocoon and the neglected first wide open
-   (0012 §4); the drawing keeps a fixed order.
-3. **Is "to discover" on the map?** 0053 shows the *added* on the map by
-   default; the doors may propose an artist the map does not draw.
-4. **Is the map below the fold on purpose?** The page is about 1500 px
-   tall: in a normal window the map is mostly out of sight.
-5. **"my connections"**: 0055 retires the word *connection*; the drawing
-   now says **the map**, the app's header still says "my connections"
-   (`app/ui/src/components/Header.svelte`, `route.svelte.ts`).
+1. **Kinds**: the four that can be built now (neglected, far from your
+   habits, new in my catalog, to discover) plus a regular. "Liked, never
+   a starting point" comes later, in place of the regular.
+2. **The comfort dial orders the doors**; the numbers stay positional.
+3. **Artists to discover are not on the home's map**, as on the map
+   screen (0053). A door may name an artist the map does not draw.
+4. **The map stays on the home, below the fold**, with the map screen's
+   component. Joel's wider gap between the doors brings it up.
+5. **"my connections" becomes "the map"** in the app (0055).
+
+### Still to settle, during the integration
+
+- How many links "far from your habits" allows, and which familiarity
+  counts as "known well". To tune from use, as `[tuning]` numbers
+  (0023).
+- How long "new in my catalog" stays new. Same: a `[tuning]` number.
+- When the "liked, never a starting point" door takes over from the
+  regular. Say three months of counting.

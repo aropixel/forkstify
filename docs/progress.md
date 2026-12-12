@@ -4,16 +4,23 @@ Updated on **2026-12-12**. This file is the entry point for picking the work
 back up: what is done, what is waiting on Joel, what comes next.
 
 
-## The app's home: five doors, then the map (2026-12-12, design)
+## The app's home: five doors, then the map (2026-12-12, 0061)
 
-Joel's *Home · both* board is the direction: five numbered doors with
-their reasons (`1`…`5`, fork zero), resume as a strip above them, the
-map below — weighted by the dial, not filtered (0054) —, the search in
-the header. The board was corrected to match the core (the dial's
-direction, the map's greying, the shortcuts: `ax`, `aa`, `ac`, no `tt`).
-**Waiting on Joel**: which five kinds of door — three of them need new
-reasons from the core. Detail and open questions in
-[`design/home-screen.md`](design/home-screen.md). Nothing coded.
+Decided from Joel's *Home · both* board, as he adjusted it:
+- a resume bar under the header;
+- five doors, ordered by comfort, with `1`…`5`, enter and "other doors";
+- the map below, weighed, without the artists to discover;
+- the search in the header.
+
+**Next, the integration**, in slices:
+1. the core: resume's pause date and the next fork; the doors as five
+   kinds in comfort order; the new reasons (*far from your habits*, *new
+   in my catalog* with an added date in `learned/`, *to discover*); the
+   count of journey starts;
+2. the app: the page, the map's component reused, the keys, and "my
+   connections" renamed "the map".
+
+Details in [`design/home-screen.md`](design/home-screen.md).
 
 ## Touch-ups from use (2026-12-10 → 12-11)
 
