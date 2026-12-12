@@ -31,6 +31,15 @@ from a track to a track, from an artist to an artist.
 4. **The home stays as it is** (0061). Listening by album is a way in of
    its own: **a new entry of the header, "albums"**, opens on the list of
    the **liked albums**, from which a journey by album starts.
+5. **The three albums show from the start** of the album, as a track
+   fork shows its branches from the start; at the end of the album, with
+   nothing chosen, forkstify picks among them.
+6. **A journey keeps its rhythm**: one started by album stays by album to
+   the end; to listen by track, start another journey.
+7. **An album's like says nothing of its tracks**, and changes nothing in
+   the journeys by track.
+8. **The liked albums list's empty state** (no album liked at first):
+   Joel draws a mockup to look for ideas.
 
 ## Direction (proposed, not contradicted)
 
@@ -74,16 +83,6 @@ from a track to a track, from an artist to an artist.
   every album under one artist. A record with no single artist has
   nowhere to live; it touches the catalog's format. To take up after the
   rest.
-- **When forkstify picks the next album**: at the end of the album, or a
-  few tracks before so the choice is visible ahead, as a track fork
-  shows its branches.
-- **Turning a journey around**: from the listening screen, can a
-  journey by track become one by album, and back? Or does a journey keep
-  the rhythm it started with?
-- **The liked albums list when it is empty**, at first: no album liked
-  yet. What it shows — the albums most listened to, to like from there?
-- **The album card's heart and the tracks' hearts**: liking the album,
-  does it say anything of its tracks? (Proposed: no — decided 3.)
 
 ## Set aside
 
