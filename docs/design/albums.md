@@ -18,6 +18,11 @@ from a track to a track, from an artist to an artist.
   like of a recording, not of the record.
 - No album is ever a door of the home, nor a branch at a fork.
 
+**Status (2026-12-12)**: decided in
+[0063](../decisions/0063-listening-by-album.md); the journey by album and
+the album's like are in the core. The "albums" screen waits for Joel's
+mockups.
+
 ## Decided (Joel, 2026-12-12)
 
 1. **Two rhythms**: the journey by track, as now, and a **journey by

@@ -223,6 +223,14 @@ The detail is in `docs/decisions/`. In summary:
   commits stay English; `[interface] language` per profile, on a new
   profile page — first of the settings —, the sync a red dot on the gear
   when it failed ([0058](docs/decisions/0058-the-app-speaks-french-too.md)).
+- **Listening by album**: a journey by album — a whole album, then a
+  fork of three albums shown from its start, one drawn at its end when
+  none is chosen —, kept to its end; an album's own like and listens in
+  `learned/`, apart from its tracks'; the candidates the artist's other
+  albums and its tied artists', weighed by comfort with a cooldown; no
+  per-artist setting; the home unchanged, a header entry "albums" to
+  come on the liked albums
+  ([0063](docs/decisions/0063-listening-by-album.md)).
 - **A like is given on an album**: `albums` on the liked track in
   `learned/` (release titles, MusicBrainz data); an album card's heart
   is that album's, the recording on a liked album plays first; a like
