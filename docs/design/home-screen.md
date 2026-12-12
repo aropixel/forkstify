@@ -273,3 +273,74 @@ Both are right, but they are workstreams, not display.
    Direction: wire both on home, on the highlighted row, with rule 0020 (the
    highlighted row, otherwise nothing on home). The flag merges like the
    others (`merge_flag`), so it survives synchronization.
+
+## The desktop app's home: five doors, then the map (2026-12-12)
+
+Joel drew three directions on the Claude Design canvas *forkstify —
+listening screen*, in the app's pages: **Home · the map as the way in**
+(`Home-Map`), **Home · fork zero: five doors** (`Home-Doors`) and **Home ·
+both** (`Home-Both`). The third is the one kept as a direction:
+**the doors first, each with its reason; the map below**, as "or find
+your own way in". It brings the September home's principle — every
+block is a reason — into the app, and keeps the map's freedom underneath.
+
+### Direction (proposed, uncontradicted)
+
+- **Five doors, numbered 1 to 5**, each a seed, a kind, and one sentence
+  of why. The numbers are drawn like the branches', and the keys follow:
+  `1`…`5` start from a door, so the home is **fork zero** — the same
+  gesture as taking a branch. "Other doors" redraws the five.
+- **Resume is not a door.** It is a continuation, not a start, and it
+  does not always exist: a strip above the doors when there is a journey
+  to pick up (`r`), nothing otherwise. The core already shapes it so —
+  `Home.resume` is an `Option`, apart from the blocks
+  (`core/src/screens.rs`).
+- **The map is weighted, not filtered**, as 0054 asks: a circle's
+  opacity follows its weight in the draw at this comfort
+  (`Comfort::favours`, never under 0.25), so nothing is greyed out as
+  "outside the comfort zone" — the first draft did, and contradicted its
+  own doors, which proposed artists the map had dimmed. The line under
+  "let forkstify pick" says how far apart the likeliest and the least
+  likely are.
+- **The dial counts the core's way**: 5 is the cocoon, 0 exploration,
+  with the app's words (`COMFORT` in `app/ui/src/lib/wording.ts`). The
+  first draft ran it the other way round.
+- **The search goes to the header** (`/`), where it is on every screen.
+  The map's column keeps the draw and the selected circle only — five
+  ways in on one page was one too many.
+- **The doors' kinds**: not played for a while · liked, never a starting
+  point · far from your habits · new in my catalog · to discover (0053).
+
+### What the core gives today, and what it does not
+
+`core/src/doors.rs` has the blocks `Regulars`, `NeverPlayed`, `Neglected`
+and the reasons `Familiarity`, `TrackSeed`, `NeverPlayed`,
+`Neglected { months }`. Against the five kinds:
+
+| Door | In the core? |
+|---|---|
+| not played for a while | **yes** — `Neglected { months }` |
+| to discover | the state is there (`added`, 0053), no block nor reason yet |
+| far from your habits | no — needs a distance in links to a known artist ("two links from Syd Matters"), computable from the catalog and the link layer |
+| new in my catalog | no — `added` is a flag, with no date; "3 days ago" needs one, or git's date for a card made here |
+| liked, never a starting point | no — `learned/` does not record where journeys started |
+
+Each new kind is a new reason code at the frontier (0033), worded by
+each interface. The regulars (`Regulars`, drawn once per launch) have
+no door in the drawing: to settle whether they keep one.
+
+### To settle
+
+1. **Which five kinds**, given the table above: build the three missing
+   reasons, or draw the home with the ones the core has (regulars,
+   neglected, never played, to discover) and add the others later.
+2. **Does comfort order the doors?** The terminal's home puts the
+   regulars first in the cocoon and the neglected first wide open
+   (0012 §4); the drawing keeps a fixed order.
+3. **Is "to discover" on the map?** 0053 shows the *added* on the map by
+   default; the doors may propose an artist the map does not draw.
+4. **Is the map below the fold on purpose?** The page is about 1500 px
+   tall: in a normal window the map is mostly out of sight.
+5. **"my connections"**: 0055 retires the word *connection*; the drawing
+   now says **the map**, the app's header still says "my connections"
+   (`app/ui/src/components/Header.svelte`, `route.svelte.ts`).
