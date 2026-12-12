@@ -68,7 +68,7 @@ export function whereBack(): string | null {
     case "listening": return t("listening");
     case "home": return t("the home");
     case "catalog": return t("my catalog");
-    case "connections": return t("my connections");
+    case "connections": return t("the map");
     case "profile": return t("the profile");
     case "setup": return t("setup");
     case "engine": return t("the engine");

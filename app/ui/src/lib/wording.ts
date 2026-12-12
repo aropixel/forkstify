@@ -8,7 +8,6 @@ import type { Notice } from "./bindings/Notice";
 import type { Reason } from "./bindings/Reason";
 import type { Source } from "./bindings/Source";
 import type { Why } from "./bindings/Why";
-import type { Block } from "./bindings/Block";
 
 const LABELS: Record<string, string> = {
   mine: "your link",
@@ -186,14 +185,15 @@ export function notice(n: Notice): string {
 }
 
 
-/** A home block's title and what it means. */
-export function block(b: Block): [string, string] {
-  const [title, means] = {
-    Regulars: ["your regulars", "what you play most"],
-    NeverPlayed: ["never played", "cards in the catalog you have not heard here yet"],
-    Neglected: ["neglected", "you played them a lot, a while ago"],
-  }[b] as [string, string];
-  return [t(title), t(means)];
+/** The kind of a door of the home (0061), as its reason says. */
+export function doorKind(why: Why): string {
+  if (why === "ToDiscover") return t("to discover");
+  if (why === "NeverPlayed") return t("never played");
+  if ("Familiarity" in why) return t("a regular");
+  if ("Neglected" in why) return t("not played for a while");
+  if ("Added" in why) return t("new in my catalog");
+  if ("Far" in why) return t("far from your habits");
+  return t("a track to start from");
 }
 
 /** Why a door is on the home. */
@@ -208,11 +208,6 @@ export function door(why: Why): string {
   if ("Familiarity" in why) return t("familiarity {n}%", { n: Math.round(why.Familiarity * 100) });
   if ("TrackSeed" in why) return t("a track: it plays, then the branches fork from {artist}", { artist: why.TrackSeed.artist });
   return t("last played {n} months ago", { n: why.Neglected.months });
-}
-
-/** Familiarity 0–5 as a bar. */
-export function bar(n: number): [string, string] {
-  return ["▮".repeat(n), "▯".repeat(5 - n)];
 }
 
 export function plays(n: number): string {

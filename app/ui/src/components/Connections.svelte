@@ -20,6 +20,9 @@
   // as ghosts to link them to. And the
   // artist picked shows what is proposed for it — guessed in the vectors
   // or by Claude, on demand — to keep or dismiss, as on its card.
+  // The home shows the same map (0061) with `home` set: the map alone,
+  // the artists faded by their weight in a draw at this comfort, the one
+  // picked bound to the home's panel, no link written from it.
   import { onMount } from "svelte";
   import { ask, onNotice, profileName, send } from "../lib/frontier";
   import type { Proposals } from "../lib/bindings/Proposals";
@@ -36,13 +39,17 @@
   import LinkEditor, { type Written } from "./LinkEditor.svelte";
 
 
+  /** The home's map: each artist's weight in a draw, and the one the
+   * wheel is passing over. */
+  type HomeMap = { weights: Record<string, number>; spin: string | null };
+  let { home = null, sel = $bindable(null) }: { home?: HomeMap | null; sel?: string | null } = $props();
+
   let rows = $state<CatalogRow[] | null>(null);
   let edges = $state<Edge[]>([]);
   let kinds = $state<Kind[]>([]);
   /** The tokens of why already used (0055), for the link editor. */
   let words = $state<string[]>([]);
   let pos = $state<Record<string, Point>>({});
-  let sel = $state<string | null>(null);
   let view = $state({ x: 0, y: 0, k: 1 });
   let box = $state<HTMLDivElement | null>(null);
   let width = $state(0);
@@ -210,6 +217,8 @@
   onMount(() => {
     profileName().then((p) => {
       key = `forkstify.map.${p}`;
+      // the home's map keeps the places, not the map screen's filters
+      if (home) { load(); return; }
       const f = JSON.parse(localStorage.getItem(`${key}.filters`) ?? "{}");
       if ([1, 2, 3].includes(f.steps)) steps = f.steps;
       if (typeof f.least === "number" && f.least >= 0 && f.least <= 5) least = f.least;
@@ -297,7 +306,7 @@
       : [];
     const group = slug ? [slug, ...tied].map((s) => ({ slug: s, ox: pos[s].x, oy: pos[s].y })) : [];
     hov = null;
-    press = { slug, edge, group, sx: e.clientX, sy: e.clientY, ox: p ? p.x : view.x, oy: p ? p.y : view.y, moved: false, link: !!slug && e.shiftKey };
+    press = { slug, edge, group, sx: e.clientX, sy: e.clientY, ox: p ? p.x : view.x, oy: p ? p.y : view.y, moved: false, link: !!slug && e.shiftKey && !home };
     if (press.link) band = { from: slug!, at: world(e) };
     box!.setPointerCapture(e.pointerId);
   }
@@ -372,7 +381,7 @@
     return t("played {n}y ago", { n: Math.round(days / 365) });
   }
   // a name shows when there is room for it, or when it matters
-  const named = (r: CatalogRow, dot: boolean) => !dot && (r.slug === sel || dist.get(r.slug) === 0 || dist.get(r.slug) === 1
+  const named = (r: CatalogRow, dot: boolean) => !dot && (r.slug === sel || r.slug === home?.spin || dist.get(r.slug) === 0 || dist.get(r.slug) === 1
     || size(r.familiarity) * view.k >= 60 || (!focus && r.familiarity >= 5) || (!focus && fewNamed && thin(r.slug)));
   /** The artists "few links" stands out are named, while they are not too many. */
   const fewNamed = $derived(fewest !== null && countAt(fewest) <= 60);
@@ -391,14 +400,22 @@
     else hov = null;
   }
   const leave = () => { clearTimeout(hovTimer); hov = null; };
+
+  /** At this comfort, how likely the artist is to come up: fainter, less. */
+  const weightClass = (slug: string) => {
+    if (!home || home.spin || focus !== null) return "";
+    const w = home.weights[slug] ?? 1;
+    return w < 0.6 ? "w1" : w < 0.95 ? "w2" : "";
+  };
 </script>
 
-<main>
-  <section class="top" aria-label={t("my connections")}>
+<main class:home={!!home}>
+  {#if !home}
+  <section class="top" aria-label={t("the map")}>
     <div class="title">
-      <h1 class="mono">{t("my connections")}</h1>
+      <h1 class="mono">{t("the map")}</h1>
       <span class="meta grow">{rows ? `${plural(kept.length, "{n} artist", "{n} artists")} · ${plural(drawn.length, "{n} link between them", "{n} links between them")}, ${t("{n} of them yours", { n: drawn.filter((e) => e.mine).length })}` : t("reading the cards…")}</span>
-      <button class="btn" onclick={() => { go({ name: "home" }); setTimeout(() => document.getElementById("q")?.focus(), 50); }}><Icon name="plus" size={16} /> {t("add an artist")}</button>
+      <button class="btn" onclick={() => document.getElementById("q")?.focus()}><Icon name="plus" size={16} /> {t("add an artist")}</button>
     </div>
     <div class="tools">
       <div class="group" role="group" aria-label={t("which artists")}><span class="small meta">{t("artists:")}</span>
@@ -439,6 +456,7 @@
       </div>
     </div>
   </section>
+  {/if}
 
   <section class="panel" aria-label={t("connections map")}>
     <div class="map" class:linking class:deep={!hov && focus !== null} bind:this={box} bind:clientWidth={width} bind:clientHeight={height}
@@ -465,7 +483,7 @@
           {@const p = pos[r.slug]}
           {#if p && onMap.has(r.slug)}
             {@const l = look(r)}
-            <button class="node" class:dot={l.dot} class:few={thin(r.slug) && focus === null} class:liked={r.liked} class:excluded={r.excluded} class:disc={!r.added && !r.excluded} class:sel={r.slug === sel}
+            <button class="node {weightClass(r.slug)}" class:spin={home?.spin === r.slug} class:wait={!!home?.spin && home.spin !== r.slug} class:dot={l.dot} class:few={thin(r.slug) && focus === null} class:liked={r.liked} class:excluded={r.excluded} class:disc={!r.added && !r.excluded} class:sel={r.slug === sel}
               class:dim={focus !== null ? !dist.has(r.slug) : fewest !== null && !thin(r.slug)}
               data-slug={r.slug} style="left:{p.x}px; top:{p.y}px; width:{l.w}px; height:{l.w}px{thin(r.slug) && focus === null ? `; outline-width:${2 * far}px; outline-offset:${3 * far}px` : ""}"
               aria-pressed={r.slug === sel} aria-label={t("{name}, familiarity {n} of 5", { name: r.name, n: r.familiarity }) + (r.liked ? `, ${t("liked")}` : "")}
@@ -491,6 +509,7 @@
       {#if linking && picked}<p class="hint small">{t("click the artist to tie {name} to — esc to cancel", { name: picked.name })}</p>{/if}
     </div>
 
+    {#if !home}
     <aside aria-label={t("selected artist")} aria-live="polite">
       {#if tie}
         {@const tl = tie}
@@ -597,6 +616,7 @@
         </dl>
       </div>
     </aside>
+    {/if}
   </section>
 
   {#if editing}
@@ -721,4 +741,16 @@
   .facts { gap: var(--space-3); }
   .near { display: inline-flex; align-items: center; gap: var(--space-3); }
   .danger { border-color: var(--role-danger); color: var(--role-danger); }
+  /* the home's map (0061): the map alone, faded by the draw's weights */
+  main.home { flex-grow: 0; }
+  .home .panel { padding: 0; border: 0; background: none; }
+  .home .map { height: 620px; min-height: 0; }
+  .node.w1 { opacity: .35; }
+  .node.w2 { opacity: .65; }
+  .node.w1:hover, .node.w1:focus-visible, .node.w2:hover, .node.w2:focus-visible { opacity: 1; }
+  .node.wait { opacity: .55; }
+  .node.spin { z-index: 2; }
+  .node.spin img, .node.spin .initial { box-shadow: 0 0 0 2px var(--surface-panel), 0 0 0 7px var(--text-bright); }
+  .node.spin .label { font-weight: 700; }
+  @media (prefers-reduced-motion: reduce) { .node.wait { opacity: 1; } }
 </style>

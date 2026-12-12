@@ -5,7 +5,7 @@
 // Space plays and pauses here, as it did from the first app (3.2); `?`
 // opens this table.
 import { searchWeb, send } from "./frontier";
-import { go } from "./route.svelte";
+import { go, route } from "./route.svelte";
 import type { Command } from "./bindings/Command";
 import type { State } from "./bindings/State";
 
@@ -14,7 +14,20 @@ import type { State } from "./bindings/State";
 export type Key = { keys: string; does: string };
 export type Group = { title: string; word: string; keys: Key[] };
 
+/** What the home answers to while it is up (0061): a door, the draw,
+ * the journey to resume. */
+export type HomeKeys = { door: (n: number) => void; pick: () => void; resume: () => void };
+let homeKeys: HomeKeys | null = null;
+export function onHomeKeys(keys: HomeKeys | null) {
+  homeKeys = keys;
+}
+
 export const TABLE: Group[] = [
+  { title: "", word: "home", keys: [
+    { keys: "1 … 5", does: "start from that door" },
+    { keys: "enter", does: "let forkstify pick" },
+    { keys: "r", does: "resume the last journey, or back to listening" },
+  ] },
   { title: "f", word: "the branch", keys: [
     { keys: "1 … 9", does: "take branch n, after what is already decided" },
     { keys: "fn<n>", does: "…right after this track, the rest kept" },
@@ -51,7 +64,7 @@ export const TABLE: Group[] = [
     { keys: "space  p", does: "pause or play" },
     { keys: "h  l", does: "previous, next track" },
     { keys: "c<0–5>", does: "the comfort zone" },
-    { keys: "/", does: "search, from the home" },
+    { keys: "/", does: "search" },
     { keys: "q", does: "the home" },
     { keys: "r", does: "back to listening" },
     { keys: "alt ←", does: "back to the screen before" },
@@ -69,6 +82,14 @@ function action(seq: string, view: State | null): (() => void) | null | undefine
   const at = view?.past.length ?? 0;
   if (seq === "f" || seq === "fn" || seq === "f!" || seq === "fg" || seq === "e" || seq === "en" || seq === "e!"
     || seq === "t" || seq === "a" || seq === "c") return null;
+  // on the home, the digits are its doors, enter its draw, r its journey
+  const home = route.screen.name === "home" ? homeKeys : null;
+  if (home) {
+    if (/^[1-5]$/.test(seq)) return () => home.door(Number(seq));
+    if (seq === "Enter") return home.pick;
+    // a session playing: back to it, as anywhere else
+    if (seq === "r" && !now) return home.resume;
+  }
   const n = digit(seq.slice(-1));
   if (digit(seq)) return cmd({ Fork: { branch: n, when: "EndOfBranch" } });
   if (n && /^f\d$/.test(seq)) return cmd({ Fork: { branch: n, when: "EndOfBranch" } });
@@ -105,10 +126,7 @@ function action(seq: string, view: State | null): (() => void) | null | undefine
     case "l": return cmd("Next");
     case "q": return () => go({ name: "home" });
     case "r": return () => go({ name: "listening" });
-    case "/": return () => {
-      go({ name: "home" });
-      setTimeout(() => document.getElementById("q")?.focus(), 50);
-    };
+    case "/": return () => document.getElementById("q")?.focus();
   }
   return undefined;
 }

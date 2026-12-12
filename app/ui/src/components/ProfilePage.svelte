@@ -94,7 +94,7 @@
           <button class="link small" onclick={() => go({ name: "catalog" })}>{t("my catalog")}</button></dd>
         <dt>{t("yours, never proposed")}</dt>
         <dd>{plural(p.my_links, "{n} link", "{n} links")} · {plural(p.my_tops, "top tracks changed for {n} artist", "top tracks changed for {n} artists")}
-          <button class="link small" onclick={() => go({ name: "connections" })}>{t("my connections")}</button></dd>
+          <button class="link small" onclick={() => go({ name: "connections" })}>{t("the map")}</button></dd>
       </dl>
     </section>
 

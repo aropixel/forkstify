@@ -35,12 +35,28 @@ Decided from Joel's *Home · both* board, as he adjusted it:
 - `blocks` and `collection` stay in `Home` until slice 2, so that the
   app's current home still works.
 
-**Next, slice 2, the app:**
-- the page from the board: the resume bar, the five doors, and the map
-  reusing the map screen's component, faded by `pool`;
-- the keys: `1`…`5`, enter, and `r`;
-- "my connections" renamed "the map";
-- then `blocks` and `collection` taken out of `Home`.
+**Slice 2, the app — done (2026-12-12).**
+- The home follows the board:
+  - the resume bar: cover, track, artist, "paused 2 days ago · track 9 of
+    12 · fork in 3 tracks", a progress line, play and `r`;
+  - the five doors: number, kind, cover, tags, reason, "start here", and
+    "other doors";
+  - the map, with the draw's wheel on its left and the artist picked
+    (familiarity, last play, ties, start / open / again).
+- The map is the map screen's own component (`Connections.svelte`) in a
+  `home` mode: the map alone, the places shared with the map screen, its
+  filters left aside, the artists faded by `pool`, no link written from
+  it.
+- The search left the home for the header (`Search.svelte`), on every
+  screen; `/` goes to it.
+- Keys on the home: `1`…`5` the doors, enter the wheel, `r` resume when
+  nothing plays.
+- "my connections" is now "the map", "la carte" in French.
+- Out of the core: `Home.blocks`, `Home.collection`, `DoorBlock`,
+  `Command::StartDrawn` and the session's regulars. The wheel draws in the
+  page, by the core's weights. The terminal's home keeps its blocks
+  (`doors::doors`).
+- French: `i18n/fr/home.ts`.
 
 The next fork is after the last track of `total` (the branches show on
 the last track of the queue), so "fork in *n* tracks" is `total − at`.

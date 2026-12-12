@@ -1,63 +1,42 @@
 <script lang="ts">
-  // The home (mockup B): the journey to resume, a way to start, the doors
-  // in, the collection.
+  // The home (0061, board "Home · both"): the journey to resume, five
+  // doors with their reasons — fork zero —, then the map to find one's own
+  // way in, faded by the draw's weights at this comfort. The search is in
+  // the header.
   import { onMount } from "svelte";
-  import { ask, onSearched, send } from "../lib/frontier";
-  import type { Found } from "../lib/bindings/Found";
+  import { ask, send } from "../lib/frontier";
   import { go } from "../lib/route.svelte";
-  import { bar, block, door } from "../lib/wording";
-  import { t } from "../lib/i18n/index.svelte";
+  import { onHomeKeys } from "../lib/keys";
+  import { COMFORT, door, doorKind } from "../lib/wording";
+  import { t, plural } from "../lib/i18n/index.svelte";
   import type { Home } from "../lib/bindings/Home";
-  import type { Artist } from "../lib/bindings/Artist";
+  import type { CatalogRow } from "../lib/bindings/CatalogRow";
   import type { Seed } from "../lib/bindings/Seed";
+  import Connections from "./Connections.svelte";
+  import Cover from "./Cover.svelte";
   import Icon from "./Icon.svelte";
 
   let { comfort }: { comfort: number } = $props();
   let home = $state<Home | null>(null);
-  let filter = $state("");
-  let found = $state<Artist[]>([]);
-  /** What Spotify answered for the query, asked a moment after typing
-   * stops — tracks to play, their artist's card made when it has none. */
-  let spotify = $state<{ query: string; found: Found[]; why: string | null } | null>(null);
-  let making = $state<string | null>(null);
+  let rows = $state<Map<string, CatalogRow>>(new Map());
+  /** The artist picked on the map, or by the wheel. */
+  let sel = $state<string | null>(null);
+  /** The wheel: the artist it passes over, and the one it picked last. */
+  let spin = $state<string | null>(null);
+  let drew = $state<string | null>(null);
+  /** The artist shown was picked by the wheel, not clicked on the map. */
+  const rolled = $derived(sel !== null && sel === drew);
+  let token = 0;
 
+  const read = () => ask("Home").then((r) => { if (typeof r === "object" && "Home" in r) home = r.Home; });
   $effect(() => {
-    comfort; // the doors' order follows the dial
-    ask("Home").then((r) => { if (typeof r === "object" && "Home" in r) home = r.Home; });
+    comfort; // the doors' order and the map's weights follow the dial
+    read();
   });
   onMount(() => {
-    const off = onSearched((s) => {
-      if (s.query === filter.trim()) spotify = { query: s.query, found: s.found ?? [], why: s.why };
-    });
-    return () => { off.then((u) => u()); };
-  });
-  $effect(() => {
-    const q = filter.trim();
-    spotify = null;
-    if (q.length < 3) return;
-    const wait = setTimeout(() => send({ Search: { query: q } }), 500);
-    return () => clearTimeout(wait);
-  });
-  /** A card for an artist that has none (0016), then: play this track,
-   * or open the card. The app moves on its own once it is made. */
-  async function makeCard(name: string, spotifyId: string | null, play: [string, string] | null) {
-    making = name;
-    await send({ MakeCard: { name, spotify: spotifyId, play } });
-  }
-  function playFound(f: Found) {
-    if (!("Track" in f.hit)) return;
-    const tr = f.hit.Track;
-    if (tr.slug) start({ Track: { slug: tr.slug, title: tr.title, uri: tr.uri || null } });
-    else makeCard(tr.artist, tr.spotify, [tr.title, tr.uri]);
-  }
-  const spotifyNote = (f: Found) =>
-    "Spotify" in f.note ? `${f.note.Spotify.album}${f.note.Spotify.year ? ` · ${f.note.Spotify.year}` : ""}${f.note.Spotify.carded ? "" : ` · ${t("no card yet: one will be made")}`}` : "";
-  $effect(() => {
-    const q = filter.trim();
-    if (!q) { found = []; return; }
-    ask({ Collection: { filter: q } }).then((r) => {
-      if (typeof r === "object" && "Collection" in r && filter.trim() === q) found = r.Collection.slice(0, 12);
-    });
+    ask("Catalog").then((r) => { if (typeof r === "object" && "Catalog" in r) rows = new Map(r.Catalog.map((c) => [c.slug, c])); });
+    onHomeKeys({ door: (n) => { const d = home?.doors[n - 1]; if (d) start(d.seed); }, pick: roll, resume });
+    return () => { token++; onHomeKeys(null); };
   });
 
   async function start(seed: Seed) {
@@ -65,113 +44,162 @@
     go({ name: "listening" });
   }
   async function resume() {
+    if (!home?.resume) return;
     await send("Resume");
     go({ name: "listening" });
   }
-  async function drawn() {
-    await send("StartDrawn");
-    go({ name: "listening" });
+  async function others() {
+    await send("OtherDoors");
+    read();
   }
-  const card = (slug: string | null) => slug && go({ name: "artist", slug });
+  const slugOf = (seed: Seed) => ("Artist" in seed ? seed.Artist : seed.Track.slug);
+  const card = (slug: string) => go({ name: "artist", slug });
+
+  const weights = $derived(Object.fromEntries((home?.pool ?? []).map((w) => [w.slug, w.weight])));
+  /** How far apart the likeliest and the least likely are, at this comfort. */
+  const ratio = $derived.by(() => {
+    const ws = (home?.pool ?? []).map((w) => w.weight);
+    return ws.length ? Math.round((Math.max(...ws) / Math.min(...ws)) * 10) / 10 : 1;
+  });
+
+  /** "Let forkstify pick": a wheel over the map's artists that slows down,
+   * the last one drawn by its weight. */
+  function roll() {
+    const pool = home?.pool ?? [];
+    if (!pool.length) return;
+    if (spin) { stop(); return; }
+    const total = pool.reduce((s, w) => s + w.weight, 0);
+    let r = Math.random() * total;
+    const final = (pool.find((w) => (r -= w.weight) <= 0) ?? pool[pool.length - 1]).slug;
+    const mine = ++token;
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const steps = reduced ? 0 : 14;
+    sel = null;
+    let i = 0;
+    const step = () => {
+      if (token !== mine) return;
+      if (i >= steps) { spin = null; sel = drew = final; return; }
+      let next = pool[Math.floor(Math.random() * pool.length)].slug;
+      if (next === spin && pool.length > 1) next = pool[(pool.findIndex((w) => w.slug === next) + 1) % pool.length].slug;
+      spin = i === steps - 1 ? final : next;
+      i++;
+      setTimeout(step, 50 + i * i * 1.6);
+    };
+    step();
+  }
+  function stop() {
+    token++;
+    sel = drew = spin;
+    spin = null;
+  }
+
+  const picked = $derived(sel ? rows.get(sel) ?? null : null);
+  function ago(days: number | null): string {
+    if (days === null) return t("never played");
+    if (days < 1) return t("played today");
+    if (days < 7) return t("played {n}d ago", { n: days });
+    if (days < 60) return t("played {n}w ago", { n: Math.round(days / 7) });
+    if (days < 365) return t("played {n}mo ago", { n: Math.round(days / 30) });
+    return t("played {n}y ago", { n: Math.round(days / 365) });
+  }
+  /** "paused 2 days ago", from the moment the journey was kept. */
+  function paused(at: number | null): string | null {
+    if (at === null) return null;
+    const m = Math.max(0, Math.floor((Date.now() / 1000 - at) / 60));
+    if (m < 1) return t("paused just now");
+    if (m < 60) return t("paused {n} min ago", { n: m });
+    if (m < 1440) return t("paused {n} h ago", { n: Math.floor(m / 60) });
+    if (m < 2880) return t("paused yesterday");
+    return t("paused {n} days ago", { n: Math.floor(m / 1440) });
+  }
 </script>
 
 {#if home}
   <main>
-    <section class="doors-in">
-      {#if home.resume}
-        <div class="resume">
-          <span class="meta">{t("interrupted journey (paused at track {at} of {total})", { at: home.resume.at, total: home.resume.total })}</span>
-          <h1 class="mono">{t("resume at {title}", { title: home.resume.title })}</h1>
-          <span class="mono">{home.resume.artist}</span>
-          <div class="stops">
-            {#each home.resume.stops as stop, i}
-              <div class="st" class:now={i === 0}>
-                <span class="label small">{t(i === 0 ? "here" : i === 1 ? "next" : "then")}</span>
-                <span class="mono t">{stop.title}</span>
-                <span class="mono small">{stop.artist}</span>
-              </div>
-            {/each}
-          </div>
-          <div><button class="btn" onclick={resume}><Icon name="play" size={18} /> {t("resume the journey")}</button></div>
+    {#if home.resume}
+      {@const r = home.resume}
+      {@const now = r.stops[0]}
+      {@const left = r.total - r.at}
+      <section class="resume" aria-label={t("pick up where you left off")}>
+        <Cover url={rows.get(now?.slug ?? "")?.cover ?? null} size={46} />
+        <div class="st0 grow">
+          <span class="mono bright bold">{r.title}</span>
+          <span class="mono small">{r.artist}</span>
         </div>
-      {/if}
-      <div class="start">
-        <label for="q">{t("start from an artist or a track")}</label>
-        <input id="q" class="mono" type="search" placeholder={t("an artist, a track")} bind:value={filter} />
-        {#if found.length}
-          <div class="found">
-            {#each found as artist}
-              <div class="line">
-                {#if artist.slug}
-                  <button class="mono name" onclick={() => card(artist.slug)}>{artist.name}</button>
-                  <button class="go" title={t("start a journey from {name}", { name: artist.name })} onclick={() => start({ Artist: artist.slug! })}>→</button>
-                {:else}
-                  <button class="mono name dim" title={t("no card yet: look at it before keeping it")}
-                    onclick={() => go({ name: "artist", slug: artist.key, hint: artist.name })}>{artist.name}</button>
-                  <span class="small meta">{t("no card yet")}</span>
-                {/if}
-              </div>
-            {/each}
-          </div>
-        {:else if filter.trim()}
-          <span class="small meta">{t("nothing in the catalog by that name")}</span>
-        {/if}
-        {#if filter.trim().length >= 3}
-          <div class="found">
-            <span class="small meta">{spotify ? (spotify.why ? `Spotify: ${spotify.why}` : t(spotify.found.length ? "on Spotify" : "nothing on Spotify")) : t("asking Spotify…")}</span>
-            {#each spotify?.found ?? [] as f}
-              {#if "Track" in f.hit}
-                {@const tr = f.hit.Track}
-                <div class="line">
-                  <span class="mono what"><span class="t">{tr.title}</span> <span class="meta">— {tr.artist}</span>
-                    <span class="small meta">{spotifyNote(f)}</span></span>
-                  <button class="go" disabled={making === tr.artist} title={t(tr.slug ? "start a journey from this track" : "make the artist's card, then start from this track")}
-                    onclick={() => playFound(f)}>{making === tr.artist ? "…" : "→"}</button>
-                </div>
-              {/if}
-            {/each}
-          </div>
-        {/if}
-        <span class="meta">{t("or let forkstify pick")}</span>
-        <div class="pick">
-          <button class="btn" onclick={drawn}><Icon name="reroll" size={18} /> {t("start at random")}</button>
-          <span class="small meta">{t("weighted toward what you know, at this comfort")}</span>
+        <span class="small meta">{[paused(r.paused), t("track {at} of {total}", { at: r.at, total: r.total })].filter(Boolean).join(" · ")} ·
+          <span class="mono fork">{left ? plural(left, "fork in {n} track", "fork in {n} tracks") : t("fork after this track")}</span></span>
+        <button class="play" aria-label={t("resume at {title}", { title: r.title })} title={t("resume")} onclick={resume}><Icon name="play" size={20} /></button>
+        <kbd class="mono" aria-hidden="true">r</kbd>
+        <span class="progress" aria-hidden="true" style="width:{Math.round((r.at / Math.max(1, r.total)) * 100)}%"></span>
+      </section>
+    {/if}
+
+    <section class="doors-in" aria-label={t("five doors")}>
+      <div class="head">
+        <div class="st0 grow">
+          <h1 class="mono">{t("where do we start?")}</h1>
+          <span>{t("five doors forkstify opens for you today, each with its reason")}</span>
         </div>
+        <button class="btn" onclick={others}>{t("other doors")}</button>
+      </div>
+      <div class="doors">
+        {#each home.doors as d, i}
+          {@const slug = slugOf(d.seed)}
+          {@const row = rows.get(slug)}
+          <article class="door">
+            <div class="kind"><span class="num mono" aria-hidden="true">{i + 1}</span><span class="small k">{doorKind(d.why)}</span></div>
+            <button class="cover" onclick={() => card(slug)} aria-label={t("open {name}", { name: d.label })}>
+              {#if row?.cover}<img src={row.cover} alt="" loading="lazy" />{:else}<Icon name="disc" size={48} />{/if}
+            </button>
+            <div class="st0">
+              <h2 class="mono">{d.artist ? `${d.label} — ${d.artist}` : d.label}</h2>
+              {#if row?.tags.length}<span class="small meta">{row.tags.slice(0, 3).join(" · ")}</span>{/if}
+            </div>
+            <p class="mono small reason">{door(d.why)}</p>
+            <button class="btn start" aria-label={t("start here: {name}", { name: d.label })} onclick={() => start(d.seed)}>{t("start here")}</button>
+          </article>
+        {/each}
       </div>
     </section>
 
-    <section class="artists">
-      {#each home.blocks as b}
-        {@const [title, sub] = block(b.block)}
-        <div class="col">
-          <div class="head"><h2>{title}</h2><span class="small meta">{sub}</span></div>
-          {#each b.doors as d}
-            <div class="line">
-              {#if d.artist}
-                <span class="mono"><span class="t">{d.label}</span> <span class="meta">— {d.artist}</span></span>
-              {:else}
-                <button class="mono name" onclick={() => card("Artist" in d.seed ? d.seed.Artist : null)}>{d.label}</button>
-              {/if}
-              <button class="go" title={t("start a journey here")} onclick={() => start(d.seed)}>→</button>
-            </div>
-            <span class="small meta why">{door(d.why)}</span>
-          {/each}
+    <section class="find" aria-label={t("the map")}>
+      <div class="side">
+        <div class="st0">
+          <h2 class="mono big">{t("or find your own way in")}</h2>
+          <span>{t("every circle is a place to start")}</span>
         </div>
-      {/each}
-      <div class="col">
-        <div class="head"><h2>{t("collection")}</h2><span class="small meta">{t("liked artists, by familiarity")}</span></div>
-        {#each home.collection as artist}
-          {@const [full, empty] = bar(artist.familiarity)}
-          <div class="line">
-            {#if artist.slug}
-              <button class="mono name" onclick={() => card(artist.slug)}>{artist.name}</button>
-            {:else}
-              <button class="mono name dim" title={t("no card yet: look at it before keeping it")}
-                onclick={() => go({ name: "artist", slug: artist.key, hint: artist.name })}>{artist.name}</button>
+        <div class="st0 gap">
+          <span class="small meta">{t("or leave it to chance")}</span>
+          <button class="btn pick" onclick={roll}><span class="dice" aria-hidden="true"></span>{spin ? t("stop") : t("let forkstify pick")}</button>
+          <span class="small meta">{ratio > 1
+            ? t("every circle can come up · at comfort {n}, {word}, the likeliest is drawn {r}× as often as the least likely", { n: comfort, word: t(COMFORT[comfort]), r: ratio })
+            : t("every circle can come up, as often as any other")}</span>
+        </div>
+        {#if picked && !spin}
+          <div class="chosen" role="status">
+            <div class="who">
+              <Cover url={picked.cover} size={88} />
+              <div class="st0">
+                <span class="mono bright bold big">{picked.name}</span>
+                <span class="small meta">{picked.tags.slice(0, 3).join(" · ")}</span>
+              </div>
+            </div>
+            <span><b class="bright">{rolled ? t("picked:") : t("you chose:")}</b> {t("familiarity {n} of 5", { n: picked.familiarity })} · {ago(picked.days)}{picked.liked ? ` · ${t("liked")}` : ""}</span>
+            {#if picked.ties.length}
+              <span class="small meta">{t("tied to {names}", { names: picked.ties.slice(0, 4).map((x) => x.name).join(", ") })}{picked.tied > 4 ? ` ${plural(picked.tied - 4, "and {n} more", "and {n} more")}` : ""}</span>
             {/if}
-            <span class="mono bar" role="img" aria-label={t("familiarity {n} of 5", { n: artist.familiarity })}><span class="full">{full}</span><span class="dim">{empty}</span></span>
+            <div class="row">
+              <button class="btn go" onclick={() => start({ Artist: picked.slug })}>{t("start from {name}", { name: picked.name })}</button>
+              <button class="btn" onclick={() => card(picked.slug)}>{t("open the card")}</button>
+              {#if rolled}<button class="btn" onclick={roll}>{t("again")}</button>{/if}
+            </div>
           </div>
-        {/each}
+        {:else if !spin}
+          <p class="small meta">{t("Or click a circle on the map. Bigger means more familiar; fainter ones come up less often at this comfort, never not at all.")}</p>
+        {/if}
+      </div>
+      <div class="map">
+        <Connections home={{ weights, spin }} bind:sel />
       </div>
     </section>
   </main>
@@ -182,32 +210,56 @@
 <style>
   main { display: flex; flex-direction: column; }
   .pad { padding: var(--space-9); }
-  .doors-in { display: flex; flex-wrap: wrap; gap: var(--space-9) 48px; padding: var(--space-9); }
-  .resume { flex: 1 1 420px; display: flex; flex-direction: column; gap: var(--space-3); }
-  h1 { margin: 0; font-size: var(--text-xl); color: var(--text-bright); line-height: var(--leading-tight); }
-  .stops { display: flex; gap: var(--space-6); margin: var(--space-6) 0; flex-wrap: wrap; }
-  .st { flex: 1 1 140px; min-width: 0; display: flex; flex-direction: column; border-top: 2px solid var(--text-dim); padding-top: var(--space-3); }
-  .st.now { border-top-color: var(--role-playing); }
-  .st .label { color: var(--text-meta); }
-  .st.now .label { color: var(--role-playing); }
-  .start { flex: 1 1 360px; display: flex; flex-direction: column; gap: var(--space-5); }
-  label { color: var(--text-bright); font-weight: 700; }
-  input { min-height: 44px; padding: 0 var(--space-6); border: 1px solid var(--text-dim); border-radius: 6px; background: var(--surface-panel); color: inherit; font: inherit; }
-  .found { display: flex; flex-direction: column; }
-  .pick { display: flex; align-items: center; gap: var(--space-6); flex-wrap: wrap; }
-  .artists { display: flex; flex-wrap: wrap; gap: var(--space-9) 48px; padding: var(--space-9); border-top: var(--border-panel); background: var(--surface-panel); flex-grow: 1; }
-  .col { flex: 1 1 260px; display: flex; flex-direction: column; }
-  .head { border-top: 2px solid var(--text-dim); padding-top: var(--space-3); margin-bottom: var(--space-5); display: flex; flex-direction: column; }
-  h2 { margin: 0; font-size: var(--text-cell); color: var(--text-bright); }
-  .line { display: flex; align-items: center; justify-content: space-between; gap: var(--space-6); min-height: 32px; }
-  .name { color: var(--role-catalog); text-align: left; }
-  .name:hover { opacity: .5; }
-  .t { color: var(--text-bright); font-weight: 700; }
-  .go { width: 32px; height: 32px; border-radius: 6px; color: var(--role-branch); font-weight: 700; }
-  .go:hover { background: var(--surface-raised); }
-  .why { margin-top: -6px; margin-bottom: var(--space-3); }
-  .bar .full { color: var(--role-comfort); }
-  .dim { color: var(--text-dim); }
-  .what { display: flex; flex-direction: column; min-width: 0; }
-  button:disabled { opacity: .5; cursor: default; }
+  .st0 { display: flex; flex-direction: column; min-width: 0; }
+  .grow { flex: 1 1 240px; }
+  .gap { gap: var(--space-3); }
+  .bright { color: var(--text-bright); }
+  .bold { font-weight: 700; }
+  .meta { color: var(--text-meta); }
+  .big { font-size: var(--text-lg); }
+  kbd { padding: 0 var(--space-3); border: 1px solid var(--text-dim); border-radius: 4px; color: var(--text-meta); font-size: var(--text-term); }
+
+  .resume { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-5) var(--space-8);
+    padding: var(--space-5) var(--space-9); border-bottom: var(--border-panel); background: var(--surface-panel); }
+  .fork { color: var(--role-branch); font-weight: 700; }
+  .play { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 50%;
+    background: var(--role-playing); color: var(--text-on-accent); }
+  .play:hover { opacity: .5; }
+  .progress { position: absolute; left: 0; bottom: -1px; height: 2px; background: var(--role-playing); }
+
+  .doors-in { display: flex; flex-direction: column; gap: var(--space-8); padding: var(--space-9); }
+  .head { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-5) var(--space-9); }
+  h1 { margin: 0; font-size: var(--text-2xl); line-height: var(--leading-tight); color: var(--text-bright); }
+  h2 { margin: 0; font-size: var(--text-lg); line-height: var(--leading-tight); color: var(--text-bright); }
+  .doors { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--space-8) 72px; }
+  .door { display: flex; flex-direction: column; gap: var(--space-5); min-width: 0; padding-top: var(--space-6); border-top: 2px solid var(--role-branch); }
+  .kind { display: flex; align-items: center; gap: var(--space-5); }
+  .num { width: 44px; height: 44px; flex: none; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center;
+    border: 2px solid var(--role-branch); border-radius: 6px; color: var(--role-branch); font-weight: 700; }
+  .k { color: var(--role-branch); font-weight: 700; line-height: 1.25; }
+  .cover { display: flex; align-items: center; justify-content: center; width: 100%; aspect-ratio: 1 / 1; padding: 0; overflow: hidden;
+    border-radius: 6px; background: var(--surface-raised); color: var(--text-dim); }
+  .cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .cover:hover { opacity: .8; }
+  .reason { margin: 0; flex-grow: 1; }
+  .start { align-self: flex-start; }
+
+  .find { display: flex; align-items: flex-start; gap: var(--space-9); padding: var(--space-9); border-top: var(--border-panel); background: var(--surface-panel); }
+  .side { flex: none; width: 360px; display: flex; flex-direction: column; gap: var(--space-8); }
+  .side p { margin: 0; }
+  .map { flex: 1 1 0; min-width: 0; display: flex; }
+  .pick { align-self: flex-start; border-color: var(--text-bright); color: var(--text-bright); font-weight: 700; }
+  .dice { width: 14px; height: 14px; box-sizing: border-box; border: 2px solid currentColor; border-radius: 50%; border-right-color: transparent; }
+  .chosen { display: flex; flex-direction: column; gap: var(--space-5); padding: var(--space-6) var(--space-8); border: 1px solid var(--role-branch);
+    border-radius: 8px; background: var(--surface-terminal); }
+  .who { display: flex; align-items: center; gap: var(--space-6); }
+  .row { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+  .go { border-color: var(--role-playing); color: var(--role-playing); font-weight: 700; }
+
+  @media (max-width: 1100px) {
+    .doors { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-8); }
+    .find { flex-direction: column; }
+    .side { width: auto; align-self: stretch; }
+    .map { align-self: stretch; }
+  }
 </style>

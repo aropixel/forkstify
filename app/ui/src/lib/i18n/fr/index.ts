@@ -6,5 +6,6 @@ import { cards } from "./cards";
 import { connections } from "./connections";
 import { engine } from "./engine";
 import { setup } from "./setup";
+import { home } from "./home";
 
-export const fr: Record<string, string> = { ...common, ...wording, ...listening, ...cards, ...connections, ...engine, ...setup };
+export const fr: Record<string, string> = { ...common, ...wording, ...listening, ...cards, ...connections, ...engine, ...setup, ...home };

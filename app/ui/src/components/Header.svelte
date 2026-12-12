@@ -1,9 +1,11 @@
 <script lang="ts">
-  // The wordmark, the screens, the comfort dial (0001) — Mix 5's header.
+  // The wordmark, the screens, the search (0061), the comfort dial (0001)
+  // — Mix 5's header.
   import { send } from "../lib/frontier";
   import { COMFORT } from "../lib/wording";
   import { go, route } from "../lib/route.svelte";
   import Icon from "./Icon.svelte";
+  import Search from "./Search.svelte";
   import { said, seen } from "../lib/notices.svelte";
   import { notice as word } from "../lib/wording";
   import { t } from "../lib/i18n/index.svelte";
@@ -40,8 +42,9 @@
     <button class:on={route.screen.name === "catalog"} aria-current={route.screen.name === "catalog" ? "page" : undefined}
       onclick={() => go({ name: "catalog" })}>{t("my catalog")}</button>
     <button class:on={route.screen.name === "connections"} aria-current={route.screen.name === "connections" ? "page" : undefined}
-      onclick={() => go({ name: "connections" })}>{t("my connections")}</button>
+      onclick={() => go({ name: "connections" })}>{t("the map")}</button>
   </nav>
+  <Search />
   <div class="tools">
   <button class="gear" class:on={history} aria-haspopup="dialog" aria-expanded={history}
     aria-label={said.unseen ? t("what happened, {n} new", { n: said.unseen }) : t("what happened")} title={t("what happened")} onclick={toggle}>

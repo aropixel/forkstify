@@ -5,7 +5,7 @@
 //! (`Answer::Discography`), after which it asks again.
 
 use crate::discography::{find, TailTrack};
-use crate::doors::{self, Block, Door};
+use crate::doors::{self, Door};
 use crate::engine::Stop;
 use crate::session::Session;
 
@@ -115,7 +115,7 @@ pub struct TuningView {
     pub in_force: crate::config::Tuning,
 }
 
-/// The home: the journey to resume, the doors in, the collection.
+/// The home (0061): the journey to resume, five doors, the map's weights.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub struct Home {
@@ -127,17 +127,6 @@ pub struct Home {
     /// in a draw at this comfort (`Comfort::favours`): what the home's map
     /// fades by and "let forkstify pick" draws from (0061, 0054).
     pub pool: Vec<Weighed>,
-    /// In the order comfort decides (0012 §4).
-    pub blocks: Vec<DoorBlock>,
-    /// The liked artists, by familiarity — the first of them.
-    pub collection: Vec<doors::Artist>,
-}
-
-#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
-#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
-pub struct DoorBlock {
-    pub block: Block,
-    pub doors: Vec<Door>,
 }
 
 /// An artist and its weight in a draw.
@@ -758,19 +747,6 @@ impl Session {
         self.learned.link_between(from, to).map(|(_, _, l)| l.why.clone()).unwrap_or_default()
     }
 
-    fn regulars(&mut self) -> &doors::Regulars {
-        if self.regulars.is_none() {
-            self.regulars = Some(doors::regulars_of(&self.catalog, &self.learned));
-        }
-        self.regulars.as_ref().unwrap()
-    }
-
-    /// The home's doors, flat — what "start at random" draws among.
-    pub fn home_doors(&mut self) -> Vec<(Block, Vec<Door>)> {
-        self.regulars();
-        doors::doors(&self.catalog, &self.learned, self.comfort, self.regulars.as_ref().unwrap())
-    }
-
     /// The map's artists and their weights at this comfort (0061).
     pub fn home_pool(&self) -> Vec<Weighed> {
         let mut pool: Vec<Weighed> = self
@@ -801,10 +777,7 @@ impl Session {
         let leave_out = resume.as_ref().and_then(|r| r.stops.first()).map(|stop| stop.slug.clone());
         let doors = doors::five(&self.catalog, &self.learned, self.comfort, self.doors_draw, leave_out.as_deref());
         let pool = self.home_pool();
-        let blocks = self.home_doors().into_iter().map(|(block, doors)| DoorBlock { block, doors }).collect();
-        let mut collection = doors::collection(&self.catalog, &self.learned, doors::Order::Familiarity, true, "");
-        collection.truncate(8);
-        Home { resume, doors, pool, blocks, collection }
+        Home { resume, doors, pool }
     }
 
     /// The tail of a card, harvested if it is not there yet: the card

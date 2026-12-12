@@ -370,9 +370,6 @@ pub struct Session {
     /// Where the needle is in the current track, as librespot last said it
     /// — extrapolated by the clock while it plays (mockup 2b).
     pub(crate) progress: Option<Progress>,
-    /// What this launch drew for the home's regulars, held so the home
-    /// does not reshuffle under the fingers (`doors::Regulars`).
-    pub(crate) regulars: Option<crate::doors::Regulars>,
     /// The draw behind the app's five doors (0061): held so the doors stay
     /// put while the home is up, changed by "other doors".
     pub(crate) doors_draw: u64,
@@ -661,7 +658,6 @@ impl Session {
             catalog_busy: false,
             size: 3,
             progress: None,
-            regulars: None,
             doors_draw: rand::random(),
             dry_advances: 0,
             dry_tracks: 0,
