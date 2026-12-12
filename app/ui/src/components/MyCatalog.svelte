@@ -1,9 +1,9 @@
 <script lang="ts" module>
   // what was asked of the list outlives a visit to a card and back
-  const kept = { query: "", state: "added" as Standing, only: [] as Only[], sort: "a–z" as Sort };
+  const kept = { query: "", state: "added" as Standing, only: [] as Only[], sort: "artist" as Sort, desc: false };
   type Standing = "added" | "to discover" | "excluded";
   type Only = "liked" | "never played" | "changed by me";
-  type Sort = "a–z" | "familiarity" | "last played";
+  type Sort = "artist" | "familiarity" | "links" | "last played";
 </script>
 
 <script lang="ts">
@@ -21,6 +21,7 @@
   import type { CatalogRow } from "../lib/bindings/CatalogRow";
   import type { CardChange } from "../lib/bindings/CardChange";
   import Cover from "./Cover.svelte";
+  import SortHead from "./SortHead.svelte";
   import Icon from "./Icon.svelte";
   import { t, plural } from "../lib/i18n/index.svelte";
 
@@ -29,7 +30,8 @@
   let standing = $state<Standing>(kept.state);
   let only = $state<Only[]>(kept.only);
   let sort = $state<Sort>(kept.sort);
-  $effect(() => { kept.query = query; kept.state = standing; kept.only = only; kept.sort = sort; });
+  let desc = $state(kept.desc);
+  $effect(() => { kept.query = query; kept.state = standing; kept.only = only; kept.sort = sort; kept.desc = desc; });
 
   const load = () => ask("Catalog").then((r) => { if (typeof r === "object" && "Catalog" in r) rows = r.Catalog; });
   onMount(load);
@@ -110,18 +112,23 @@
     { s: "excluded", tip: "out of your forkstify: never played nor proposed, off the map and the search" },
   ];
   const never = Number.MAX_SAFE_INTEGER;
+  // each column's order, and the way a first click sorts it: names from
+  // a, the most familiar and the most tied first, the last played first
   const order: Record<Sort, (x: CatalogRow, y: CatalogRow) => number> = {
-    "a–z": () => 0,
-    "familiarity": (x, y) => y.familiarity - x.familiarity,
-    "last played": (x, y) => (x.days ?? never) - (y.days ?? never),
+    "artist": (x, y) => x.name.localeCompare(y.name),
+    "familiarity": (x, y) => x.familiarity - y.familiarity,
+    "links": (x, y) => x.tied - y.tied,
+    "last played": (x, y) => (y.days ?? never) - (x.days ?? never),
   };
+  const firstDesc: Record<Sort, boolean> = { "artist": false, "familiarity": true, "links": true, "last played": true };
+  const sortBy = (o: Sort) => { if (sort === o) desc = !desc; else { sort = o; desc = firstDesc[o]; } };
   const shown = $derived.by(() => {
     if (!rows) return [];
     const q = fold(query.trim());
     const inState = (a: CatalogRow) => (proposing ? scope === null || standingOf(a) === scope : standingOf(a) === standing);
     const found = rows.filter((a) => inState(a) && only.every((o) => !usable(o) || narrow[o](a)) && (!q || fold(a.name).includes(q) || a.tags.some((t) => fold(t).includes(q))));
     // the core sends them by name: a stable sort keeps that order on ties
-    found.sort(order[sort]);
+    found.sort((x, y) => (desc ? -1 : 1) * order[sort](x, y));
     // the newcomers first, in the list of the undecided
     return standing === "to discover" ? found.sort((x, y) => Number(isNew(y)) - Number(isNew(x))) : found;
   });
@@ -172,17 +179,11 @@
             title={usable(o) ? "" : t("only an artist you added can be liked")} onclick={() => toggle(o)}>{t(`${o}|filter`)}</button>
         {/each}
       </div>
-      <div class="group" role="group" aria-label={t("sort")}>
-        <span class="small meta">{t("sorted:")}</span>
-        {#each ["a–z", "familiarity", "last played"] as const as o}
-          <button class="btn s" class:on={sort === o} aria-pressed={sort === o} onclick={() => (sort = o)}>{t(o)}</button>
-        {/each}
-      </div>
     </div>
   </section>
 
   <section class="list" aria-label={t("artists")}>
-    <div class="row head small meta" class:boxed={proposing} aria-hidden="true">{#if proposing}<span></span>{/if}<span></span><span>{t("artist")}</span><span>{t("familiarity")}</span><span>{t("links")}</span><span>{t("last played")}</span><span></span></div>
+    <div class="row head small meta" class:boxed={proposing}>{#if proposing}<span></span>{/if}<span></span>{#each ["artist", "familiarity", "links", "last played"] as const as o}<SortHead label={t(o)} on={sort === o} {desc} onclick={() => sortBy(o)} />{/each}<span></span></div>
     {#each shown as a (a.slug)}
       {@const c = proposing && changes ? changes[a.slug] : undefined}
       <div class="row" class:boxed={proposing} class:disc={standingOf(a) === "to discover"} class:excl={a.excluded}>

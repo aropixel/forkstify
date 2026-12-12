@@ -47,6 +47,14 @@ the album's like are in the core; the "albums" entry is in the app
    the records already heard whole (*from your listens*), and when
    there are none, the artists heard the most and their records (*by
    artist*) — Joel, 2026-12-12, after the mockups.
+9. **EPs and singles**: the harvest flags them alike; a flagged release
+   of four tracks or more is an EP and is proposed, under four a single
+   and stays out (chosen in the core slice, confirmed by Joel the same
+   day).
+10. **The lists sort by their columns**: "my albums" and "my catalog",
+   a click on a column's title sorts by it, a second turns the order
+   round; the "sorted:" buttons go. "My albums" has an artist column.
+   In the header, "albums" comes after "my catalog".
 
 ## Direction (proposed, not contradicted)
 
@@ -112,13 +120,12 @@ when the first has nothing to show.
   nowhere to live; it touches the catalog's format. To take up after the
   rest.
 
-- **EPs and singles** (chosen in the core slice, to confirm): the
-  harvest flags singles and EPs alike; a flagged release of four tracks
-  or more is taken for an EP, under four for a single.
-- **The terminal**: no journey by album yet; its branches column words
-  an album branch if one comes (a resumed journey).
 
 ## Set aside
+
+**The terminal**: no journey by album there (Joel, 2026-12-12, "laisse
+le terminal de côté"); its branches column words an album branch if a
+resumed journey brings one.
 
 **A "tracks" entry** listing the liked tracks, in the image of "my
 catalog"'s list (Joel's idea, 2026-12-12): set aside the same day, Joel

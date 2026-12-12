@@ -45,8 +45,12 @@ Joel's list mockup — filter, "not heard this month", "often listened"
 the empty state "from your listens", else "by artist" (Joel's choice).
 The album card keeps both rhythms. Not yet seen in the app by Joel.
 
-**Left**: compilations of several artists, the EP/single rule to
-confirm, a journey by album in the terminal.
+Then (Joel, same day): the EP rule confirmed, the terminal set aside;
+"albums" after "my catalog" in the header; both lists sort by a click
+on a column's title (`SortHead.svelte`, a second click reverses), the
+"sorted:" buttons gone; an artist column in "my albums".
+
+**Left**: compilations of several artists.
 
 Before that, in design: Decided by Joel: a journey
 by album (a whole album, then a fork of three albums, forkstify picks

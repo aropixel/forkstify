@@ -1,8 +1,8 @@
 <script lang="ts" module>
   // what was asked of the list outlives a visit to an album and back
-  const kept = { query: "", only: "" as Only, sort: "last listened" as Sort };
+  const kept = { query: "", only: "" as Only, sort: "last listened" as Sort, desc: true };
   type Only = "" | "not heard this month" | "often listened";
-  type Sort = "last listened" | "most listened" | "artist" | "year";
+  type Sort = "album" | "artist" | "year" | "listened whole" | "last listened";
 </script>
 
 <script lang="ts">
@@ -18,6 +18,7 @@
   import type { Albums } from "../lib/bindings/Albums";
   import type { AlbumRow } from "../lib/bindings/AlbumRow";
   import Cover from "./Cover.svelte";
+  import SortHead from "./SortHead.svelte";
   import Icon from "./Icon.svelte";
   import { t, plural } from "../lib/i18n/index.svelte";
 
@@ -28,8 +29,9 @@
   let query = $state(kept.query);
   let only = $state<Only>(kept.only);
   let sort = $state<Sort>(kept.sort);
+  let desc = $state(kept.desc);
   let picked = $state<string | null>(null);
-  $effect(() => { kept.query = query; kept.only = only; kept.sort = sort; });
+  $effect(() => { kept.query = query; kept.only = only; kept.sort = sort; kept.desc = desc; });
 
   onMount(() => ask("Albums").then((r) => {
     if (typeof r === "object" && "Albums" in r) {
@@ -57,12 +59,18 @@
   const open = (a: AlbumRow) => go({ name: "album", slug: a.slug, title: a.title });
 
   const never = Number.MAX_SAFE_INTEGER;
+  // each column's order, and the way a first click sorts it (Joel,
+  // 2026-12-12): titles and artists from a, an artist's records by year,
+  // the newest, the most heard and the last heard first
   const orders: Record<Sort, (x: AlbumRow, y: AlbumRow) => number> = {
-    "last listened": (x, y) => (x.days ?? never) - (y.days ?? never),
-    "most listened": (x, y) => y.whole - x.whole,
+    "album": (x, y) => x.title.localeCompare(y.title),
     "artist": (x, y) => x.artist.localeCompare(y.artist) || (x.year ?? 0) - (y.year ?? 0),
-    "year": (x, y) => (y.year ?? 0) - (x.year ?? 0),
+    "year": (x, y) => (x.year ?? 0) - (y.year ?? 0),
+    "listened whole": (x, y) => x.whole - y.whole,
+    "last listened": (x, y) => (y.days ?? never) - (x.days ?? never),
   };
+  const firstDesc: Record<Sort, boolean> = { "album": false, "artist": false, "year": true, "listened whole": true, "last listened": true };
+  const sortBy = (o: Sort) => { if (sort === o) desc = !desc; else { sort = o; desc = firstDesc[o]; } };
   const keeps: Record<Only, (a: AlbumRow) => boolean> = {
     "": () => true,
     "not heard this month": (a) => a.days === null || a.days > 30,
@@ -74,7 +82,7 @@
     return page.liked
       .filter((a) => !q || fold(a.title).includes(q) || fold(a.artist).includes(q))
       .filter(keeps[only])
-      .sort(orders[sort]);
+      .sort((x, y) => (desc ? -1 : 1) * orders[sort](x, y));
   });
   const most = $derived(Math.max(1, ...(page?.liked ?? []).map((a) => a.whole)));
 
@@ -140,26 +148,19 @@
             <button class="btn s" class:on={only === o} aria-pressed={only === o} onclick={() => (only = only === o ? "" : o)}>{t(o)}</button>
           {/each}
         </div>
-        <div class="group" role="group" aria-label={t("sort")}><span class="small meta">{t("sorted:")}</span>
-          {#each ["last listened", "most listened", "artist", "year"] as const as o}
-            <button class="btn s" class:on={sort === o} aria-pressed={sort === o} onclick={() => (sort = o)}>{t(o)}</button>
-          {/each}
-        </div>
       </div>
     {/if}
   </section>
 
   {#if page && !empty}
     <section class="list" aria-label={t("the albums")}>
-      <div class="row head small meta" aria-hidden="true"><span></span><span>{t("album")}</span><span>{t("year")}</span><span>{t("listened whole")}</span><span>{t("last listened")}</span><span></span></div>
+      <div class="row head small meta"><span></span>{#each ["album", "artist", "year", "listened whole", "last listened"] as const as o}<SortHead label={t(o)} on={sort === o} {desc} onclick={() => sortBy(o)} />{/each}<span></span></div>
       {#each shown as a (key(a))}
         {@const here = picked === key(a)}
         <div class="row" class:pick={here} class:gone={!a.liked} id="al-{key(a)}">
           <button class="pic" tabindex="-1" aria-hidden="true" onclick={() => open(a)}><Cover url={a.cover} size={40} /></button>
-          <div class="who">
-            <button class="mono name" onclick={() => open(a)}>{a.title}</button>
-            <button class="small meta artist" onclick={() => go({ name: "artist", slug: a.slug })}>{a.artist}</button>
-          </div>
+          <div class="who"><button class="mono name" onclick={() => open(a)}>{a.title}</button></div>
+          <div class="who"><button class="artist" onclick={() => go({ name: "artist", slug: a.slug })}>{a.artist}</button></div>
           <span class="small meta mono">{a.year ?? ""}</span>
           <span class="whole" title={wholeLine(a)}>
             <span class="segs" role="img" aria-label={wholeLine(a)}>
@@ -224,7 +225,7 @@
   .btn.on { border-color: var(--role-branch); background: var(--surface-raised); font-weight: 700; }
   .list { flex-grow: 1; box-sizing: border-box; padding: var(--space-9); border-top: var(--border-panel); background: var(--surface-panel);
     display: flex; flex-direction: column; }
-  .row { display: grid; grid-template-columns: 40px minmax(0, 1fr) 64px 150px 120px 150px; align-items: center; justify-items: start;
+  .row { display: grid; grid-template-columns: 40px minmax(0, 2fr) minmax(0, 1fr) 64px 150px 120px 150px; align-items: center; justify-items: start;
     gap: 0 var(--space-9); padding: 10px 0; border-bottom: 1px solid var(--rule-color); }
   .row > * { min-width: 0; }
   .row.head { padding-top: 0; }
