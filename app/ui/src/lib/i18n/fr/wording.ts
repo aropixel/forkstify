@@ -132,12 +132,7 @@ export const wording: Record<string, string> = {
   "the pull request was not opened: {why}": "la pull request n'a pas été ouverte : {why}",
 
   // the home's blocks and doors
-  "your regulars": "tes habitués",
-  "what you play most": "ce que tu écoutes le plus",
   "never played": "jamais écouté",
-  "cards in the catalog you have not heard here yet": "des fiches du catalogue que tu n'as pas encore écoutées ici",
-  "neglected": "délaissés",
-  "you played them a lot, a while ago": "tu les as beaucoup écoutés, il y a un moment",
   "in the catalog, never played": "dans le catalogue, jamais écouté",
   "familiarity {n}%": "familiarité {n} %",
   "a track: it plays, then the branches fork from {artist}": "un titre : il joue, puis les branches partent de {artist}",

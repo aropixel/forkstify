@@ -2,14 +2,9 @@
 // the mini player) and the album card.
 export const listening: Record<string, string> = {
   // the home
-  "interrupted journey (paused at track {at} of {total})": "parcours interrompu (en pause au titre {at} sur {total})",
   "resume at {title}": "reprendre à {title}",
-  "here": "ici",
   "next": "suivant",
-  "then": "ensuite",
-  "resume the journey": "reprendre le parcours",
   "start from an artist or a track": "partir d'un artiste ou d'un titre",
-  "an artist, a track": "un artiste, un titre",
   "start a journey from {name}": "lancer un parcours depuis {name}",
   "no card yet: look at it before keeping it": "pas encore de fiche : regarde-le avant de le garder",
   "no card yet": "pas encore de fiche",
@@ -20,12 +15,6 @@ export const listening: Record<string, string> = {
   "asking Spotify…": "recherche sur Spotify…",
   "start a journey from this track": "lancer un parcours depuis ce titre",
   "make the artist's card, then start from this track": "créer la fiche de l'artiste, puis partir de ce titre",
-  "or let forkstify pick": "ou laisse forkstify choisir",
-  "start at random": "partir au hasard",
-  "weighted toward what you know, at this comfort": "plutôt ce que tu connais, selon ton confort",
-  "start a journey here": "lancer un parcours d'ici",
-  "collection": "collection",
-  "liked artists, by familiarity": "artistes likés, par familiarité",
   "familiarity {n} of 5": "familiarité {n} sur 5",
 
   // the album card, a release's tile
