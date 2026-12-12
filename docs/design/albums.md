@@ -1,4 +1,4 @@
-# Listening by album, and the liked tracks
+# Listening by album
 
 Note opened on **2026-12-12**. Joel: some records are listened to whole —
 the *Pulp Fiction* soundtrack on a friend's turntable, not one track of it
@@ -28,10 +28,7 @@ from a track to a track, from an artist to an artist.
    mostly by album and stays proposed in the journeys by track as today:
    the two rhythms are independent. No per-artist "by album" flag.
 3. **An album has its own like**, apart from its tracks'.
-4. **A "tracks" entry**: the liked tracks as a list, in the image of
-   "my catalog"'s list of artists. Its navigation is to design: it has to
-   stay easy with hundreds of rows.
-5. **The home stays as it is** (0061). Listening by album is a way in of
+4. **The home stays as it is** (0061). Listening by album is a way in of
    its own: **a new entry of the header, "albums"**, opens on the list of
    the **liked albums**, from which a journey by album starts.
 
@@ -71,14 +68,6 @@ from a track to a track, from an artist to an artist.
   plays, by last listened.
 - From a row: start a journey by album from it, open the album card.
 
-### The liked tracks
-
-- One row per liked track: cover, title, artist, album, plays, last
-  play; filtered by text and by artist, sorted by artist, by plays, by
-  last play.
-- From a row: play it, start a journey from it, open its album. From
-  the list: play it all, in order or shuffled.
-
 ## To settle
 
 - **Compilations of several artists** (*Pulp Fiction*): the catalog files
@@ -93,12 +82,14 @@ from a track to a track, from an artist to an artist.
   the rhythm it started with?
 - **The liked albums list when it is empty**, at first: no album liked
   yet. What it shows — the albums most listened to, to like from there?
-- **"Recently liked"** as a sort of the tracks list needs the day of the
-  like, which `learned/` does not keep: written from now on, the older
-  likes without one?
-- **The list's navigation**: grouped by artist and folded, or flat with
-  a sticky filter; the keyboard's way through it.
 - **The album card's heart and the tracks' hearts**: liking the album,
   does it say anything of its tracks? (Proposed: no — decided 3.)
-- **Where "tracks" lives**: in the header beside "albums", "my catalog"
-  and "the map"?
+
+## Set aside
+
+**A "tracks" entry** listing the liked tracks, in the image of "my
+catalog"'s list (Joel's idea, 2026-12-12): set aside the same day, Joel
+not sure he wants it. Kept here should it come back: one row per liked
+track, filtered and sorted, its navigation to design for hundreds of
+rows; "recently liked" would need the day of the like, which `learned/`
+does not keep.
