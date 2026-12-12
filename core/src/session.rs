@@ -831,10 +831,37 @@ impl Session {
     /// The address of a card's top in the artist's harvested discography,
     /// when the tail is there and names it.
     pub fn tail_uri(&self, slug: &str, title: &str) -> Option<String> {
+        self.tail_track(slug, title).map(|t| t.uri.clone())
+    }
+
+    /// The recording a title plays from the discography: on an album its
+    /// like names (0062), else the original edition (0028).
+    pub fn tail_track(&self, slug: &str, title: &str) -> Option<&crate::discography::TailTrack> {
         if slug.is_empty() {
             return None;
         }
-        crate::discography::find(self.tail.of(slug), title).map(|t| t.uri.clone())
+        let tracks = self.tail.of(slug);
+        let albums = self.learned.liked_albums(slug, title);
+        if !albums.is_empty() {
+            let mine: Vec<crate::discography::TailTrack> =
+                tracks.iter().filter(|t| albums.contains(&t.album)).cloned().collect();
+            if let Some(found) = crate::discography::find(&mine, title) {
+                return tracks.iter().find(|t| t.uri == found.uri);
+            }
+        }
+        crate::discography::find(tracks, title)
+    }
+
+    /// The recording a stop plays, as the discography knows it: its own
+    /// address first, else the one `tail_track` would take.
+    pub fn recording(&self, stop: &crate::engine::Stop) -> Option<&crate::discography::TailTrack> {
+        if stop.slug.is_empty() {
+            return None;
+        }
+        stop.uri
+            .as_ref()
+            .and_then(|uri| self.tail.of(&stop.slug).iter().find(|t| &t.uri == uri))
+            .or_else(|| self.tail_track(&stop.slug, &stop.title))
     }
 
     /// The gaps, computed again around the context **and** a fresh card:
@@ -2084,12 +2111,14 @@ impl Session {
 
     pub async fn track_gesture(&mut self, aim: crate::frontier::TrackAim, gesture: crate::frontier::TrackGesture) {
         use crate::frontier::{TrackAim, TrackGesture};
-        let (stop, row) = match aim {
+        let (stop, row, album) = match aim {
             TrackAim::Row(row) => {
                 let Some(stop) = self.under_needle(row) else { return };
-                (stop, row)
+                // the album of the recording, for a like (0062)
+                let album = self.recording(&stop).map(|t| t.album.clone()).filter(|a| !a.is_empty());
+                (stop, row, album)
             }
-            TrackAim::Named { slug, artist, title } => (
+            TrackAim::Named { slug, artist, title, album } => (
                 crate::engine::Stop {
                     slug,
                     artist,
@@ -2102,6 +2131,7 @@ impl Session {
                 // a track named outright is no row of the axis: it never
                 // aims at what plays, and leaves no row to take out
                 Some(usize::MAX),
+                album,
             ),
         };
         let title = stop.title.clone();
@@ -2110,16 +2140,18 @@ impl Session {
             TrackGesture::Like => {
                 // a toggle: the like, or the like taken back — no penalty,
                 // unlike a skip (Joel, 14/09/2026)
-                if self.learned.track_liked(&stop.slug, &stop.title) {
-                    self.learned.unlike_track(&stop.slug, &stop.title);
+                // on the album it is given from, when one is known (0062)
+                let on = album.as_deref();
+                if self.learned.liked_on(&stop.slug, &stop.title, on) {
+                    self.learned.unlike_track_on(&stop.slug, &stop.title, on);
                     self.tell(Notice::TrackUnliked { title });
                 } else {
-                    self.learned.like_track(&stop.slug, &stop.title);
+                    self.learned.like_track_on(&stop.slug, &stop.title, on);
                     self.tell(Notice::TrackLiked { title });
                 }
                 // a toggle: the same gesture, named, takes it back
                 self.offer_undo(crate::frontier::Command::Track {
-                    aim: TrackAim::Named { slug: stop.slug.clone(), artist: stop.artist.clone(), title: stop.title.clone() },
+                    aim: TrackAim::Named { slug: stop.slug.clone(), artist: stop.artist.clone(), title: stop.title.clone(), album: album.clone() },
                     gesture: TrackGesture::Like,
                 });
                 self.remark(&stop.slug, &stop.title);
@@ -3393,9 +3425,7 @@ impl Session {
     /// What is known of a track beyond its stop (the state's rows): from
     /// the harvested tail — album, cover, address — and the learned layer.
     pub fn track_info(&self, stop: &crate::engine::Stop) -> crate::frontier::TrackInfo {
-        let tail = (!stop.slug.is_empty())
-            .then(|| crate::discography::find(self.tail.of(&stop.slug), &stop.title))
-            .flatten();
+        let tail = self.recording(stop);
         let plays = self
             .learned
             .track_stats(&stop.slug, &stop.title)
@@ -3413,7 +3443,8 @@ impl Session {
                 .or_else(|| art.map(|a| a.album.clone())),
             cover: tail.and_then(|t| t.cover.clone()).or_else(|| art.and_then(|a| a.cover.clone())),
             plays,
-            liked: self.learned.track_liked(&stop.slug, &stop.title),
+            // the heart of what plays follows its recording (0062)
+            liked: self.learned.liked_on(&stop.slug, &stop.title, tail.map(|t| t.album.as_str()).filter(|a| !a.is_empty())),
             uri,
         }
     }

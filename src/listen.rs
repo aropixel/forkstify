@@ -2801,7 +2801,10 @@ impl Live<'_> {
             self.explore = Some(screen);
             return;
         };
-        let aim = TrackAim::Named { slug: screen.slug.clone(), artist: screen.name.clone(), title };
+        // the album under the cursor, for a like (0062): none for the tops
+        // outside the discography
+        let album = screen.albums.get(screen.cursor.album).filter(|a| !a.orphan).map(|a| a.title.clone());
+        let aim = TrackAim::Named { slug: screen.slug.clone(), artist: screen.name.clone(), title, album };
         let gesture = if like { TrackGesture::Like } else { TrackGesture::Ban };
         self.session.track_gesture(aim, gesture).await;
         screen.notice = self.take_words();

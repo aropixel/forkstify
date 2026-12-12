@@ -162,7 +162,7 @@ pub struct Explore {
     /// measure: the in-memory catalog, for its part, does not move.
     raw: Vec<TailTrack>,
     tops: Vec<String>,
-    stats: Vec<(String, f64, Option<i64>, bool, bool)>,
+    stats: Vec<(String, f64, Option<i64>, bool, bool, Vec<String>)>,
     playing: Option<String>,
     pub albums: Vec<Album>,
     pub sort: Sort,
@@ -312,16 +312,19 @@ impl Explore {
         // every spelling of the song counts: the first one alone hid a like
         // written under the album's title when the song had been heard as
         // another ("Metal Heart" liked, "METAL HEART" played)
-        let stat = |title: &str, stats: &[(String, f64, Option<i64>, bool, bool)]| {
+        // and the ♥ is the album's when the like names albums (0062): a
+        // track outside every album (an orphan top) takes any like
+        let stat = |title: &str, album: Option<&str>, stats: &[(String, f64, Option<i64>, bool, bool, Vec<String>)]| {
             let key = normalize(title);
             stats.iter().filter(|(name, ..)| normalize(name) == key).fold(
                 (0.0, None, false, false),
-                |(plays, days, liked, banned): (f64, Option<i64>, bool, bool), (_, p, d, l, b)| {
+                |(plays, days, liked, banned): (f64, Option<i64>, bool, bool), (_, p, d, l, b, albums)| {
                     let days = match (days, *d) {
                         (Some(a), Some(b)) => Some(a.min(b)),
                         (a, b) => a.or(b),
                     };
-                    (plays + p, days, liked || *l, banned || *b)
+                    let here = *l && album.is_none_or(|album| albums.is_empty() || albums.iter().any(|a| a == album));
+                    (plays + p, days, liked || here, banned || *b)
                 },
             )
         };
@@ -338,7 +341,7 @@ impl Explore {
                     claimed.push(top.clone());
                     top.clone()
                 });
-            let (plays, days, liked, banned) = stat(&track.title, &self.stats);
+            let (plays, days, liked, banned) = stat(&track.title, Some(&track.album), &self.stats);
             let row = Track {
                 title: track.title.clone(),
                 card_top,
@@ -374,7 +377,7 @@ impl Explore {
             let tracks = orphans
                 .into_iter()
                 .map(|top| {
-                    let (plays, days, liked, banned) = stat(top, &self.stats);
+                    let (plays, days, liked, banned) = stat(top, None, &self.stats);
                     Track {
                         title: top.clone(),
                         card_top: Some(top.clone()),
@@ -994,6 +997,35 @@ mod tests {
         // and the like is the song's: taken back from any of its spellings
         assert!(learned.track_liked("cat-power", "Metal Heart - 2015 Remaster"));
         learned.unlike_track("cat-power", "metal heart");
+        assert!(!learned.track_liked("cat-power", "Metal Heart"));
+    }
+
+    /// A like given on an album shows on that album only (0062): "Metal
+    /// Heart" liked on Moon Pix, not on the 2015 single.
+    #[test]
+    fn a_like_given_on_an_album_stays_on_it() {
+        let mut learned = Learned::blank();
+        learned.like_track_on("cat-power", "Metal Heart", Some("Moon Pix"));
+        let screen = Explore::open("cat-power", &card(), &tail(), &learned, None);
+        let on = |album: &str| {
+            screen.albums.iter().find(|a| a.title == album).unwrap().tracks.iter().find(|t| t.title.starts_with("Metal Heart")).unwrap().liked
+        };
+        assert!(on("Moon Pix"));
+        assert!(!on("Metal Heart"));
+        // the song is liked, on some album: the engine's weight
+        assert!(learned.track_liked("cat-power", "Metal Heart"));
+        assert!(!learned.liked_on("cat-power", "Metal Heart", Some("Metal Heart")));
+        // a second album joins it; one taken back leaves the other
+        learned.like_track_on("cat-power", "Metal Heart", Some("Metal Heart"));
+        learned.unlike_track_on("cat-power", "Metal Heart", Some("Moon Pix"));
+        assert_eq!(learned.liked_albums("cat-power", "Metal Heart"), vec!["Metal Heart".to_string()]);
+        // the last one taken back takes the like
+        learned.unlike_track_on("cat-power", "Metal Heart", Some("Metal Heart"));
+        assert!(!learned.track_liked("cat-power", "Metal Heart"));
+        // a like with no album is every version's, and goes whole
+        learned.like_track("cat-power", "Metal Heart");
+        assert!(learned.liked_on("cat-power", "Metal Heart", Some("Metal Heart")));
+        learned.unlike_track_on("cat-power", "Metal Heart", Some("Moon Pix"));
         assert!(!learned.track_liked("cat-power", "Metal Heart"));
     }
 

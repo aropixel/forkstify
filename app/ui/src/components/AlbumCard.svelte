@@ -61,7 +61,8 @@
     go({ name: "listening" });
   }
 
-  const named = (t: AlbumTrack) => ({ Named: { slug, artist: album!.artist, title: t.title } });
+  // the album rides along: a like given here is this album's (0062)
+  const named = (t: AlbumTrack) => ({ Named: { slug, artist: album!.artist, title: t.title, album: title } });
   async function track(t: AlbumTrack, gesture: "Like" | "Ban") {
     await send({ Track: { aim: named(t), gesture } });
     load();

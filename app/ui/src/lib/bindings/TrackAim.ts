@@ -3,4 +3,4 @@
 /**
  * Which track a gesture is about.
  */
-export type TrackAim = { "Row": number | null } | { "Named": { slug: string, artist: string, title: string, } };
+export type TrackAim = { "Row": number | null } | { "Named": { slug: string, artist: string, title: string, album?: string, } };

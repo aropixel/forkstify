@@ -223,6 +223,12 @@ The detail is in `docs/decisions/`. In summary:
   commits stay English; `[interface] language` per profile, on a new
   profile page — first of the settings —, the sync a red dot on the gear
   when it failed ([0058](docs/decisions/0058-the-app-speaks-french-too.md)).
+- **A like is given on an album**: `albums` on the liked track in
+  `learned/` (release titles, MusicBrainz data); an album card's heart
+  is that album's, the recording on a liked album plays first; a like
+  with no album — every one before — is every version's; the engine's
+  weight stays the song's
+  ([0062](docs/decisions/0062-a-like-is-given-on-an-album.md)).
 - **The app's home: five doors, then the map**: a resume bar when a
   journey is saved, five numbered doors with their reasons (`1`…`5`,
   enter draws, the comfort dial orders them), the map below, weighed

@@ -78,6 +78,11 @@ the version it cuts, so this file cannot fall behind.
 
 ### Changed
 
+- **A like is given on an album.** The heart of a track on an album card
+  likes that version only: "Hand in My Pocket" liked on *Jagged Little
+  Pill* no longer shows liked on the Broadway cast recording, and it is
+  the version forkstify plays. Liked while listening, it is the album
+  that plays. The likes given before stay every version's.
 - **An artist is added, to discover, or excluded**: the shared catalog's
   new artists no longer join your forkstify on their own after an
   update — they are *to discover*: the branches still lead to them, often

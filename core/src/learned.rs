@@ -32,6 +32,10 @@ pub struct Top {
     pub last: Option<String>,
     #[serde(default, skip_serializing_if = "is_false")]
     pub liked: bool,
+    /// The albums the like was given on (0062), release titles of the
+    /// discography, sorted; none: the song's, every version.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub albums: Vec<String>,
     #[serde(default, skip_serializing_if = "is_zero_u32")]
     pub skipped: u32,
     #[serde(default, skip_serializing_if = "is_false")]
@@ -425,7 +429,7 @@ impl Learned {
     /// was played, plays decayed to today, days since the last one, liked,
     /// banned. The discography screen then matches by normalized title —
     /// Spotify and the cards do not always spell them the same.
-    pub fn track_table(&self, slug: &str) -> Vec<(String, f64, Option<i64>, bool, bool)> {
+    pub fn track_table(&self, slug: &str) -> Vec<(String, f64, Option<i64>, bool, bool, Vec<String>)> {
         let Some(artist) = self.artists.get(slug) else { return Vec::new() };
         artist
             .tops
@@ -437,6 +441,7 @@ impl Learned {
                     top.last.as_deref().and_then(from_iso).map(|d| (self.today - d).max(0)),
                     top.liked,
                     top.blacklisted,
+                    top.albums.clone(),
                 )
             })
             .collect()
@@ -515,35 +520,99 @@ impl Learned {
     /// "More often" — the one gesture of taste (0018). It also forgives
     /// the skips: the opposite gesture cancels the previous one.
     pub fn like_track(&mut self, slug: &str, title: &str) {
+        self.like_track_on(slug, title, None);
+    }
+
+    /// The like given on an album (0062), or the song's when `album` is
+    /// `None`. A like already the song's stays so.
+    pub fn like_track_on(&mut self, slug: &str, title: &str, album: Option<&str>) {
         // a like adds the artist (0053)
         let artist = self.adding(slug);
         let top = artist.tops.entry(title.to_string()).or_default();
+        match album {
+            None => top.albums.clear(),
+            Some(album) if !top.liked => top.albums = vec![album.to_string()],
+            Some(album) => {
+                if !top.albums.is_empty() && !top.albums.iter().any(|a| a == album) {
+                    top.albums.push(album.to_string());
+                    top.albums.sort();
+                }
+            }
+        }
         top.liked = true;
         top.skipped = 0;
         self.save(slug);
     }
 
-    /// Is this track one of the listener's liked ones? For the `tl` toggle
-    /// (Joel, 14/09/2026).
+    /// Is this track one of the listener's liked ones, on some album? For
+    /// the `tl` toggle (Joel, 14/09/2026), the engine and the glyphs.
     /// The song's, whatever its spelling: a remaster of a liked track is
     /// liked (`discography::normalize`).
     pub fn track_liked(&self, slug: &str, title: &str) -> bool {
+        self.liked_on(slug, title, None)
+    }
+
+    /// Liked on this album (0062): a like naming it, or naming none.
+    /// `None` asks about any album.
+    pub fn liked_on(&self, slug: &str, title: &str, album: Option<&str>) -> bool {
+        let Some(artist) = self.artists.get(slug) else { return false };
         let key = crate::discography::normalize(title);
-        self.liked_tracks(slug).iter().any(|t| *t == title || crate::discography::normalize(t) == key)
+        artist.tops.iter().any(|(name, top)| {
+            top.liked
+                && (name == title || crate::discography::normalize(name) == key)
+                && album.is_none_or(|album| top.albums.is_empty() || top.albums.iter().any(|a| a == album))
+        })
+    }
+
+    /// The albums a like names, every spelling of the song: where its
+    /// recording is taken from (0062). Empty when no like names one.
+    pub fn liked_albums(&self, slug: &str, title: &str) -> Vec<String> {
+        let Some(artist) = self.artists.get(slug) else { return Vec::new() };
+        let key = crate::discography::normalize(title);
+        let mut albums: Vec<String> = artist
+            .tops
+            .iter()
+            .filter(|(name, top)| top.liked && (*name == title || crate::discography::normalize(name) == key))
+            .flat_map(|(_, top)| top.albums.iter().cloned())
+            .collect();
+        albums.sort();
+        albums.dedup();
+        albums
     }
 
     /// Take the like back, and only that — no penalty, unlike `ts` which
     /// also pushes the track down (Joel, 14/09/2026).
     /// Every spelling of the song, as `track_liked` reads it.
     pub fn unlike_track(&mut self, slug: &str, title: &str) {
+        self.unlike_track_on(slug, title, None);
+    }
+
+    /// From an album (0062): that album out of the like, the like gone
+    /// with its last one; a like naming no album goes whole. `None`: the
+    /// whole like.
+    pub fn unlike_track_on(&mut self, slug: &str, title: &str, album: Option<&str>) {
         let key = crate::discography::normalize(title);
         let Some(artist) = self.artists.get_mut(slug) else { return };
         let mut changed = false;
         for (name, top) in artist.tops.iter_mut() {
-            if top.liked && (name == title || crate::discography::normalize(name) == key) {
-                top.liked = false;
-                changed = true;
+            if !top.liked || (name != title && crate::discography::normalize(name) != key) {
+                continue;
             }
+            match album {
+                Some(album) if !top.albums.is_empty() => {
+                    let before = top.albums.len();
+                    top.albums.retain(|a| a != album);
+                    if top.albums.len() == before {
+                        continue;
+                    }
+                    top.liked = !top.albums.is_empty();
+                }
+                _ => {
+                    top.liked = false;
+                    top.albums.clear();
+                }
+            }
+            changed = true;
         }
         if changed {
             self.save(slug);
@@ -556,6 +625,7 @@ impl Learned {
         let top = self.entry(slug).tops.entry(title.to_string()).or_default();
         top.skipped += 1;
         top.liked = false;
+        top.albums.clear();
         self.save(slug);
     }
 
@@ -900,12 +970,14 @@ fn merge_artist_at(base: Option<&str>, ours: &str, theirs: &str, today: i64) -> 
             (tt.plays, tt.last.as_deref()),
             today,
         );
+        let liked = merge_flag(bt.liked, at.liked, tt.liked);
         tops.insert(
             key.clone(),
             Top {
                 plays,
                 last,
-                liked: merge_flag(bt.liked, at.liked, tt.liked),
+                liked,
+                albums: if liked { merge_set(&bt.albums, &at.albums, &tt.albums) } else { Vec::new() },
                 skipped: (at.skipped + tt.skipped).saturating_sub(bt.skipped),
                 blacklisted: merge_flag(bt.blacklisted, at.blacklisted, tt.blacklisted),
                 top: moved(&bt.top, &at.top, &tt.top),
@@ -990,6 +1062,20 @@ fn merge_count(
 /// ours when both did.
 fn moved<T: PartialEq + Clone>(base: &T, a: &T, b: &T) -> T {
     if a != base { a.clone() } else { b.clone() }
+}
+
+/// A set three ways (0062): what one side added is kept, what one side
+/// took out goes. Sorted.
+fn merge_set(base: &[String], a: &[String], b: &[String]) -> Vec<String> {
+    let mut out: Vec<String> = a
+        .iter()
+        .chain(b)
+        .filter(|x| !base.contains(x) || (a.contains(x) && b.contains(x)))
+        .cloned()
+        .collect();
+    out.sort();
+    out.dedup();
+    out
 }
 
 fn merge_flag(base: bool, a: bool, b: bool) -> bool {
@@ -1266,6 +1352,18 @@ impl Learned {
 
 #[cfg(test)]
 mod tests {
+    /// The albums of a like, three ways (0062): an album added on one
+    /// machine is kept, one taken back on the other goes.
+    #[test]
+    fn the_albums_of_a_like_merge_as_a_set() {
+        let v = |xs: &[&str]| xs.iter().map(|x| x.to_string()).collect::<Vec<_>>();
+        let base = v(&["Jagged Little Pill"]);
+        let mine = v(&["Jagged Little Pill", "MTV Unplugged"]);
+        let theirs = v(&[]);
+        assert_eq!(merge_set(&base, &mine, &theirs), v(&["MTV Unplugged"]));
+        assert_eq!(merge_set(&base, &base, &base), base);
+    }
+
     /// The home's default view: an artist is "liked" here by a ♥ on one
     /// of its tracks or a "more often" on itself; a skip undoes it.
     #[test]
@@ -1320,7 +1418,7 @@ mod tests {
         let mut artist = Artist { plays: 12.4, last: Some("2026-09-04".into()), weight: 0.8, ..Default::default() };
         artist.tops.insert(
             "A Forest".into(),
-            Top { plays: 5.0, last: Some("2026-09-04".into()), liked: true, skipped: 2, blacklisted: false, top: None },
+            Top { plays: 5.0, last: Some("2026-09-04".into()), liked: true, albums: Vec::new(), skipped: 2, blacklisted: false, top: None },
         );
         let text = toml::to_string_pretty(&artist).expect("serializable");
         assert!(text.contains("plays = 12.4"), "{text}");

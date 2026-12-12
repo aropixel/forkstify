@@ -146,8 +146,16 @@ pub enum Command {
 pub enum TrackAim {
     /// The track of this row — what plays when `None` (0020).
     Row(Option<usize>),
-    /// A track of an artist's card, by title.
-    Named { slug: String, artist: String, title: String },
+    /// A track of an artist's card, by title — and the album it is on,
+    /// from an album card (0062): a like is then that album's.
+    Named {
+        slug: String,
+        artist: String,
+        title: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        album: Option<String>,
+    },
 }
 
 /// Where tracks join the queue.

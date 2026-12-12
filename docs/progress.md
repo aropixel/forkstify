@@ -4,6 +4,23 @@ Updated on **2026-12-12**. This file is the entry point for picking the work
 back up: what is done, what is waiting on Joel, what comes next.
 
 
+## A like is given on an album (2026-12-12, 0062)
+
+Joel liked "Hand in My Pocket" on *Jagged Little Pill*, and the heart
+filled on the Broadway cast recording too: a like was the artist's and
+the title's. Done the same day:
+- `Top.albums` in `learned/`; `like_track_on`, `unlike_track_on`,
+  `liked_on`, `liked_albums`; merged as a set (`merge_set`).
+- `TrackAim::Named` takes an optional `album`: the app's album card and
+  the terminal's discography screen send theirs; while listening, the
+  album of the recording that plays (`Session::recording`).
+- `tail_track` / `tail_uri`: the recording on a liked album first.
+- The album card's heart and the heart of what plays read the album;
+  the engine, the glyphs and the doors read "liked on some album".
+- Before it, the same day: the album card took the first learned
+  spelling of a song only, so a like under another spelling did not
+  show; every spelling counts now.
+
 ## The app's home: five doors, then the map (2026-12-12, 0061)
 
 Decided from Joel's *Home · both* board, as he adjusted it:
