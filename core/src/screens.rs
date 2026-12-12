@@ -840,12 +840,12 @@ impl Session {
         let wanted = card.tops.iter().map(|t| (slug.to_string(), t.clone(), card.name.clone(), None)).collect();
         self.want_art(wanted);
         let card = &self.catalog.cards[slug];
-        let tail: &[TailTrack] = self.tail.of(slug);
         let tops = card
             .tops
             .iter()
             .map(|title| {
-                let found = find(tail, title);
+                // the recording that plays: on a liked album first (0062)
+                let found = self.tail_track(slug, title);
                 let uri = found.map(|t| t.uri.clone());
                 let art = self.art_of(title, &card.name, uri.as_ref());
                 Top {
@@ -853,7 +853,8 @@ impl Session {
                     album: found.map(|t| t.album.clone()).or_else(|| art.map(|a| a.album.clone())),
                     cover: found.and_then(|t| t.cover.clone()).or_else(|| art.and_then(|a| a.cover.clone())),
                     uri: uri.or_else(|| self.known.get(&(title.clone(), card.name.clone())).cloned()),
-                    liked: self.learned.track_liked(slug, title),
+                    // the heart of the recording shown (0062)
+                    liked: self.learned.liked_on(slug, title, found.map(|t| t.album.as_str()).filter(|a| !a.is_empty())),
                 }
             })
             .collect();

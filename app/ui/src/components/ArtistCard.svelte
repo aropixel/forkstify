@@ -57,8 +57,9 @@
     await send({ Artist: { aim: { Card: { slug, name: card!.name } }, gesture: g } });
     load();
   }
-  async function likeTop(title: string) {
-    await send({ Track: { aim: { Named: { slug, artist: card!.name, title } }, gesture: "Like" } });
+  // on the album of the recording shown, when known (0062)
+  async function likeTop(title: string, album: string | null) {
+    await send({ Track: { aim: { Named: { slug, artist: card!.name, title, ...(album ? { album } : {}) } }, gesture: "Like" } });
     load();
   }
   async function startHere() {
@@ -161,7 +162,7 @@
             <button class="like" class:liked={top.liked} aria-pressed={top.liked}
               aria-label={top.liked ? t("liked: remove the like on {title}", { title: top.title }) : t("like {title}: more often", { title: top.title })}
               title={top.liked ? t("liked — click to remove") : t("more often")}
-              onclick={() => likeTop(top.title)}><Icon name="heart" size={18} /></button>
+              onclick={() => likeTop(top.title, top.album)}><Icon name="heart" size={18} /></button>
             <button class="like q" title={t("play it next")} aria-label={t("play {title} next", { title: top.title })}
               onclick={() => queueTrack({ slug, artist: card!.name, title: top.title, uri: top.uri }, true)}><Icon name="next_up" size={18} /></button>
             <button class="like q" title={t("add it to the queue")} aria-label={t("add {title} to the queue", { title: top.title })}

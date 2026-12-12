@@ -352,9 +352,15 @@ pub fn find<'a>(tracks: &'a [TailTrack], title: &str) -> Option<&'a TailTrack> {
     tracks
         .iter()
         .filter(|t| normalize(&t.title) == wanted)
-        .min_by_key(|t| {
-            (clean_title(&t.title) != t.title, crate::spotify::is_live(&t.album), t.single, t.released.clone())
-        })
+        .min_by_key(|t| (variant(&t.title), crate::spotify::is_live(&t.album), t.single, t.released.clone()))
+}
+
+/// A title marked as another version ("- Acoustic", "(Live)"). A remaster
+/// is the original recording: "Hand in My Pocket - 2015 Remaster" on
+/// *Jagged Little Pill* comes before the Broadway cast's plain "Hand in My
+/// Pocket" (Joel, 2026-12-12).
+fn variant(title: &str) -> bool {
+    clean_title(title) != title && !title.to_lowercase().contains("remaster")
 }
 
 fn cache_dir() -> PathBuf {
@@ -423,6 +429,16 @@ mod tests {
         assert_eq!(find(&tail, "The Answer").map(|t| t.uri.as_str()), Some("spotify:track:album"));
         assert_eq!(find(&tail, "the answer - 2010 remaster").map(|t| t.uri.as_str()), Some("spotify:track:album"));
         assert!(find(&tail, "Stones").is_none());
+    }
+
+    /// A remaster is the original: it comes before a later recording with
+    /// a plain title, a cast album's (Joel, 2026-12-12).
+    #[test]
+    fn a_remaster_is_the_original() {
+        let remaster = track("Hand in My Pocket - 2015 Remaster", "spotify:track:original", "1995-06-09", false);
+        let cast = track("Hand in My Pocket", "spotify:track:cast", "2019-11-28", false);
+        let acoustic = track("Hand in My Pocket - Acoustic", "spotify:track:acoustic", "1990", false);
+        assert_eq!(find(&[cast, acoustic, remaster], "Hand in My Pocket").map(|t| t.uri.as_str()), Some("spotify:track:original"));
     }
 
     /// A live album's copy carries a plain title: the album gives it away,
