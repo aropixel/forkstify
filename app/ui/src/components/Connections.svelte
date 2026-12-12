@@ -23,7 +23,7 @@
   // The home shows the same map (0061) with `home` set: the map alone,
   // the artists faded by their weight in a draw at this comfort, the one
   // picked bound to the home's panel, no link written from it.
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import { ask, onNotice, profileName, send } from "../lib/frontier";
   import type { Proposals } from "../lib/bindings/Proposals";
   import { go } from "../lib/route.svelte";
@@ -268,6 +268,9 @@
     return sx > 0 && sy > 0 && sx < width && sy < height;
   };
   function onWheel(e: WheelEvent) {
+    // the home's map zooms by its buttons only: the wheel and the
+    // trackpad scroll the page; a pinch (ctrl + wheel) zooms nothing
+    if (home) { if (e.ctrlKey) e.preventDefault(); return; }
     e.preventDefault();
     const r = box!.getBoundingClientRect();
     zoomAt(e.clientX - r.left, e.clientY - r.top, Math.exp(-e.deltaY * 0.0015));
@@ -401,6 +404,20 @@
   }
   const leave = () => { clearTimeout(hovTimer); hov = null; };
 
+  // the home's map follows the wheel: it glides to each artist the wheel
+  // passes over, close enough to see it, and stays on the one drawn
+  let gliding = $state(false);
+  let glideTimer: ReturnType<typeof setTimeout> | undefined;
+  $effect(() => {
+    const s = home?.spin ?? null;
+    if (!s || !onMap.has(s)) return;
+    gliding = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+    // the view is read and written here: untracked, or it would loop
+    untrack(() => centre(s));
+    clearTimeout(glideTimer);
+    glideTimer = setTimeout(() => (gliding = false), 400);
+  });
+
   // the home's map opens on the whole map, once it has a size and its
   // artists: the places come from the map screen, the view does not
   let fitted = false;
@@ -470,7 +487,7 @@
       onwheel={onWheel} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={() => { press = null; band = null; }}
       onpointerover={over} onpointerleave={leave}
       role="application" aria-label={t("the map: drag to move, ctrl-drag to move an artist with its ties, wheel to zoom, shift-drag from one artist to another to link them")}>
-      <div class="world" style="transform: translate({view.x}px, {view.y}px) scale({view.k})">
+      <div class="world" class:glide={gliding} style="transform: translate({view.x}px, {view.y}px) scale({view.k})">
         <!-- a box wide enough for any place, so a line can be clicked
              wherever it lies; the box itself lets clicks through -->
         <svg class="edges" viewBox="-20000 -20000 40000 40000" aria-hidden="true">
@@ -757,6 +774,7 @@
   .node.w2 { opacity: .65; }
   .node.w1:hover, .node.w1:focus-visible, .node.w2:hover, .node.w2:focus-visible { opacity: 1; }
   .node.wait { opacity: .55; }
+  .world.glide { transition: transform 260ms ease-out; }
   .node.spin { z-index: 2; }
   .node.spin img, .node.spin .initial { box-shadow: 0 0 0 2px var(--surface-panel), 0 0 0 7px var(--text-bright); }
   .node.spin .label { font-weight: 700; }
