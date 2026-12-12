@@ -103,7 +103,7 @@
   {:else if !view}
     <p class="meta pad">{t("opening the session…")}</p>
   {:else if route.screen.name === "home"}
-    <Home comfort={view.journey.comfort} />
+    <Home comfort={view.journey.comfort} playing={!!view.current} />
   {:else if route.screen.name === "catalog"}
     <MyCatalog />
   {:else if route.screen.name === "connections"}

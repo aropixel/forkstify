@@ -16,7 +16,8 @@
   import Cover from "./Cover.svelte";
   import Icon from "./Icon.svelte";
 
-  let { comfort }: { comfort: number } = $props();
+  // something plays: the mini player is above, the resume bar steps aside
+  let { comfort, playing = false }: { comfort: number; playing?: boolean } = $props();
   let home = $state<Home | null>(null);
   let rows = $state<Map<string, CatalogRow>>(new Map());
   /** The artist picked on the map, or by the wheel. */
@@ -44,7 +45,7 @@
     go({ name: "listening" });
   }
   async function resume() {
-    if (!home?.resume) return;
+    if (!home?.resume || playing) return;
     await send("Resume");
     go({ name: "listening" });
   }
@@ -116,7 +117,7 @@
 
 {#if home}
   <main>
-    {#if home.resume}
+    {#if home.resume && !playing}
       {@const r = home.resume}
       {@const now = r.stops[0]}
       {@const left = r.total - r.at}
