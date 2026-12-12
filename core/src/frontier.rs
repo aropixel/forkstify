@@ -121,8 +121,18 @@ pub enum Command {
     Queue { stops: Vec<Stop>, place: Place },
     /// A new journey from a seed.
     Start { seed: crate::journey::Seed },
-    /// A new journey on a whole album, its tracks in order.
-    StartAlbum { slug: String, name: String, tracks: Vec<(String, Option<String>)> },
+    /// A new journey on a whole album, its tracks in order. With the
+    /// album's title, a journey by album (0063): albums follow it.
+    StartAlbum {
+        slug: String,
+        name: String,
+        tracks: Vec<(String, Option<String>)>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        album: Option<String>,
+    },
+    /// An album's own like (0063), given or taken back.
+    LikeAlbum { slug: String, title: String, like: bool },
     /// The saved journey, back.
     Resume,
     /// Another five doors on the app's home (0061).
@@ -272,6 +282,8 @@ pub struct Journey {
     pub artists: usize,
     /// The comfort dial, 0 (exploration) to 5 (cocoon) — 0001.
     pub comfort: u8,
+    /// A journey by album (0063): its branches are albums.
+    pub by_album: bool,
 }
 
 /// What an interface draws of the playback: the axis, and the needle.
@@ -473,7 +485,16 @@ impl Session {
                 self.tell(crate::notice::Notice::Queued { title, count, next });
             }
             Command::Start { seed } => self.start(seed).await,
-            Command::StartAlbum { slug, name, tracks } => self.start_album(&slug, &name, tracks).await,
+            Command::StartAlbum { slug, name, tracks, album } => self.start_album(&slug, &name, tracks, album).await,
+            Command::LikeAlbum { slug, title, like } => {
+                if like {
+                    self.learned.like_album(&slug, &title);
+                } else {
+                    self.learned.unlike_album(&slug, &title);
+                }
+                // a journey by album weighs its fork by it
+                self.recompute();
+            }
             Command::Search { query } => self.search_spotify(query),
             Command::Comfort { value } => {
                 self.set_comfort(crate::engine::Comfort::new(value.min(5)));
@@ -521,6 +542,7 @@ impl Session {
                 forks: self.rounds.len().saturating_sub(1),
                 artists: crate::session::state_of(&self.rounds).2.len(),
                 comfort: self.comfort.value(),
+                by_album: self.by_album,
             },
             size: self.size,
         }
@@ -563,7 +585,7 @@ mod tests {
             wandering: false,
             rows: vec![],
             branch_rows: vec![],
-            journey: Journey { seed: None, forks: 0, artists: 0, comfort: 3 },
+            journey: Journey { seed: None, forks: 0, artists: 0, comfort: 3, by_album: false },
             size: 3,
         };
         assert!(!state.playing());

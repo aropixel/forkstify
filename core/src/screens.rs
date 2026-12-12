@@ -444,6 +444,8 @@ pub struct AlbumCard {
     pub others: Vec<Release>,
     /// The releases with no Spotify album, newest first (0059).
     pub unmatched: Vec<Unmatched>,
+    /// The album's own like (0063), apart from its tracks'.
+    pub liked: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -1024,6 +1026,7 @@ impl Session {
             tracks,
             others: releases.into_iter().filter(|r| r.title != title).collect(),
             unmatched: self.unmatched_of(slug),
+            liked: self.learned.album_liked(slug, title),
         })
     }
 }

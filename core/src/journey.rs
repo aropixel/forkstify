@@ -43,6 +43,11 @@ pub struct Saved {
     pub queue: Vec<crate::engine::Stop>,
     #[serde(default)]
     pub rounds: Vec<crate::session::Round>,
+    /// A journey by album keeps its rhythm, resumed too (0063).
+    #[serde(default)]
+    pub by_album: bool,
+    #[serde(default)]
+    pub albums: Vec<crate::session::AlbumHeard>,
 }
 
 /// The active profile's journey (0034).

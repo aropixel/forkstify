@@ -46,6 +46,18 @@ pub struct Top {
     pub top: Option<bool>,
 }
 
+/// An album of the artist (0063), by release title: its own like and
+/// how often it was listened to whole — apart from its tracks'.
+#[derive(Default, Serialize, Deserialize, Clone, PartialEq)]
+pub struct Record {
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub plays: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last: Option<String>,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub liked: bool,
+}
+
 #[derive(Serialize, Deserialize, Clone)]
 pub struct Artist {
     #[serde(default)]
@@ -78,6 +90,9 @@ pub struct Artist {
     /// Sorted on disk: a stable order keeps diffs honest between machines.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub tops: BTreeMap<String, Top>,
+    /// The albums (0063), by release title: liked, listened to whole.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub albums: BTreeMap<String, Record>,
     /// My links from this artist to others (0055), by the other's slug: a
     /// link drawn here, or one of the reference's changed or removed. The
     /// cards' links are the defaults, read and never rewritten for a link;
@@ -108,6 +123,7 @@ impl Default for Artist {
             added_on: None,
             starts: 0,
             tops: BTreeMap::new(),
+            albums: BTreeMap::new(),
             links: BTreeMap::new(),
             connections: BTreeMap::new(),
             declined: BTreeMap::new(),
@@ -423,6 +439,69 @@ impl Learned {
         let t = tuning();
         let recovered = 1.0 - 0.5f32.powf(days as f32 / t.artist_cooldown_half_life);
         t.artist_cooldown_floor + (1.0 - t.artist_cooldown_floor) * recovered
+    }
+
+    /// Like an album (0063): its own like, nothing said of its tracks. A
+    /// like adds the artist (0053).
+    pub fn like_album(&mut self, slug: &str, title: &str) {
+        self.adding(slug).albums.entry(title.to_string()).or_default().liked = true;
+        self.save(slug);
+    }
+
+    pub fn unlike_album(&mut self, slug: &str, title: &str) {
+        let Some(record) = self.artists.get_mut(slug).and_then(|a| a.albums.get_mut(title)) else { return };
+        record.liked = false;
+        self.save(slug);
+    }
+
+    pub fn album_liked(&self, slug: &str, title: &str) -> bool {
+        self.artists.get(slug).and_then(|a| a.albums.get(title)).is_some_and(|r| r.liked)
+    }
+
+    /// The liked albums, by artist then title: the "albums" entry's list.
+    pub fn liked_albums_all(&self) -> Vec<(String, String)> {
+        self.artists
+            .iter()
+            .flat_map(|(slug, a)| a.albums.iter().filter(|(_, r)| r.liked).map(move |(title, _)| (slug.clone(), title.clone())))
+            .collect()
+    }
+
+    /// An album listened to whole (0063): counted once most of it played.
+    pub fn album_listened(&mut self, slug: &str, title: &str) {
+        let today = self.today;
+        let record = self.entry(slug).albums.entry(title.to_string()).or_default();
+        record.plays = decay(record.plays, record.last.as_deref(), today) + 1.0;
+        record.last = Some(iso(today));
+        self.save(slug);
+    }
+
+    /// An album's listens, decayed to today, and the days since the last.
+    pub fn album_stats(&self, slug: &str, title: &str) -> (f64, Option<i64>) {
+        let Some(record) = self.artists.get(slug).and_then(|a| a.albums.get(title)) else { return (0.0, None) };
+        let plays = decay(record.plays, record.last.as_deref(), self.today);
+        (plays, record.last.as_deref().and_then(from_iso).map(|d| (self.today - d).max(0)))
+    }
+
+    /// How familiar an album is, 0 to 1 (0063): its like or its listens,
+    /// half; its artist's familiarity, the other half — a record never
+    /// heard whole of an artist known by heart is not a stranger.
+    pub fn album_familiarity01(&self, slug: &str, name: &str, title: &str) -> f32 {
+        let own = if self.album_liked(slug, title) {
+            1.0
+        } else {
+            let (plays, _) = self.album_stats(slug, title);
+            (1.0 - 0.5f64.powf(plays)) as f32
+        };
+        (own + self.familiarity01(slug, name)) / 2.0
+    }
+
+    /// An album listened to lately steps back for a while (0063), as a
+    /// track does (0012 §2).
+    pub fn album_freshness(&self, slug: &str, title: &str) -> f32 {
+        let Some(days) = self.album_stats(slug, title).1 else { return 1.0 };
+        let t = tuning();
+        let recovered = 1.0 - 0.5f32.powf(days as f32 / t.album_cooldown_half_life);
+        t.album_cooldown_floor + (1.0 - t.album_cooldown_floor) * recovered
     }
 
     /// What listening knows of **every** track of an artist: title as it
@@ -984,6 +1063,26 @@ fn merge_artist_at(base: Option<&str>, ours: &str, theirs: &str, today: i64) -> 
             },
         );
     }
+    // the albums (0063): listens as counters, the like as a flag
+    let mut keys: Vec<&String> = base.albums.keys().chain(a.albums.keys()).chain(b.albums.keys()).collect();
+    keys.sort();
+    keys.dedup();
+    let mut albums = BTreeMap::new();
+    for key in keys {
+        let br = base.albums.get(key).cloned().unwrap_or_default();
+        let ar = a.albums.get(key).cloned().unwrap_or_else(|| br.clone());
+        let tr = b.albums.get(key).cloned().unwrap_or_else(|| br.clone());
+        let (plays, last) = merge_count(
+            (br.plays, br.last.as_deref()),
+            (ar.plays, ar.last.as_deref()),
+            (tr.plays, tr.last.as_deref()),
+            today,
+        );
+        let record = Record { plays, last, liked: merge_flag(br.liked, ar.liked, tr.liked) };
+        if record != Record::default() {
+            albums.insert(key.clone(), record);
+        }
+    }
     // my links (0055), three ways, field by field: what one side added it
     // keeps, what one side removed goes, and a field both moved follows
     // the side that left the base
@@ -1030,7 +1129,7 @@ fn merge_artist_at(base: Option<&str>, ours: &str, theirs: &str, today: i64) -> 
             .or_insert_with(|| day.clone());
     }
 
-    toml::to_string_pretty(&Artist { plays, last, weight, blacklisted, unliked, added, added_on, starts, tops, links, connections: BTreeMap::new(), declined })
+    toml::to_string_pretty(&Artist { plays, last, weight, blacklisted, unliked, added, added_on, starts, tops, albums, links, connections: BTreeMap::new(), declined })
         .map_err(|e| e.to_string())
 }
 
@@ -1352,6 +1451,33 @@ impl Learned {
 
 #[cfg(test)]
 mod tests {
+    /// An album's like and listens (0063): apart from its tracks, merged
+    /// as counters and a flag, a cooldown once heard.
+    #[test]
+    fn an_album_is_liked_and_listened_apart() {
+        let mut learned = Learned::blank();
+        assert!(!learned.album_liked("odezenne", "Au baccara"));
+        learned.like_album("odezenne", "Au baccara");
+        assert!(learned.album_liked("odezenne", "Au baccara"));
+        assert!(learned.liked_tracks("odezenne").is_empty(), "nothing said of its tracks");
+        assert_eq!(learned.liked_albums_all(), vec![("odezenne".to_string(), "Au baccara".to_string())]);
+        assert_eq!(learned.album_freshness("odezenne", "Au baccara"), 1.0);
+        learned.album_listened("odezenne", "Au baccara");
+        assert_eq!(learned.album_stats("odezenne", "Au baccara"), (1.0, Some(0)));
+        assert!((learned.album_freshness("odezenne", "Au baccara") - tuning().album_cooldown_floor).abs() < 1e-6);
+        learned.unlike_album("odezenne", "Au baccara");
+        assert!(!learned.album_liked("odezenne", "Au baccara"));
+
+        // merged: a like on one side, a listen on both
+        let base = "plays = 0.0\nweight = 1.0\n";
+        let mine = "plays = 0.0\nweight = 1.0\n\n[albums.Dolziger]\nliked = true\n";
+        let theirs = "plays = 0.0\nweight = 1.0\n\n[albums.Dolziger]\nplays = 1.0\nlast = \"2026-12-01\"\n";
+        let merged: Artist = toml::from_str(&merge_artist_at(Some(base), mine, theirs, 20_000).unwrap()).unwrap();
+        let record = &merged.albums["Dolziger"];
+        assert!(record.liked);
+        assert_eq!(record.last.as_deref(), Some("2026-12-01"));
+    }
+
     /// The albums of a like, three ways (0062): an album added on one
     /// machine is kept, one taken back on the other goes.
     #[test]

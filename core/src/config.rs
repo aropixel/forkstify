@@ -130,6 +130,17 @@ pub struct Tuning {
     /// In days: how long an artist added stays "new in my catalog".
     pub new_days: f32,
 
+    // --- the journey by album (0063) ---
+    /// The share of an album's tracks that must play to their end for it
+    /// to count as listened to whole.
+    pub album_heard_share: f32,
+    /// What an album listened to today keeps of its weight at the fork…
+    pub album_cooldown_floor: f32,
+    /// …and the half-life, in days, it gets the rest back with.
+    pub album_cooldown_half_life: f32,
+    /// What a liked album is multiplied by at the fork.
+    pub album_liked_weight: f32,
+
     // --- the artists to discover (0053, 0054) ---
     /// What an artist "to discover" (a card nobody added nor excluded) is
     /// multiplied by when the engine draws — at comfort 5…
@@ -182,6 +193,10 @@ impl Default for Tuning {
             far_little: 0.2,
             far_hops: 3.0,
             new_days: 30.0,
+            album_heard_share: 0.6,
+            album_cooldown_floor: 0.05,
+            album_cooldown_half_life: 30.0,
+            album_liked_weight: 2.0,
             discover_weight_cocoon: 0.5,
             discover_weight_open: 1.0,
             leap_floor_cocoon: 0.80,
@@ -252,6 +267,10 @@ impl Tuning {
         check!(far_little, share, "0 to 1");
         check!(far_hops, |v: f32| v.is_finite() && v >= 1.0, "links, 1 and above");
         check!(new_days, days, "days, above 0");
+        check!(album_heard_share, |v: f32| v.is_finite() && v > 0.0 && v <= 1.0, "above 0, up to 1");
+        check!(album_cooldown_floor, share, "0 to 1");
+        check!(album_cooldown_half_life, days, "days, above 0");
+        check!(album_liked_weight, |v: f32| v.is_finite() && v >= 1.0, "1 and above");
         check!(discover_weight_cocoon, |v: f32| v.is_finite() && v >= 0.0, "0 and above");
         check!(discover_weight_open, |v: f32| v.is_finite() && v >= 0.0, "0 and above");
         check!(leap_floor_cocoon, cosine, "-1 to 1");

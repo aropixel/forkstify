@@ -96,6 +96,33 @@ pub fn next_attempt(
     }
 }
 
+/// An album of a journey by album (0063): its tracks, how many played to
+/// their end, and whether it was counted listened to whole.
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct AlbumHeard {
+    pub slug: String,
+    pub title: String,
+    pub tracks: Vec<String>,
+    #[serde(default)]
+    pub played: usize,
+    #[serde(default)]
+    pub counted: bool,
+}
+
+impl AlbumHeard {
+    /// One of its tracks played to its end: true the once it crosses
+    /// `share` of the album, when it is counted listened to whole.
+    pub fn track_played(&mut self, share: f32) -> bool {
+        self.played += 1;
+        let needed = (share * self.tracks.len() as f32).ceil().max(1.0);
+        if !self.counted && self.played as f32 >= needed {
+            self.counted = true;
+            return true;
+        }
+        false
+    }
+}
+
 /// One chosen branch: the artists it walked (empty for an encore) and the
 /// tracks it played. `u` pops a whole round.
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
@@ -373,6 +400,10 @@ pub struct Session {
     /// The draw behind the app's five doors (0061): held so the doors stay
     /// put while the home is up, changed by "other doors".
     pub(crate) doors_draw: u64,
+    /// A journey by album (0063): the rhythm it keeps to its end, and the
+    /// albums it queued, in order.
+    pub(crate) by_album: bool,
+    pub(crate) albums: Vec<AlbumHeard>,
     /// Branches auto-chosen in a row without a single track reaching the
     /// speakers. A track that is region-locked ends the instant it starts,
     /// so a run of unplayable tracks would cycle branches forever without a
@@ -659,6 +690,8 @@ impl Session {
             size: 3,
             progress: None,
             doors_draw: rand::random(),
+            by_album: false,
+            albums: Vec::new(),
             dry_advances: 0,
             dry_tracks: 0,
             repeat: None,
@@ -1247,6 +1280,7 @@ impl Session {
             if let Some(stop) = self.timeline.current.clone() {
                 if !stop.slug.is_empty() {
                     self.learned.played(&stop.slug, &stop.title);
+                    self.album_track_heard(&stop);
                 }
             }
         }
@@ -1339,12 +1373,59 @@ impl Session {
         }
     }
 
+    /// A track of a journey by album played to its end (0063): past the
+    /// share `album_heard_share`, its album counts listened to whole, once.
+    fn album_track_heard(&mut self, stop: &crate::engine::Stop) {
+        let share = crate::config::tuning().album_heard_share;
+        let Some(album) = self.albums.iter_mut().rev().find(|a| a.slug == stop.slug && a.tracks.contains(&stop.title)) else {
+            return;
+        };
+        if album.track_played(share) {
+            let (slug, title) = (album.slug.clone(), album.title.clone());
+            self.learned.album_listened(&slug, &title);
+        }
+    }
+
+    /// The fork of a journey by album (0063): three albums after the last
+    /// one queued, the albums of this journey left out.
+    fn propose_albums(&mut self) {
+        self.missing.clear();
+        let from = self
+            .albums
+            .last()
+            .map(|a| a.slug.clone())
+            .or_else(|| self.timeline.queue.back().or(self.timeline.current.as_ref()).map(|s| s.slug.clone()))
+            .unwrap_or_default();
+        // the tied artists' discographies, fetched behind: an album needs
+        // its tracks before it can be offered
+        let missing: Vec<String> = std::iter::once(from.clone())
+            .chain(crate::albums::tied(&self.catalog, &from).into_iter().map(|(slug, ..)| slug))
+            .filter(|slug| !self.tail.has(slug))
+            .take(8)
+            .collect();
+        for slug in missing {
+            let _ = self.harvest(&slug, true);
+        }
+        let heard: HashSet<(String, String)> = self.albums.iter().map(|a| (a.slug.clone(), a.title.clone())).collect();
+        self.branches = crate::albums::propose(&self.catalog, &self.tail, &self.learned, self.comfort, &from, &heard, &mut self.rng);
+    }
+
     pub fn recompute(&mut self) {
         // no session: no branch to propose — the home recomputes only when
         // one is live, and an edit made there must not ask for more
         if self.rounds.is_empty() {
             self.branches.clear();
             self.missing.clear();
+            return;
+        }
+        // a journey by album keeps its rhythm to its end (0063)
+        if self.by_album {
+            self.propose_albums();
+            for branch in &mut self.branches {
+                if let Some(first) = branch.artists.first() {
+                    branch.weight *= self.learned.weight(first);
+                }
+            }
             return;
         }
         let (context, _, universe, visited, played) = self.engine_state();
@@ -1460,6 +1541,19 @@ impl Session {
         }
         // nothing to say: the branch shows in the list with its reason
         // (Joel, 07/09/2026 — the footer never grows)
+        // an album taken (0063): kept, to count it heard and leave it out
+        // of the next forks
+        if self.by_album {
+            if let Some(slug) = branch.artists.first() {
+                self.albums.push(AlbumHeard {
+                    slug: slug.clone(),
+                    title: branch.label.clone(),
+                    tracks: stops.iter().map(|s| s.title.clone()).collect(),
+                    played: 0,
+                    counted: false,
+                });
+            }
+        }
         self.rounds.push(Round {
             artists: branch.artists,
             tracks: stops.iter().map(|s| s.title.clone()).collect(),
@@ -2498,6 +2592,9 @@ impl Session {
         self.progress = None;
         self.branches.clear();
         self.wandering = None;
+        // a new journey is by track unless it says otherwise (0063)
+        self.by_album = false;
+        self.albums.clear();
     }
 
     /// Start a journey from a seed: the chosen track first if the seed was
@@ -2536,9 +2633,20 @@ impl Session {
         self.start_segment(vec![seed], opening, true).await;
     }
 
-    /// Start a journey on a whole album, in its order.
-    pub async fn start_album(&mut self, slug: &str, name: &str, tracks: Vec<(String, Option<String>)>) {
+    /// Start a journey on a whole album, in its order. With the album's
+    /// title, a journey by album (0063): albums follow it, not tracks.
+    pub async fn start_album(&mut self, slug: &str, name: &str, tracks: Vec<(String, Option<String>)>, album: Option<String>) {
         self.reset();
+        if let Some(title) = album {
+            self.by_album = true;
+            self.albums.push(AlbumHeard {
+                slug: slug.to_string(),
+                title,
+                tracks: tracks.iter().map(|(t, _)| t.clone()).collect(),
+                played: 0,
+                counted: false,
+            });
+        }
         let opening: Vec<crate::engine::Stop> = tracks
             .into_iter()
             .map(|(title, uri)| crate::engine::Stop {
@@ -2567,6 +2675,8 @@ impl Session {
         self.reset();
         self.timeline = crate::timeline::Timeline::from_parts(saved.past, None, saved.queue);
         self.rounds = saved.rounds;
+        self.by_album = saved.by_album;
+        self.albums = saved.albums;
         let _ = self.load_stop(current).await;
         self.recompute();
     }
@@ -2583,6 +2693,8 @@ impl Session {
             current: Some(stop.clone()),
             queue: self.timeline.queue.iter().cloned().collect(),
             rounds: self.rounds.clone(),
+            by_album: self.by_album,
+            albums: self.albums.clone(),
         });
     }
 

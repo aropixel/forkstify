@@ -26,6 +26,11 @@ pub enum Reason {
     Gap { kind: String, note: Option<String>, around: String },
     /// Inserted by hand (`ti`).
     Inserted,
+    /// A journey by album (0063): another album of the artist that plays
+    /// (`from` empty), or of an artist tied to it by `from`, with the
+    /// link's type; liked, or days since it was last listened to whole
+    /// (`None`: never).
+    Album { from: Option<String>, kind: Option<String>, days: Option<i64>, liked: bool },
 }
 
 impl Reason {

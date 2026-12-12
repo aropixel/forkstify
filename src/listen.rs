@@ -607,7 +607,7 @@ impl Live<'_> {
     /// then the branches fork from the artist, as any seed.
     async fn start_album(&mut self, slug: &str, name: &str, titles: Vec<(String, Option<String>)>) {
         self.leave_for_session();
-        self.session.handle(Command::StartAlbum { slug: slug.to_string(), name: name.to_string(), tracks: titles }).await;
+        self.session.handle(Command::StartAlbum { slug: slug.to_string(), name: name.to_string(), tracks: titles, album: None }).await;
     }
 
     /// A key at the home: the sound goes on underneath, `p` holds it, the

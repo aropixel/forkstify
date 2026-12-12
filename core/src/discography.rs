@@ -131,6 +131,12 @@ impl Tail {
         Tail { root: std::env::temp_dir().join("forkstify-tests-tail"), artists: HashMap::new(), stale: Default::default() }
     }
 
+    /// An artist's harvest, put by hand, for tests.
+    #[cfg(test)]
+    pub fn put(&mut self, slug: &str, tracks: Vec<TailTrack>) {
+        self.artists.insert(slug.to_string(), tracks);
+    }
+
     pub fn known(&self) -> usize {
         self.artists.len()
     }

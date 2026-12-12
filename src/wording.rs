@@ -106,6 +106,20 @@ pub fn reason(reason: &Reason) -> String {
         Reason::WanderFar { score } => format!("wander — far from the journey ({score:.2})"),
         Reason::Gap { kind, note: n, around } => format!("{}{} · around {around}", label(kind), note(n)),
         Reason::Inserted => "inserted (ti)".to_string(),
+        Reason::Album { from, kind, days, liked } => {
+            let whose = match (from, kind) {
+                (Some(from), Some(kind)) => format!("tied to {from} ({})", label(kind)),
+                (Some(from), None) => format!("tied to {from}"),
+                _ => "another album of the artist".to_string(),
+            };
+            let when = match (liked, days) {
+                (true, _) => "liked".to_string(),
+                (false, None) => "never listened to whole".to_string(),
+                (false, Some(0)) => "listened to today".to_string(),
+                (false, Some(d)) => format!("listened to {d} days ago"),
+            };
+            format!("{whose} · {when}")
+        }
     }
 }
 
