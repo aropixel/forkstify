@@ -12,6 +12,8 @@
 
   let { view }: { view: State } = $props();
   const gaps = $derived(view.gaps.length);
+  /** A journey by album (0063): each branch is a whole album. */
+  const byAlbum = $derived(view.journey.by_album);
   // the trunk runs down to the journey's horizon, under the part that
   // sticks: it starts where the trunk starts when nothing has scrolled
   let trunk = $state<HTMLElement | null>(null);
@@ -34,8 +36,10 @@
       {t(view.wandering ? "back to the journey" : "other branches")}</button>
     <!-- while wandering it draws other far directions: a wander is a
          proposal, and another one may suit better -->
+    {#if !byAlbum}
     <button class="btn" title={t(view.wandering ? "other directions far from the journey" : "directions far from the journey — they hold until you take one, or go back")}
       onclick={() => send({ Wander: { artist: null } })}><span class="accent">↗</span> {t(view.wandering ? "wander elsewhere" : "wander")}</button>
+    {/if}
     {#if view.queue.length === 0 && view.branches.length > 0}
       <button class="btn" onclick={() => send("Auto")}>{t("let forkstify choose")}</button>
     {/if}
@@ -43,16 +47,18 @@
       <button class="btn" title={t("undo the last branch taken")} onclick={() => send("ForkUndo")}><span class="accent">↶</span> {t("back a branch")}</button>
     {/if}
   </div>
+  {#if !byAlbum}
   <div class="size small meta" role="group" aria-label={t("how many tracks a branch holds")}>
     <span>{t("tracks per branch")}</span>
     <button class="step" aria-label={t("one fewer")} disabled={view.size <= 1} onclick={() => send({ Size: { n: view.size - 1 } })}>−</button>
     <span class="mono bright">{view.size}</span>
     <button class="step" aria-label={t("one more")} disabled={view.size >= 9} onclick={() => send({ Size: { n: view.size + 1 } })}>+</button>
   </div>
+  {/if}
   <div class="trunk" bind:this={trunk}>
     <div class="list">
       {#each view.branches as branch, i}
-        {@const covers = (view.branch_rows[i] ?? []).map((r) => r.cover).filter(Boolean).slice(0, 3)}
+        {@const covers = (view.branch_rows[i] ?? []).map((r) => r.cover).filter(Boolean).slice(0, byAlbum ? 1 : 3)}
         <article>
           <span class="twig" aria-hidden="true"></span>
           <button class="mos" aria-label={t("add branch {n} at the horizon", { n: i + 1 })}
@@ -64,12 +70,18 @@
                under them, the strength on the right (Joel, 2026-12-09) -->
           <div class="body">
             <div class="text">
+              {#if byAlbum}
+                <!-- an album: its title, its artist, how many tracks -->
+                <span class="mono stop"><span class="bright album">{branch.label}</span></span>
+                <span class="mono stop"><span class="bright">{branch.stops[0]?.artist ?? ""}</span> <span class="small meta">{plural(branch.stops.length, "{n} track", "{n} tracks")}</span></span>
+              {:else}
               {#each branch.stops as stop, j}
                 <span class="mono stop"><span class="bright">{stop.artist}</span> <span class="small meta">{view.branch_rows[i]?.[j]?.title ?? stop.title}</span></span>
               {/each}
+              {/if}
               <span class="mono small reason">{reason(branch.reason)}</span>
             </div>
-            <Gauge value={branch.weight} kind={nature(branch.reason)} />
+            <Gauge value={Math.min(5, branch.weight)} kind={nature(branch.reason)} />
           </div>
         </article>
       {/each}
@@ -126,6 +138,7 @@
   .text { display: flex; flex-direction: column; min-width: 0; }
   .stop { line-height: 1.45; }
   .stop .bright { font-weight: 700; }
+  .stop .album { font-size: var(--text-lg); }
   .reason { margin-top: var(--space-6); line-height: 1.4; }
   .bright { color: var(--text-bright); }
   .twig.gap { margin-top: 24px; }

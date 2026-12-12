@@ -134,6 +134,22 @@ terminal's. The other numbers:
 | `far_hops` | `3.0` | In **links**: how far from an artist known well the door still looks. | Raise it for stranger proposals; `1` keeps only artists tied straight to one you know. |
 | `new_days` | `30.0` | In **days**: how long an artist you added stays "new in my catalog". Only artists added from 2026-12-12 on have a date. | Raise it to keep them longer; lower it so that only last week's additions come up. |
 
+## The journey by album (0063)
+
+A journey by album plays a whole album, then offers three albums: the
+artist's other albums and those of the artists tied to it, one per
+artist. Each weighs the link's strength (the artist itself counts 5) ×
+the comfort dial on the album's familiarity (its like or its listens,
+half; its artist's familiarity, the other half) × its cooldown, × a
+bonus when liked. The numbers:
+
+| Setting | Default | What it does | Raise / lower |
+|---|---|---|---|
+| `album_heard_share` | `0.6` | The **share** of an album's tracks that must play to their end for it to count as listened to whole — its listens, its cooldown. | Raise it toward 1 to count only albums heard to the last track; lower it to count one heard in part. |
+| `album_cooldown_floor` | `0.05` | What an album listened to today keeps of its weight at the next forks (0 to 1). | Raise it to let a record come back sooner; lower it toward 0 to hide it for a while. |
+| `album_cooldown_half_life` | `30.0` | In **days**: how fast an album heard gets its weight back — half after this many days. | Raise it to space your records out; lower it to hear the same ones again soon. |
+| `album_liked_weight` | `2.0` | What a **liked album** is multiplied by at the fork (1 and above). | Raise it for your liked albums to come up much more; `1` makes the like count for nothing here. |
+
 ## The artists to discover (0053)
 
 An artist of the catalog is **added** (your library, a like, `aa`, a card

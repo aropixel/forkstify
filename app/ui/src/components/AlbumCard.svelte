@@ -71,8 +71,14 @@
     await send({ SetTops: { slug, add: t.card_top ? [] : [t.title], remove: t.card_top ? [t.card_top] : [] } });
     load();
   }
+  /** The album's own like (0063), apart from its tracks'. */
+  async function likeAlbum() {
+    await send({ LikeAlbum: { slug, title, like: !album!.liked } });
+    load();
+  }
   async function startAlbum() {
-    await send({ StartAlbum: { slug, name: album!.artist, tracks: album!.tracks.filter((t) => !t.banned).map((t) => [t.title, t.uri] as [string, string | null]) } });
+    // a journey by album (0063): this album whole, then albums follow
+    await send({ StartAlbum: { slug, name: album!.artist, tracks: album!.tracks.filter((t) => !t.banned).map((t) => [t.title, t.uri] as [string, string | null]), album: title } });
     go({ name: "listening" });
   }
   async function startTrack(t: AlbumTrack) {
@@ -133,7 +139,12 @@
           <span class="meta">{t(album.release.single ? "single / EP" : "album")} · {album.release.year ?? "—"}</span>
           <h1 class="mono">{album.release.title}</h1>
           <button class="mono artist" onclick={() => go({ name: "artist", slug })}>{album.artist}</button>
-          <div><button class="btn" onclick={startAlbum}><span class="accent">→</span> {t("start a journey from this album")}</button></div>
+          <div class="row-acts">
+            <button class="btn" onclick={startAlbum}><span class="accent">→</span> {t("listen to the album, then more albums")}</button>
+            <button class="ico heart" class:liked={album.liked} aria-pressed={album.liked}
+              aria-label={t(album.liked ? "album liked: remove the like" : "like this album")} title={t(album.liked ? "album liked" : "like this album")}
+              onclick={likeAlbum}><Icon name="heart" size={22} /></button>
+          </div>
         </div>
       </div>
       <div class="draws">
@@ -211,6 +222,7 @@
   .heart { color: var(--role-playing); }
   .heart.liked :global(svg path) { fill: currentColor; }
   .danger { color: var(--role-danger); }
+  .row-acts { display: flex; align-items: center; gap: var(--space-5); }
   .go { color: var(--role-branch); font-weight: 700; }
   .others { flex: 1 1 420px; min-width: 0; }
   .tiles { display: flex; flex-wrap: wrap; gap: var(--space-9) var(--space-8); }

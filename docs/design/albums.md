@@ -89,6 +89,16 @@ mockups.
   nowhere to live; it touches the catalog's format. To take up after the
   rest.
 
+- **EPs and singles** (chosen in the core slice, to confirm): the
+  harvest flags singles and EPs alike; a flagged release of four tracks
+  or more is taken for an EP, under four for a single.
+- **The album card's button** (chosen, to confirm): "start a journey from
+  this album" became "listen to the album, then more albums" — a journey
+  by album. The journey by track from an album stays in the terminal
+  (`A`, ⏎); in the app, is it still wanted?
+- **The terminal**: no journey by album yet; its branches column words
+  an album branch if one comes (a resumed journey).
+
 ## Set aside
 
 **A "tracks" entry** listing the liked tracks, in the image of "my

@@ -108,6 +108,23 @@ far_hops: number,
  */
 new_days: number, 
 /**
+ * The share of an album's tracks that must play to their end for it
+ * to count as listened to whole.
+ */
+album_heard_share: number, 
+/**
+ * What an album listened to today keeps of its weight at the fork…
+ */
+album_cooldown_floor: number, 
+/**
+ * …and the half-life, in days, it gets the rest back with.
+ */
+album_cooldown_half_life: number, 
+/**
+ * What a liked album is multiplied by at the fork.
+ */
+album_liked_weight: number, 
+/**
  * What an artist "to discover" (a card nobody added nor excluded) is
  * multiplied by when the engine draws — at comfort 5…
  */

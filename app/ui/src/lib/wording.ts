@@ -38,6 +38,18 @@ export function reason(r: Reason): string {
   if ("Close" in r) return `${t("close to the branch's center ({score})", { score: r.Close.score.toFixed(2) })}${tags(r.Close.shared_tags)}`;
   if ("WanderTo" in r) return t("wander — to {artist}, as asked", { artist: r.WanderTo.artist });
   if ("WanderFar" in r) return t("wander — far from the journey ({score})", { score: r.WanderFar.score.toFixed(2) });
+  if ("Album" in r) {
+    // a journey by album (0063): whose album, then how it stands with you
+    const a = r.Album;
+    const whose = a.from
+      ? a.kind ? t("tied to {artist} ({kind})", { artist: a.from, kind: label(a.kind) }) : t("tied to {artist}", { artist: a.from })
+      : t("another album of the artist");
+    const when = a.liked ? t("liked")
+      : a.days === null ? t("never listened to whole")
+      : a.days === 0 ? t("listened to today")
+      : t("listened to {n} days ago", { n: a.days });
+    return `${whose} · ${when}`;
+  }
   return `${label(r.Gap.kind)}${note(r.Gap.note)} · ${t("around {artist}", { artist: r.Gap.around })}`;
 }
 

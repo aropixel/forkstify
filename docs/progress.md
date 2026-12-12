@@ -4,9 +4,37 @@ Updated on **2026-12-12**. This file is the entry point for picking the work
 back up: what is done, what is waiting on Joel, what comes next.
 
 
-## Listening by album — in design (2026-12-12)
+## Listening by album (2026-12-12, 0063)
 
-[`docs/design/albums.md`](design/albums.md). Decided by Joel: a journey
+Decided in [0063](decisions/0063-listening-by-album.md); the note is
+[`docs/design/albums.md`](design/albums.md).
+
+**The core and a first app slice — done (2026-12-12).**
+- `learned/`: `albums` per artist (`liked`, `plays`, `last`), merged
+  three ways; `like_album`, `unlike_album`, `album_listened`, the
+  album's familiarity and freshness.
+- `albums.rs`: an artist's albums and EPs (a single-flagged release of
+  four tracks or more counts as an EP), the fork's candidates — the
+  artist's other albums and its tied artists' (not `audience`) —
+  weighed by comfort, link strength, like and cooldown, one per artist.
+- The session keeps the rhythm (`by_album`, saved and resumed),
+  proposes albums in `recompute`, fetches the tied artists' discographies
+  behind, and counts an album heard past `album_heard_share`. The end of
+  an album with nothing chosen draws among the three (`auto_advance`,
+  as for tracks).
+- Frontier: `StartAlbum { album }` starts a journey by album,
+  `LikeAlbum`, `AlbumCard.liked`, `Journey.by_album`, `Reason::Album`;
+  four tuning keys, on the engine page too.
+- App: the album card's heart (the album's like) and "listen to the
+  album, then more albums" (a journey by album, in place of "start a
+  journey from this album"); the branches column shows album branches
+  (cover, title, artist, tracks, reason), without wander and size.
+- The terminal keeps `A` and ⏎ as a journey by track.
+
+**Next**: the header entry "albums" and its list of liked albums, from
+Joel's mockups (the list, its empty state, the album's like).
+
+Before that, in design: Decided by Joel: a journey
 by album (a whole album, then a fork of three albums, forkstify picks
 when none is chosen), independent of the journey by track — no
 per-artist setting —; an album's own like; a header entry "albums"

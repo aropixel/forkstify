@@ -14,4 +14,8 @@ others: Array<Release>,
 /**
  * The releases with no Spotify album, newest first (0059).
  */
-unmatched: Array<Unmatched>, };
+unmatched: Array<Unmatched>, 
+/**
+ * The album's own like (0063), apart from its tracks'.
+ */
+liked: boolean, };

@@ -19,4 +19,8 @@ artists: number,
 /**
  * The comfort dial, 0 (exploration) to 5 (cocoon) — 0001.
  */
-comfort: number, };
+comfort: number, 
+/**
+ * A journey by album (0063): its branches are albums.
+ */
+by_album: boolean, };

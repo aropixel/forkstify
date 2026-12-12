@@ -30,7 +30,13 @@ pub enum Reason {
     /// (`from` empty), or of an artist tied to it by `from`, with the
     /// link's type; liked, or days since it was last listened to whole
     /// (`None`: never).
-    Album { from: Option<String>, kind: Option<String>, days: Option<i64>, liked: bool },
+    Album {
+        from: Option<String>,
+        kind: Option<String>,
+        #[cfg_attr(feature = "ts", ts(type = "number | null"))]
+        days: Option<i64>,
+        liked: bool,
+    },
 }
 
 impl Reason {

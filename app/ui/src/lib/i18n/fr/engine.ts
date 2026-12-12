@@ -155,7 +155,23 @@ export const engine: Record<string, string> = {
   "“New in my catalog” proposes the artists you added in the last this many days.":
     "« Nouveau dans mon catalogue » propose les artistes que tu as ajoutés depuis ce nombre de jours.",
 
-  // 6 · the adventurous leap
+  // 7 · the journey by album
+  "the journey by album": "le parcours à l'album",
+  "a whole album, then three albums to choose from": "un album entier, puis trois albums au choix",
+  "How much of an album makes it listened": "Quelle part d'un album le compte comme écouté",
+  "An album counts as listened to whole once this share of its tracks played to their end: 0.6 is six tracks of ten. Its listens make it more familiar, and step it back for a while.":
+    "Un album compte comme écouté en entier quand cette part de ses titres a été jouée jusqu'au bout : 0.6, c'est six titres sur dix. Ses écoutes le rendent plus familier, et le mettent en retrait un moment.",
+  "What an album heard today keeps": "Ce que garde un album écouté aujourd'hui",
+  "An album listened to today keeps this share of its chances at the next forks, then gets the rest back. 0 would hide it for a while; 1 would not step it back at all.":
+    "Un album écouté aujourd'hui garde cette part de ses chances aux embranchements suivants, puis récupère le reste. 0 le cacherait un moment ; 1 ne le mettrait pas du tout en retrait.",
+  "How fast an album heard comes back": "À quelle vitesse un album écouté revient",
+  "After this many days, an album listened to whole has half of what it lost back.":
+    "Au bout de ce nombre de jours, un album écouté en entier a récupéré la moitié de ce qu'il avait perdu.",
+  "How much more a liked album comes up": "Combien un album liké revient plus souvent",
+  "A liked album's chances at the fork are multiplied by this. ×1 changes nothing.":
+    "Les chances d'un album liké à l'embranchement sont multipliées par ce nombre. ×1 ne change rien.",
+
+  // 8 · the adventurous leap
   "the adventurous leap": "le saut aventureux",
   "jumping to an artist no card links to": "sauter vers un artiste qu'aucune fiche ne relie",
   "How alike two artists must sound for a leap": "À quel point deux artistes doivent se ressembler pour un saut",
@@ -173,13 +189,13 @@ export const engine: Record<string, string> = {
   "{low} to {high} · leap if a genre is shared": "de {low} à {high} · saut si un genre est partagé",
   "above {high} · leap": "au-dessus de {high} · saut",
 
-  // 7 · Spotify
+  // 9 · Spotify
   "what is kept from Spotify, and for how long": "ce qui est gardé de Spotify, et combien de temps",
   "How long a Spotify match is kept": "Combien de temps une association Spotify est gardée",
   "forkstify matches each artist's albums with Spotify, then does it again after this many days. Spotify's terms forbid keeping its content for good.":
     "forkstify associe les albums de chaque artiste à ceux de Spotify, puis recommence au bout de ce nombre de jours. Les conditions de Spotify interdisent de garder son contenu indéfiniment.",
 
-  // 8 · legacy
+  // 10 · legacy
   "legacy": "anciens réglages",
   "under review · these may be withdrawn": "à l'étude · ces réglages pourraient être retirés",
   "Door weight": "Poids d'une porte",
