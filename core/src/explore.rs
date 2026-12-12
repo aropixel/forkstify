@@ -309,13 +309,21 @@ impl Explore {
         // song's, shared by its copies; the header counts songs.
         let kept: Vec<&TailTrack> = self.raw.iter().collect();
 
+        // every spelling of the song counts: the first one alone hid a like
+        // written under the album's title when the song had been heard as
+        // another ("Metal Heart" liked, "METAL HEART" played)
         let stat = |title: &str, stats: &[(String, f64, Option<i64>, bool, bool)]| {
             let key = normalize(title);
-            stats
-                .iter()
-                .find(|(name, ..)| normalize(name) == key)
-                .map(|(_, plays, days, liked, banned)| (*plays, *days, *liked, *banned))
-                .unwrap_or((0.0, None, false, false))
+            stats.iter().filter(|(name, ..)| normalize(name) == key).fold(
+                (0.0, None, false, false),
+                |(plays, days, liked, banned): (f64, Option<i64>, bool, bool), (_, p, d, l, b)| {
+                    let days = match (days, *d) {
+                        (Some(a), Some(b)) => Some(a.min(b)),
+                        (a, b) => a.or(b),
+                    };
+                    (plays + p, days, liked || *l, banned || *b)
+                },
+            )
         };
 
         let mut albums: Vec<Album> = Vec::new();
@@ -969,6 +977,24 @@ mod tests {
         assert!(screen.pending.is_empty());
         let moon = &screen.albums[0];
         assert!(moon.tracks.iter().find(|t| t.title == "Metal Heart").unwrap().is_top());
+    }
+
+    /// A like written under the album's title shows, though the song was
+    /// heard under another spelling first (Joel, 2026-12-12: the heart of an
+    /// album's track did not fill).
+    #[test]
+    fn a_like_shows_whatever_the_spelling_heard() {
+        let mut learned = Learned::blank();
+        learned.played("cat-power", "METAL HEART");
+        learned.like_track("cat-power", "Metal Heart");
+        let screen = Explore::open("cat-power", &card(), &tail(), &learned, None);
+        let heart = screen.albums.iter().flat_map(|a| &a.tracks).find(|t| t.title == "Metal Heart").unwrap();
+        assert!(heart.liked);
+        assert!(heart.plays > 0.0);
+        // and the like is the song's: taken back from any of its spellings
+        assert!(learned.track_liked("cat-power", "Metal Heart - 2015 Remaster"));
+        learned.unlike_track("cat-power", "metal heart");
+        assert!(!learned.track_liked("cat-power", "Metal Heart"));
     }
 
     #[test]

@@ -525,18 +525,28 @@ impl Learned {
 
     /// Is this track one of the listener's liked ones? For the `tl` toggle
     /// (Joel, 14/09/2026).
+    /// The song's, whatever its spelling: a remaster of a liked track is
+    /// liked (`discography::normalize`).
     pub fn track_liked(&self, slug: &str, title: &str) -> bool {
-        self.liked_tracks(slug).iter().any(|t| *t == title)
+        let key = crate::discography::normalize(title);
+        self.liked_tracks(slug).iter().any(|t| *t == title || crate::discography::normalize(t) == key)
     }
 
     /// Take the like back, and only that — no penalty, unlike `ts` which
     /// also pushes the track down (Joel, 14/09/2026).
+    /// Every spelling of the song, as `track_liked` reads it.
     pub fn unlike_track(&mut self, slug: &str, title: &str) {
-        if let Some(artist) = self.artists.get_mut(slug) {
-            if let Some(top) = artist.tops.get_mut(title) {
+        let key = crate::discography::normalize(title);
+        let Some(artist) = self.artists.get_mut(slug) else { return };
+        let mut changed = false;
+        for (name, top) in artist.tops.iter_mut() {
+            if top.liked && (name == title || crate::discography::normalize(name) == key) {
                 top.liked = false;
-                self.save(slug);
+                changed = true;
             }
+        }
+        if changed {
+            self.save(slug);
         }
     }
 
