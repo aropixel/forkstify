@@ -45,6 +45,7 @@
   let why = $state<string[]>([...(initial?.why ?? [])]);
   let typed = $state("");
   let search = $state<HTMLInputElement | null>(null);
+  let field = $state<HTMLInputElement | null>(null);
 
   $effect(() => {
     const q = query.trim();
@@ -70,9 +71,19 @@
     if (w && !why.some((x) => fold(x) === fold(w))) why = [...why, w];
     typed = "";
   }
+  /** A token back in the field, to be changed — what was being typed is
+   * kept as a token first. A reason Claude proposed comes as one token. */
+  function edit(i: number) {
+    const w = why[i];
+    why = why.filter((_, j) => j !== i);
+    if (typed.trim()) addWord(typed);
+    typed = w;
+    field?.focus();
+  }
   function typing(e: KeyboardEvent) {
     if ((e.key === "Enter" || e.key === ",") && typed.trim()) { e.preventDefault(); addWord(typed); }
-    else if (e.key === "Backspace" && !typed && why.length) why = why.slice(0, -1);
+    // backspace in an empty field takes the last token back to change it
+    else if (e.key === "Backspace" && !typed && why.length) { e.preventDefault(); edit(why.length - 1); }
   }
   const offered = $derived(words.filter((w) => !why.some((x) => fold(x) === fold(w)) && (!typed.trim() || fold(w).includes(fold(typed)))).slice(0, 8));
   const heading = $derived(title ?? (target ? `${fromName} → ${target.name}` : t("add an artist next to {name}", { name: fromName })));
@@ -136,9 +147,9 @@
       <label for="link-why">{t("why?")} <span class="opt">{t("optional · a few words, Enter between them")}</span></label>
       <div class="tokens">
         {#each why as w, i}
-          <span class="token">{w}<button aria-label={t("remove {w}", { w })} onclick={() => (why = why.filter((_, j) => j !== i))}><Icon name="close" size={12} /></button></span>
+          <span class="token"><button class="word" title={t("change it")} onclick={() => edit(i)}>{w}</button><button aria-label={t("remove {w}", { w })} onclick={() => (why = why.filter((_, j) => j !== i))}><Icon name="close" size={12} /></button></span>
         {/each}
-        <input id="link-why" class="bare" type="text" placeholder={why.length ? "" : t("late night, the voice…")} bind:value={typed} onkeydown={typing} />
+        <input id="link-why" class="bare" type="text" placeholder={why.length ? "" : t("late night, the voice…")} bind:value={typed} bind:this={field} class:long={typed.length > 24} onkeydown={typing} />
       </div>
       {#if offered.length}
         <div class="row">
@@ -213,7 +224,10 @@
   .tokens:focus-within { outline: var(--border-focus); outline-offset: 2px; }
   .token { display: inline-flex; align-items: center; gap: var(--space-2); padding: 2px var(--space-2) 2px var(--space-5); border-radius: 999px;
     background: color-mix(in oklab, var(--role-edit) 18%, transparent); color: var(--text-bright); }
-  .token button { display: inline-flex; padding: 2px; border-radius: 50%; color: var(--text-meta); }
-  .token button:hover { color: var(--text-bright); }
+  .token .word { padding: 0; border-radius: 0; color: inherit; text-align: left; cursor: text; }
+  .token .word:hover { text-decoration: underline; }
+  .token button:not(.word) { display: inline-flex; padding: 2px; border-radius: 50%; color: var(--text-meta); }
+  .token button:not(.word):hover { color: var(--text-bright); }
   .bare { flex: 1 1 120px; min-width: 80px; height: 32px; border: 0; background: none; color: var(--text-bright); font: inherit; outline: none; }
+  .bare.long { flex-basis: 100%; }
 </style>
