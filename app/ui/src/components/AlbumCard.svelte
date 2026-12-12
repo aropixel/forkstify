@@ -76,9 +76,12 @@
     await send({ LikeAlbum: { slug, title, like: !album!.liked } });
     load();
   }
-  async function startAlbum() {
-    // a journey by album (0063): this album whole, then albums follow
-    await send({ StartAlbum: { slug, name: album!.artist, tracks: album!.tracks.filter((t) => !t.banned).map((t) => [t.title, t.uri] as [string, string | null]), album: title } });
+  // by album (0063): this album whole, then albums follow; by track: the
+  // album whole, then the branches fork from the artist, as before — the
+  // mockup "Album card · like the album" keeps both
+  async function startAlbum(byAlbum: boolean) {
+    const tracks = album!.tracks.filter((t) => !t.banned).map((t) => [t.title, t.uri] as [string, string | null]);
+    await send({ StartAlbum: { slug, name: album!.artist, tracks, ...(byAlbum ? { album: title } : {}) } });
     go({ name: "listening" });
   }
   async function startTrack(t: AlbumTrack) {
@@ -140,7 +143,8 @@
           <h1 class="mono">{album.release.title}</h1>
           <button class="mono artist" onclick={() => go({ name: "artist", slug })}>{album.artist}</button>
           <div class="row-acts">
-            <button class="btn" onclick={startAlbum}><span class="accent">→</span> {t("listen to the album, then more albums")}</button>
+            <button class="btn go" onclick={() => startAlbum(true)}><span aria-hidden="true">▶</span> {t("listen to the album, then more albums")}</button>
+            <button class="btn" onclick={() => startAlbum(false)}><span class="accent" aria-hidden="true">→</span> {t("a journey by track from it")}</button>
             <button class="ico heart" class:liked={album.liked} aria-pressed={album.liked}
               aria-label={t(album.liked ? "album liked: remove the like" : "like this album")} title={t(album.liked ? "album liked" : "like this album")}
               onclick={likeAlbum}><Icon name="heart" size={22} /></button>

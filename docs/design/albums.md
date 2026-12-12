@@ -82,7 +82,29 @@ mockups.
   plays, by last listened.
 - From a row: start a journey by album from it, open the album card.
 
+## The mockups (Joel, 2026-12-12)
+
+On the canvas *forkstify — listening screen*, row "Albums", approved by
+Joel the same day:
+- **`Albums-List`** — "my albums", the screen of the header's entry.
+  Joel turned it to the **list** layout: one row per liked album, cover,
+  title and artist, year, listened whole, last listened, its heart and
+  "listen"; a filter, the orders last listened / most listened / artist /
+  year; "let forkstify pick one" draws an album, then reads "pick again".
+- **`Albums-Empty`** — no album liked yet, three ideas behind its `idea`
+  property: *from your listens* (the albums already played whole, a
+  heart on each), *by artist* (the artists heard by the album, their
+  records in a row), *explained* (how to like one, the album card's head
+  drawn with its heart ringed). Which one: to settle.
+- **`Album-Like`** — the album card: a heart beside the title, a notice
+  after the like ("see my albums", "undo"); **two buttons**, "listen to
+  the album, then three more" (by album) and "a journey by track from
+  it" — so the album card keeps both rhythms (done in the app on
+  2026-12-12).
+
 ## To settle
+
+- **The empty list**: which of the three ideas of `Albums-Empty`.
 
 - **Compilations of several artists** (*Pulp Fiction*): the catalog files
   every album under one artist. A record with no single artist has
@@ -92,10 +114,6 @@ mockups.
 - **EPs and singles** (chosen in the core slice, to confirm): the
   harvest flags singles and EPs alike; a flagged release of four tracks
   or more is taken for an EP, under four for a single.
-- **The album card's button** (chosen, to confirm): "start a journey from
-  this album" became "listen to the album, then more albums" — a journey
-  by album. The journey by track from an album stays in the terminal
-  (`A`, ⏎); in the app, is it still wanted?
 - **The terminal**: no journey by album yet; its branches column words
   an album branch if one comes (a resumed journey).
 

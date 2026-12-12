@@ -38,6 +38,7 @@ export const listening: Record<string, string> = {
   "start a journey from this album": "lancer un parcours depuis cet album",
   // listening by album (0063)
   "listen to the album, then more albums": "écouter l'album, puis d'autres albums",
+  "a journey by track from it": "un parcours au titre à partir de cet album",
   "like this album": "liker cet album",
   "album liked": "album liké",
   "album liked: remove the like": "album liké : retirer le like",
