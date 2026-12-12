@@ -171,7 +171,7 @@
         </div>
         <div class="st0 gap">
           <span class="small meta">{t("or leave it to chance")}</span>
-          <button class="btn pick" onclick={roll}><span class="dice" aria-hidden="true"></span>{spin ? t("stop") : t("let forkstify pick")}</button>
+          <button class="btn pick" onclick={roll}><span class="dice" aria-hidden="true"></span>{spin ? t("stop") : rolled ? t("pick again") : t("let forkstify pick")}</button>
           <span class="small meta">{ratio > 1
             ? t("every circle can come up · at comfort {n}, {word}, the likeliest is drawn {r}× as often as the least likely", { n: comfort, word: t(COMFORT[comfort]), r: ratio })
             : t("every circle can come up, as often as any other")}</span>
@@ -192,7 +192,6 @@
             <div class="row">
               <button class="btn go" onclick={() => start({ Artist: picked.slug })}>{t("start from {name}", { name: picked.name })}</button>
               <button class="btn" onclick={() => card(picked.slug)}>{t("open the card")}</button>
-              {#if rolled}<button class="btn" onclick={roll}>{t("again")}</button>{/if}
             </div>
           </div>
         {:else if !spin}

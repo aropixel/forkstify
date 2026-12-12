@@ -40,7 +40,7 @@ export const home: Record<string, string> = {
   "you chose:": "tu as choisi :",
   "tied to {names}": "lié à {names}",
   "start from {name}": "partir de {name}",
-  "again": "encore",
+  "pick again": "recommencer",
 
   // the search, the keys
   "search": "rechercher",
