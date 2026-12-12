@@ -20,8 +20,8 @@ from a track to a track, from an artist to an artist.
 
 **Status (2026-12-12)**: decided in
 [0063](../decisions/0063-listening-by-album.md); the journey by album and
-the album's like are in the core. The "albums" screen waits for Joel's
-mockups.
+the album's like are in the core; the "albums" entry is in the app
+(2026-12-12).
 
 ## Decided (Joel, 2026-12-12)
 
@@ -44,7 +44,9 @@ mockups.
 7. **An album's like says nothing of its tracks**, and changes nothing in
    the journeys by track.
 8. **The liked albums list's empty state** (no album liked at first):
-   Joel draws a mockup to look for ideas.
+   the records already heard whole (*from your listens*), and when
+   there are none, the artists heard the most and their records (*by
+   artist*) — Joel, 2026-12-12, after the mockups.
 
 ## Direction (proposed, not contradicted)
 
@@ -95,7 +97,8 @@ Joel the same day:
   property: *from your listens* (the albums already played whole, a
   heart on each), *by artist* (the artists heard by the album, their
   records in a row), *explained* (how to like one, the album card's head
-  drawn with its heart ringed). Which one: to settle.
+  drawn with its heart ringed). Joel kept the first, and the second
+when the first has nothing to show.
 - **`Album-Like`** — the album card: a heart beside the title, a notice
   after the like ("see my albums", "undo"); **two buttons**, "listen to
   the album, then three more" (by album) and "a journey by track from
@@ -103,8 +106,6 @@ Joel the same day:
   2026-12-12).
 
 ## To settle
-
-- **The empty list**: which of the three ideas of `Albums-Empty`.
 
 - **Compilations of several artists** (*Pulp Fiction*): the catalog files
   every album under one artist. A record with no single artist has

@@ -5,6 +5,8 @@ export type Screen =
   | { name: "listening" }
   | { name: "home" }
   | { name: "catalog" }
+  /** The liked albums (0063). */
+  | { name: "albums" }
   | { name: "connections" }
   /** The settings' profile page (0058). */
   | { name: "profile" }
@@ -68,6 +70,7 @@ export function whereBack(): string | null {
     case "listening": return t("listening");
     case "home": return t("the home");
     case "catalog": return t("my catalog");
+    case "albums": return t("my albums");
     case "connections": return t("the map");
     case "profile": return t("the profile");
     case "setup": return t("setup");

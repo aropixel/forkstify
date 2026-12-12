@@ -466,6 +466,17 @@ impl Learned {
             .collect()
     }
 
+    /// Every artist with plays of its own, and their sum decayed to
+    /// today: where the "albums" entry looks for records heard whole.
+    pub fn heard_artists(&self) -> Vec<(String, f64)> {
+        self.artists
+            .iter()
+            .filter(|(_, a)| !a.blacklisted)
+            .map(|(slug, a)| (slug.clone(), a.tops.values().map(|t| decay(t.plays, t.last.as_deref(), self.today)).sum::<f64>()))
+            .filter(|(_, plays)| *plays > 0.0)
+            .collect()
+    }
+
     /// An album listened to whole (0063): counted once most of it played.
     pub fn album_listened(&mut self, slug: &str, title: &str) {
         let today = self.today;

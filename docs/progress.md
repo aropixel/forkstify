@@ -31,8 +31,22 @@ Decided in [0063](decisions/0063-listening-by-album.md); the note is
   (cover, title, artist, tracks, reason), without wander and size.
 - The terminal keeps `A` and ⏎ as a journey by track.
 
-**Next**: the header entry "albums" and its list of liked albums, from
-Joel's mockups (the list, its empty state, the album's like).
+**The "albums" entry — done (2026-12-12).** `Question::Albums` answers
+the liked albums (`AlbumRow`: year, cover, heard whole, last heard, its
+tracks, its weight at this comfort); with none, the records heard whole
+twice or more, else the three artists heard the most and up to six of
+their records. "Heard whole" is the album's own count or, from its
+tracks' plays, the plays of the track at `album_heard_share`
+(`albums::whole`), whichever is more; a track counts only on the record
+it plays from (`tail_track`). Read from the discographies already
+matched: the question harvests nothing. App: `Albums.svelte` after
+Joel's list mockup — filter, "not heard this month", "often listened"
+(5× or more), four orders, "let forkstify pick one" drawn by weight;
+the empty state "from your listens", else "by artist" (Joel's choice).
+The album card keeps both rhythms. Not yet seen in the app by Joel.
+
+**Left**: compilations of several artists, the EP/single rule to
+confirm, a journey by album in the terminal.
 
 Before that, in design: Decided by Joel: a journey
 by album (a whole album, then a fork of three albums, forkstify picks

@@ -14,6 +14,16 @@ the version it cuts, so this file cannot fall behind.
 
 ### Added
 
+- **Listening by album.** An album has its own heart, on its card. *My
+  albums*, a new entry of the header, lists the albums you liked —
+  how many times each was heard whole, when last — filtered, sorted, or
+  one picked by forkstify. Start one and it plays whole, with three more
+  albums shown from its start — the artist's other records and those of
+  the artists tied to it, each with its reason —; forkstify picks one
+  at the end if you don't. A journey by album stays by album; the album
+  card still starts a journey by track too. With no album liked yet, the
+  list offers the records you already play from start to finish, or
+  else the artists you listen to the most and their records.
 - **An album Spotify has under another title plays again.** On an
   artist's card, the releases forkstify could not find on Spotify now
   show after the others, greyed out, with *paste its Spotify link*:

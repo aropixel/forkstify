@@ -34,6 +34,8 @@ pub enum Question {
     Changes,
     /// The profile listening, for the settings' profile page (0058).
     Profile,
+    /// The liked albums, for the header's "albums" entry (0063).
+    Albums,
 }
 
 /// What the core answers.
@@ -56,6 +58,53 @@ pub enum Reply {
     Proposals(Proposals),
     Changes(crate::fork::Changes),
     Profile(ProfileView),
+    Albums(Albums),
+}
+
+/// The header's "albums" entry (0063): the liked albums; with none, the
+/// records already heard whole, else the artists heard the most and
+/// their records — the empty list's two ideas Joel kept (2026-12-12).
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub struct Albums {
+    pub liked: Vec<AlbumRow>,
+    /// No album liked: the records heard whole twice or more, the most
+    /// heard first.
+    pub heard: Vec<AlbumRow>,
+    /// No album liked, none heard whole: the artists heard the most.
+    pub artists: Vec<ArtistAlbums>,
+}
+
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub struct ArtistAlbums {
+    pub slug: String,
+    pub artist: String,
+    pub albums: Vec<AlbumRow>,
+}
+
+/// An album as the "albums" entry lists it.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub struct AlbumRow {
+    pub slug: String,
+    pub artist: String,
+    pub title: String,
+    pub year: Option<u16>,
+    pub cover: Option<String>,
+    pub liked: bool,
+    /// Heard whole: the album's own count, or what its tracks' plays say,
+    /// whichever is more.
+    pub whole: u32,
+    /// Days since it was last heard, whole or in part.
+    #[cfg_attr(feature = "ts", ts(type = "number | null"))]
+    pub days: Option<i64>,
+    /// Its tracks, to start it; empty when the discography does not hold
+    /// it (yet): the album card opens instead.
+    pub tracks: Vec<(String, Option<String>)>,
+    /// Its weight in "let forkstify pick one", at this comfort: how
+    /// familiar it is, by the dial, and stepped back when heard lately.
+    pub weight: f32,
 }
 
 /// The profile page (0058): who listens, where the catalog lives, how
@@ -502,6 +551,7 @@ impl Session {
             }
             Question::Changes => Reply::Changes(crate::fork::changes(&self.catalog_dir)),
             Question::Profile => Reply::Profile(self.profile_view()),
+            Question::Albums => Reply::Albums(self.albums_page()),
             Question::Tuning => Reply::Tuning(TuningView {
                 file: crate::config::tuning_on_disk(),
                 defaults: crate::config::Tuning::default(),
@@ -794,6 +844,99 @@ impl Session {
         match self.harvest(slug, true) {
             Ok(known) => !known,
             Err(_) => self.releasing.contains(slug),
+        }
+    }
+
+    /// The "albums" entry (0063). Read from the discographies already
+    /// matched: a question harvests nothing.
+    fn albums_page(&self) -> Albums {
+        let liked: Vec<AlbumRow> = self
+            .learned
+            .liked_albums_all()
+            .into_iter()
+            .filter(|(slug, _)| self.catalog.cards.contains_key(slug) && !self.learned.is_excluded(slug))
+            .map(|(slug, title)| self.album_row(&slug, &title))
+            .collect();
+        let mut page = Albums { liked, heard: Vec::new(), artists: Vec::new() };
+        if !page.liked.is_empty() {
+            return page;
+        }
+        let mut artists: Vec<(String, f64)> = self
+            .learned
+            .heard_artists()
+            .into_iter()
+            .filter(|(slug, _)| self.catalog.cards.contains_key(slug) && !crate::albums::of(&self.tail, slug).is_empty())
+            .collect();
+        artists.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+        let mut heard: Vec<AlbumRow> = artists
+            .iter()
+            .flat_map(|(slug, _)| crate::albums::of(&self.tail, slug).into_iter().map(move |a| (slug.clone(), a.title)))
+            .map(|(slug, title)| self.album_row(&slug, &title))
+            .filter(|row| row.whole >= 2)
+            .collect();
+        heard.sort_by(|a, b| b.whole.cmp(&a.whole).then(a.days.cmp(&b.days)));
+        heard.truncate(12);
+        page.heard = heard;
+        if page.heard.is_empty() {
+            page.artists = artists
+                .iter()
+                .take(3)
+                .map(|(slug, _)| {
+                    let mut albums: Vec<AlbumRow> =
+                        crate::albums::of(&self.tail, slug).iter().map(|a| self.album_row(slug, &a.title)).collect();
+                    albums.sort_by(|a, b| b.whole.cmp(&a.whole).then(b.year.cmp(&a.year)));
+                    albums.truncate(6);
+                    ArtistAlbums { slug: slug.clone(), artist: self.catalog.cards[slug].name.clone(), albums }
+                })
+                .collect();
+        }
+        page
+    }
+
+    /// One album of the "albums" entry. Its tracks' plays count only on
+    /// the record each track plays from (`tail_track`): the Broadway cast
+    /// recording is not heard whole for *Jagged Little Pill*'s songs.
+    fn album_row(&self, slug: &str, title: &str) -> AlbumRow {
+        let name = self.catalog.cards.get(slug).map(|c| c.name.clone()).unwrap_or_default();
+        let album = crate::albums::of(&self.tail, slug).into_iter().find(|a| a.title == title);
+        let table = self.learned.track_table(slug);
+        let (mut plays, mut days): (Vec<f64>, Option<i64>) = (Vec::new(), None);
+        for track in album.iter().flat_map(|a| &a.tracks) {
+            let key = crate::discography::normalize(&track.title);
+            let here = self.tail_track(slug, &track.title).is_some_and(|t| t.album == title);
+            let mut sum = 0.0;
+            for (_, p, d, ..) in table.iter().filter(|(t, ..)| crate::discography::normalize(t) == key) {
+                if here {
+                    sum += p;
+                    if *p > 0.0 {
+                        days = match (days, d) {
+                            (Some(a), Some(b)) => Some(a.min(*b)),
+                            (a, b) => a.or(*b),
+                        };
+                    }
+                }
+            }
+            plays.push(sum);
+        }
+        let (own, own_days) = self.learned.album_stats(slug, title);
+        let whole = own.max(crate::albums::whole(plays, crate::config::tuning().album_heard_share)).round() as u32;
+        let days = match (days, own_days) {
+            (Some(a), Some(b)) => Some(a.min(b)),
+            (a, b) => a.or(b),
+        };
+        let first = album.as_ref().and_then(|a| a.tracks.first());
+        AlbumRow {
+            slug: slug.to_string(),
+            artist: name.clone(),
+            title: title.to_string(),
+            year: first.and_then(|t| t.released.get(..4)).and_then(|y| y.parse().ok()),
+            cover: album.as_ref().and_then(|a| a.tracks.iter().find_map(|t| t.cover.clone())),
+            liked: self.learned.album_liked(slug, title),
+            whole,
+            days,
+            tracks: album.iter().flat_map(|a| &a.tracks).map(|t| (t.title.clone(), Some(t.uri.clone()))).collect(),
+            weight: self.comfort.favours(self.learned.album_familiarity01(slug, &name, title))
+                * self.learned.album_freshness(slug, title),
         }
     }
 

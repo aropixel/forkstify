@@ -1,0 +1,43 @@
+// My albums (0063): the header's entry, its list and its empty state.
+export const albums: Record<string, string> = {
+  "albums": "albums",
+  "my albums": "mes albums",
+  "reading your albums…": "lecture de tes albums…",
+  "{n} album liked": "{n} album liké",
+  "{n} albums liked": "{n} albums likés",
+  "none yet": "aucun pour l'instant",
+  "start one: it plays whole, and three more show from the start — forkstify picks if you don't":
+    "lances-en un : il passe en entier, et trois autres s'affichent dès le début — forkstify choisit si tu ne le fais pas",
+  "let forkstify pick one": "laisser forkstify en choisir un",
+  "filter my albums": "filtrer mes albums",
+  "an album or an artist": "un album ou un artiste",
+  "not heard this month": "pas écouté ce mois-ci",
+  "often listened": "souvent écouté",
+  "last listened": "dernière écoute",
+  "most listened": "le plus écouté",
+  "year": "année",
+  "the albums": "les albums",
+  "listened whole": "écouté en entier",
+  "never": "jamais",
+  "{n}d ago": "il y a {n} j",
+  "{n}w ago": "il y a {n} sem.",
+  "{n}mo ago": "il y a {n} mois",
+  "played whole {n}×": "écouté en entier {n}×",
+  "never played whole": "jamais écouté en entier",
+  "picked": "choisi",
+  "liked: take {title} out of my albums": "liké : retirer {title} de mes albums",
+  "like {title}: keep it in my albums": "liker {title} : le garder dans mes albums",
+  "listen to {title}, {artist}, whole": "écouter {title}, {artist}, en entier",
+  "No album matches this filter.": "Aucun album ne correspond à ce filtre.",
+  "albums to like": "des albums à liker",
+  "No album liked yet. These are the records you already play from start to finish: a heart keeps one here, ready to play whole.":
+    "Aucun album liké pour l'instant. Voici les disques que tu écoutes déjà du début à la fin : un cœur en garde un ici, prêt à passer en entier.",
+  "the albums you already listen to whole": "les albums que tu écoutes déjà en entier",
+  "from your listens: most of the record played, twice or more": "d'après tes écoutes : l'essentiel du disque joué, deux fois ou plus",
+  "No album liked yet, and none heard whole so far. The artists you listen to the most, and their records: a heart keeps the ones you come back to.":
+    "Aucun album liké pour l'instant, et aucun écouté en entier. Les artistes que tu écoutes le plus, et leurs disques : un cœur garde ceux auxquels tu reviens.",
+  "{n} album": "{n} album",
+  "{n} albums": "{n} albums",
+  "No album liked yet. Open an album and press the heart beside its title: it joins your albums, and each of them starts a journey by album — the record whole, then three more.":
+    "Aucun album liké pour l'instant. Ouvre un album et appuie sur le cœur à côté de son titre : il rejoint tes albums, et chacun lance un parcours à l'album — le disque en entier, puis trois autres.",
+};

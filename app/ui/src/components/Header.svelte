@@ -39,6 +39,8 @@
       onclick={() => go({ name: "home" })}>{t("home")}</button>
     <button class:on={route.screen.name === "listening"} aria-current={route.screen.name === "listening" ? "page" : undefined}
       onclick={() => go({ name: "listening" })}>{t("listening")}</button>
+    <button class:on={route.screen.name === "albums"} aria-current={route.screen.name === "albums" ? "page" : undefined}
+      onclick={() => go({ name: "albums" })}>{t("albums")}</button>
     <button class:on={route.screen.name === "catalog"} aria-current={route.screen.name === "catalog" ? "page" : undefined}
       onclick={() => go({ name: "catalog" })}>{t("my catalog")}</button>
     <button class:on={route.screen.name === "connections"} aria-current={route.screen.name === "connections" ? "page" : undefined}

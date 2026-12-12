@@ -20,6 +20,7 @@
   import ArtistCard from "./components/ArtistCard.svelte";
   import AlbumCard from "./components/AlbumCard.svelte";
   import MyCatalog from "./components/MyCatalog.svelte";
+  import Albums from "./components/Albums.svelte";
   import Connections from "./components/Connections.svelte";
   import SetupPage from "./components/SetupPage.svelte";
   import EnginePage from "./components/EnginePage.svelte";
@@ -106,6 +107,8 @@
     <Home comfort={view.journey.comfort} playing={!!view.current} />
   {:else if route.screen.name === "catalog"}
     <MyCatalog />
+  {:else if route.screen.name === "albums"}
+    <Albums />
   {:else if route.screen.name === "connections"}
     <Connections />
   {:else if route.screen.name === "profile"}

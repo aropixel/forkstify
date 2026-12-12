@@ -7,5 +7,6 @@ import { connections } from "./connections";
 import { engine } from "./engine";
 import { setup } from "./setup";
 import { home } from "./home";
+import { albums } from "./albums";
 
-export const fr: Record<string, string> = { ...common, ...wording, ...listening, ...cards, ...connections, ...engine, ...setup, ...home };
+export const fr: Record<string, string> = { ...common, ...wording, ...listening, ...cards, ...connections, ...engine, ...setup, ...home, ...albums };

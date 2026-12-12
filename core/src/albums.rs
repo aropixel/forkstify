@@ -44,6 +44,20 @@ pub fn of(tail: &Tail, slug: &str) -> Vec<Album> {
     albums
 }
 
+/// How many times a record was heard whole, read from its tracks' plays:
+/// the plays of the track at the share `album_heard_share` — 60% of a ten
+/// track album heard 4 times or more is heard whole 4 times. What the
+/// "albums" entry offers before any album is liked, and shows beside the
+/// album's own count, which only a journey by album makes.
+pub fn whole(mut plays: Vec<f64>, share: f32) -> f64 {
+    if plays.is_empty() {
+        return 0.0;
+    }
+    plays.sort_by(|a, b| b.total_cmp(a));
+    let at = ((share as f64 * plays.len() as f64 - 1e-6).ceil() as usize).clamp(1, plays.len()) - 1;
+    plays[at]
+}
+
 /// The artists tied to `slug` by a link either way, but `audience` (0026),
 /// with the link's type and strength.
 pub fn tied(catalog: &Catalog, slug: &str) -> Vec<(String, String, u8)> {
@@ -283,6 +297,15 @@ mod tests {
         let branches = propose(&catalog, &tail, &learned, Comfort::new(3), "stupeflip", &heard, &mut StdRng::seed_from_u64(3));
         assert!(!branches.is_empty() && branches.len() <= BRANCHES);
         assert!(branches.iter().all(|b| b.weight > 0.0 && !b.stops.is_empty()));
+    }
+
+    /// Heard whole from its tracks: the plays where the share is reached.
+    #[test]
+    fn a_record_heard_whole_from_its_tracks() {
+        let plays = vec![5.0, 4.0, 4.0, 3.0, 2.0, 0.0, 0.0, 6.0, 4.0, 1.0];
+        assert_eq!(whole(plays, 0.6), 3.0, "the sixth most played of ten");
+        assert_eq!(whole(vec![2.0], 0.6), 2.0);
+        assert_eq!(whole(Vec::new(), 0.6), 0.0);
     }
 
     /// Heard lately, an album steps back (0012 §2).
