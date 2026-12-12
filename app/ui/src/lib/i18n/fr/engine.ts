@@ -139,6 +139,22 @@ export const engine: Record<string, string> = {
   "Artists to discover are the cards you have neither added nor excluded, the shared catalog's new ones among them. Their chances are multiplied by this: ×1 like any other, ×0.5 half as often, ×0 never. Two values: comfort 5 (cocoon) and comfort 0 (exploration).":
     "Les artistes à découvrir sont les fiches que tu n'as ni ajoutées ni exclues, dont les nouvelles du catalogue partagé. Leurs chances sont multipliées par ce nombre : ×1 comme les autres, ×0.5 deux fois moins souvent, ×0 jamais. Deux valeurs : confort 5 (cocon) et confort 0 (exploration).",
 
+  // 6 · the home
+  "the home": "l'accueil",
+  "where the five doors look": "où regardent les cinq portes",
+  "From how familiar an artist counts as known well": "À partir de quelle familiarité un artiste est bien connu",
+  "“Far from your habits” counts its links from the artists you know at least this well, from 0 (never heard) to 1 (your closest).":
+    "« Loin de tes habitudes » compte ses liens depuis les artistes que tu connais au moins à ce point, de 0 (jamais écouté) à 1 (tes plus proches).",
+  "Under how familiar an artist is little known": "Sous quelle familiarité un artiste est peu connu",
+  "“Far from your habits” only proposes artists you know less than this. 0.2 keeps the barely heard and the never played.":
+    "« Loin de tes habitudes » ne propose que des artistes que tu connais moins que ça. 0.2 garde les à peine écoutés et les jamais écoutés.",
+  "How many links away “far from your habits” looks": "À combien de liens « loin de tes habitudes » regarde",
+  "The door proposes an artist at most this many links from one you know well. 1 keeps only the ones tied straight to them.":
+    "La porte propose un artiste à ce nombre de liens au plus d'un artiste que tu connais bien. 1 ne garde que ceux qui lui sont directement liés.",
+  "How long an added artist stays new": "Combien de temps un artiste ajouté reste nouveau",
+  "“New in my catalog” proposes the artists you added in the last this many days.":
+    "« Nouveau dans mon catalogue » propose les artistes que tu as ajoutés depuis ce nombre de jours.",
+
   // 6 · the adventurous leap
   "the adventurous leap": "le saut aventureux",
   "jumping to an artist no card links to": "sauter vers un artiste qu'aucune fiche ne relie",

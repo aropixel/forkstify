@@ -12,13 +12,38 @@ Decided from Joel's *Home · both* board, as he adjusted it:
 - the map below, weighed, without the artists to discover;
 - the search in the header.
 
-**Next, the integration**, in slices:
-1. the core: resume's pause date and the next fork; the doors as five
-   kinds in comfort order; the new reasons (*far from your habits*, *new
-   in my catalog* with an added date in `learned/`, *to discover*); the
-   count of journey starts;
-2. the app: the page, the map's component reused, the keys, and "my
-   connections" renamed "the map".
+**Slice 1, the core — done (2026-12-12).**
+- `doors::five` gives five doors, a kind each, ordered by the dial: close
+  first from comfort 3 up. A kind with nobody to offer gives its place to
+  the next ones. The choice is held by a draw (`doors_draw`), which
+  `Command::OtherDoors` changes, and the artist of the journey to resume
+  is left out.
+- New reasons: `Why::Far { hops, from }`, `Added { days }` and
+  `ToDiscover`, worded in the terminal and in the app, French included.
+- `Home` gains `doors` and `pool`: the map's artists, the added ones, with
+  their weight at this comfort. `Resume` gains `paused`.
+- `last.json` keeps `paused`, the time in seconds; the terminal now says
+  "interrupted 2 days ago".
+- `StartDrawn` draws among the map's artists by weight, no longer among
+  the doors.
+- `learned/`: `added_on`, written when a gesture adds an artist that was
+  not added yet (never for one from the library); `starts`, counted on
+  every journey start. The merge keeps the earliest day and adds the
+  starts up.
+- Four `[tuning]` numbers (`far_known`, `far_little`, `far_hops`,
+  `new_days`), with their section on the engine page.
+- `blocks` and `collection` stay in `Home` until slice 2, so that the
+  app's current home still works.
+
+**Next, slice 2, the app:**
+- the page from the board: the resume bar, the five doors, and the map
+  reusing the map screen's component, faded by `pool`;
+- the keys: `1`…`5`, enter, and `r`;
+- "my connections" renamed "the map";
+- then `blocks` and `collection` taken out of `Home`.
+
+The next fork is after the last track of `total` (the branches show on
+the last track of the queue), so "fork in *n* tracks" is `total − at`.
 
 Details in [`design/home-screen.md`](design/home-screen.md).
 

@@ -120,6 +120,13 @@ pub struct TuningView {
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub struct Home {
     pub resume: Option<Resume>,
+    /// The app's five doors (0061), in the order the dial decides; the
+    /// artist of the journey to resume is not among them.
+    pub doors: Vec<Door>,
+    /// The map's artists — the added ones (0053) — and the weight each has
+    /// in a draw at this comfort (`Comfort::favours`): what the home's map
+    /// fades by and "let forkstify pick" draws from (0061, 0054).
+    pub pool: Vec<Weighed>,
     /// In the order comfort decides (0012 §4).
     pub blocks: Vec<DoorBlock>,
     /// The liked artists, by familiarity — the first of them.
@@ -133,6 +140,14 @@ pub struct DoorBlock {
     pub doors: Vec<Door>,
 }
 
+/// An artist and its weight in a draw.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub struct Weighed {
+    pub slug: String,
+    pub weight: f32,
+}
+
 /// The saved journey, as the home offers it.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
@@ -142,6 +157,10 @@ pub struct Resume {
     /// Where it stopped: the number of the track, from 1.
     pub at: usize,
     pub total: usize,
+    /// When it was paused, in seconds since 1970; `None` for a journey
+    /// kept before 0061. The next fork is after the last of `total`.
+    #[cfg_attr(feature = "ts", ts(type = "number | null"))]
+    pub paused: Option<i64>,
     /// What it stopped on, and what came next.
     pub stops: Vec<Stop>,
 }
@@ -752,6 +771,19 @@ impl Session {
         doors::doors(&self.catalog, &self.learned, self.comfort, self.regulars.as_ref().unwrap())
     }
 
+    /// The map's artists and their weights at this comfort (0061).
+    pub fn home_pool(&self) -> Vec<Weighed> {
+        let mut pool: Vec<Weighed> = self
+            .catalog
+            .cards
+            .iter()
+            .filter(|(slug, card)| self.learned.is_added(slug, &card.name))
+            .map(|(slug, card)| Weighed { slug: slug.clone(), weight: self.comfort.favours(self.learned.familiarity01(slug, &card.name)) })
+            .collect();
+        pool.sort_by(|a, b| a.slug.cmp(&b.slug));
+        pool
+    }
+
     fn home(&mut self) -> Home {
         let resume = crate::journey::recall().and_then(|saved| {
             let current = saved.current.clone()?;
@@ -762,13 +794,17 @@ impl Session {
                 title: saved.title.clone(),
                 at: saved.past.len() + 1,
                 total: saved.past.len() + 1 + saved.queue.len(),
+                paused: saved.paused,
                 stops,
             })
         });
+        let leave_out = resume.as_ref().and_then(|r| r.stops.first()).map(|stop| stop.slug.clone());
+        let doors = doors::five(&self.catalog, &self.learned, self.comfort, self.doors_draw, leave_out.as_deref());
+        let pool = self.home_pool();
         let blocks = self.home_doors().into_iter().map(|(block, doors)| DoorBlock { block, doors }).collect();
         let mut collection = doors::collection(&self.catalog, &self.learned, doors::Order::Familiarity, true, "");
         collection.truncate(8);
-        Home { resume, blocks, collection }
+        Home { resume, doors, pool, blocks, collection }
     }
 
     /// The tail of a card, harvested if it is not there yet: the card

@@ -10,6 +10,11 @@ export type Resume = { artist: string, title: string,
  */
 at: number, total: number, 
 /**
+ * When it was paused, in seconds since 1970; `None` for a journey
+ * kept before 0061. The next fork is after the last of `total`.
+ */
+paused: number | null, 
+/**
  * What it stopped on, and what came next.
  */
 stops: Array<Stop>, };

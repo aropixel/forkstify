@@ -119,6 +119,21 @@ reshuffled under the fingers would make `1` and `2` untrustworthy.
 |---|---|---|---|
 | `regulars_pool` | `12.0` | In **artists**: how many of the most familiar the two doors are drawn from. Only artists actually played enter it. | Raise it for more surprise, and the pair reaches further down your regulars. `2` gives the two most familiar every time, as before. |
 
+## The app's home doors (0061)
+
+The app's home offers five doors: a regular, one not played for a
+while, one new in my catalog, one far from your habits, and one to
+discover. The dial puts the close ones first from comfort 3 up and the far
+ones first below 3. "A regular" draws from `regulars_pool`, like the
+terminal's. The other numbers:
+
+| Setting | Default | What it does | Raise / lower |
+|---|---|---|---|
+| `far_known` | `0.6` | The **familiarity** (0 to 1) from which an artist counts as known well. "Far from your habits" counts its links from these artists. | Raise it to count only from your closest; lower it to start from more of them, and the door reaches further. |
+| `far_little` | `0.2` | Under this **familiarity** (0 to 1), an artist is little known, and "far from your habits" may propose it. | Raise it to let artists you have heard a little through; lower it toward 0 to keep only the never played. |
+| `far_hops` | `3.0` | In **links**: how far from an artist known well the door still looks. | Raise it for stranger proposals; `1` keeps only artists tied straight to one you know. |
+| `new_days` | `30.0` | In **days**: how long an artist you added stays "new in my catalog". Only artists added from 2026-12-12 on have a date. | Raise it to keep them longer; lower it so that only last week's additions come up. |
+
 ## The artists to discover (0053)
 
 An artist of the catalog is **added** (your library, a like, `aa`, a card

@@ -74,6 +74,13 @@ pub fn door(why: &Why) -> String {
         Why::TrackSeed { artist } => format!("a track, not an artist: it plays, then the branches fork from {artist}"),
         Why::NeverPlayed => "in the catalog, never played".to_string(),
         Why::Neglected { months } => format!("last played {months} months ago"),
+        // the app's doors (0061): the terminal does not show them, but the
+        // words are the same
+        Why::Far { hops: 1, from } => format!("little known, one link from {from}"),
+        Why::Far { hops, from } => format!("little known, {hops} links from {from}"),
+        Why::Added { days: 0 } => "added today".to_string(),
+        Why::Added { days } => format!("added {days} days ago"),
+        Why::ToDiscover => "nobody decided on it yet".to_string(),
     }
 }
 

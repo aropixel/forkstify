@@ -117,6 +117,19 @@ pub struct Tuning {
     /// closest (Joel, 2026-09-30: it was always the same two).
     pub regulars_pool: f32,
 
+    // --- the app's home doors (0061) ---
+    /// From this familiarity (0 to 1), an artist counts as known well: the
+    /// place "far from your habits" counts its links from.
+    pub far_known: f32,
+    /// Under this familiarity (0 to 1), an artist is little known: what
+    /// "far from your habits" may propose.
+    pub far_little: f32,
+    /// In links: how far from an artist known well "far from your habits"
+    /// still looks.
+    pub far_hops: f32,
+    /// In days: how long an artist added stays "new in my catalog".
+    pub new_days: f32,
+
     // --- the artists to discover (0053, 0054) ---
     /// What an artist "to discover" (a card nobody added nor excluded) is
     /// multiplied by when the engine draws — at comfort 5…
@@ -165,6 +178,10 @@ impl Default for Tuning {
             tail_weight: 0.25,
             universe_half_life: 5.0,
             regulars_pool: 12.0,
+            far_known: 0.6,
+            far_little: 0.2,
+            far_hops: 3.0,
+            new_days: 30.0,
             discover_weight_cocoon: 0.5,
             discover_weight_open: 1.0,
             leap_floor_cocoon: 0.80,
@@ -231,6 +248,10 @@ impl Tuning {
         check!(tail_weight, weight, "above 0");
         check!(universe_half_life, days, "artists, above 0");
         check!(regulars_pool, |v: f32| v.is_finite() && v >= 2.0, "artists, 2 and above");
+        check!(far_known, share, "0 to 1");
+        check!(far_little, share, "0 to 1");
+        check!(far_hops, |v: f32| v.is_finite() && v >= 1.0, "links, 1 and above");
+        check!(new_days, days, "days, above 0");
         check!(discover_weight_cocoon, |v: f32| v.is_finite() && v >= 0.0, "0 and above");
         check!(discover_weight_open, |v: f32| v.is_finite() && v >= 0.0, "0 and above");
         check!(leap_floor_cocoon, cosine, "-1 to 1");

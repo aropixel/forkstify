@@ -373,6 +373,9 @@ pub struct Session {
     /// What this launch drew for the home's regulars, held so the home
     /// does not reshuffle under the fingers (`doors::Regulars`).
     pub(crate) regulars: Option<crate::doors::Regulars>,
+    /// The draw behind the app's five doors (0061): held so the doors stay
+    /// put while the home is up, changed by "other doors".
+    pub(crate) doors_draw: u64,
     /// Branches auto-chosen in a row without a single track reaching the
     /// speakers. A track that is region-locked ends the instant it starts,
     /// so a run of unplayable tracks would cycle branches forever without a
@@ -659,6 +662,7 @@ impl Session {
             size: 3,
             progress: None,
             regulars: None,
+            doors_draw: rand::random(),
             dry_advances: 0,
             dry_tracks: 0,
             repeat: None,
@@ -2476,6 +2480,8 @@ impl Session {
             crate::journey::Seed::Track { slug, title, uri } => (slug, Some((title, uri))),
         };
         self.reset();
+        // counted for a door to come (0061): "liked, never a starting point"
+        self.learned.started(&seed);
         self.rounds = vec![Round { artists: vec![seed.clone()], tracks: Vec::new() }];
         let mut opening = crate::engine::encore(
             &self.catalog,
@@ -2544,7 +2550,7 @@ impl Session {
             slug: stop.slug.clone(),
             name: stop.artist.clone(),
             title: stop.title.clone(),
-            at: "just now".to_string(),
+            paused: Some(crate::journey::now()),
             past: self.timeline.past.clone(),
             current: Some(stop.clone()),
             queue: self.timeline.queue.iter().cloned().collect(),

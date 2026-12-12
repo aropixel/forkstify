@@ -192,7 +192,7 @@ fn rows_of(
         rows.push(Row::Key {
             key: "r".into(),
             what: format!("{} — {}", last.title, last.name),
-            note: format!("interrupted {}", last.at),
+            note: format!("interrupted {}", ago(last.paused)),
             wired: true,
         });
     }
@@ -608,4 +608,17 @@ pub fn reader() -> tokio::sync::mpsc::UnboundedReceiver<Cmd> {
     let (tx, rx) = tokio::sync::mpsc::unbounded_channel::<Cmd>();
     keys::spawn_reader(tx);
     rx
+}
+
+/// "2 days ago", from the moment a journey was kept (0061).
+fn ago(paused: Option<i64>) -> String {
+    let Some(paused) = paused else { return "a while ago".into() };
+    let minutes = (forkstify_core::journey::now() - paused).max(0) / 60;
+    match minutes {
+        0 => "just now".into(),
+        1..=59 => format!("{minutes} min ago"),
+        60..=1439 => format!("{} h ago", minutes / 60),
+        1440..=2879 => "yesterday".into(),
+        _ => format!("{} days ago", minutes / 1440),
+    }
 }

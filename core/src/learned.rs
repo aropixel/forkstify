@@ -62,6 +62,15 @@ pub struct Artist {
     /// here. The harvested library counts as added without it.
     #[serde(default, skip_serializing_if = "is_false")]
     pub added: bool,
+    /// The day it was added (0061), for the home's "new in my catalog".
+    /// Written from 2026-12-12 on, when a gesture adds an artist that was
+    /// not in my forkstify yet: the ones added before have none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub added_on: Option<String>,
+    /// How many journeys started from this artist (0061). Counted from
+    /// 2026-12-12 on, for a door to come: "liked, never a starting point".
+    #[serde(default, skip_serializing_if = "is_zero_u32")]
+    pub starts: u32,
     /// Sorted on disk: a stable order keeps diffs honest between machines.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub tops: BTreeMap<String, Top>,
@@ -92,6 +101,8 @@ impl Default for Artist {
             blacklisted: false,
             unliked: false,
             added: false,
+            added_on: None,
+            starts: 0,
             tops: BTreeMap::new(),
             links: BTreeMap::new(),
             connections: BTreeMap::new(),
@@ -286,6 +297,13 @@ impl Learned {
             || self.seed.contains_key(&crate::generate::slugify(name))
     }
 
+    /// Days since the artist was added to my forkstify, when that day is
+    /// known (0061) and it is still added.
+    pub fn added_days(&self, slug: &str) -> Option<i64> {
+        let artist = self.artists.get(slug).filter(|a| a.added && !a.blacklisted)?;
+        Some((self.today - from_iso(artist.added_on.as_deref()?)?).max(0))
+    }
+
     pub fn seeded(&self) -> usize {
         self.seed.len()
     }
@@ -462,6 +480,25 @@ impl Learned {
 
     // --- measures ---------------------------------------------------------
 
+    /// Into my forkstify (0053), dated when it was not in it yet (0061) —
+    /// an artist of the harvested library already was, flag or not.
+    fn adding(&mut self, slug: &str) -> &mut Artist {
+        let new = !self.is_added(slug, "");
+        let today = self.today;
+        let artist = self.entry(slug);
+        if new {
+            artist.added_on = Some(iso(today));
+        }
+        artist.added = true;
+        artist
+    }
+
+    /// A journey started from this artist (0061).
+    pub fn started(&mut self, slug: &str) {
+        self.entry(slug).starts += 1;
+        self.save(slug);
+    }
+
     /// A track played through to the end: the only thing that counts as a
     /// listen (a skip is a skip, and says something else).
     pub fn played(&mut self, slug: &str, title: &str) {
@@ -478,9 +515,8 @@ impl Learned {
     /// "More often" — the one gesture of taste (0018). It also forgives
     /// the skips: the opposite gesture cancels the previous one.
     pub fn like_track(&mut self, slug: &str, title: &str) {
-        let artist = self.entry(slug);
         // a like adds the artist (0053)
-        artist.added = true;
+        let artist = self.adding(slug);
         let top = artist.tops.entry(title.to_string()).or_default();
         top.liked = true;
         top.skipped = 0;
@@ -519,11 +555,10 @@ impl Learned {
     }
 
     pub fn like_artist(&mut self, slug: &str) -> f32 {
-        let artist = self.entry(slug);
+        // a like adds the artist (0053)
+        let artist = self.adding(slug);
         artist.weight = (artist.weight * tuning().more_often()).min(tuning().weight_ceiling);
         artist.unliked = false;
-        // a like adds the artist (0053)
-        artist.added = true;
         let weight = artist.weight;
         self.save(slug);
         weight
@@ -678,18 +713,16 @@ impl Learned {
     }
 
     pub fn include_artist(&mut self, slug: &str) {
-        let artist = self.entry(slug);
-        artist.blacklisted = false;
+        self.entry(slug).blacklisted = false;
         // included again: back in my forkstify (0053)
-        artist.added = true;
+        self.adding(slug);
         self.save(slug);
     }
 
     /// Add the artist to my forkstify (0053): `aa`, a card made here.
     pub fn add_artist(&mut self, slug: &str) {
-        let artist = self.entry(slug);
-        artist.added = true;
-        artist.blacklisted = false;
+        self.entry(slug).blacklisted = false;
+        self.adding(slug);
         self.save(slug);
     }
 
@@ -835,6 +868,12 @@ fn merge_artist_at(base: Option<&str>, ours: &str, theirs: &str, today: i64) -> 
     let blacklisted = merge_flag(base.blacklisted, a.blacklisted, b.blacklisted);
     let unliked = merge_flag(base.unliked, a.unliked, b.unliked);
     let added = merge_flag(base.added, a.added, b.added);
+    // the earliest day either side knows: added once is added since then
+    let added_on = match (a.added_on.clone(), b.added_on.clone()) {
+        (Some(x), Some(y)) => Some(x.min(y)),
+        (x, y) => x.or(y),
+    };
+    let starts = (a.starts + b.starts).saturating_sub(base.starts);
 
     let mut keys: Vec<&String> = base.tops.keys().chain(a.tops.keys()).chain(b.tops.keys()).collect();
     keys.sort();
@@ -909,7 +948,7 @@ fn merge_artist_at(base: Option<&str>, ours: &str, theirs: &str, today: i64) -> 
             .or_insert_with(|| day.clone());
     }
 
-    toml::to_string_pretty(&Artist { plays, last, weight, blacklisted, unliked, added, tops, links, connections: BTreeMap::new(), declined })
+    toml::to_string_pretty(&Artist { plays, last, weight, blacklisted, unliked, added, added_on, starts, tops, links, connections: BTreeMap::new(), declined })
         .map_err(|e| e.to_string())
 }
 
@@ -1148,6 +1187,30 @@ mod merge_tests {
         assert_eq!(artist.plays, 3.0);
     }
 
+    /// 0061: the day an artist is added is kept from the first gesture
+    /// only, never for one already in the library; two machines keep the
+    /// earliest day, and their journey starts add up.
+    #[test]
+    fn the_added_day_and_the_starts() {
+        let mut learned = Learned::blank().with_library(&[("calexico", 10.0)]);
+        learned.add_artist("lamb");
+        assert_eq!(learned.added_days("lamb"), Some(0));
+        learned.age(4);
+        learned.like_artist("lamb");
+        assert_eq!(learned.added_days("lamb"), Some(4), "added once, dated once");
+        learned.like_track("calexico", "Alone Again Or");
+        assert_eq!(learned.added_days("calexico"), None, "in the library already: not new");
+        learned.exclude_artist("lamb");
+        assert_eq!(learned.added_days("lamb"), None, "excluded: not new any more");
+
+        let base = "plays = 0.0\nweight = 1.0\nstarts = 1\n";
+        let ours = "plays = 0.0\nweight = 1.0\nstarts = 3\nadded = true\nadded_on = \"2026-12-10\"\n";
+        let theirs = "plays = 0.0\nweight = 1.0\nstarts = 2\nadded = true\nadded_on = \"2026-12-08\"\n";
+        let artist: Artist = toml::from_str(&merge_artist_at(Some(base), ours, theirs, from_iso("2026-12-12").unwrap()).unwrap()).unwrap();
+        assert_eq!(artist.starts, 4);
+        assert_eq!(artist.added_on.as_deref(), Some("2026-12-08"));
+    }
+
     #[test]
     fn without_an_ancestor_both_sides_add_up() {
         let ours = "plays = 1.0\nlast = \"2026-09-07\"\nweight = 1.0\n";
@@ -1173,6 +1236,21 @@ impl Learned {
             seed_liked: HashSet::new(),
             today: 20_000,
         }
+    }
+
+    /// A harvested library, by slug and score: added without a flag, its
+    /// familiarity the score over the best one.
+    pub fn with_library(mut self, rows: &[(&str, f64)]) -> Learned {
+        for (slug, score) in rows {
+            self.seed.insert(slug.to_string(), *score);
+        }
+        self.seed_max = self.seed.values().copied().fold(1.0, f64::max);
+        self
+    }
+
+    /// Time passes.
+    pub fn age(&mut self, days: i64) {
+        self.today += days;
     }
 }
 

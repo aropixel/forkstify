@@ -3,4 +3,4 @@
 /**
  * Why a door is there.
  */
-export type Why = { "Familiarity": number } | { "TrackSeed": { artist: string, } } | "NeverPlayed" | { "Neglected": { months: number, } };
+export type Why = { "Familiarity": number } | { "TrackSeed": { artist: string, } } | "NeverPlayed" | { "Neglected": { months: number, } } | { "Far": { hops: number, from: string, } } | { "Added": { days: number, } } | "ToDiscover";

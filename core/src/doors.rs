@@ -38,6 +38,17 @@ pub enum Why {
         #[cfg_attr(feature = "ts", ts(type = "number"))]
         months: i64,
     },
+    /// Little known, `hops` links from `from`, an artist known well — the
+    /// app's "far from your habits" (0061).
+    Far { hops: u8, from: String },
+    /// Added to my forkstify this many days ago — "new in my catalog"
+    /// (0061).
+    Added {
+        #[cfg_attr(feature = "ts", ts(type = "number"))]
+        days: i64,
+    },
+    /// A card nobody decided on yet (0053) — "to discover" (0061).
+    ToDiscover,
 }
 
 /// A door in: a seed, and why it is there.
@@ -250,6 +261,189 @@ pub fn doors(
     }
 }
 
+/// The kinds of the app's five doors (0061), the closest first: the
+/// order they come in from comfort 3 up; below 3, the other way round.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Kind {
+    Regular,
+    Neglected,
+    New,
+    Far,
+    Discover,
+}
+
+const CLOSE_FIRST: [Kind; 5] = [Kind::Regular, Kind::Neglected, Kind::New, Kind::Far, Kind::Discover];
+
+/// The app's home (0061): five doors, a kind each, in the order the dial
+/// decides (0012 §4). A kind with no one to offer gives its place to the
+/// next ones in that order, so there are five as long as the catalog
+/// holds five artists. `draw` makes the choice inside each kind: the same
+/// draw gives the same doors, so `1`…`5` pick what is on screen, and
+/// "other doors" is a new draw. `leave_out` is the artist of the journey
+/// to resume, offered above the doors already.
+pub fn five(catalog: &Catalog, learned: &Learned, comfort: Comfort, draw: u64, leave_out: Option<&str>) -> Vec<Door> {
+    let t = crate::config::tuning();
+    let mut rng = StdRng::seed_from_u64(draw);
+    let open: Vec<(&String, &crate::catalog::Card, f32)> = catalog
+        .cards
+        .iter()
+        .filter(|(slug, _)| !learned.is_excluded(slug) && Some(slug.as_str()) != leave_out)
+        .map(|(slug, card)| (slug, card, learned.familiarity01(slug, &card.name)))
+        .collect();
+    let door = |slug: &str, why: Why| -> Door {
+        let card = &catalog.cards[slug];
+        Door {
+            seed: Seed::Artist(slug.to_string()),
+            label: card.name.clone(),
+            artist: None,
+            why,
+            preview: card.tops.iter().take(1).map(|top| (top.clone(), card.name.clone())).collect(),
+        }
+    };
+
+    // a regular: drawn among the most familiar, by familiarity
+    let mut familiar: Vec<(&String, f32)> = open.iter().filter(|(_, _, f)| *f > 0.0).map(|(s, _, f)| (*s, *f)).collect();
+    familiar.sort_by(|a, b| b.1.total_cmp(&a.1).then_with(|| a.0.cmp(b.0)));
+    familiar.truncate(t.regulars_pool.max(2.0) as usize);
+    let regular: Vec<Door> =
+        drawn(familiar, &mut rng).into_iter().map(|slug| door(slug, Why::Familiarity(learned.familiarity01(slug, &catalog.cards[slug].name)))).collect();
+
+    // not played for a while
+    let mut neglected: Vec<(String, i64)> = learned
+        .neglected(3.0, 90)
+        .into_iter()
+        .filter(|(slug, _)| catalog.cards.contains_key(slug) && !learned.is_excluded(slug) && Some(slug.as_str()) != leave_out)
+        .collect();
+    neglected.sort();
+    let neglected: Vec<Door> =
+        drawn(neglected.into_iter().map(|n| (n, 1.0)).collect(), &mut rng).into_iter().map(|(slug, months)| door(&slug, Why::Neglected { months })).collect();
+
+    // new in my catalog: the latest added first
+    let mut new: Vec<(&String, i64)> = open
+        .iter()
+        .filter_map(|(slug, _, _)| learned.added_days(slug).filter(|d| (*d as f32) <= t.new_days).map(|d| (*slug, d)))
+        .collect();
+    new.sort_by(|a, b| a.1.cmp(&b.1).then_with(|| a.0.cmp(b.0)));
+    let new: Vec<Door> = new.into_iter().map(|(slug, days)| door(slug, Why::Added { days })).collect();
+
+    // far from your habits: little known, a few links from one known well
+    let far: Vec<Door> = drawn(far_from_habits(catalog, learned, &open, t.far_known, t.far_little, t.far_hops as u8).into_iter().map(|f| (f, 1.0)).collect(), &mut rng)
+        .into_iter()
+        .map(|(slug, hops, from)| door(&slug, Why::Far { hops, from: catalog.cards[&from].name.clone() }))
+        .collect();
+
+    // to discover: what nobody decided on
+    let mut discover: Vec<(&String, f32)> = open.iter().filter(|(slug, card, _)| !learned.is_added(slug, &card.name)).map(|(s, _, _)| (*s, 1.0)).collect();
+    discover.sort_by(|a, b| a.0.cmp(b.0));
+    let discover: Vec<Door> = drawn(discover, &mut rng).into_iter().map(|slug| door(slug, Why::ToDiscover)).collect();
+
+    let order: Vec<Kind> = if comfort.value() >= 3 { CLOSE_FIRST.to_vec() } else { CLOSE_FIRST.iter().rev().copied().collect() };
+    let mut lists: Vec<(Kind, std::collections::VecDeque<Door>)> = order
+        .iter()
+        .map(|kind| {
+            let list = match kind {
+                Kind::Regular => &regular,
+                Kind::Neglected => &neglected,
+                Kind::New => &new,
+                Kind::Far => &far,
+                Kind::Discover => &discover,
+            };
+            (*kind, list.iter().cloned().collect())
+        })
+        .collect();
+    // one of each kind in turn, then again for the kinds that have more,
+    // never the same artist twice
+    let mut picked: Vec<(usize, Door)> = Vec::new();
+    let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
+    while picked.len() < 5 {
+        let before = picked.len();
+        for (rank, (_, list)) in lists.iter_mut().enumerate() {
+            while let Some(candidate) = list.pop_front() {
+                if seen.insert(candidate.seed.slug().to_string()) {
+                    picked.push((rank, candidate));
+                    break;
+                }
+            }
+            if picked.len() == 5 {
+                break;
+            }
+        }
+        if picked.len() == before {
+            break;
+        }
+    }
+    // a kind's second door sits beside its first
+    picked.sort_by_key(|(rank, _)| *rank);
+    picked.into_iter().map(|(_, door)| door).collect()
+}
+
+/// The little-known artists a few links from one known well, with how
+/// many links and from whom — the nearest known one, ties by name. The
+/// catalog's links, mine laid over (0055), both ways; `audience` is what
+/// a service reports, not a tie (0026), and stays out.
+fn far_from_habits(
+    catalog: &Catalog,
+    learned: &Learned,
+    open: &[(&String, &crate::catalog::Card, f32)],
+    known: f32,
+    little: f32,
+    hops: u8,
+) -> Vec<(String, u8, String)> {
+    let mut around: std::collections::HashMap<&str, Vec<&str>> = std::collections::HashMap::new();
+    for (slug, card) in &catalog.cards {
+        for link in card.links.iter().filter(|l| l.kind != crate::catalog::AUDIENCE && l.to != *slug && catalog.cards.contains_key(&l.to)) {
+            around.entry(slug.as_str()).or_default().push(link.to.as_str());
+            around.entry(link.to.as_str()).or_default().push(slug.as_str());
+        }
+    }
+    for next in around.values_mut() {
+        next.sort();
+        next.dedup();
+    }
+    // from every artist known well at once, the nearest first
+    let mut sources: Vec<&str> = catalog
+        .cards
+        .iter()
+        .filter(|(slug, card)| !learned.is_excluded(slug) && learned.familiarity01(slug, &card.name) >= known)
+        .map(|(slug, _)| slug.as_str())
+        .collect();
+    sources.sort();
+    let mut reached: std::collections::HashMap<&str, (u8, &str)> = sources.iter().map(|s| (*s, (0, *s))).collect();
+    let mut wave: Vec<&str> = sources;
+    for depth in 1..=hops {
+        let mut next_wave = Vec::new();
+        for slug in &wave {
+            let from = reached[slug].1;
+            for next in around.get(slug).map(Vec::as_slice).unwrap_or(&[]) {
+                if !reached.contains_key(next) {
+                    reached.insert(next, (depth, from));
+                    next_wave.push(*next);
+                }
+            }
+        }
+        next_wave.sort();
+        wave = next_wave;
+    }
+    let mut far: Vec<(String, u8, String)> = open
+        .iter()
+        .filter(|(slug, card, f)| *f < little && learned.is_added(slug, &card.name))
+        .filter_map(|(slug, _, _)| reached.get(slug.as_str()).filter(|(d, _)| *d > 0).map(|(d, from)| ((*slug).clone(), *d, from.to_string())))
+        .collect();
+    far.sort();
+    far
+}
+
+/// Every item, drawn one after another by weight: the heaviest tend to
+/// come first, none is ever left out.
+fn drawn<T>(mut items: Vec<(T, f32)>, rng: &mut impl Rng) -> Vec<T> {
+    let mut out = Vec::with_capacity(items.len());
+    while !items.is_empty() {
+        let pick = WeightedIndex::new(items.iter().map(|(_, w)| w.max(0.01))).map_or(0, |dist| dist.sample(rng));
+        out.push(items.swap_remove(pick).0);
+    }
+    out
+}
+
 /// How the collection is ordered: what is known best, alphabetical, what
 /// has not been played for a long time.
 #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -429,6 +623,99 @@ mod tests {
         // …and every one of them is someone actually played: an artist
         // with no plays is not a regular
         assert!(!seen.contains("nobody"), "{seen:?}");
+    }
+
+    fn linked(name: &str, links: &[(&str, &str)]) -> Card {
+        let mut card = card_of(name);
+        card.links = links
+            .iter()
+            .map(|(to, kind)| crate::catalog::Link { to: to.to_string(), kind: kind.to_string(), note: None, proximity: None, mine: false })
+            .collect();
+        card
+    }
+
+    /// The Cure known well, Siouxsie one link away and Bauhaus two, both
+    /// barely heard; Drake tied only by `audience`; Joy Division neglected;
+    /// Lamb added today; Mount Kimbie nobody decided on.
+    fn home() -> (Catalog, Learned) {
+        let catalog = Catalog {
+            cards: HashMap::from([
+                ("the-cure".to_string(), linked("The Cure", &[("siouxsie", "similar"), ("drake", "audience")])),
+                ("siouxsie".to_string(), linked("Siouxsie", &[("bauhaus", "scene")])),
+                ("bauhaus".to_string(), card_of("Bauhaus")),
+                ("drake".to_string(), card_of("Drake")),
+                ("joy-division".to_string(), card_of("Joy Division")),
+                ("lamb".to_string(), card_of("Lamb")),
+                ("mount-kimbie".to_string(), card_of("Mount Kimbie")),
+            ]),
+            proximities: HashMap::new(),
+            vectors: HashMap::new(),
+            replaced: Default::default(),
+        };
+        let mut learned = Learned::blank().with_library(&[("the-cure", 100.0), ("siouxsie", 10.0), ("bauhaus", 5.0), ("drake", 1.0)]);
+        learned.add_artist("joy-division");
+        for _ in 0..6 {
+            learned.played("joy-division", "Atmosphere");
+        }
+        learned.age(200);
+        learned.add_artist("lamb");
+        (catalog, learned)
+    }
+
+    /// 0061: little known, counted in links from the nearest artist known
+    /// well, both ways; an `audience` tie is no tie (0026).
+    #[test]
+    fn far_from_habits_counts_links_from_the_known() {
+        let (catalog, learned) = home();
+        let open: Vec<(&String, &Card, f32)> =
+            catalog.cards.iter().map(|(slug, card)| (slug, card, learned.familiarity01(slug, &card.name))).collect();
+        let far = far_from_habits(&catalog, &learned, &open, 0.6, 0.2, 3);
+        assert_eq!(
+            far,
+            vec![("bauhaus".to_string(), 2, "the-cure".to_string()), ("siouxsie".to_string(), 1, "the-cure".to_string())]
+        );
+        assert_eq!(far_from_habits(&catalog, &learned, &open, 0.6, 0.2, 1).len(), 1, "one link at most");
+    }
+
+    /// 0061: five doors, never the same artist twice, the close kinds first
+    /// in the cocoon and the far ones first wide open; the same draw gives
+    /// the same doors; the journey to resume is left out.
+    #[test]
+    fn five_doors_in_the_order_the_dial_decides() {
+        let (catalog, learned) = home();
+        let kind = |door: &Door| match door.why {
+            Why::Familiarity(_) => "regular",
+            Why::Neglected { .. } => "neglected",
+            Why::Added { .. } => "new",
+            Why::Far { .. } => "far",
+            Why::ToDiscover => "discover",
+            _ => "other",
+        };
+        for draw in 0..40 {
+            for comfort in [5, 3, 0] {
+                let doors = five(&catalog, &learned, Comfort::new(comfort), draw, None);
+                assert_eq!(doors.len(), 5, "{comfort}");
+                let slugs: std::collections::HashSet<&str> = doors.iter().map(|d| d.seed.slug()).collect();
+                assert_eq!(slugs.len(), 5, "no artist twice");
+                assert!(!slugs.contains("drake") || kind(doors.iter().find(|d| d.seed.slug() == "drake").unwrap()) == "regular");
+                let (first, last) = (kind(&doors[0]), kind(&doors[4]));
+                if comfort >= 3 {
+                    assert_eq!((first, last), ("regular", "discover"));
+                } else {
+                    assert_eq!((first, last), ("discover", "regular"));
+                }
+            }
+            assert_eq!(
+                five(&catalog, &learned, Comfort::new(5), draw, None),
+                five(&catalog, &learned, Comfort::new(5), draw, None),
+                "the same draw, the same doors"
+            );
+        }
+        let new = five(&catalog, &learned, Comfort::new(5), 7, None);
+        assert!(new.iter().any(|d| d.seed.slug() == "lamb" && d.why == Why::Added { days: 0 }));
+        assert!(new.iter().any(|d| d.seed.slug() == "mount-kimbie" && d.why == Why::ToDiscover));
+        let resumed = five(&catalog, &learned, Comfort::new(5), 7, Some("lamb"));
+        assert!(resumed.iter().all(|d| d.seed.slug() != "lamb"), "the journey to resume is not a door");
     }
 
     /// ecran-d-accueil.md: the cocoon puts the regulars first, the

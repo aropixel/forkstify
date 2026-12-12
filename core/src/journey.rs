@@ -29,7 +29,10 @@ pub struct Saved {
     pub slug: String,
     pub name: String,
     pub title: String,
-    pub at: String,
+    /// When it was kept, in seconds since 1970 (0061): what "paused 2
+    /// days ago" is said from. It was "just now" for ever.
+    #[serde(default)]
+    pub paused: Option<i64>,
     /// The whole journey, so "resume" brings back the history and what was
     /// still to come, not only the last track (Joel, 14/09/2026).
     #[serde(default)]
@@ -55,6 +58,11 @@ pub fn save(saved: &Saved) {
     if let Ok(text) = serde_json::to_string(saved) {
         let _ = std::fs::write(path, text);
     }
+}
+
+/// Now, in seconds since 1970.
+pub fn now() -> i64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64)
 }
 
 pub fn recall() -> Option<Saved> {

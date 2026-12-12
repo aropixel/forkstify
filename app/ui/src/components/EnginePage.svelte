@@ -34,6 +34,10 @@
     tail_weight: [0, 99, true, 0.05, 2, "", "", "above 0"],
     universe_half_life: [0, 999, true, 1, 0, "", " artists", "above 0"],
     regulars_pool: [2, 999, false, 1, 0, "", " artists", "2 and above"],
+    far_known: [0, 1, false, 0.05, 2, "", "", "0 to 1"],
+    far_little: [0, 1, false, 0.05, 2, "", "", "0 to 1"],
+    far_hops: [1, 99, false, 1, 0, "", " links", "1 and above"],
+    new_days: [0, 9999, true, 1, 0, "", " days", "above 0"],
     discover_weight_cocoon: [0, 99, false, 0.05, 2, "×", "", "0 and above"],
     discover_weight_open: [0, 99, false, 0.05, 2, "×", "", "0 and above"],
     leap_floor_cocoon: [-1, 1, false, 0.01, 2, "", "", "−1 to 1"],
@@ -49,7 +53,7 @@
   const SL: Record<Key, [number, number, number]> = {
     track_cooldown_floor: [0, 1, 20], track_cooldown_half_life: [0, 30, 30], artist_cooldown_floor: [0, 1, 20], artist_cooldown_half_life: [0, 30, 30],
     less_often: [0, 1, 20], more_often: [1, 3, 20], weight_floor: [0, 1, 20], weight_ceiling: [0, 10, 20], plays_reference: [0, 20, 20], plays_half_life: [0, 730, 20],
-    top_weight: [0, 5, 20], liked_weight_cocoon: [0, 20, 20], liked_weight_open: [0, 20, 20], tail_weight: [0, 1, 20], universe_half_life: [0, 20, 20], regulars_pool: [0, 40, 20], discover_weight_cocoon: [0, 2, 20], discover_weight_open: [0, 2, 20],
+    top_weight: [0, 5, 20], liked_weight_cocoon: [0, 20, 20], liked_weight_open: [0, 20, 20], tail_weight: [0, 1, 20], universe_half_life: [0, 20, 20], regulars_pool: [0, 40, 20], far_known: [0, 1, 20], far_little: [0, 1, 20], far_hops: [1, 6, 5], new_days: [0, 90, 18], discover_weight_cocoon: [0, 2, 20], discover_weight_open: [0, 2, 20],
     leap_floor_cocoon: [0, 1, 20], leap_floor_open: [0, 1, 20], leap_trust_cocoon: [0, 1, 20], leap_trust_open: [0, 1, 20], spotify_match_days: [0, 90, 18],
     door_weight: [0, 1, 20], door_bonus: [0, 5, 20], warm_pause_seconds: [0, 300, 15],
   };
@@ -83,14 +87,20 @@
       { label: "How many favourites “your regulars” picks from", keys: ["regulars_pool"], help: "That branch offers two artists, drawn among the ones you know best. A bigger group means more variety." },
       { label: "How often artists to discover come up", keys: ["discover_weight_cocoon", "discover_weight_open"], help: "Artists to discover are the cards you have neither added nor excluded, the shared catalog's new ones among them. Their chances are multiplied by this: ×1 like any other, ×0.5 half as often, ×0 never. Two values: comfort 5 (cocoon) and comfort 0 (exploration)." },
     ] },
-    { n: 6, title: "the adventurous leap", note: "jumping to an artist no card links to", vec: true, fig: "leap", rows: [
+    { n: 6, title: "the home", note: "where the five doors look", rows: [
+      { label: "From how familiar an artist counts as known well", keys: ["far_known"], help: "“Far from your habits” counts its links from the artists you know at least this well, from 0 (never heard) to 1 (your closest)." },
+      { label: "Under how familiar an artist is little known", keys: ["far_little"], help: "“Far from your habits” only proposes artists you know less than this. 0.2 keeps the barely heard and the never played." },
+      { label: "How many links away “far from your habits” looks", keys: ["far_hops"], help: "The door proposes an artist at most this many links from one you know well. 1 keeps only the ones tied straight to them." },
+      { label: "How long an added artist stays new", keys: ["new_days"], help: "“New in my catalog” proposes the artists you added in the last this many days." },
+    ] },
+    { n: 7, title: "the adventurous leap", note: "jumping to an artist no card links to", vec: true, fig: "leap", rows: [
       { label: "How alike two artists must sound for a leap", keys: ["leap_floor_cocoon", "leap_floor_open"], help: "forkstify scores how alike two artists sound, from 0 (nothing in common) to 1 (identical). Under this score it never leaps. Two values: comfort 5 and comfort 0." },
       { label: "How alike to leap with no genre in common", keys: ["leap_trust_cocoon", "leap_trust_open"], help: "Between the two scores, a leap is allowed only if the artists share a genre. Above this one, sounding alike is enough." },
     ] },
-    { n: 7, title: "Spotify", note: "what is kept from Spotify, and for how long", rows: [
+    { n: 8, title: "Spotify", note: "what is kept from Spotify, and for how long", rows: [
       { label: "How long a Spotify match is kept", keys: ["spotify_match_days"], help: "forkstify matches each artist's albums with Spotify, then does it again after this many days. Spotify's terms forbid keeping its content for good." },
     ] },
-    { n: 8, title: "legacy", note: "under review · these may be withdrawn", old: true, rows: [
+    { n: 9, title: "legacy", note: "under review · these may be withdrawn", old: true, rows: [
       { label: "Door weight", keys: ["door_weight"], help: "A door's weight on its own. Doors were withdrawn from the card format." },
       { label: "Door bonus", keys: ["door_bonus"], help: "What a door is multiplied by when the branch heads its way." },
       { label: "Warm-up pause", keys: ["warm_pause_seconds"], help: "The pause between two artists the background warm-up prepares. Sized for the old Web API." },

@@ -125,9 +125,11 @@ pub enum Command {
     StartAlbum { slug: String, name: String, tracks: Vec<(String, Option<String>)> },
     /// The saved journey, back.
     Resume,
-    /// A new journey from one of the home's doors, drawn as comfort
-    /// weighs them — "let forkstify pick".
+    /// A new journey from one of the map's artists, drawn as comfort
+    /// weighs them — "let forkstify pick" (0061).
     StartDrawn,
+    /// Another five doors on the app's home (0061).
+    OtherDoors,
     /// The comfort dial, 0 to 5 (0001): remembered, the branches follow.
     Comfort { value: u8 },
     /// How many tracks a branch holds, 1 to 9 (`:size`).
@@ -482,15 +484,17 @@ impl Session {
                 self.recompute();
             }
             Command::StartDrawn => {
-                let blocks = self.home_doors();
-                let flat: Vec<&crate::doors::Door> = blocks.iter().flat_map(|(_, doors)| doors.iter()).collect();
-                let drawn = crate::doors::draw(&flat, &self.catalog, &self.learned, self.comfort, &mut rand::thread_rng())
-                    .map(|door| door.seed.clone());
+                use rand::distributions::{Distribution, WeightedIndex};
+                let pool = self.home_pool();
+                let drawn = WeightedIndex::new(pool.iter().map(|w| w.weight))
+                    .ok()
+                    .map(|dist| crate::journey::Seed::Artist(pool[dist.sample(&mut rand::thread_rng())].slug.clone()));
                 match drawn {
                     Some(seed) => self.start(seed).await,
                     None => return Applied::Refused,
                 }
             }
+            Command::OtherDoors => self.doors_draw = self.doors_draw.wrapping_add(1),
             Command::Resume => match crate::journey::recall() {
                 Some(saved) => self.resume(saved).await,
                 None => return Applied::Refused,

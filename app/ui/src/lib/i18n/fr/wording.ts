@@ -142,6 +142,11 @@ export const wording: Record<string, string> = {
   "familiarity {n}%": "familiarité {n} %",
   "a track: it plays, then the branches fork from {artist}": "un titre : il joue, puis les branches partent de {artist}",
   "last played {n} months ago": "dernière écoute il y a {n} mois",
+  "nobody decided on it yet": "personne n'en a encore décidé",
+  "little known, one link from {from}": "peu connu, à un lien de {from}",
+  "little known, {n} links from {from}": "peu connu, à {n} liens de {from}",
+  "added today": "ajouté aujourd'hui",
+  "added {n} days ago": "ajouté il y a {n} jours",
   "{n} play": "{n} écoute",
   "{n} plays": "{n} écoutes",
 

@@ -89,6 +89,25 @@ universe_half_life: number,
  */
 regulars_pool: number, 
 /**
+ * From this familiarity (0 to 1), an artist counts as known well: the
+ * place "far from your habits" counts its links from.
+ */
+far_known: number, 
+/**
+ * Under this familiarity (0 to 1), an artist is little known: what
+ * "far from your habits" may propose.
+ */
+far_little: number, 
+/**
+ * In links: how far from an artist known well "far from your habits"
+ * still looks.
+ */
+far_hops: number, 
+/**
+ * In days: how long an artist added stays "new in my catalog".
+ */
+new_days: number, 
+/**
  * What an artist "to discover" (a card nobody added nor excluded) is
  * multiplied by when the engine draws — at comfort 5…
  */
