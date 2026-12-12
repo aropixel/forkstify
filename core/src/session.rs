@@ -3446,6 +3446,7 @@ impl Session {
             // the heart of what plays follows its recording (0062)
             liked: self.learned.liked_on(&stop.slug, &stop.title, tail.map(|t| t.album.as_str()).filter(|a| !a.is_empty())),
             uri,
+            title: tail.map(|t| t.title.clone()).filter(|t| *t != stop.title),
         }
     }
 

@@ -35,8 +35,8 @@
         <span class="mono n">{i === at && view.current ? "▶︎" : i + 1}</span>
         <Cover url={info?.cover ?? null} size={40} alt={info?.album ? t("cover of {title}", { title: info.album }) : ""} />
         <span class="mono what">
-          <button class="t" aria-label={t("play {title} now", { title: stop.title })}
-            onclick={() => i !== at && send({ JumpTo: { row: i } })}>{stop.title}</button>
+          <button class="t" aria-label={t("play {title} now", { title: info?.title ?? stop.title })}
+            onclick={() => i !== at && send({ JumpTo: { row: i } })}>{info?.title ?? stop.title}</button>
           <span><button class="artist link" title={t("{name}'s card →", { name: stop.artist })}
             onclick={() => go({ name: "artist", slug: stop.slug, hint: stop.artist })}>{stop.artist}</button></span>
           {#if why(stop, i)}<span class="small meta">{why(stop, i)}</span>{/if}

@@ -253,6 +253,11 @@ pub struct TrackInfo {
     pub liked: bool,
     /// `spotify:track:…`, when known without asking.
     pub uri: Option<String>,
+    /// The title of the recording that plays, when it is not the stop's:
+    /// the card's top "Hand in My Pocket" plays "Hand in My Pocket - 2015
+    /// Remaster" (Joel, 2026-12-12). The stop's title stays the track's
+    /// name for the likes and the plays.
+    pub title: Option<String>,
 }
 
 /// The journey as a whole: how far it went.

@@ -64,8 +64,8 @@
                under them, the strength on the right (Joel, 2026-12-09) -->
           <div class="body">
             <div class="text">
-              {#each branch.stops as stop}
-                <span class="mono stop"><span class="bright">{stop.artist}</span> <span class="small meta">{stop.title}</span></span>
+              {#each branch.stops as stop, j}
+                <span class="mono stop"><span class="bright">{stop.artist}</span> <span class="small meta">{view.branch_rows[i]?.[j]?.title ?? stop.title}</span></span>
               {/each}
               <span class="mono small reason">{reason(branch.reason)}</span>
             </div>

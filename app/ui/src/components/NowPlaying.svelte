@@ -38,7 +38,7 @@
   <div class="body">
     <div class="titles">
       <span class="where">▶︎ {t("now · track {n} of {total}", { n: at + 1, total: view.rows.length })}{view.loading ? ` · ${t("looking it up")}` : ""}{view.paused ? ` · ${t("paused")}` : ""}</span>
-      <h1 class="mono">{current.title}</h1>
+      <h1 class="mono">{info?.title ?? current.title}</h1>
       <span class="mono artist">{#if current.slug}<button class="link" title={t("open the card")} onclick={() => go({ name: "artist", slug: current.slug })}>{current.artist}</button>{:else}{current.artist}{/if}{#if info?.album}<span class="meta album"> · <button class="link meta" title={t("open the album")} onclick={() => go({ name: "album", slug: current.slug, title: info.album!, row: at })}>{info.album}</button></span>{/if}</span>
     </div>
     {#if why}<p class="mono why">{why}</p>{/if}

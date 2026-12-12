@@ -13,4 +13,11 @@ plays: number, liked: boolean,
 /**
  * `spotify:track:…`, when known without asking.
  */
-uri: string | null, };
+uri: string | null, 
+/**
+ * The title of the recording that plays, when it is not the stop's:
+ * the card's top "Hand in My Pocket" plays "Hand in My Pocket - 2015
+ * Remaster" (Joel, 2026-12-12). The stop's title stays the track's
+ * name for the likes and the plays.
+ */
+title: string | null, };

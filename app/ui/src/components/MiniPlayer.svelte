@@ -21,7 +21,7 @@
 <section class="mini" aria-label={t("now playing")}>
   <Cover url={info?.cover ?? null} size={40} alt="" />
   <div class="what mono">
-    <button class="title" title={t(listening ? "back to the player" : "back to listening")} onclick={toPlayer}>{current.title}</button>
+    <button class="title" title={t(listening ? "back to the player" : "back to listening")} onclick={toPlayer}>{info?.title ?? current.title}</button>
     <span class="small meta">{#if current.slug}<button class="link" title={t("open the card")}
       onclick={() => go({ name: "artist", slug: current.slug })}>{current.artist}</button>{:else}{current.artist}{/if}{view.paused ? ` · ${t("paused")}` : ""}</span>
   </div>
