@@ -790,6 +790,10 @@ impl Reader {
                 continue;
             };
             for album in whole_albums(&session, &[format!("spotify:album:{album_id}")]).await? {
+                let names: Vec<&str> = album.tracks.iter().map(|t| t.name.as_str()).collect();
+                if release.spotify.is_none() && !crate::discography::shares_a_track(&release, &names) {
+                    continue;
+                }
                 let year = release.date.get(..4).unwrap_or("").to_string();
                 hits.extend(album.tracks.into_iter().filter(|t| t.playable).map(|t| SearchHit {
                     title: t.name,
@@ -856,6 +860,12 @@ impl Reader {
         let mut tracks = Vec::new();
         for (index, id) in &matched {
             if let Some(album) = whole.iter().find(|a| &a.id == id) {
+                // found by its title only: it must share a song (0065) —
+                // the album MusicBrainz or Joel linked is not judged
+                let names: Vec<&str> = album.tracks.iter().map(|t| t.name.as_str()).collect();
+                if releases[*index].spotify.is_none() && !crate::discography::shares_a_track(&releases[*index], &names) {
+                    continue;
+                }
                 tracks.extend(crate::discography::tail_of(&releases[*index], album));
             }
         }

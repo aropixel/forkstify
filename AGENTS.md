@@ -125,7 +125,9 @@ The detail is in `docs/decisions/`. In summary:
   ([0060](docs/decisions/0060-the-compilations-are-matched-too.md));
   a remix album or EP is kept, a remix single is not, and a card named
   to `forkstify discography --artist` is harvested again over its file
-  ([0064](docs/decisions/0064-remix-records-are-kept.md)).
+  ([0064](docs/decisions/0064-remix-records-are-kept.md)); an album
+  found by its title plays a release only when it shares a track with it
+  ([0065](docs/decisions/0065-an-album-found-by-title-shares-a-track.md)).
 - **The Spotify library stays on the machine**: its harvest is a local
   cache in the state directory, never in the catalog — it is Spotify
   Content and a fork is public; the counters of `learned/artists/` stay in

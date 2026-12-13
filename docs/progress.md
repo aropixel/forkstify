@@ -4,6 +4,14 @@ Updated on **2026-12-13**. This file is the entry point for picking the work
 back up: what is done, what is waiting on Joel, what comes next.
 
 
+## An album found by its title shares a track (2026-12-13, 0065)
+
+Django Django's album showed every track twice: their 2015 EP, titled
+like the album, took Spotify's 2015 edition of it. A Spotify album found
+by its title now plays a release only when they share a song; the match
+rule went to 5, every cached match is made again.
+
+
 ## Remix records are kept (2026-12-13, 0064)
 
 Sébastien Tellier's *Simple Mind*, an album typed *Remix* in

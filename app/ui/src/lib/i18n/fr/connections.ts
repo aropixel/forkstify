@@ -23,7 +23,7 @@ export const connections: Record<string, string> = {
   "late night, the voice…": "tard le soir, la voix…",
   "already used:": "déjà utilisés :",
   "how it will read at a fork": "ce que ça donnera au moment de choisir une branche",
-  "save it": "l'enregistrer",
+  "save it": "enregistrer",
   "add it": "l'ajouter",
   "cancel": "annuler",
   "it stays in your forkstify": "il reste dans ton forkstify",

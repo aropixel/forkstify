@@ -56,8 +56,9 @@ fn first_disc() -> u32 {
 /// The version of the matching rule. A match cached under an older one is
 /// due again, like a month-old one: it plays meanwhile. 2 = credits
 /// dropped from the titles (2026-11-17); 4 = the compilations matched
-/// too (0060, 2026-12-11).
-const MATCH_RULE: u32 = 4;
+/// too (0060, 2026-12-11); 5 = an album shares a track with its release
+/// (0065, 2026-12-13).
+const MATCH_RULE: u32 = 5;
 
 /// One artist's match, as the cache keeps it. `complete` is false when a
 /// call failed on the way: what came is used, and the next need resumes.
@@ -311,6 +312,19 @@ pub fn match_albums(releases: &[crate::releases::Release], albums: &[SpotifyAlbu
     matched
 }
 
+/// Whether a Spotify album found by its title plays this release (0065):
+/// it shares at least one track with it. Django Django's 2015 EP took the
+/// 2015 edition of their 2012 album — same title, not one song in common —
+/// and every track of the album came twice (Joel, 2026-12-13). A release
+/// whose tracks MusicBrainz does not list is not judged.
+pub fn shares_a_track(release: &crate::releases::Release, names: &[&str]) -> bool {
+    if release.tracks.is_empty() {
+        return true;
+    }
+    let ours: std::collections::HashSet<String> = release.tracks.iter().map(|t| normalize(&t.title)).collect();
+    names.iter().any(|name| ours.contains(&normalize(name)))
+}
+
 /// The tracks of one matched release, as the tail keeps them: the whole
 /// Spotify edition plays (0028 §5), dated and titled by the release.
 pub fn tail_of(release: &crate::releases::Release, album: &crate::spotify::Album) -> Vec<TailTrack> {
@@ -472,6 +486,18 @@ mod tests {
 
     fn release(title: &str, kind: &str, date: &str) -> crate::releases::Release {
         crate::releases::Release { mbid: title.into(), title: title.into(), kind: kind.into(), date: date.into(), spotify: None, tracks: Vec::new() }
+    }
+
+    /// 0065: the EP named like the album does not take the album's
+    /// edition — not one song in common; a tracklist unknown is not judged.
+    #[test]
+    fn an_album_found_by_its_title_shares_a_track_with_its_release() {
+        let track = |n, title: &str| crate::releases::Track { disc: None, n, title: title.into(), mbid: String::new() };
+        let mut ep = release("Django Django", "ep", "2015");
+        ep.tracks = vec![track(1, "Giant"), track(2, "Shake and Tremble")];
+        assert!(!shares_a_track(&ep, &["Introduction", "Hail Bop", "Default - Mad Professor Dub"]));
+        assert!(shares_a_track(&ep, &["Giant (Radio Edit)", "Reflections"]));
+        assert!(shares_a_track(&release("Django Django", "ep", "2015"), &["Introduction"]));
     }
 
     fn album(id: &str, name: &str, date: &str, single: bool) -> SpotifyAlbum {
