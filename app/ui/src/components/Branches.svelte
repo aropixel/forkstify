@@ -9,7 +9,6 @@
   import type { State } from "../lib/bindings/State";
   import Icon from "./Icon.svelte";
   import Gauge from "./Gauge.svelte";
-  import AlbumSwitch from "./AlbumSwitch.svelte";
 
   let { view }: { view: State } = $props();
   const gaps = $derived(view.gaps.length);
@@ -17,25 +16,14 @@
   const byAlbum = $derived(view.journey.by_album);
   // the trunk runs down to the journey's horizon, under the part that
   // sticks: it starts where the trunk starts when nothing has scrolled
-  // an album taken by hand while one plays asks: now, or after it
-  // (Joel, 2026-12-13); with nothing on air it simply plays
-  let asking = $state<number | null>(null);
-  const onAir = $derived(view.rows[view.past.length]?.album ?? null);
-  function take(i: number) {
-    if (byAlbum && view.current) asking = i;
-    else send({ Fork: { branch: i + 1, when: "EndOfBranch" } });
-  }
+  // an album's two ways in, on its row (Joel, 2026-12-13): now, in place
+  // of the album on air and what was queued after it — or after, at the
+  // end of the playlist, as the cover's click does
   async function now(i: number) {
-    asking = null;
-    // the album on air is dropped, what was queued after it too: the
-    // chosen one starts at once
     await send({ Fork: { branch: i + 1, when: "NowForce" } });
     await send("Next");
   }
-  function after(i: number) {
-    asking = null;
-    send({ Fork: { branch: i + 1, when: "EndOfBranch" } });
-  }
+  const after = (i: number) => send({ Fork: { branch: i + 1, when: "EndOfBranch" } });
   let trunk = $state<HTMLElement | null>(null);
   let trunkTop = $state(0);
   $effect(() => {
@@ -82,7 +70,7 @@
         <article>
           <span class="twig" aria-hidden="true"></span>
           <button class="mos" aria-label={t("add branch {n} at the horizon", { n: i + 1 })}
-            onclick={() => take(i)}>
+            onclick={() => after(i)}>
             <span class="mono mos-n">{i + 1}</span>
             {#each covers as url}<img src={url} alt="" />{/each}
           </button>
@@ -100,6 +88,14 @@
               {/each}
               {/if}
               <span class="mono small reason">{reason(branch.reason)}</span>
+              {#if byAlbum}
+                <span class="ways">
+                  <button class="btn small way" title={view.current ? t("in place of the album on air, which stops here") : ""}
+                    onclick={() => now(i)}><span class="accent">▶︎</span> {t("play now")}</button>
+                  <button class="btn small way" title={t("at the end of the playlist")}
+                    onclick={() => after(i)}><span class="accent">+</span> {t("play after")}</button>
+                </span>
+              {/if}
             </div>
             <Gauge value={Math.min(5, branch.weight)} kind={nature(branch.reason)} />
           </div>
@@ -126,11 +122,6 @@
   </div>
 </aside>
 
-{#if asking !== null && view.branches[asking]}
-  {@const i = asking}
-  <AlbumSwitch title={view.branches[i].label} artist={view.branches[i].stops[0]?.artist ?? ""} playing={onAir}
-    onnow={() => now(i)} onafter={() => after(i)} oncancel={() => (asking = null)} />
-{/if}
 
 <style>
   aside { flex: 1 1 520px; min-width: 0; position: relative; padding: 0 var(--space-9) calc(var(--space-9) + 21px) 0; }
@@ -166,6 +157,8 @@
   .stop .bright { font-weight: 700; }
   .stop .album { font-size: var(--text-lg); }
   .reason { margin-top: var(--space-6); line-height: 1.4; }
+  .ways { display: flex; flex-wrap: wrap; gap: var(--space-3); margin-top: var(--space-5); }
+  .way { min-height: 32px; padding: 0 var(--space-5); }
   .bright { color: var(--text-bright); }
   .twig.gap { margin-top: 24px; }
   .nearby { min-width: 0; display: flex; flex-direction: column; gap: var(--space-3); padding-top: 15px; }

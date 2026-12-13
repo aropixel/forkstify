@@ -78,12 +78,11 @@ the album's like are in the core; the "albums" entry is in the app
   the journey's list shows the album on air and what is queued after it;
   when the next album starts, the one before leaves the list (the core
   keeps it in the past — the back key and the counts still see it).
-- **An album taken by hand while another plays asks** (Joel,
-  2026-12-13): a dialog, *play it now* (`1`) — the album on air and what
-  was queued after it are dropped, the chosen one starts at once — or
-  *play it after* (`2`) — it goes to the end of the playlist. With
-  nothing on air, it simply plays. The keyboard's `f<n>` keeps its
-  grammar, without the dialog.
+- **An album's two ways in, on its row** (Joel, 2026-12-13 — a dialog
+  first, dropped the same day: one click, no interruption): *play now*
+  drops the album on air and what was queued after it, and the chosen
+  one starts at once; *play after*, as the cover's click, puts it at the
+  end of the playlist. The keyboard's `f<n>` keeps its grammar.
 
 ### The album's like
 

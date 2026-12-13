@@ -154,10 +154,8 @@ export const listening: Record<string, string> = {
   "its card is being made…": "sa fiche est en cours de création…",
   "look at it before keeping its card": "regarde-le avant de garder sa fiche",
   "{n} liked|many": "{n} likés",
-  "play it now": "l'écouter maintenant",
-  "play it after": "l'écouter ensuite",
-  "in place of {title}, which stops here": "à la place de {title}, qui s'arrête là",
+  "play now": "écouter maintenant",
+  "play after": "écouter ensuite",
+  "at the end of the playlist": "à la fin de la liste de lecture",
   "in place of the album on air, which stops here": "à la place de l'album en cours, qui s'arrête là",
-  "once {title} has played out": "une fois {title} écouté jusqu'au bout",
-  "once the album on air has played out": "une fois l'album en cours écouté jusqu'au bout",
 };
