@@ -119,7 +119,7 @@ export const cards: Record<string, string> = {
   "forget your changes to the top tracks": "oublier tes changements aux titres phares",
   "liked: remove the like on {title}": "liké : retirer le like sur {title}",
   "like {title}: more often": "liker {title} : plus souvent",
-  "add it to the queue": "l'ajouter à la file d'attente",
+  "add it to the queue": "ajouter à la file d'attente",
   "add {title} to the queue": "ajouter {title} à la file d'attente",
   "where a branch can go from here, and why": "où une branche peut aller d'ici, et pourquoi",
   "the shared catalog's, and": "ceux du catalogue partagé, et les tiens, marqués",

@@ -30,7 +30,7 @@ export const listening: Record<string, string> = {
   "the track you opened it from": "le titre d'où tu l'as ouvert",
   "play it next": "le jouer juste après",
   "play {title} next": "jouer {title} juste après",
-  "add it to the queue": "l'ajouter à la file d'attente",
+  "add it to the queue": "ajouter à la file d'attente",
   "add {title} to the queue": "ajouter {title} à la file d'attente",
   "this album": "cet album",
   "not in the discography as matched: asking Spotify for it…": "absent de la discographie associée : recherche sur Spotify…",
