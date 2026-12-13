@@ -5,7 +5,7 @@
 //!
 //! `discography/<slug>.toml` says what exists: one `[[release]]` per release
 //! group that is an album, an EP or a single, with no secondary type but
-//! `Soundtrack`, its tracks taken from the group's earliest official
+//! `Soundtrack` — or `Remix` on an album or an EP (0064) —, its tracks taken from the group's earliest official
 //! release — a group with none (promos, bootlegs) is left out. MusicBrainz
 //! data only — what plays it on Spotify is matched on
 //! each machine, never written here (`discography.rs` keeps that cache).
@@ -25,8 +25,11 @@ use std::path::{Path, PathBuf};
 const BATCH: usize = 25;
 
 /// The secondary type a kept release group may carry (0029 §1): a
-/// soundtrack is a work; a compilation, a live or a remix is a repackaging.
+/// soundtrack is a work; a compilation or a live is a repackaging.
 const ALLOWED_SECONDARY: &str = "Soundtrack";
+/// …and on an album or an EP, a record of reworked versions is listened
+/// to whole (0064); a remix single stays out, it would flood the file.
+const ALLOWED_ON_RECORDS: &str = "Remix";
 
 /// A medium that is not a disc of music: the bonus DVD of a deluxe edition
 /// is not part of the album.
@@ -131,7 +134,11 @@ fn kept_groups(page: &Value) -> Vec<Release> {
                 _ => return None,
             };
             let secondary = group["secondary-types"].as_array().map(Vec::as_slice).unwrap_or(&[]);
-            if secondary.iter().any(|t| t.as_str() != Some(ALLOWED_SECONDARY)) {
+            let record = kind != "single";
+            if secondary.iter().any(|t| {
+                let t = t.as_str();
+                t != Some(ALLOWED_SECONDARY) && !(record && t == Some(ALLOWED_ON_RECORDS))
+            }) {
                 return None;
             }
             let spotify = spotify_link(group);
@@ -432,7 +439,8 @@ fn commit(dir: &Path, batch: &[Written]) -> Result<(), String> {
 }
 
 /// `forkstify discography [catalog] [--artist <slug>]…`: harvest every card
-/// with no file yet — or only the ones named —, commit by batches.
+/// with no file yet, commit by batches. The cards named are harvested even
+/// over their file (0064), keeping the Spotify albums it holds (0059 §4).
 pub fn run(dir: &Path, only: &[String]) -> Result<(), String> {
     let catalog = crate::catalog::Catalog::load(dir).map_err(|e| e.to_string())?;
     // what an interrupted harvest wrote and did not commit: it is
@@ -444,7 +452,7 @@ pub fn run(dir: &Path, only: &[String]) -> Result<(), String> {
         .cards
         .keys()
         .filter(|slug| only.is_empty() || only.contains(slug))
-        .filter(|slug| !path_of(dir, slug).exists())
+        .filter(|slug| !only.is_empty() || !path_of(dir, slug).exists())
         .collect();
     slugs.sort();
     for wanted in only {
@@ -452,7 +460,11 @@ pub fn run(dir: &Path, only: &[String]) -> Result<(), String> {
             eprintln!("  ⏹ {wanted}: no such card");
         }
     }
-    println!("{} card(s) without a discography", slugs.len());
+    if only.is_empty() {
+        println!("{} card(s) without a discography", slugs.len());
+    } else {
+        println!("{} card(s) to harvest", slugs.len());
+    }
 
     let (mut batch, mut written, mut empty) = (Vec::new(), 0, 0);
     let mut stopped = None;
@@ -461,8 +473,14 @@ pub fn run(dir: &Path, only: &[String]) -> Result<(), String> {
             println!("  ~ {slug}: no mbid");
             continue;
         };
+        let old = read(dir, slug);
         let discography = match harvest(mbid) {
-            Ok(d) => d,
+            Ok(mut d) => {
+                if let Some(old) = &old {
+                    keep_albums(&mut d, old);
+                }
+                d
+            }
             Err(why) => {
                 stopped = Some(why);
                 break;
@@ -474,6 +492,10 @@ pub fn run(dir: &Path, only: &[String]) -> Result<(), String> {
             continue;
         }
         write_file(dir, slug, &discography)?;
+        // harvested again: the Spotify match is made anew on the new file
+        if old.is_some() {
+            crate::discography::forget_match(slug);
+        }
         let projects = projects_of(&discography);
         let with = if projects.is_empty() { String::new() } else { format!(" — with {}", projects.join(", ")) };
         println!("  ✓ {slug}: {} release(s){with}", discography.releases.len());
@@ -502,12 +524,14 @@ mod tests {
     use serde_json::json;
 
     #[test]
-    fn soundtracks_are_kept_compilations_and_lives_are_not() {
+    fn soundtracks_and_remix_records_are_kept_compilations_lives_and_remix_singles_are_not() {
         let page = json!({ "release-groups": [
             { "id": "a", "title": "Boom Boom", "primary-type": "Album", "secondary-types": [], "first-release-date": "2023-11-03" },
             { "id": "b", "title": "Thatcher's Not Dead", "primary-type": "Album", "secondary-types": ["Soundtrack"], "first-release-date": "2023-04-22" },
             { "id": "c", "title": "Live", "primary-type": "Album", "secondary-types": ["Live"] },
             { "id": "d", "title": "Best Of", "primary-type": "Album", "secondary-types": ["Compilation", "Soundtrack"] },
+            { "id": "g", "title": "Simple Mind", "primary-type": "Album", "secondary-types": ["Remix"] },
+            { "id": "h", "title": "Look (Simple Mind version)", "primary-type": "Single", "secondary-types": ["Remix"] },
             { "id": "e", "title": "Chansons rares", "primary-type": "Other", "secondary-types": [] },
             { "id": "f", "title": "Caravan", "primary-type": "EP", "relations": [
                 { "url": { "resource": "https://www.discogs.com/master/1" } },
@@ -515,9 +539,9 @@ mod tests {
         ]});
         let kept = kept_groups(&page);
         let ids: Vec<&str> = kept.iter().map(|r| r.mbid.as_str()).collect();
-        assert_eq!(ids, ["a", "b", "f"]);
-        assert_eq!(kept[2].kind, "ep");
-        assert_eq!(kept[2].spotify.as_deref(), Some("4LH4d3cOWNNsVw41Gqt2kv"));
+        assert_eq!(ids, ["a", "b", "g", "f"]);
+        assert_eq!(kept[3].kind, "ep");
+        assert_eq!(kept[3].spotify.as_deref(), Some("4LH4d3cOWNNsVw41Gqt2kv"));
         assert_eq!(kept[0].spotify, None);
     }
 

@@ -369,6 +369,12 @@ fn variant(title: &str) -> bool {
     clean_title(title) != title && !title.to_lowercase().contains("remaster")
 }
 
+/// Drop an artist's match, outside a session: its discography was
+/// harvested again and the match must read it anew (0064).
+pub fn forget_match(slug: &str) {
+    let _ = std::fs::remove_file(cache_dir().join(format!("{slug}.json")));
+}
+
 fn cache_dir() -> PathBuf {
     let base = std::env::var("XDG_CACHE_HOME")
         .map(PathBuf::from)

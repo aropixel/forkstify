@@ -4,6 +4,16 @@ Updated on **2026-12-13**. This file is the entry point for picking the work
 back up: what is done, what is waiting on Joel, what comes next.
 
 
+## Remix records are kept (2026-12-13, 0064)
+
+Sébastien Tellier's *Simple Mind*, an album typed *Remix* in
+MusicBrainz, was dropped by the harvest's filter. A remix album or EP is
+now kept (a remix single is not), and `forkstify discography --artist
+<slug>` harvests a card again over its file, dropping its Spotify match
+so the new releases are matched at once. The other files gain their
+remix records only when harvested again.
+
+
 ## Listening by album (2026-12-12, 0063)
 
 Decided in [0063](decisions/0063-listening-by-album.md); the note is
