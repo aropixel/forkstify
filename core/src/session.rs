@@ -1103,6 +1103,13 @@ impl Session {
                     // what plays, saying it again made a duplicate (Joel,
                     // 07/09/2026)
                     self.sound.play(track);
+                    // a load plays at once: a pause left from before (a
+                    // journey started while the last one was held) would
+                    // park the track's end and never move on (Joel,
+                    // 2026-12-13 — an album paused, then a journey by
+                    // track stuck after its first track)
+                    self.paused = false;
+                    self.over_while_paused = None;
                     self.timeline.current = Some(stop);
                     self.loading = false;
                     Load::Playing
