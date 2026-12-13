@@ -4,6 +4,18 @@ Updated on **2026-12-13**. This file is the entry point for picking the work
 back up: what is done, what is waiting on Joel, what comes next.
 
 
+## One title, one record (2026-12-13, 0066)
+
+Melody Gardot's *My One and Only Thrill* doubled too: an EP and the
+album of that title, the same songs, each with its Spotify edition. The
+album plays, an EP or a single of its title does not; match rule 6.
+
+Godspeed You! Black Emperor has no discography in the app because
+Spotify allows its tracks in no country (`CountriesAllowed("")`, read
+through the session on 2026-12-13) and its artist page lists no album:
+the match keeps nothing, and says nothing — a notice to consider.
+
+
 ## An album found by its title shares a track (2026-12-13, 0065)
 
 Django Django's album showed every track twice: their 2015 EP, titled

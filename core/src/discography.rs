@@ -57,8 +57,8 @@ fn first_disc() -> u32 {
 /// due again, like a month-old one: it plays meanwhile. 2 = credits
 /// dropped from the titles (2026-11-17); 4 = the compilations matched
 /// too (0060, 2026-12-11); 5 = an album shares a track with its release
-/// (0065, 2026-12-13).
-const MATCH_RULE: u32 = 5;
+/// (0065, 2026-12-13); 6 = one title, one record (0066, 2026-12-13).
+const MATCH_RULE: u32 = 6;
 
 /// One artist's match, as the cache keeps it. `complete` is false when a
 /// call failed on the way: what came is used, and the next need resumes.
@@ -309,6 +309,12 @@ pub fn match_albums(releases: &[crate::releases::Release], albums: &[SpotifyAlbu
             matched.push((i, album.id.clone()));
         }
     }
+    // one title, one record (0066): the screens know an album by its
+    // title, and Melody Gardot's 2008 EP *My One and Only Thrill* — the
+    // album's songs, a live disc added — doubled every track of the 2009
+    // album. The album plays; an EP or a single of its title does not.
+    let albums: Vec<String> = matched.iter().filter(|(i, _)| releases[*i].kind == "album").map(|(i, _)| keys[*i].clone()).collect();
+    matched.retain(|(i, _)| releases[*i].kind == "album" || !albums.contains(&keys[*i]));
     matched
 }
 
@@ -488,6 +494,21 @@ mod tests {
         crate::releases::Release { mbid: title.into(), title: title.into(), kind: kind.into(), date: date.into(), spotify: None, tracks: Vec::new() }
     }
 
+    /// 0066: an EP titled like an album the artist has does not play —
+    /// its tracks would show twice under the one title.
+    #[test]
+    fn an_ep_titled_like_an_album_does_not_play() {
+        let mut album = release("My One and Only Thrill", "album", "2009-03-16");
+        album.spotify = Some("lp".into());
+        let releases = [release("My One and Only Thrill", "ep", "2008-12-16"), album, release("Some Lessons", "ep", "2005")];
+        let listed = [
+            SpotifyAlbum { id: "ep".into(), name: "My One And Only Thrill".into(), date: "2008-12-16".into(), single: true },
+            SpotifyAlbum { id: "lessons".into(), name: "Some Lessons".into(), date: "2005".into(), single: true },
+        ];
+        let matched = match_albums(&releases, &listed);
+        assert_eq!(matched, vec![(1, "lp".to_string()), (2, "lessons".to_string())]);
+    }
+
     /// 0065: the EP named like the album does not take the album's
     /// edition — not one song in common; a tracklist unknown is not judged.
     #[test]
@@ -540,7 +561,7 @@ mod tests {
             release("Romance", "album", "2024-08-23"),
             // MusicBrainz's own link wins, whatever Spotify lists
             linked,
-            // the single and the album of one title: each its own kind
+            // the single and the album of one title: the album wins (0066)
             release("White Light/White Heat", "single", "1967-11"),
             release("White Light/White Heat", "album", "1968-01-30"),
             // only the deluxe exists: it plays
@@ -568,7 +589,9 @@ mod tests {
         assert_eq!(matched[&0], "vu-remaster");
         assert_eq!(matched[&1], "romance");
         assert_eq!(matched[&2], "linked");
-        assert_eq!(matched[&3], "wlwh-single");
+        // the album takes its own, not the single's (the kind before the
+        // year), and the single of its title does not play (0066)
+        assert!(!matched.contains_key(&3), "{matched:?}");
         assert_eq!(matched[&4], "wlwh-album");
         assert_eq!(matched[&5], "shadow-deluxe");
         assert!(!matched.contains_key(&6));

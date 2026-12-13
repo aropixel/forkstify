@@ -28,7 +28,7 @@ export const listening: Record<string, string> = {
   "{n} tracks, in album order": "{n} titres, dans l'ordre de l'album",
   "its artist has no card: these can be queued, not started from": "son artiste n'a pas de fiche : on peut les mettre en file d'attente, pas en partir",
   "the track you opened it from": "le titre d'où tu l'as ouvert",
-  "play it next": "le jouer juste après",
+  "play it next": "jouer juste après",
   "play {title} next": "jouer {title} juste après",
   "add it to the queue": "ajouter à la file d'attente",
   "add {title} to the queue": "ajouter {title} à la file d'attente",
