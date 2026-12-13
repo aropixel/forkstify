@@ -274,6 +274,7 @@ pub fn notice(notice: &Notice) -> Vec<String> {
             vec![format!("⚑ discography of {name} — nothing matched on Spotify: its Spotify id may be wrong in the card")]
         }
         Notice::DiscographyFailed { name, why } => vec![format!("⏹ discography of {name} — {why}")],
+        Notice::NothingPlayable { name } => vec![format!("⚑ {name} — nothing playable on Spotify")],
         Notice::GenerationFailed { name, why } => vec![format!("⏹ {name} — {why}")],
         Notice::ModelDownloading { name } => vec![format!("… vector of {name} — first run: the model is downloading (241 MB)")],
         Notice::AdoptFailed { name, why } => vec![format!("⏹ card of {name} — {why}")],

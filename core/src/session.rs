@@ -204,7 +204,8 @@ pub enum Job {
     Searched { query: String, result: Result<Vec<crate::spotify::SearchHit>, String> },
     /// `quiet`: fetched behind for a proposed branch, nobody asked —
     /// nothing to say, whatever comes back.
-    Harvested { slug: String, result: Result<(Vec<crate::discography::TailTrack>, bool), String>, quiet: bool },
+    /// The tail, complete or not, and whether Spotify plays none of it.
+    Harvested { slug: String, result: Result<(Vec<crate::discography::TailTrack>, bool, bool), String>, quiet: bool },
     Generated { slug: String, after: After, result: Result<crate::generate::Draft, String> },
     /// `ad` on a card with no `discography/` file: what MusicBrainz says
     /// the artist released (0029 §4), to write and commit.
@@ -2892,12 +2893,20 @@ impl Session {
                     self.warming = None;
                     // a match that failed or came back short is most often
                     // the rate limit: the warm-up steps back ten minutes
-                    if !matches!(&result, Ok((_, true))) {
+                    if !matches!(&result, Ok((_, true, _))) {
                         self.warm_next = std::time::Instant::now() + std::time::Duration::from_secs(600);
                     }
                 }
                 let name = self.name_of(&slug);
-                let result = result.map(|(tracks, complete)| {
+                // albums found whose tracks Spotify plays nowhere: said even
+                // when the card is open or the harvest quiet, or the
+                // artist only looks empty (Joel, 2026-12-13 — Godspeed
+                // You! Black Emperor)
+                if matches!(&result, Ok((_, _, true))) {
+                    self.tell(Notice::NothingPlayable { name: name.clone() });
+                }
+                let unplayable = matches!(&result, Ok((_, _, true)));
+                let result = result.map(|(tracks, complete, _)| {
                     // the branches on the table keep their tracks: a list
                     // that changes under the eyes is not wanted (Joel,
                     // 11/09/2026) — the tail serves the next draws
@@ -2932,6 +2941,7 @@ impl Session {
                     // 0 tracks is not a success: Spotify answered but gave
                     // nothing — usually the card's spotify id is off (Joel,
                     // 14/09/2026)
+                    Ok(0) if unplayable => {}
                     Ok(0) => self.tell(Notice::DiscographyNoMatch { name }),
                     Ok(count) => self.tell(Notice::DiscographyMatched { name, count }),
                     Err(why) if watched => return Some(Answer::DiscographyStopped { slug, why: Some(why) }),

@@ -166,6 +166,9 @@ pub enum Notice {
     DiscographyMatched { name: String, count: usize },
     /// Spotify answered with nothing: the card's Spotify id may be wrong.
     DiscographyNoMatch { name: String },
+    /// An artist's albums are on Spotify, and Spotify plays none of their
+    /// tracks here.
+    NothingPlayable { name: String },
     /// An artist's discography could not be harvested.
     DiscographyFailed { name: String, why: String },
     /// A card could not be generated.

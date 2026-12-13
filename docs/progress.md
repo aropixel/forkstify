@@ -13,7 +13,9 @@ album plays, an EP or a single of its title does not; match rule 6.
 Godspeed You! Black Emperor has no discography in the app because
 Spotify allows its tracks in no country (`CountriesAllowed("")`, read
 through the session on 2026-12-13) and its artist page lists no album:
-the match keeps nothing, and says nothing — a notice to consider.
+the match keeps nothing. It now says so: "<artist> — nothing playable on
+Spotify" (`Notice::NothingPlayable`), when the matched albums hold tracks
+and Spotify plays none of them, even for a quiet harvest or an open card.
 
 
 ## An album found by its title shares a track (2026-12-13, 0065)

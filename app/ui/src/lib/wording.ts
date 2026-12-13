@@ -174,6 +174,7 @@ export function notice(n: Notice): string {
     case "TopsReset": return `${v.name} — ${t("back to the shared catalog's top tracks")}`;
     case "WholeAlbum": return `${v.name} — ${t("the whole album")}`;
     case "DiscographyMatched": return t("{name}'s discography — {n} tracks found on Spotify", { name: v.name, n: v.count });
+    case "NothingPlayable": return t("{name} — nothing playable on Spotify", { name: v.name });
     case "DiscographyNoMatch": return t("{name}'s discography — nothing found on Spotify", { name: v.name });
     case "DiscographyFailed": return t("{name}'s discography — {why}", { name: v.name, why: v.why });
     case "GenerationFailed": return `${v.name} — ${v.why}`;

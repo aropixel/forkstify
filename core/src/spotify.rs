@@ -828,9 +828,10 @@ impl Reader {
     /// What plays an artist's discography (0027 §4, 0028 §5): the
     /// artist's albums and singles, matched to the releases
     /// `discography/` lists, then the tracks of the matched albums.
-    /// Returns the tail and whether it is complete: a call that fails
+    /// Returns the tail, whether it is complete — a call that fails
     /// after the artist's keeps what came, and the next need matches
-    /// again.
+    /// again —, and whether the matched albums held tracks Spotify plays
+    /// nowhere and nothing else (Godspeed You! Black Emperor, 2026-12-13).
     ///
     /// The lock is held to open the session only, never across the calls:
     /// the tracks to play must not queue behind a match (Joel, 2026-10-20).
@@ -838,7 +839,7 @@ impl Reader {
         reader: &std::sync::Arc<tokio::sync::Mutex<Reader>>,
         spotify_id: &str,
         releases: &[crate::releases::Release],
-    ) -> Result<(Vec<crate::discography::TailTrack>, bool), String> {
+    ) -> Result<(Vec<crate::discography::TailTrack>, bool, bool), String> {
         let session = reader.lock().await.session().await?;
         let artist = artist_of(&session, spotify_id).await?;
         let found = albums_of(&session, &matchable_of(&artist)).await?;
@@ -855,9 +856,10 @@ impl Reader {
         let wanted: Vec<String> = matched.iter().map(|(_, id)| format!("spotify:album:{id}")).collect();
         let whole = match whole_albums(&session, &wanted).await {
             Ok(whole) => whole,
-            Err(_) => return Ok((Vec::new(), false)),
+            Err(_) => return Ok((Vec::new(), false, false)),
         };
         let mut tracks = Vec::new();
+        let mut listed = 0;
         for (index, id) in &matched {
             if let Some(album) = whole.iter().find(|a| &a.id == id) {
                 // found by its title only: it must share a song (0065) —
@@ -866,10 +868,12 @@ impl Reader {
                 if releases[*index].spotify.is_none() && !crate::discography::shares_a_track(&releases[*index], &names) {
                     continue;
                 }
+                listed += album.tracks.len();
                 tracks.extend(crate::discography::tail_of(&releases[*index], album));
             }
         }
-        Ok((tracks, true))
+        let unplayable = tracks.is_empty() && listed > 0;
+        Ok((tracks, true, unplayable))
     }
 
     /// `tA` outside the discography: the album of a track, whole.

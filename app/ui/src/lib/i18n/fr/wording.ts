@@ -115,6 +115,7 @@ export const wording: Record<string, string> = {
   "back to the shared catalog's top tracks": "retour aux titres phares du catalogue partagé",
   "the whole album": "l'album entier",
   "{name}'s discography — {n} tracks found on Spotify": "discographie de {name} — {n} titres trouvés sur Spotify",
+  "{name} — nothing playable on Spotify": "{name} — rien de jouable sur Spotify",
   "{name}'s discography — nothing found on Spotify": "discographie de {name} — rien trouvé sur Spotify",
   "{name}'s discography — {why}": "discographie de {name} — {why}",
   "first card: the model is downloading (241 MB)…": "première fiche : le modèle se télécharge (241 Mo)…",
