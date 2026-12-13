@@ -9,6 +9,7 @@
   import type { State } from "../lib/bindings/State";
   import Icon from "./Icon.svelte";
   import Gauge from "./Gauge.svelte";
+  import AlbumSwitch from "./AlbumSwitch.svelte";
 
   let { view }: { view: State } = $props();
   const gaps = $derived(view.gaps.length);
@@ -16,6 +17,25 @@
   const byAlbum = $derived(view.journey.by_album);
   // the trunk runs down to the journey's horizon, under the part that
   // sticks: it starts where the trunk starts when nothing has scrolled
+  // an album taken by hand while one plays asks: now, or after it
+  // (Joel, 2026-12-13); with nothing on air it simply plays
+  let asking = $state<number | null>(null);
+  const onAir = $derived(view.rows[view.past.length]?.album ?? null);
+  function take(i: number) {
+    if (byAlbum && view.current) asking = i;
+    else send({ Fork: { branch: i + 1, when: "EndOfBranch" } });
+  }
+  async function now(i: number) {
+    asking = null;
+    // the album on air is dropped, what was queued after it too: the
+    // chosen one starts at once
+    await send({ Fork: { branch: i + 1, when: "NowForce" } });
+    await send("Next");
+  }
+  function after(i: number) {
+    asking = null;
+    send({ Fork: { branch: i + 1, when: "EndOfBranch" } });
+  }
   let trunk = $state<HTMLElement | null>(null);
   let trunkTop = $state(0);
   $effect(() => {
@@ -62,7 +82,7 @@
         <article>
           <span class="twig" aria-hidden="true"></span>
           <button class="mos" aria-label={t("add branch {n} at the horizon", { n: i + 1 })}
-            onclick={() => send({ Fork: { branch: i + 1, when: "EndOfBranch" } })}>
+            onclick={() => take(i)}>
             <span class="mono mos-n">{i + 1}</span>
             {#each covers as url}<img src={url} alt="" />{/each}
           </button>
@@ -105,6 +125,12 @@
   </div>
   </div>
 </aside>
+
+{#if asking !== null && view.branches[asking]}
+  {@const i = asking}
+  <AlbumSwitch title={view.branches[i].label} artist={view.branches[i].stops[0]?.artist ?? ""} playing={onAir}
+    onnow={() => now(i)} onafter={() => after(i)} oncancel={() => (asking = null)} />
+{/if}
 
 <style>
   aside { flex: 1 1 520px; min-width: 0; position: relative; padding: 0 var(--space-9) calc(var(--space-9) + 21px) 0; }

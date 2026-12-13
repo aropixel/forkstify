@@ -55,9 +55,12 @@ const LINGER = 5000;
 const WORK_MAX = 120_000;
 let next = 1;
 
-export const said = $state<{ all: Said[]; unseen: number; sync: { ok: boolean; notice: Notice; at: Date } | null }>({
+// unseen: the corner's new lines since the history was last opened; unseenBad:
+// those among them that failed — only they make the header's badge red
+export const said = $state<{ all: Said[]; unseen: number; unseenBad: number; sync: { ok: boolean; notice: Notice; at: Date } | null }>({
   all: [],
   unseen: 0,
+  unseenBad: 0,
   sync: null,
 });
 
@@ -84,6 +87,7 @@ export function hear(n: Notice) {
   const s: Said = { id: next++, notice: n, tone, at: new Date(), shown: !QUIET.has(kind), undo: null, key };
   said.all = [s, ...said.all].slice(0, LAST);
   if (s.shown && tone !== "info") said.unseen++;
+  if (s.shown && tone === "bad") said.unseenBad++;
   // the corner holds a few: the oldest that may go, goes
   const up = said.all.filter((x) => x.shown);
   if (up.length > SHOWN) for (const x of up.slice(SHOWN)) if (x.tone !== "bad") x.shown = false;
@@ -99,4 +103,5 @@ export function offer(undo: Command) {
 
 export function seen() {
   said.unseen = 0;
+  said.unseenBad = 0;
 }

@@ -1,6 +1,6 @@
 # Progress
 
-Updated on **2026-12-12**. This file is the entry point for picking the work
+Updated on **2026-12-13**. This file is the entry point for picking the work
 back up: what is done, what is waiting on Joel, what comes next.
 
 
@@ -8,6 +8,12 @@ back up: what is done, what is waiting on Joel, what comes next.
 
 Decided in [0063](decisions/0063-listening-by-album.md); the note is
 [`docs/design/albums.md`](design/albums.md).
+
+**Touch-ups from use — done (2026-12-13).** One album at a time in the
+journey's list; an album clicked while another plays asks *now* or
+*after* (the note, "The journey by album"). The history's badge is red
+only when a failure waits among the new lines, a quiet grey count
+otherwise.
 
 **The core and a first app slice — done (2026-12-12).**
 - `learned/`: `albums` per artist (`liked`, `plays`, `last`), merged

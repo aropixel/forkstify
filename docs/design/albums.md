@@ -74,6 +74,16 @@ the album's like are in the core; the "albums" entry is in the app
   habits".
 - **An album listened to** is counted when most of it played (a
   threshold to tune, `[tuning]`), in `learned/` beside its artist.
+- **One album at a time in the playlist** (Joel, 2026-12-13, app only):
+  the journey's list shows the album on air and what is queued after it;
+  when the next album starts, the one before leaves the list (the core
+  keeps it in the past — the back key and the counts still see it).
+- **An album taken by hand while another plays asks** (Joel,
+  2026-12-13): a dialog, *play it now* (`1`) — the album on air and what
+  was queued after it are dropped, the chosen one starts at once — or
+  *play it after* (`2`) — it goes to the end of the playlist. With
+  nothing on air, it simply plays. The keyboard's `f<n>` keeps its
+  grammar, without the dialog.
 
 ### The album's like
 

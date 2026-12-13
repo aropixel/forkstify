@@ -50,7 +50,7 @@
   <div class="tools">
   <button class="gear" class:on={history} aria-haspopup="dialog" aria-expanded={history}
     aria-label={said.unseen ? t("what happened, {n} new", { n: said.unseen }) : t("what happened")} title={t("what happened")} onclick={toggle}>
-    <Icon name="history" stroke={1.5} />{#if said.unseen && !history}<span class="mono badge">{said.unseen > 9 ? "9+" : said.unseen}</span>{/if}</button>
+    <Icon name="history" stroke={1.5} />{#if said.unseen && !history}<span class="mono badge" class:bad={said.unseenBad > 0}>{said.unseen > 9 ? "9+" : said.unseen}</span>{/if}</button>
   <button class="gear mono help" aria-haspopup="dialog" aria-label={t("shortcuts")} title={t("the keyboard's shortcuts")}
     onclick={onkeys}>?</button>
   <!-- the settings, one door (Joel's mockup, 2026-12-06): the profile first (0058) -->
@@ -106,7 +106,10 @@
   .gear.on { color: var(--text-bright); background: var(--surface-raised); }
   .gear { position: relative; }
   .badge { position: absolute; top: 6px; right: 5px; min-width: 16px; height: 16px; box-sizing: border-box; padding: 0 4px;
-    border-radius: 8px; background: var(--role-danger); color: var(--text-on-accent); font-size: 11px; font-weight: 700; line-height: 16px; }
+    border-radius: 8px; background: var(--surface-raised); color: var(--text-meta); font-size: 11px; font-weight: 700; line-height: 16px;
+    box-shadow: 0 0 0 1px var(--text-dim); }
+  /* red only when a failure waits among the new lines; the rest, a quiet count */
+  .badge.bad { background: var(--role-danger); color: var(--text-on-accent); box-shadow: none; }
   .dot { position: absolute; top: 8px; right: 8px; width: 8px; height: 8px; border-radius: 50%; background: var(--role-danger);
     box-shadow: 0 0 0 2px var(--surface-terminal); }
   .away { position: fixed; inset: 0; z-index: 19; cursor: default; }

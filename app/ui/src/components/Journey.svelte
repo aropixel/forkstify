@@ -13,6 +13,14 @@
 
   const rows = $derived([...view.past, ...(view.current ? [view.current] : []), ...view.queue] as Stop[]);
   const at = $derived(view.past.length);
+  // a journey by album shows the album on air only, and what is queued
+  // after it: the album before goes when the next one starts (Joel,
+  // 2026-12-13). Each album taken opens with its head; the first is the seed.
+  const from = $derived.by(() => {
+    if (!view.journey.by_album) return 0;
+    for (let i = Math.min(at, rows.length - 1); i > 0; i--) if (rows[i].head) return i;
+    return 0;
+  });
   const plays = (n: number) => (n === 0 ? t("never played") : plural(n, "{n} play", "{n} plays"));
   const why = (stop: Stop, i: number) =>
     stop.head ? `${stop.head.label}: ${reason(stop.head.reason)}` : i === 0 ? t("seed") : stop.encore ? t("encore: more of {name}", { name: stop.artist }) : "";
@@ -21,10 +29,11 @@
 <section aria-label={t("the journey")}>
   <div class="head">
     <span class="title">{t("the journey")}</span>
-    <span class="meta">{plural(rows.length, "{n} track", "{n} tracks")} · {t("you are at {n}", { n: at + 1 })} · {t("{n} still to play", { n: view.queue.length })} ·
+    <span class="meta">{plural(rows.length - from, "{n} track", "{n} tracks")} · {t("you are at {n}", { n: at - from + 1 })} · {t("{n} still to play", { n: view.queue.length })} ·
       {plural(view.journey.forks, "{n} fork so far", "{n} forks so far")}, {plural(view.journey.artists, "{n} artist traversed", "{n} artists traversed")}</span>
   </div>
   {#each rows as stop, i}
+    {#if i >= from}
     {@const info = view.rows[i]}
     <!-- the whole row plays it; the keyboard's way in is the title, a
          button — a click on any other button or link stays its own -->
@@ -32,7 +41,7 @@
     <div class="row" class:played={i < at} class:now={i === at && view.current} class:jumpable={i !== at}
       onclick={(e) => i !== at && !(e.target as Element).closest("button") && send({ JumpTo: { row: i } })}>
       <div class="jump" title={i < at ? t("go back to it") : i === at ? "" : t("jump to it")}>
-        <span class="mono n">{i === at && view.current ? "▶︎" : i + 1}</span>
+        <span class="mono n">{i === at && view.current ? "▶︎" : i - from + 1}</span>
         <Cover url={info?.cover ?? null} size={40} alt={info?.album ? t("cover of {title}", { title: info.album }) : ""} />
         <span class="mono what">
           <button class="t" aria-label={t("play {title} now", { title: info?.title ?? stop.title })}
@@ -63,9 +72,10 @@
         {/if}
       </span>
     </div>
+    {/if}
   {/each}
   <div class="horizon">
-    <span class="mono n">{rows.length + 1}</span>
+    <span class="mono n">{rows.length - from + 1}</span>
     <span class="mono label">→ {t("horizon")}</span>
     <span class="mono small">{t("nothing drawn beyond: choose a branch to go on")}</span>
     <span class="line" aria-hidden="true"></span>
