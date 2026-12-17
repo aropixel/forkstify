@@ -15,7 +15,6 @@
   import Shortcuts from "./components/Shortcuts.svelte";
   import { onKey } from "./lib/keys";
   import Journey from "./components/Journey.svelte";
-  import Branches from "./components/Branches.svelte";
   import Home from "./components/Home.svelte";
   import ArtistCard from "./components/ArtistCard.svelte";
   import AlbumCard from "./components/AlbumCard.svelte";
@@ -131,7 +130,6 @@
       {#if view.current}<div bind:this={full}><NowPlaying {view} /></div>{/if}
       <div class="panel">
         <Journey {view} />
-        <Branches {view} />
       </div>
     </main>
   {/if}
@@ -152,7 +150,7 @@
      coming and going must not move what it is measured against */
   .over { position: absolute; top: 100%; left: 0; right: 0; }
   main { flex-grow: 1; display: flex; flex-direction: column; }
-  .panel { flex-grow: 1; display: flex; flex-wrap: wrap; align-items: stretch; border-top: var(--border-panel); background: var(--surface-panel); }
+  .panel { flex-grow: 1; display: flex; border-top: var(--border-panel); background: var(--surface-panel); }
   .pad { padding: var(--space-9); }
   .failure { padding: var(--space-9); color: var(--role-danger); }
   .start { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-6); }

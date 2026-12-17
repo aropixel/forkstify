@@ -88,6 +88,12 @@ the version it cuts, so this file cannot fall behind.
 
 ### Changed
 
+- **A new look for listening.** The branches on offer now come under the
+  journey, past its horizon, written like the tracks above them: click
+  one, or its number, to take it. Each part of the journey — the start,
+  each branch taken, an encore — has its name and its reason in a
+  column on the right. Song titles stay in a monospace font; the rest of
+  the app is now in Work Sans, shipped with it.
 - **A like is given on an album.** The heart of a track on an album card
   likes that version only: "Hand in My Pocket" liked on *Jagged Little
   Pill* no longer shows liked on the Broadway cast recording, and it is

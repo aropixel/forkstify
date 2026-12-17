@@ -456,6 +456,14 @@ card "C"**, and an album card.
   choice, and `learned` has no "undecline" yet); an `audience` line
   confirmed is not either (the app never writes `audience`).
 
+**Listening retyped, 2026-12-17 — decided (Joel):** the mockup
+"Listening · chosen type: mono for song titles, the right column and
+small titles; Work Sans for the rest". Work Sans replaces Inter as the
+prose font, everywhere, "a bit more sober than mono everywhere"; the
+layout is "bottom A" — the branches under the horizon, written like the
+journey's rows, each group's name and reason in a right column. Done
+in the app the same day (`docs/progress.md`).
+
 ### Getting started (2026-12-05)
 
 Mockups "Getting started" (page `setup` of the canvas, 2026-12-04/05),

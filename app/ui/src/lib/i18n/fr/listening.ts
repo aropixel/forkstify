@@ -126,6 +126,8 @@ export const listening: Record<string, string> = {
   "later": "plus tard",
   "horizon": "horizon",
   "nothing drawn beyond: choose a branch to go on": "rien de prévu après : choisis une branche pour continuer",
+  "the journey starts here": "le parcours commence ici",
+  "branch {n}": "branche {n}",
 
   // the branches
   "next fork": "prochaine branche",
@@ -150,6 +152,7 @@ export const listening: Record<string, string> = {
   "one fewer": "un de moins",
   "one more": "un de plus",
   "add branch {n} at the horizon": "ajouter la branche {n} en fin de parcours",
+  "take this branch": "prendre cette branche",
   "nearby, without a card yet": "à proximité, pas encore de fiche",
   "its card is being made…": "sa fiche est en cours de création…",
   "look at it before keeping its card": "regarde-le avant de garder sa fiche",

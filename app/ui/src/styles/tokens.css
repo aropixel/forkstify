@@ -3,6 +3,25 @@
    terminal's colours: forkstify has none of its own, it borrows them. The
    rule: never a hex in a component, always a role; a role points at an
    ANSI colour, so changing the theme is enough to retheme everything. */
+
+/* Work Sans (SIL OFL 1.1, fonts/OFL-work-sans.txt), shipped with the app:
+   it has to show offline, and the machine may not have it. The prose is
+   Work Sans, sober; the mono keeps the song titles, the right column of
+   the journey and the small titles (mockup "mono and Work Sans",
+   2026-12-17). */
+@font-face {
+  font-family: "Work Sans"; font-style: normal; font-display: swap; font-weight: 100 900;
+  src: url("./fonts/work-sans-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Work Sans"; font-style: normal; font-display: swap; font-weight: 100 900;
+  src: url("./fonts/work-sans-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
 :root {
   --term-bg: #1a1b26;
   --term-fg: #a9b1d6;
@@ -59,7 +78,7 @@
   --rule-color: var(--text-rule);
 
   --font-mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
-  --font-prose: "Inter", system-ui, sans-serif;
+  --font-prose: "Work Sans", system-ui, sans-serif;
 
   --text-term: 12px;
   --text-cell: 14px;
@@ -95,6 +114,8 @@ body {
   line-height: var(--leading-cell);
 }
 .mono { font-family: var(--font-mono); }
+/* figures that line up, in the prose font */
+.tn { font-variant-numeric: tabular-nums; }
 .meta { color: var(--text-meta); }
 .small { font-size: var(--text-term); }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; cursor: pointer; }

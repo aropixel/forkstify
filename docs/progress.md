@@ -1,8 +1,36 @@
 # Progress
 
-Updated on **2026-12-13**. This file is the entry point for picking the work
+Updated on **2026-12-17**. This file is the entry point for picking the work
 back up: what is done, what is waiting on Joel, what comes next.
 
+
+## Listening in mono and Work Sans (2026-12-17)
+
+The listening screen follows the mockup "Listening · chosen type: mono
+for song titles, the right column and small titles; Work Sans for the
+rest" (Claude Design, artifact "forkstify — listening screen",
+`ListenB-Type3-Work`), Joel's choice: **Work Sans replaces Inter** as
+the app's prose font, everywhere (`--font-prose`), so the screens are
+more sober than mono throughout; the mono keeps the song titles, the
+right column of the journey and the small titles. Work Sans ships with
+the app (`app/ui/src/styles/fonts/`, two woff2, SIL OFL 1.1): it must
+show offline, and Inter never did — it was not installed, the page fell
+back on the system's sans.
+
+The mockup is "bottom A" retyped, so the layout changes too: the branch
+column on the right goes. The journey is cut in groups — the seed, each
+branch taken ("branch 1", "branch 2"…, an album's title in a journey by
+album), an encore — and a right column gives each group its name and
+reason, on a line that is green up to what plays and the branches'
+colour after it. Under the horizon, "fork in N tracks", then each branch
+written like the list's rows (title in mono, artist), quieter until
+hovered, its number on the line, "take this branch", its strength and
+reason; the artists without a card yet; then the actions. Kept from the
+column, though the mockup does not show them: wander, let forkstify
+choose, back a branch, tracks per branch, and an album branch's *play
+now* / *play after*. Under 1100 px the column goes: the journey's
+reasons show under the rows again, a branch's under its tracks. The
+branches no longer stick in sight while the journey scrolls.
 
 ## One title, one record (2026-12-13, 0066)
 

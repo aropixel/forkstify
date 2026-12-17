@@ -39,16 +39,16 @@
     <div class="titles">
       <span class="where">▶︎ {t("now · track {n} of {total}", { n: at + 1, total: view.rows.length })}{view.loading ? ` · ${t("looking it up")}` : ""}{view.paused ? ` · ${t("paused")}` : ""}</span>
       <h1 class="mono">{info?.title ?? current.title}</h1>
-      <span class="mono artist">{#if current.slug}<button class="link" title={t("open the card")} onclick={() => go({ name: "artist", slug: current.slug })}>{current.artist}</button>{:else}{current.artist}{/if}{#if info?.album}<span class="meta album"> · <button class="link meta" title={t("open the album")} onclick={() => go({ name: "album", slug: current.slug, title: info.album!, row: at })}>{info.album}</button></span>{/if}</span>
+      <span class="artist">{#if current.slug}<button class="link" title={t("open the card")} onclick={() => go({ name: "artist", slug: current.slug })}>{current.artist}</button>{:else}{current.artist}{/if}{#if info?.album}<span class="meta album"> · <button class="link meta" title={t("open the album")} onclick={() => go({ name: "album", slug: current.slug, title: info.album!, row: at })}>{info.album}</button></span>{/if}</span>
     </div>
-    {#if why}<p class="mono why">{why}</p>{/if}
+    {#if why}<p class="why">{why}</p>{/if}
     <div class="needle">
-      <span class="mono meta">{view.needle ? time(view.needle[0]) : "–:––"}</span>
+      <span class="tn meta">{view.needle ? time(view.needle[0]) : "–:––"}</span>
       <div class="seek" role="slider" tabindex="0" aria-label={t("position in the track")} title={t("click to go there")}
         aria-valuemin={0} aria-valuemax={view.needle ? Math.round(view.needle[1] / 1000) : 0}
         aria-valuenow={view.needle ? Math.round(view.needle[0] / 1000) : 0}
         onclick={seekAt} onkeydown={seekBy}><div class="track"><div style="width:{share}%"></div></div></div>
-      <span class="mono meta">{view.needle ? time(view.needle[1]) : "–:––"}</span>
+      <span class="tn meta">{view.needle ? time(view.needle[1]) : "–:––"}</span>
     </div>
     <div class="controls">
       <div class="group">
@@ -69,7 +69,7 @@
           onclick={() => send({ Track: { aim: { Row: null }, gesture: "Skip" } })}><Icon name="less" /></button>
         <button class="ico plain danger" aria-label={t("never again: never play this track")} title={t("never again")}
           onclick={() => send({ Track: { aim: { Row: null }, gesture: "Ban" } })}><Icon name="never" /></button>
-        <button class="ico plain apart mono" aria-label={t("encore: one more track by this artist, right after this one")}
+        <button class="ico plain apart tn" aria-label={t("encore: one more track by this artist, right after this one")}
           title={t("encore: one more by this artist, right after this track")}
           onclick={() => send({ Encore: { row: null, count: 1, when: "Now" } })}>+1</button>
       </div>
