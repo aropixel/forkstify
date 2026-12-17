@@ -439,11 +439,13 @@
     <div class="title">
       <h1 class="mono">{t("the map")}</h1>
       <span class="meta grow">{rows ? `${plural(kept.length, "{n} artist", "{n} artists")} · ${plural(drawn.length, "{n} link between them", "{n} links between them")}, ${t("{n} of them yours", { n: drawn.filter((e) => e.mine).length })}` : t("reading the cards…")}</span>
-      <form class="group" onsubmit={findIt}>
-        <label for="mq" class="hidden">{t("find an artist on the map")}</label>
-        <input id="mq" class="in" type="search" placeholder={t("find an artist")} bind:value={find} />
-      </form>
-      <button class="btn" onclick={() => document.getElementById("q")?.focus()}><Icon name="plus" size={16} /> {t("add an artist")}</button>
+      <div class="acts">
+        <form class="group" onsubmit={findIt}>
+          <label for="mq" class="hidden">{t("find an artist on the map")}</label>
+          <input id="mq" class="in" type="search" placeholder={t("find an artist")} bind:value={find} />
+        </form>
+        <button class="btn add" onclick={() => document.getElementById("q")?.focus()}><Icon name="plus" size={16} /> {t("add an artist")}</button>
+      </div>
     </div>
     <div class="tools">
       <div class="group" role="group" aria-label={t("which artists")}><span class="small meta">{t("artists:")}</span>
@@ -659,6 +661,8 @@
   .title { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-5) var(--space-8); }
   h1 { margin: 0; font-size: var(--text-2xl); line-height: var(--leading-tight); color: var(--text-bright); }
   .grow { flex-grow: 1; }
+  .acts { align-self: center; display: flex; align-items: center; gap: var(--space-8); }
+  .btn.add { min-height: 32px; height: 32px; box-sizing: border-box; }
   .meta { color: var(--text-meta); }
   .bright { color: var(--text-bright); font-weight: 700; }
   .hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
