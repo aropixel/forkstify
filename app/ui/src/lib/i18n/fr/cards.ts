@@ -176,6 +176,7 @@ export const cards: Record<string, string> = {
   "out of your forkstify: never offered as a gap or a suggestion, never played": "hors de ton forkstify : jamais proposé, ni comme artiste sans fiche ni comme suggestion, jamais écouté",
   "no Spotify id found: its albums will not be matched · ": "aucun id Spotify trouvé : ses albums ne seront pas associés · ",
   "wrong artist, or none? paste its links": "mauvais artiste, ou aucun ? colle ses liens",
+  "ask MusicBrainz again": "redemander à MusicBrainz",
   "listen before keeping: they go in the queue": "écoute avant de garder : ils vont dans la file d'attente",
   "none found": "aucun trouvé",
   "who points at it": "fiches qui y mènent",

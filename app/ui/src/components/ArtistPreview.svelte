@@ -35,6 +35,10 @@
     load();
   }
 
+  // MusicBrainz did not answer for the releases: drafted again, from the
+  // same ids, since a draft already made is kept otherwise
+  const missed = $derived(!!p?.ready && !!p.mbid && p.caveats.some((c) => c.startsWith("no discography")));
+
   onMount(() => {
     draft();
     const offs = [
@@ -135,6 +139,7 @@
           <span class="small meta">{p.ready ? t("none known") : "…"}</span>
         {/each}
         {#if p.caveats.length}<p class="small meta">{p.caveats.join(" · ")}</p>{/if}
+        {#if missed}<button class="btn again" onclick={() => redraft({ musicbrainz: p!.mbid, spotify: p!.spotify })}>{t("ask MusicBrainz again")}</button>{/if}
       </div>
     </section>
   </main>
@@ -147,6 +152,7 @@
 {/if}
 
 <style>
+  .again { align-self: flex-start; min-height: 32px; margin-top: var(--space-3); font-size: var(--text-term); }
   .pad { padding: var(--space-9); }
   .card { display: flex; flex-wrap: wrap; gap: var(--space-9) 48px; padding: var(--space-9); }
   .who { flex: 1 1 420px; min-width: 0; display: flex; flex-direction: column; gap: var(--space-5); }
