@@ -158,7 +158,7 @@
   .src.Top, .src.Liked { color: var(--role-playing); }
   .src.Tail { color: var(--role-vector); }
   .what { min-width: 0; display: flex; flex-direction: column; font-size: 14px; line-height: 1.4; }
-  .t { font-size: 15px; line-height: 1.3; font-weight: 700; color: var(--text-bright); }
+  .t { font-size: 14px; line-height: 1.3; font-weight: 700; color: var(--text-bright); }
   .one { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .node { position: absolute; left: -17px; top: calc(50% - 16px); width: 32px; height: 32px; box-sizing: border-box;
     border: 2px solid var(--role-branch); border-radius: 50%; background: var(--surface-panel); font-weight: 700; color: var(--role-branch); }
