@@ -154,12 +154,14 @@
   .n { text-align: right; color: var(--text-meta); line-height: 40px; }
   .current .n { color: var(--role-playing); }
   .what { min-width: 0; display: flex; flex-direction: column; font-size: 14px; line-height: 1.4; }
-  .t { font-size: 16px; line-height: 1.3; font-weight: 700; color: var(--text-bright); text-align: left; }
+  .t { font-size: 15px; line-height: 1.3; font-weight: 700; color: var(--text-bright); text-align: left; }
   .artist { text-align: left; }
   .artist:hover { text-decoration: underline; color: var(--text-bright); }
   .current .t { cursor: default; }
-  .played .t { font-weight: 400; color: var(--text-primary); }
-  .played :global(.cover) { opacity: .5; }
+  /* what played stays as written, bold title included, and fades as a
+     whole (Joel, 2026-12-17) */
+  .played { opacity: .55; }
+  .played:hover { opacity: 1; }
   .current :global(.cover) { outline: 2px solid var(--role-playing); outline-offset: 2px; }
   .album { flex: 1 1 0; min-width: 0; padding: 20px 0 0 var(--space-6); text-align: left; align-self: stretch;
     display: block; overflow: hidden; text-overflow: ellipsis; font-size: 13px; }
