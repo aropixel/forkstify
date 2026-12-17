@@ -400,6 +400,8 @@ pub struct Proposed {
     pub lean: String,
     /// Its one sentence on what the two share.
     pub reason: String,
+    /// A cover of theirs, for the card's map: see `artist_cover`.
+    pub cover: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -411,6 +413,8 @@ pub struct Guess {
     pub closeness: f32,
     /// The genre tags the two cards share — the readable half of why.
     pub shared: Vec<String>,
+    /// A cover of theirs, for the card's map: see `artist_cover`.
+    pub cover: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -438,6 +442,8 @@ pub struct LinkRow {
     pub to: String,
     pub name: String,
     pub carded: bool,
+    /// A cover of theirs, for the card's map: see `artist_cover`.
+    pub cover: Option<String>,
     /// Its strength, 1–5.
     pub proximity: u8,
     /// The card's note, for a link of the cards.
@@ -593,16 +599,20 @@ impl Session {
         }
     }
 
+    /// A cover to show an artist by, there being no portrait: a top's
+    /// album first, the record they are known by, else any of theirs
+    /// already read; none before their discography is.
+    fn artist_cover(&self, slug: &str) -> Option<String> {
+        let tail = self.tail.of(slug);
+        let card = self.catalog.cards.get(slug)?;
+        card.tops
+            .iter()
+            .find_map(|title| find(tail, title).and_then(|t| t.cover.clone()))
+            .or_else(|| tail.iter().find_map(|t| t.cover.clone()))
+    }
+
     fn my_catalog(&self) -> Vec<CatalogRow> {
-        let cover = |slug: &str| -> Option<String> {
-            let tail = self.tail.of(slug);
-            let card = self.catalog.cards.get(slug)?;
-            // a top's album first: the record they are known by
-            card.tops
-                .iter()
-                .find_map(|title| find(tail, title).and_then(|t| t.cover.clone()))
-                .or_else(|| tail.iter().find_map(|t| t.cover.clone()))
-        };
+        let cover = |slug: &str| self.artist_cover(slug);
         // the ties, either way, one per other artist: what this card says
         // of them wins over what theirs says of it
         let mut ties: std::collections::HashMap<&str, Vec<(&str, &crate::catalog::Link)>> = std::collections::HashMap::new();
@@ -748,6 +758,7 @@ impl Session {
                 to: link.to.clone(),
                 name: self.catalog.cards.get(&link.to).map_or(link.to.clone(), |c| c.name.clone()),
                 carded: self.catalog.cards.contains_key(&link.to),
+                cover: self.artist_cover(&link.to),
                 proximity: self.catalog.proximity(link),
                 note: link.note.clone(),
                 mine: false,
@@ -1009,6 +1020,7 @@ impl Session {
                 kind: link.kind.clone(),
                 name: self.catalog.cards.get(&other).map_or(other.clone(), |c| c.name.clone()),
                 carded: self.catalog.cards.contains_key(&other),
+                cover: self.artist_cover(&other),
                 proximity: self.catalog.proximity(link),
                 note: (!link.mine).then(|| link.note.clone()).flatten(),
                 mine: link.mine,
@@ -1075,7 +1087,8 @@ impl Session {
             .filter(|p| !tied.contains(&p.anchor) && !declined.contains(&&p.anchor) && !self.learned.is_excluded(&p.anchor))
             .filter_map(|p| {
                 let name = self.catalog.cards.get(&p.anchor)?.name.clone();
-                Some(Proposed { slug: p.anchor, name, kind: p.kind, proximity: p.proximity, lean: p.lean, reason: p.reason })
+                let cover = self.artist_cover(&p.anchor);
+                Some(Proposed { slug: p.anchor, name, kind: p.kind, proximity: p.proximity, lean: p.lean, reason: p.reason, cover })
             })
             .collect()
     }
@@ -1099,7 +1112,7 @@ impl Session {
                 let them = &self.catalog.cards[&other];
                 let theirs: Vec<&str> = crate::catalog::genre_tags(&them.tags).collect();
                 let shared = crate::catalog::genre_tags(&card.tags).filter(|t| theirs.contains(t)).map(String::from).collect();
-                Guess { slug: other.clone(), name: them.name.clone(), closeness, shared }
+                Guess { slug: other.clone(), name: them.name.clone(), closeness, shared, cover: self.artist_cover(&other) }
             })
             .collect()
     }

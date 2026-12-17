@@ -2,7 +2,9 @@
   // An artist's card, as the mockup "C": reading and the gestures on the
   // artist (3.3a); its links — the shared catalog's, and mine over them
   // (0055) — then guessed for you (Joel, 2026-12-02): written, edited, and
-  // the last change undone (3.3b).
+  // the last change undone (3.3b). The links shown as a small map by
+  // default, the list a click away (mockup "links as a small map",
+  // Joel, 2026-12-17); the view chosen is kept on this machine.
   import { ask, onCardReady, onDiscography, openArtist, queueTrack, searchWeb, send } from "../lib/frontier";
   import { go, names } from "../lib/route.svelte";
   import { label } from "../lib/wording";
@@ -19,6 +21,7 @@
   import IdsEditor from "./IdsEditor.svelte";
   import ReleaseTile from "./ReleaseTile.svelte";
   import UnmatchedReleases from "./UnmatchedReleases.svelte";
+  import LinkMap from "./LinkMap.svelte";
   import { t, plural } from "../lib/i18n/index.svelte";
 
   let { slug, hint = null }: { slug: string; hint?: string | null } = $props();
@@ -34,6 +37,9 @@
     await send({ SetIds: { slug, musicbrainz: ids.musicbrainz, spotify: ids.spotify } });
     load();
   }
+  const VIEW = "forkstify.card.links";
+  let view = $state<"map" | "list">(localStorage.getItem(VIEW) === "list" ? "list" : "map");
+  function show(v: "map" | "list") { view = v; localStorage.setItem(VIEW, v); }
   /** The last change, and the command that takes it back. */
   let undo = $state<{ what: string; command: Command } | null>(null);
 
@@ -112,6 +118,11 @@
   const why = (g: Guess) =>
     t("close in the vectors ({n}%)", { n: Math.round(g.closeness * 100) }) + (g.shared.length ? ` · ${t("shares {tags}", { tags: g.shared.join(", ") })}` : "");
   const kindOf = (l: LinkRow) => (l.mine ? "mine" : l.kind === "audience" ? "aud" : "cat");
+  function counts(c: ArtistCard) {
+    const mine = c.links.filter((l) => l.mine).length;
+    const sug = c.guessed.length + c.proposed.length;
+    return [plural(c.links.length - mine, "{n} link", "{n} links"), plural(mine, "{n} yours", "{n} yours"), plural(sug, "{n} suggested", "{n} suggested")].join(" · ");
+  }
 </script>
 
 {#if missing}
@@ -175,12 +186,30 @@
 
     <section class="rest">
       <div class="links">
-        <span class="meta">{t("where a branch can go from here, and why")}</span>
+        <div class="lhead">
+          <div class="titles">
+            <h2 class="big">{t("where a branch can go from here")}</h2>
+            <span class="small meta">{counts(card)}{view === "map" ? ` · ${t("closer to the centre means a stronger link")}` : ""}</span>
+          </div>
+          <div class="tools">
+            <div class="views" role="group" aria-label={t("view")}>
+              <button class="btn vw" class:on={view === "map"} aria-pressed={view === "map"} onclick={() => show("map")}>{t("map")}</button>
+              <button class="btn vw" class:on={view === "list"} aria-pressed={view === "list"} onclick={() => show("list")}>{t("list")}</button>
+            </div>
+            <button class="btn" aria-haspopup="dialog" onclick={() => (open = { what: "add" })}><span class="accent">+</span> {t("add an artist")}</button>
+            {#if card.asking}<span class="small meta asking">{t("Claude is looking for links — playback goes on")}</span>
+            {:else if card.agent}<button class="btn guess-b" title={t("Claude Code reads your liked artists and proposes links — it uses your Claude account")} onclick={askClaude}>{card.proposed.length ? t("ask Claude again") : t("ask Claude")}</button>{/if}
+          </div>
+        </div>
         {#if undo}
           <div class="undo small"><span>{t("{what} — saved", { what: undo.what })}</span>
             <button class="link" onclick={takeBack}>{t("undo")}</button></div>
         {/if}
 
+        {#if view === "map"}
+          <LinkMap {card} onedit={(link) => (open = { what: "link", link })} onremove={removeLink} onreset={resetLink}
+            onkeepguess={(guess) => (open = { what: "guess", guess })} onkeepproposed={(p) => (open = { what: "proposed", p })} ondismiss={dismiss} />
+        {:else}
         <div class="head"><h2>{t("links")}</h2><span class="small meta">{t("the shared catalog's, and")} <span class="mark">{t("yours")}</span> {t("— what you draw or change stays yours, never proposed")}</span></div>
         {#each card.links as link}
           <article class:mine-row={link.mine}>
@@ -204,8 +233,6 @@
         {/each}
 
         <div class="head"><h2>{t("guessed for you")}</h2><span class="small meta">{card.agent ? t("near in the vectors, or proposed by Claude, linked by nothing yet: keep or dismiss") : t("near in the vectors, linked by nothing yet: keep or dismiss")}</span>
-          {#if card.asking}<span class="small meta asking">{t("Claude is looking for links — playback goes on")}</span>
-          {:else if card.agent}<div><button class="link small" title={t("Claude Code reads your liked artists and proposes links — it uses your Claude account")} onclick={askClaude}>{card.proposed.length ? t("ask Claude again") : t("ask Claude")}</button></div>{/if}
         </div>
         {#each card.proposed as p}
           <article class="proposed">
@@ -234,8 +261,7 @@
         {:else}
           {#if !card.proposed.length}<span class="small meta">{t("nothing near that is not linked already")}</span>{/if}
         {/each}
-
-        <div><button class="btn" aria-haspopup="dialog" onclick={() => (open = { what: "add" })}><span class="accent">+</span> {t("add an artist")}</button></div>
+        {/if}
         {#if open}
           {@const o = open}
           {#if o.what === "add"}
@@ -310,7 +336,15 @@
   .go { width: 32px; height: 32px; border-radius: 6px; color: var(--role-branch); font-weight: 700; }
   .go:hover { background: var(--surface-raised); }
   .rest { display: flex; flex-wrap: wrap; gap: var(--space-9) 48px; padding: var(--space-9); border-top: var(--border-panel); background: var(--surface-panel); }
-  .links { flex: 1 1 420px; min-width: 0; display: flex; flex-direction: column; gap: var(--space-3); }
+  .links { flex: 1 1 480px; min-width: 0; display: flex; flex-direction: column; gap: var(--space-3); }
+  .lhead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-5) var(--space-6); margin-bottom: var(--space-5); }
+  .titles { display: flex; flex-direction: column; }
+  h2.big { font-size: var(--text-lg); }
+  .tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-5); }
+  .views { display: flex; gap: var(--space-2); }
+  .vw { min-height: 32px; padding: 0 var(--space-5); font-size: var(--text-term); }
+  .vw.on { border-color: var(--text-bright); background: var(--surface-raised); color: var(--text-bright); font-weight: 700; }
+  .guess-b { border-color: var(--role-vector); }
   article { display: flex; flex-direction: column; padding: var(--space-3) 0 var(--space-3) var(--space-6); border-left: 2px solid var(--role-catalog); }
   .line { display: flex; align-items: center; gap: var(--gap-cell); }
   .grow { flex-grow: 1; }

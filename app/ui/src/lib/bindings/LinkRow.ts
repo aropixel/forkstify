@@ -6,6 +6,10 @@ export type LinkRow = { kind: string,
  */
 to: string, name: string, carded: boolean, 
 /**
+ * A cover of theirs, for the card's map: see `artist_cover`.
+ */
+cover: string | null, 
+/**
  * Its strength, 1–5.
  */
 proximity: number, 

@@ -88,6 +88,11 @@ the version it cuts, so this file cannot fall behind.
 
 ### Changed
 
+- **An artist's links as a small map.** On an artist's card, the
+  artists it is tied to are drawn around it — closer the stronger the
+  link —, yours, the shared catalog's, those to confirm and those
+  suggested told apart; pick one to see why it is there and to edit,
+  confirm, keep or dismiss it. The list is still there, a click away.
 - **A new look for listening.** The branches on offer now come under the
   journey, past its horizon, written like the tracks above them: click
   one, or its number, to take it. Each part of the journey — the start,

@@ -465,6 +465,14 @@ layout is "bottom A" — the branches under the horizon, written like the
 journey's rows, each group's name and reason in a right column. Done
 in the app the same day (`docs/progress.md`).
 
+**An artist's links as a small map, 2026-12-17 — decided (Joel):** the
+mockup "Artist card · links as a small map, detail on demand" replaces
+the list of links on the card, the list a click away (map / list).
+Covers stand in for the portraits forkstify does not have. **To
+settle**: whether a card with many links (thirty and more) needs the
+ring cut — only the strongest, the rest in the list —, once seen on a
+real catalog.
+
 ### Getting started (2026-12-05)
 
 Mockups "Getting started" (page `setup` of the canvas, 2026-12-04/05),

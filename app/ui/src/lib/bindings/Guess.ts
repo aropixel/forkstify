@@ -8,4 +8,8 @@ closeness: number,
 /**
  * The genre tags the two cards share — the readable half of why.
  */
-shared: Array<string>, };
+shared: Array<string>, 
+/**
+ * A cover of theirs, for the card's map: see `artist_cover`.
+ */
+cover: string | null, };

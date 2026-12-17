@@ -12,4 +12,8 @@ lean: string,
 /**
  * Its one sentence on what the two share.
  */
-reason: string, };
+reason: string, 
+/**
+ * A cover of theirs, for the card's map: see `artist_cover`.
+ */
+cover: string | null, };

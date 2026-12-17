@@ -4,6 +4,28 @@ Updated on **2026-12-17**. This file is the entry point for picking the work
 back up: what is done, what is waiting on Joel, what comes next.
 
 
+## An artist's links as a small map (2026-12-17)
+
+The artist card's links follow the mockup "Artist card · links as a
+small map, detail on demand" (Claude Design, artifact "forkstify —
+listening screen", `Card-Map`): the artist in the centre, everyone it
+is tied to around it — closer the stronger the link —, drawn by where
+the link comes from: the shared catalog's (solid, blue), yours (yellow),
+the same listeners to confirm (`audience`, dashed), and what is guessed
+in the vectors or proposed by Claude (dotted, cyan, smaller and faded).
+One picked shows its type, why, its strength, and what can be done:
+edit or remove; confirm or remove; keep or dismiss — the same commands
+as before, the same editor. "Add an artist" and "ask Claude" go up into
+the section's head, beside a **map / list** switch: the list is the one
+there was, kept a click away; the view chosen is kept on this machine.
+The artists have no portrait anywhere in forkstify: a cover of theirs
+stands in — the album of a top, else any already matched — the same as
+"my catalog" (`artist_cover` in the core, now on `LinkRow`, `Guess` and
+`Proposed`); initials before their discography is read. Beyond the
+mockup: on the ring's flanks a name goes beside its disc, and the discs
+get smaller past 16 and 24 artists. Checked in a harness with a made-up
+card, not yet on a real catalog.
+
 ## Listening in mono and Roboto (2026-12-17)
 
 The listening screen follows the mockup "Listening · chosen type: mono
