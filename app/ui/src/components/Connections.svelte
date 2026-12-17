@@ -47,7 +47,6 @@
   let rows = $state<CatalogRow[] | null>(null);
   let edges = $state<Edge[]>([]);
   let kinds = $state<Kind[]>([]);
-  /** The tokens of why already used (0055), for the link editor. */
   let pos = $state<Record<string, Point>>({});
   let view = $state({ x: 0, y: 0, k: 1 });
   let box = $state<HTMLDivElement | null>(null);
