@@ -480,6 +480,9 @@ fn session_thread(app: AppHandle, mut requests: mpsc::UnboundedReceiver<Request>
                             ) => {
                                 let _ = app.emit("discography", slug);
                             }
+                            Some(Answer::ReferenceFetched) => {
+                                let _ = app.emit("reference-fetched", ());
+                            }
                             // `tA` outside the discography: the album as
                             // Spotify has it, for the page to show alone
                             Some(Answer::Album { stop, uri, tracks }) => {

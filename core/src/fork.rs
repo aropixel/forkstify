@@ -114,7 +114,7 @@ pub fn reference_card(dir: &Path, slug: &str) -> Result<Option<String>, String> 
 /// Bring the reference up to date before comparing to it: a fork fetches
 /// `upstream`. Offline, the last fetch serves; never fetched, there is
 /// nothing to compare to.
-fn fetch_reference(dir: &Path) -> Result<(), String> {
+pub fn fetch_reference(dir: &Path) -> Result<(), String> {
     if remote_url(dir, "upstream").is_none() {
         return Ok(());
     }
@@ -412,13 +412,19 @@ pub fn changed_cards(dir: &Path) -> std::collections::HashMap<String, bool> {
         return changed;
     }
     let Ok(base) = base(dir) else { return changed };
-    let from = crate::git::merge_base(dir, "HEAD", &base).unwrap_or(base);
+    // touched here since the fork last met the reference, and not yet
+    // the same in the reference as it stands: a card the reference took
+    // in (a proposal merged) is not mine to propose any more
+    let from = crate::git::merge_base(dir, "HEAD", &base).unwrap_or(base.clone());
     for (kind, path) in crate::git::changes(dir, &from, None, "cards").unwrap_or_default() {
-        match kind {
-            'A' => changed.insert(slug_of(&path), true),
-            'D' => None,
-            _ => changed.insert(slug_of(&path), false),
-        };
+        if kind == 'D' {
+            continue;
+        }
+        let theirs = crate::git::show(dir, &base, &path);
+        if theirs.is_some() && theirs == crate::git::show(dir, "HEAD", &path) {
+            continue;
+        }
+        changed.insert(slug_of(&path), theirs.is_none());
     }
     changed
 }
@@ -747,8 +753,11 @@ fn parse_card(text: &str) -> Option<crate::catalog::Card> {
     toml::from_str(text).ok()
 }
 
-/// The cards and discographies changed here, without fetching: against
-/// where the fork last met the reference, as `changed_cards` (0056).
+/// The cards and discographies changed here, without fetching, as
+/// `changed_cards` (0056): touched since the fork last met the reference,
+/// compared with the reference as last fetched — so what a merged
+/// proposal brought into it is not offered again. The app fetches the
+/// reference on opening "changed by me" (`Command::FetchReference`).
 pub fn changes(dir: &Path) -> Changes {
     let unavailable = if crate::store::is_service() {
         Some("proposing from the service is not there yet — a git catalog proposes".to_string())
@@ -763,7 +772,7 @@ pub fn changes(dir: &Path) -> Changes {
     if crate::store::is_service() {
         return Changes { cards: vec![], unavailable };
     }
-    let from = crate::git::merge_base(dir, "HEAD", &base).unwrap_or(base);
+    let from = crate::git::merge_base(dir, "HEAD", &base).unwrap_or(base.clone());
     let mut cards: std::collections::BTreeMap<String, CardChange> = Default::default();
     for (kind, path) in crate::git::changes(dir, &from, None, "cards").unwrap_or_default() {
         if kind == 'D' {
@@ -771,7 +780,7 @@ pub fn changes(dir: &Path) -> Changes {
         }
         let slug = slug_of(&path);
         let Some(mine) = std::fs::read_to_string(dir.join(&path)).ok().and_then(|t| parse_card(&t)) else { continue };
-        let theirs = crate::git::show(dir, &from, &path).and_then(|t| parse_card(&t));
+        let theirs = crate::git::show(dir, &base, &path).and_then(|t| parse_card(&t));
         let mut what = Vec::new();
         if let Some(theirs) = &theirs {
             let mut differs = |code: &str, yes: bool| {
@@ -810,6 +819,10 @@ pub fn changes(dir: &Path) -> Changes {
     for (kind, path) in crate::git::changes(dir, &from, None, "discography").unwrap_or_default() {
         if kind == 'D' {
             continue;
+        }
+        let theirs = crate::git::show(dir, &base, &path);
+        if theirs.is_some() && theirs == crate::git::show(dir, "HEAD", &path) {
+            continue; // the reference has it as it is here
         }
         let slug = slug_of(&path);
         let entry = cards.entry(slug.clone()).or_insert_with(|| CardChange {
@@ -1259,6 +1272,17 @@ mod tests {
         settle_aside("the-cure");
         assert!(!status(&clone).aside.contains(&"the-cure".to_string()));
         assert!(clone.join("learned/mbid.json").exists());
+
+        // the proposal merged: the reference now holds my card and its
+        // discography as they are here — once fetched, without any update,
+        // "changed by me" no longer offers them
+        assert!(changes(&clone).cards.iter().any(|c| c.slug == "codeine"));
+        write(&seed, &[("cards/codeine.toml", &card("Codeine", &["D"])), ("discography/codeine.toml", "format = 1\n")]);
+        commit_all(&seed, "merged proposal");
+        push_main(&seed);
+        fetch_reference(&clone).expect("fetch");
+        assert!(!changed_cards(&clone).contains_key("codeine"));
+        assert!(changes(&clone).cards.iter().all(|c| c.slug != "codeine"), "{:?}", changes(&clone).cards);
         let _ = std::fs::remove_dir_all(&root);
     }
 

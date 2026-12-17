@@ -15,7 +15,7 @@
   // (0056): across every state, a box per artist, the change in plain
   // words, one pull request.
   import { onMount } from "svelte";
-  import { ask, send } from "../lib/frontier";
+  import { ask, onReferenceFetched, send } from "../lib/frontier";
   import { go } from "../lib/route.svelte";
   import { label } from "../lib/wording";
   import type { CatalogRow } from "../lib/bindings/CatalogRow";
@@ -54,6 +54,14 @@
     }
   });
   $effect(() => { if (proposing && changes === null) readChanges(); });
+  // opening "changed by me" fetches the reference behind: what it took in
+  // since (a proposal merged) leaves the list when it answers
+  $effect(() => {
+    if (!proposing) return;
+    const off = onReferenceFetched(readChanges);
+    send("FetchReference");
+    return () => { off.then((u) => u()); };
+  });
   const changed = (a: CatalogRow) => (changes ? a.slug in changes : a.changed !== null);
   const chosen = $derived(proposing && changes ? Object.keys(changes).filter((s) => !unticked.includes(s) && shownSlugs.has(s)) : []);
   const tick = (slug: string) => (unticked = unticked.includes(slug) ? unticked.filter((s) => s !== slug) : [...unticked, slug]);

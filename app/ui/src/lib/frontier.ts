@@ -84,6 +84,11 @@ export function onSearched(handler: (s: Searched) => void): Promise<UnlistenFn> 
   return listen<Searched>("searched", (event) => handler(event.payload));
 }
 
+/** The reference was fetched (`FetchReference`): "changed by me" asks again. */
+export function onReferenceFetched(handler: () => void): Promise<UnlistenFn> {
+  return listen("reference-fetched", () => handler());
+}
+
 /** A card made: where to go — the journey it started, or the card itself. */
 export function onCardReady(handler: (c: { slug: string; go: "listening" | "artist" | null }) => void): Promise<UnlistenFn> {
   return listen<{ slug: string; go: "listening" | "artist" | null }>("card-ready", (event) => handler(event.payload));

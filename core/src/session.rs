@@ -236,6 +236,8 @@ pub enum Job {
     SpotifyFound { slug: String, result: Result<Option<String>, String> },
     /// A card drafted for a preview, not written.
     Previewed { slug: String, result: Result<crate::generate::Draft, String> },
+    /// The reference fetched, or not (`Command::FetchReference`).
+    ReferenceFetched(Result<(), String>),
 }
 
 /// The needle: a position sampled at an instant, a duration, and whether
@@ -289,6 +291,8 @@ pub enum Answer {
     Suggested { slug: String },
     /// A preview's draft is there, or failed: the page on it asks again.
     Previewed { slug: String },
+    /// The reference was fetched: "changed by me" asks again.
+    ReferenceFetched,
 }
 
 /// What the sync last said: through or not, its word, when (seconds
@@ -2522,6 +2526,21 @@ impl Session {
         }
     }
 
+    /// The reference fetched behind, for "changed by me" to compare with.
+    pub fn fetch_reference(&mut self) {
+        if crate::store::is_service() {
+            return;
+        }
+        let dir = self.catalog_dir.clone();
+        let tx = self.jobs_tx.clone();
+        tokio::task::spawn_local(async move {
+            let result = tokio::task::spawn_blocking(move || crate::fork::fetch_reference(&dir))
+                .await
+                .unwrap_or_else(|e| Err(format!("interrupted ({e})")));
+            let _ = tx.send(Job::ReferenceFetched(result));
+        });
+    }
+
     /// Diff, propose, update — off the loop, one at a time; the answer
     /// comes back as a job.
     pub fn catalog_gesture(&mut self, gesture: crate::frontier::CatalogGesture) {
@@ -2816,6 +2835,8 @@ impl Session {
                 }
                 Some(Answer::DiscographyStopped { slug, why: None })
             }
+            // offline, nothing to say: the last fetch serves
+            Job::ReferenceFetched(result) => result.ok().map(|()| Answer::ReferenceFetched),
             Job::Previewed { slug, result } => {
                 self.previewing.remove(&slug);
                 self.previews.insert(slug.clone(), result);
