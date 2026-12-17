@@ -4,7 +4,8 @@
   "version": "0.2.0",
   "identifier": "io.github.aropixel.forkstify",
   "build": {
-    "frontendDist": "ui/dist"
+    "frontendDist": "ui/dist",
+    "devUrl": "http://localhost:5173"
   },
   "app": {
     "withGlobalTauri": false,
@@ -18,7 +19,8 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:"
+      "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:",
+      "devCsp": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self' ws://localhost:5173 ipc: http://ipc.localhost"
     }
   },
   "bundle": {

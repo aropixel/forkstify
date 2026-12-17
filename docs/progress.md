@@ -4,6 +4,17 @@ Updated on **2026-12-17**. This file is the entry point for picking the work
 back up: what is done, what is waiting on Joel, what comes next.
 
 
+## Working on the look live: `app/dev` (2026-12-17)
+
+For Joel to polish the look himself, without a rebuild per try:
+`app/dev build` makes a second binary (`target/app-dev/`, without
+`custom-protocol`, the web inspector on) that reads the page from Vite
+(`devUrl`, `http://localhost:5173`) instead of carrying it; `app/dev`
+serves `app/ui` with Vite in the build container and launches it. A save
+in a `.svelte` or `.css` file shows at once (Vite's hot reload, checked);
+only Rust needs `app/dev build` again. The real binary is unchanged.
+Not yet launched as a window here: Joel's first `app/dev` is the test.
+
 ## An artist's links as a small map (2026-12-17)
 
 The artist card's links follow the mockup "Artist card · links as a

@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Work on the app's look with the page live: a save in app/ui shows at
+# once in the running app, no rebuild (Vite's hot reload).
+#   app/dev build  → the dev binary: once, then again after a change in
+#                    Rust (core/ or app/src) — never for app/ui
+#   app/dev        → Vite serving app/ui live, and the dev binary on it
+# The dev binary reads the page from http://localhost:5173 instead of
+# carrying it, and opens the web inspector (right click → Inspect). It
+# uses the same profile as the real one: quit forkstify first.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+docker image inspect forkstify-app-build >/dev/null 2>&1 || docker build -q -t forkstify-app-build app
+bin=target/app-dev/release/forkstify-app
+case "${1:-}" in
+  build)
+    docker run --rm -t -v "$PWD":/work -w /work \
+      -v forkstify-cargo:/usr/local/cargo/registry \
+      -e CARGO_TARGET_DIR=/work/target/app-dev \
+      forkstify-app-build sh -c "cd app/ui && (npm ci || npm install) && cd /work \
+        && cargo build --release -j 4 -p forkstify-app --no-default-features --features tauri/devtools" ;;
+  "")
+    [ -x "$bin" ] || { echo "no dev binary yet: app/dev build" >&2; exit 1; }
+    docker rm -f forkstify-ui-dev >/dev/null 2>&1 || true
+    docker run -d --rm --name forkstify-ui-dev -p 127.0.0.1:5173:5173 -v "$PWD":/work -w /work/app/ui \
+      forkstify-app-build sh -c "node_modules/.bin/vite --host 0.0.0.0" >/dev/null
+    trap 'docker stop forkstify-ui-dev >/dev/null 2>&1 || true' EXIT
+    until curl -sf -o /dev/null http://localhost:5173; do sleep 0.3; done
+    echo "the page is live: save a file in app/ui and look"
+    "$bin" ;;
+  *) echo "usage: app/dev [build]" >&2; exit 2 ;;
+esac

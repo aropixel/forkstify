@@ -17,6 +17,7 @@ tokio = { version = "1", features = ["rt", "macros", "sync", "time"] }
 
 [features]
 # Serve the built ui/dist: what `cargo tauri build` does, on for a plain
-# `cargo build` too — there is no dev server.
+# `cargo build` too. Off only for `app/dev`'s binary, which reads the
+# page live from Vite (devUrl).
 default = ["custom-protocol"]
 custom-protocol = ["tauri/custom-protocol"]
