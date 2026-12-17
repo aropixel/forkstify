@@ -264,8 +264,6 @@ pub struct Pointer {
 pub struct Connections {
     pub edges: Vec<Edge>,
     pub kinds: Vec<Kind>,
-    /// The tokens of *why* already used, the most used first (0055).
-    pub words: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -359,8 +357,6 @@ pub struct ArtistCard {
     /// Every artist it is linked to, either way, one row each: the shared
     /// catalog's links, and mine over them (0055).
     pub links: Vec<LinkRow>,
-    /// The tokens of *why* already used, the most used first.
-    pub words: Vec<String>,
     /// The releases, newest first.
     pub releases: Vec<Release>,
     /// The releases with no Spotify album, newest first: they do not
@@ -535,7 +531,7 @@ impl Session {
                     Reply::Preview(self.preview_of(&slug))
                 }
             }
-            Question::Connections => Reply::Connections(Connections { edges: self.edges(), kinds: self.kinds(), words: self.learned.why_words() }),
+            Question::Connections => Reply::Connections(Connections { edges: self.edges(), kinds: self.kinds() }),
             Question::Artist { slug } => self.artist_card(&slug).map_or(Reply::Unknown, Reply::Artist),
             Question::Album { slug, title } => match self.album_card(&slug, &title) {
                 Some(album) => Reply::Album(album),
@@ -1060,7 +1056,6 @@ impl Session {
             // an excluded artist is not shown among the ties (0052): the
             // link stays in the card, for everyone else
             links: rows,
-            words: self.learned.why_words(),
             releases: self.releases_of(slug),
             unmatched: self.unmatched_of(slug),
             loading,

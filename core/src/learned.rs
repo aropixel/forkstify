@@ -842,20 +842,6 @@ impl Learned {
         self.artists.iter().flat_map(|(from, a)| a.links.iter().map(move |(to, l)| (from, to, l))).collect()
     }
 
-    /// Every token of *why* I used, once each, the most used first: what
-    /// the link editor suggests.
-    pub fn why_words(&self) -> Vec<String> {
-        let mut counts: HashMap<String, (usize, String)> = HashMap::new();
-        for (_, _, link) in self.all_links() {
-            for token in &link.why {
-                counts.entry(fold_token(token)).or_insert((0, token.clone())).0 += 1;
-            }
-        }
-        let mut words: Vec<(usize, String)> = counts.into_values().collect();
-        words.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.to_lowercase().cmp(&b.1.to_lowercase())));
-        words.into_iter().map(|(_, w)| w).collect()
-    }
-
     /// `:suggest` — never propose `anchor` for this artist again.
     pub fn decline(&mut self, slug: &str, anchor: &str) {
         let today = today_iso();
@@ -1682,7 +1668,6 @@ mod tests {
         assert!(da.mine && da.kind == "scene" && da.proximity == Some(2));
         assert!(catalog.replaced.contains(&crate::catalog::pair("a", "b")) && catalog.replaced.contains(&crate::catalog::pair("a", "c")));
         assert!(!catalog.replaced.contains(&crate::catalog::pair("a", "d")));
-        assert_eq!(learned.why_words(), vec!["late-night".to_string()]);
     }
 
     #[test]

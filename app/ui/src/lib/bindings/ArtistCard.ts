@@ -33,10 +33,6 @@ tops_changed: boolean,
  */
 links: Array<LinkRow>, 
 /**
- * The tokens of *why* already used, the most used first.
- */
-words: Array<string>, 
-/**
  * The releases, newest first.
  */
 releases: Array<Release>, 
