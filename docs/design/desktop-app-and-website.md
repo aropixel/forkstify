@@ -458,8 +458,9 @@ card "C"**, and an album card.
 
 **Listening retyped, 2026-12-17 — decided (Joel):** the mockup
 "Listening · chosen type: mono for song titles, the right column and
-small titles; Work Sans for the rest". Work Sans replaces Inter as the
-prose font, everywhere, "a bit more sober than mono everywhere"; the
+small titles; Work Sans for the rest". A sans replaces Inter as the
+prose font, everywhere, "a bit more sober than mono everywhere" — Roboto
+rather than the mockup's Work Sans, tried and not liked; the
 layout is "bottom A" — the branches under the horizon, written like the
 journey's rows, each group's name and reason in a right column. Done
 in the app the same day (`docs/progress.md`).

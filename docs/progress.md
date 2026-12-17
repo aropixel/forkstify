@@ -4,18 +4,19 @@ Updated on **2026-12-17**. This file is the entry point for picking the work
 back up: what is done, what is waiting on Joel, what comes next.
 
 
-## Listening in mono and Work Sans (2026-12-17)
+## Listening in mono and Roboto (2026-12-17)
 
 The listening screen follows the mockup "Listening · chosen type: mono
 for song titles, the right column and small titles; Work Sans for the
 rest" (Claude Design, artifact "forkstify — listening screen",
-`ListenB-Type3-Work`), Joel's choice: **Work Sans replaces Inter** as
-the app's prose font, everywhere (`--font-prose`), so the screens are
-more sober than mono throughout; the mono keeps the song titles, the
-right column of the journey and the small titles. Work Sans ships with
-the app (`app/ui/src/styles/fonts/`, two woff2, SIL OFL 1.1): it must
-show offline, and Inter never did — it was not installed, the page fell
-back on the system's sans.
+`ListenB-Type3-Work`), Joel's choice: **a sans replaces Inter** as the
+app's prose font, everywhere (`--font-prose`), so the screens are more
+sober than mono throughout; the mono keeps the song titles, the right
+column of the journey and the small titles. The mockup's Work Sans was
+tried and set aside the same day ("je n'aime pas work sans"): it is
+**Roboto**. It ships with the app (`app/ui/src/styles/fonts/`, two
+woff2, SIL OFL 1.1): it must show offline, and Inter never did — it was
+not installed, the page fell back on the system's sans.
 
 The mockup is "bottom A" retyped, so the layout changes too: the branch
 column on the right goes. The journey is cut in groups — the seed, each
