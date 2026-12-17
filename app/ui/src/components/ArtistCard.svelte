@@ -287,6 +287,11 @@
         <div class="tiles">
           {#each card.releases as release}<ReleaseTile {slug} {release} />{/each}
         </div>
+        <!-- MusicBrainz or Spotify did not answer: reading the card again
+             asks them again (a card with no discography harvests it) -->
+        {#if !card.loading && !card.releases.length}
+          <button class="btn again" onclick={load}>{t("fetch it again")}</button>
+        {/if}
         <UnmatchedReleases {slug} unmatched={card.unmatched} onchange={load} />
       </div>
     </section>
@@ -300,6 +305,7 @@
 {/if}
 
 <style>
+  .again { align-self: flex-start; min-height: 32px; font-size: var(--text-term); }
   .pad { padding: var(--space-9); }
   .card { display: flex; flex-wrap: wrap; gap: var(--space-9) 48px; padding: var(--space-9); }
   .who { flex: 1 1 420px; min-width: 0; display: flex; flex-direction: column; gap: var(--space-5); }
