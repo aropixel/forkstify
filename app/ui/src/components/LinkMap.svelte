@@ -56,7 +56,7 @@
       const r = REACH[node.strength] ?? REACH[3];
       // on the flanks the name goes beside the disc, out of its
       // neighbours' way; elsewhere under it
-      const side = Math.cos(a) > 0.6 ? "r" : Math.cos(a) < -0.6 ? "l" : "b";
+      const side: Node["side"] = Math.cos(a) > 0.6 ? "r" : Math.cos(a) < -0.6 ? "l" : "b";
       return { ...node, x: CX + Math.cos(a) * RX * r, y: CY + Math.sin(a) * RY * r, side };
     });
   });
