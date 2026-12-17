@@ -21,7 +21,6 @@ export const connections: Record<string, string> = {
   "optional · a few words, Enter between them": "facultatif · quelques mots, Entrée entre chacun",
   "remove {w}": "retirer {w}",
   "late night, the voice…": "tard le soir, la voix…",
-  "already used:": "déjà utilisés :",
   "how it will read at a fork": "ce que ça donnera au moment de choisir une branche",
   "save it": "enregistrer",
   "add it": "ajouter",

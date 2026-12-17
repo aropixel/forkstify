@@ -265,18 +265,18 @@
         {#if open}
           {@const o = open}
           {#if o.what === "add"}
-            <LinkEditor from={slug} fromName={card.name} kinds={card.kinds} words={card.words} onsubmit={written} oncancel={() => (open = null)} />
+            <LinkEditor from={slug} fromName={card.name} kinds={card.kinds} onsubmit={written} oncancel={() => (open = null)} />
           {:else if o.what === "link"}
-            <LinkEditor from={slug} fromName={card.name} kinds={card.kinds} words={card.words} target={{ slug: o.link.to, name: o.link.name }}
+            <LinkEditor from={slug} fromName={card.name} kinds={card.kinds} target={{ slug: o.link.to, name: o.link.name }}
               title={o.link.kind === "audience" ? t("confirm {from} → {to}", { from: card.name, to: o.link.name }) : null}
               initial={{ strength: o.link.proximity, how: howOf(o.link), why: o.link.why }}
               onsubmit={written} oncancel={() => (open = null)} />
           {:else if o.what === "proposed"}
-            <LinkEditor from={slug} fromName={card.name} kinds={card.kinds} words={card.words} target={{ slug: o.p.slug, name: o.p.name }}
+            <LinkEditor from={slug} fromName={card.name} kinds={card.kinds} target={{ slug: o.p.slug, name: o.p.name }}
               initial={{ strength: o.p.proximity, how: o.p.kind, why: o.p.reason ? [o.p.reason] : [] }}
               onsubmit={written} oncancel={() => (open = null)} />
           {:else if o.what === "guess"}
-            <LinkEditor from={slug} fromName={card.name} kinds={card.kinds} words={card.words} target={{ slug: o.guess.slug, name: o.guess.name }}
+            <LinkEditor from={slug} fromName={card.name} kinds={card.kinds} target={{ slug: o.guess.slug, name: o.guess.name }}
               onsubmit={written} oncancel={() => (open = null)} />
           {/if}
         {/if}

@@ -18,12 +18,10 @@
 
   type Target = { slug: string; name: string };
 
-  let { from, fromName, kinds, words = [], target = null, initial = null, title = null, onsubmit, oncancel }: {
+  let { from, fromName, kinds, target = null, initial = null, title = null, onsubmit, oncancel }: {
     from: string;
     fromName: string;
     kinds: Kind[];
-    /** The tokens of why already used, the most used first. */
-    words?: string[];
     /** Fixed when editing or keeping a guess; searched otherwise. */
     target?: Target | null;
     initial?: { strength: number; how: string | null; why: string[] } | null;
@@ -85,7 +83,6 @@
     // backspace in an empty field takes the last token back to change it
     else if (e.key === "Backspace" && !typed && why.length) { e.preventDefault(); edit(why.length - 1); }
   }
-  const offered = $derived(words.filter((w) => !why.some((x) => fold(x) === fold(w)) && (!typed.trim() || fold(w).includes(fold(typed)))).slice(0, 8));
   const heading = $derived(title ?? (target ? `${fromName} → ${target.name}` : t("add an artist next to {name}", { name: fromName })));
   const preview = $derived(why.length ? why.join(" · ") : how ? label(how) : t("your link, strength {n}", { n: strength }));
   const submit = () => {
@@ -151,12 +148,6 @@
         {/each}
         <input id="link-why" class="bare" type="text" placeholder={why.length ? "" : t("late night, the voice…")} bind:value={typed} bind:this={field} class:long={typed.length > 24} onkeydown={typing} />
       </div>
-      {#if offered.length}
-        <div class="row">
-          <span class="small meta">{t("already used:")}</span>
-          {#each offered as w}<button class="chip s" onclick={() => addWord(w)}>{w}</button>{/each}
-        </div>
-      {/if}
     </div>
 
     <div class="preview">
@@ -218,7 +209,6 @@
   .link { color: var(--role-edit); text-decoration: underline; }
   button:disabled { opacity: .4; cursor: default; }
   .opt { font-weight: 400; font-size: var(--text-term); color: var(--text-meta); margin-left: var(--space-3); }
-  .chip.s { min-height: 28px; padding: 0 var(--space-5); font-size: var(--text-term); }
   .tokens { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); min-height: 44px; box-sizing: border-box;
     padding: var(--space-2) var(--space-5); background: var(--surface-terminal); border: 1px solid var(--text-dim); border-radius: 6px; }
   .tokens:focus-within { outline: var(--border-focus); outline-offset: 2px; }

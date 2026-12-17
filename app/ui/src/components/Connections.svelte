@@ -48,7 +48,6 @@
   let edges = $state<Edge[]>([]);
   let kinds = $state<Kind[]>([]);
   /** The tokens of why already used (0055), for the link editor. */
-  let words = $state<string[]>([]);
   let pos = $state<Record<string, Point>>({});
   let view = $state({ x: 0, y: 0, k: 1 });
   let box = $state<HTMLDivElement | null>(null);
@@ -163,7 +162,6 @@
     if (typeof catalog !== "object" || !("Catalog" in catalog) || typeof ties !== "object" || !("Connections" in ties)) return;
     edges = ties.Connections.edges;
     kinds = ties.Connections.kinds;
-    words = ties.Connections.words;
     const known = new Map<string, Point>();
     const tied = new Set(edges.filter((e) => e.kind !== "audience").flatMap((e) => [e.from, e.to]));
     if (!placeAll) {
@@ -664,7 +662,7 @@
     {@const from = bySlug.get(editing.from)!}
     {@const to = bySlug.get(editing.to) ?? { slug: editing.to, name: editing.name ?? editing.to }}
     {@const was = between(editing.from, editing.to)}
-    <LinkEditor from={from.slug} fromName={from.name} {kinds} {words} target={{ slug: to.slug, name: to.name }}
+    <LinkEditor from={from.slug} fromName={from.name} {kinds} target={{ slug: to.slug, name: to.name }}
       initial={editing.initial ?? (was ? { strength: was.proximity, how: howOf(was), why: was.why } : null)}
       onsubmit={written} oncancel={() => (editing = null)} />
   {/if}
