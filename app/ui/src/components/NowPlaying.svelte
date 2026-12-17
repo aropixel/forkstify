@@ -39,7 +39,7 @@
     <div class="titles">
       <span class="where">▶︎ {t("now · track {n} of {total}", { n: at + 1, total: view.rows.length })}{view.loading ? ` · ${t("looking it up")}` : ""}{view.paused ? ` · ${t("paused")}` : ""}</span>
       <h1 class="mono">{info?.title ?? current.title}</h1>
-      <span class="artist">{#if current.slug}<button class="link" title={t("open the card")} onclick={() => go({ name: "artist", slug: current.slug })}>{current.artist}</button>{:else}{current.artist}{/if}{#if info?.album}<span class="meta album"> · <button class="link meta" title={t("open the album")} onclick={() => go({ name: "album", slug: current.slug, title: info.album!, row: at })}>{info.album}</button></span>{/if}</span>
+      <span class="artist">{#if current.slug}<button class="link" title={t("open the card")} onclick={() => go({ name: "artist", slug: current.slug })}>{current.artist}</button>{:else}{current.artist}{/if}{#if info?.album}<span class="meta album"><span class="meta sep"> · </span><button class="link meta" title={t("open the album")} onclick={() => go({ name: "album", slug: current.slug, title: info.album!, row: at })}>{info.album}</button></span>{/if}</span>
     </div>
     {#if why}<p class="why">{why}</p>{/if}
     <div class="needle">
@@ -85,6 +85,7 @@
   h1 { margin: 0; font-size: var(--text-2xl); line-height: var(--leading-tight); color: var(--text-bright); }
   .artist { font-size: var(--text-lg); }
   .album { font-size: var(--text-cell); }
+  .sep { padding: 0 10px; }
   .link { text-align: left; }
   .link:hover { opacity: .5; }
   .meta { color: var(--text-meta); }

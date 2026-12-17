@@ -123,7 +123,7 @@
 <style>
   .search { position: relative; display: flex; align-items: center; gap: var(--space-3); }
   .hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  input { width: 280px; max-width: 100%; height: 44px; box-sizing: border-box; padding: 0 var(--space-6); border: 1px solid var(--text-dim);
+  input { width: 280px; max-width: 100%; height: 32px; box-sizing: border-box; padding: 0 var(--space-6); border: 1px solid var(--text-dim);
     border-radius: 6px; background: var(--surface-panel); color: var(--text-bright); font: inherit; }
   kbd { padding: 0 var(--space-3); border: 1px solid var(--text-dim); border-radius: 4px; color: var(--text-meta); font-size: var(--text-term); }
   .results { position: absolute; z-index: 20; top: calc(100% + 6px); left: 0; width: 460px; max-width: calc(100vw - 2 * var(--space-9));

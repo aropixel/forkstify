@@ -4,7 +4,7 @@ export const common: Record<string, string> = {
   "home": "accueil",
   "listening": "lecture",
   "my catalog": "catalogue",
-  "the map": "la carte",
+  "the map": "carte",
   "settings": "réglages",
   "shortcuts": "raccourcis",
   "the keyboard's shortcuts": "les raccourcis clavier",

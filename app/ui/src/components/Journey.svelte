@@ -153,7 +153,7 @@
   .current { background: var(--surface-raised); }
   .n { text-align: right; color: var(--text-meta); line-height: 40px; }
   .current .n { color: var(--role-playing); }
-  .what { min-width: 0; display: flex; flex-direction: column; font-size: 14px; line-height: 1.4; }
+  .what { min-width: 0; display: flex; flex-direction: column; font-size: 13px; line-height: 1.6; }
   .t { font-size: 14px; line-height: 1.3; font-weight: 700; color: var(--text-bright); text-align: left; }
   .artist { text-align: left; }
   .artist:hover { text-decoration: underline; color: var(--text-bright); }
