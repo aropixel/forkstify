@@ -418,11 +418,26 @@
     glideTimer = setTimeout(() => (gliding = false), 400);
   });
 
-  // the home's map opens on the whole map, once it has a size and its
-  // artists: the places come from the map screen, the view does not
+  // the map opens on the whole map, once it has a size and its artists:
+  // the places are kept, the view is not
   let fitted = false;
   $effect(() => {
-    if (home && rows && width && height && !fitted) { fitted = true; requestAnimationFrame(fit); }
+    if (rows && width && height && !fitted) { fitted = true; requestAnimationFrame(fit); }
+  });
+
+  // the zoom buttons stay in sight: when the map's foot is below the
+  // window, they rise to the window's foot, never above the map's top
+  let lift = $state(0);
+  $effect(() => {
+    if (!box) return;
+    const place = () => {
+      const r = box!.getBoundingClientRect();
+      lift = Math.max(0, Math.min(r.bottom - window.innerHeight, r.height - 80));
+    };
+    place();
+    window.addEventListener("scroll", place, { capture: true, passive: true });
+    window.addEventListener("resize", place);
+    return () => { window.removeEventListener("scroll", place, { capture: true }); window.removeEventListener("resize", place); };
   });
 
   /** At this comfort, how likely the artist is to come up: fainter, less. */
@@ -521,7 +536,7 @@
           {/if}
         {/each}
       </div>
-      <div class="zoom" role="group" aria-label={t("zoom")}>
+      <div class="zoom" role="group" aria-label={t("zoom")} style="bottom: calc(var(--space-5) + {lift}px)">
         <button class="btn s" aria-label={t("zoom in")} onclick={() => zoomAt(width / 2, height / 2, 1.4)}>+</button>
         <button class="btn s" aria-label={t("zoom out")} onclick={() => zoomAt(width / 2, height / 2, 1 / 1.4)}>−</button>
         <button class="btn s" onclick={fit}>{t("whole map")}</button>
