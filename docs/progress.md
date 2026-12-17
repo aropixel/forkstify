@@ -4,6 +4,24 @@ Updated on **2026-12-17**. This file is the entry point for picking the work
 back up: what is done, what is waiting on Joel, what comes next.
 
 
+## Polish and fixes after a day on `app/dev` (2026-12-17)
+
+`app/dev` works on Joel's machine. Then: the map's search and "add an
+artist" on its title line, 32px, so the filters no longer push the search
+under them; the map opens on the whole map, and its zoom buttons rise to
+stay in sight when the map's foot is below the window. The link editor no
+longer offers the reasons already used — gone from the core too
+(`words`, `why_words`). "Ask MusicBrainz again" on a preview whose
+releases could not be read, "fetch it again" on a card whose discography
+is empty. **"Changed by me" after a merged proposal**: it compared with
+where the fork last met the reference, never fetched on opening, so a
+proposal merged upstream stayed listed; now a path counts when touched
+here since that point *and* not the same in the reference as last
+fetched, and the screen fetches the reference behind on opening
+(`Command::FetchReference`, answered by `ReferenceFetched`), reading
+the list again when it lands. Tested on real repositories in
+`diff_propose_and_update_on_real_repositories`; not yet seen by Joel.
+
 ## Working on the look live: `app/dev` (2026-12-17)
 
 For Joel to polish the look himself, without a rebuild per try:
