@@ -136,8 +136,8 @@
   .note button { font-family: var(--font-mono); }
   .horizon .note::before { content: ""; position: absolute; left: -7px; top: calc(50% - 6px); width: 12px; height: 12px; box-sizing: border-box;
     border-radius: 50%; background: var(--surface-panel); border: 2px solid var(--role-branch); }
-  .k { font-size: var(--text-term); font-weight: 700; color: var(--text-meta); }
-  .why { font-size: var(--text-term); line-height: 1.4; color: var(--text-meta); }
+  .k { font-size: 13px; font-weight: 700; color: var(--text-meta); }
+  .why { font-size: 13px; line-height: 1.4; color: var(--text-meta); }
   .bright { color: var(--text-primary); }
 
   .hz { flex-direction: row; align-items: center; justify-content: flex-start; gap: var(--space-6); min-height: 104px; }
@@ -163,7 +163,7 @@
   .node { position: absolute; left: -17px; top: calc(50% - 16px); width: 32px; height: 32px; box-sizing: border-box;
     border: 2px solid var(--role-branch); border-radius: 50%; background: var(--surface-panel); font-weight: 700; color: var(--role-branch); }
   .node:hover { background: var(--role-branch); color: var(--text-on-accent); }
-  .take { align-self: flex-start; min-height: 28px; text-align: left; font-size: var(--text-term); font-weight: 700; color: var(--role-branch); white-space: nowrap; }
+  .take { align-self: flex-start; min-height: 28px; text-align: left; font-size: 13px; font-weight: 700; color: var(--role-branch); white-space: nowrap; }
   .take:hover { opacity: .6; }
   .reason { display: flex; align-items: flex-start; gap: var(--space-5); }
   .reason > :global(.gauge) { margin-top: 4px; }

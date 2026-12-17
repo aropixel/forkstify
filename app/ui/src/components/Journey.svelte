@@ -139,9 +139,9 @@
   .now .note::before { border-color: var(--role-playing); background: var(--role-playing);
     box-shadow: 0 0 0 3px var(--surface-panel), 0 0 0 5px var(--role-playing); }
   .bare .note::before { display: none; }
-  .k { font-size: var(--text-term); font-weight: 700; color: var(--text-meta); }
+  .k { font-size: 13px; font-weight: 700; color: var(--text-meta); }
   .done .k, .now .k { color: var(--role-playing); }
-  .why { font-size: var(--text-term); line-height: 1.4; color: var(--text-meta); }
+  .why { font-size: 13px; line-height: 1.4; color: var(--text-meta); }
   .now .why { color: var(--text-primary); }
   .inline-why { display: none; }
 
