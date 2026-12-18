@@ -8,8 +8,8 @@ back up: what is done, what is waiting on Joel, what comes next.
 
 The format settled ([0069](decisions/0069-the-patch-format.md)), the six
 patches Joel kept are written on a branch of the catalog,
-`starter-patches` (pushed to the fork, **pull request on the reference
-not opened yet**): `patches/vicious-circle.toml`,
+`starter-patches`, proposed to the reference in
+[pull request #6](https://github.com/aropixel/forkstify-catalog/pull/6): `patches/vicious-circle.toml`,
 `born-bad-records.toml`, `prague-and-brno-around-2000.toml`,
 `french-touch-family-tree.toml`, `after-bristol.toml`,
 `post-punk-the-long-way-round.toml` — 87 artists, 62 links. Rosters
@@ -29,7 +29,9 @@ eighties": the Bondage and Boucherie scene and its edges — Les Thugs,
 Lucrate Milk, Noir Désir, Les Rita Mitsouko —, not the 90s heirs), 21
 artists, 20 links, most of them members MusicBrainz shares between the
 bands; 16 new cards, 8 without a Spotify id; OTH's Deezer tops were
-another artist's and are left out.
+another artist's and are left out. Then Deep Sweden removed (not on
+Spotify), Dunaj added (Václavek's band, and Boo's members'), the last
+Spotify ids pasted: 58 new cards, all playable.
 
 ## Patches decided (2026-12-18)
 
