@@ -113,9 +113,18 @@ pub fn fold_text(text: &str) -> String {
         .collect()
 }
 
+/// Latin Extended-A (U+0100 to U+017F) down to ASCII, one letter per
+/// code point in order: Czech, Polish, Hungarian, Turkish, the Baltic
+/// languages… "Mňága a Žďorp" becomes `mnaga-a-zdorp`, not `m-aga-a-orp`.
+const EXTENDED_A: &[u8; 128] = b"aaaaaaccccccccddddeeeeeeeeeegggggggghhhhiiiiiiiiiiiijjkkklllllllllln\
+nnnnnnnnoooooooorrrrrrssssssssttttttuuuuuuuuuuuuwwyyyzzzzzzs";
+
 /// Accented latin letters down to ASCII. Enough for the artist names the
 /// two sources return; anything else falls out at the slug's separators.
 fn fold(c: char) -> char {
+    if ('\u{100}'..='\u{17f}').contains(&c) {
+        return EXTENDED_A[c as usize - 0x100] as char;
+    }
     match c {
         'à'..='å' | 'À'..='Å' => 'a',
         'è'..='ë' | 'È'..='Ë' => 'e',
@@ -906,6 +915,13 @@ mod tests {
         assert_eq!(slugify("Hall & Oates"), "hall-and-oates");
         assert_eq!(slugify("Françoise Hardy"), "francoise-hardy");
         assert_eq!(slugify("Sigur Rós"), "sigur-ros");
+        // Latin Extended-A: Czech, Polish, Hungarian
+        assert_eq!(slugify("Mňága a Žďorp"), "mnaga-a-zdorp");
+        assert_eq!(slugify("Radůza"), "raduza");
+        assert_eq!(slugify("Už jsme doma"), "uz-jsme-doma");
+        assert_eq!(slugify("Psí vojáci"), "psi-vojaci");
+        assert_eq!(slugify("Łona i Webber"), "lona-i-webber");
+        assert_eq!(slugify("Ődön"), "odon");
     }
 
     /// This key is what keeps an existing card from being duplicated under
