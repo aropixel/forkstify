@@ -4,6 +4,19 @@ Updated on **2026-12-18**. This file is the entry point for picking the work
 back up: what is done, what is waiting on Joel, what comes next.
 
 
+## The app brings the shared catalog's changes in (2026-12-18)
+
+The app had no `Cu`: a fork 22 commits behind the reference showed no
+patch at all. Now the app fetches the reference once it is up
+(`FetchReference`) and the profile view counts what it has not taken
+in (`behind`, git store and a fork only), the last update's date and
+the cards set aside; a blue dot on the gear while there are changes
+(the sync's red one first); on the profile page, in the catalog
+section, "bring them in" — `Command::Catalog(Update)`, the terminal's
+`Cu` —; on the patches page, when the catalog holds none, the same
+button. The update's word (`CatalogUpdated`) comes from the core in
+English, untranslated. Not tried by hand yet.
+
 ## Making a patch, in the core and the app (2026-12-18)
 
 0071 coded. **Core** (`core/src/patch.rs`): `draft` — the ticked

@@ -152,6 +152,14 @@ pub struct ProfileView {
     pub sync: Option<crate::session::SyncSeen>,
     #[cfg_attr(feature = "ts", ts(type = "number | null"))]
     pub synced_at: Option<u64>,
+    /// The reference's changes not taken in yet, as last fetched — git
+    /// store, a fork only.
+    #[cfg_attr(feature = "ts", ts(type = "number | null"))]
+    pub behind: Option<usize>,
+    /// The last time they were taken in.
+    pub updated: Option<String>,
+    /// Cards changed on both sides: mine kept, the reference's aside.
+    pub aside: Vec<String>,
     /// The Spotify device this profile is (0034).
     pub device: String,
     pub language: String,
@@ -611,6 +619,9 @@ impl Session {
             my_tops,
             sync,
             synced_at,
+            behind: crate::fork::behind(dir),
+            updated: crate::fork::last_updated(),
+            aside: crate::fork::aside(),
             device: crate::sound::device_name(),
             language: crate::config::language(),
             languages: crate::config::LANGUAGES.iter().map(|l| l.to_string()).collect(),

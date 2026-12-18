@@ -220,6 +220,21 @@ pub struct Status {
     pub aside: Vec<String>,
 }
 
+/// The date of the last update from the reference, if any.
+pub fn last_updated() -> Option<String> {
+    std::fs::read_to_string(updated_file()).ok().map(|d| d.trim().to_string()).filter(|d| !d.is_empty())
+}
+
+/// How many commits of the reference, as last fetched, this catalog has
+/// not taken in — `None` when there is no reference to compare with.
+pub fn behind(dir: &Path) -> Option<usize> {
+    if crate::store::is_service() || crate::sync::is_local(dir) {
+        return None;
+    }
+    let base = base(dir).ok()?;
+    crate::git::ahead_behind(dir, "HEAD", &base).map(|(_, behind)| behind)
+}
+
 pub fn status(dir: &Path) -> Status {
     let local = crate::sync::is_local(dir);
     let origin = remote_url(dir, "origin").map(|u| short_repo(&u));

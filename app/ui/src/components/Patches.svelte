@@ -9,13 +9,14 @@
   // no ranking; the ones I applied, in the order they are laid; and any
   // other from its address, looked inside before it is applied.
   import { onMount } from "svelte";
-  import { ask, send, onPatches } from "../lib/frontier";
+  import { ask, send, onPatches, onNotice } from "../lib/frontier";
   import { go } from "../lib/route.svelte";
   import { patchKind } from "../lib/wording";
   import type { Patches } from "../lib/bindings/Patches";
   import type { PatchRow } from "../lib/bindings/PatchRow";
   import { t, plural } from "../lib/i18n/index.svelte";
   import { startMaking } from "../lib/making.svelte";
+  import { reference, bringIn } from "../lib/reference.svelte";
   import type { InsideLink } from "../lib/bindings/InsideLink";
 
   let page = $state<Patches | null>(null);
@@ -29,7 +30,9 @@
   onMount(() => {
     load();
     const off = onPatches(load);
-    return () => { off.then((u) => u()); };
+    // the shared catalog's changes brought in: its patches with them
+    const offUpdated = onNotice((n) => { if (typeof n === "object" && "CatalogUpdated" in n) load(); });
+    return () => { off.then((u) => u()); offUpdated.then((u) => u()); };
   });
 
   const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
@@ -208,7 +211,11 @@
     {#if !page}
       <p class="meta">{t("reading the patches…")}</p>
     {:else if !page.official.length}
-      <p class="meta">{t("Your catalog holds no patch yet: they come with the reference, at its next update.")}</p>
+      <div class="empty">
+        <p class="meta">{t("Your catalog holds no patch yet: they come with the shared catalog's changes.")}
+          {#if reference.behind}{plural(reference.behind, "It has {n} change waiting.", "It has {n} changes waiting.")}{/if}</p>
+        <button class="btn s" disabled={reference.updating} onclick={bringIn}>{reference.updating ? t("bringing them in…") : t("bring in the shared catalog's changes")}</button>
+      </div>
     {:else if !shown.length}
       <p class="meta">{t("No patch of this kind yet.")}</p>
     {:else}
@@ -291,6 +298,8 @@
   .foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-6); }
   .done { color: var(--role-playing); font-weight: 700; }
   .new { color: var(--role-edit); font-weight: 700; }
+  .empty { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-5); }
+  .empty p { margin: 0; }
   .mrow { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-3) 0; border-bottom: 1px solid var(--rule-color); }
   .mrow .arow { border-bottom: 0; padding: 0; }
   .marks { flex-wrap: wrap; justify-content: flex-end; }

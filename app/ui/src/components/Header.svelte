@@ -8,7 +8,9 @@
   import Search from "./Search.svelte";
   import { cardOf, said, seen } from "../lib/notices.svelte";
   import { notice as word } from "../lib/wording";
-  import { t } from "../lib/i18n/index.svelte";
+  import { t, plural } from "../lib/i18n/index.svelte";
+  import { onMount } from "svelte";
+  import { reference, watchReference } from "../lib/reference.svelte";
   let history = $state(false);
   const ago = (d: Date) => {
     const m = Math.floor((Date.now() - d.getTime()) / 60000);
@@ -29,6 +31,10 @@
   const settings = $derived(route.screen.name === "profile" || route.screen.name === "setup" || route.screen.name === "engine");
   // the sync shows only when it failed (0058): a red dot on the gear
   const unsynced = $derived(said.sync && !said.sync.ok ? word(said.sync.notice) : null);
+  // the shared catalog has changes to bring in: a quiet dot, the sync's
+  // red one first
+  onMount(watchReference);
+  const news = $derived(!unsynced && reference.behind ? plural(reference.behind, "the shared catalog has {n} change to bring in", "the shared catalog has {n} changes to bring in") : null);
 </script>
 
 <svelte:window onkeydown={(e) => { if (history && e.key === "Escape") history = false; }} />
@@ -57,8 +63,8 @@
     onclick={onkeys}>?</button>
   <!-- the settings, one door (Joel's mockup, 2026-12-06): the profile first (0058) -->
   <button class="gear" class:on={settings} aria-current={settings ? "page" : undefined}
-    aria-label={unsynced ? `${t("settings")} — ${t("not synced")}` : t("settings")} title={unsynced ?? t("settings")}
-    onclick={() => go({ name: "profile" })}><Icon name="settings" stroke={1.5} />{#if unsynced}<span class="dot" aria-hidden="true"></span>{/if}</button>
+    aria-label={unsynced ? `${t("settings")} — ${t("not synced")}` : news ? `${t("settings")} — ${news}` : t("settings")} title={unsynced ?? news ?? t("settings")}
+    onclick={() => go({ name: "profile" })}><Icon name="settings" stroke={1.5} />{#if unsynced}<span class="dot" aria-hidden="true"></span>{:else if news}<span class="dot news" aria-hidden="true"></span>{/if}</button>
   </div>
   <div class="dial" role="group" aria-label={t("comfort zone")}>
     <div class="words">
@@ -120,6 +126,7 @@
   .badge.bad { background: var(--role-danger); color: var(--text-on-accent); box-shadow: none; }
   .dot { position: absolute; top: 8px; right: 8px; width: 8px; height: 8px; border-radius: 50%; background: var(--role-danger);
     box-shadow: 0 0 0 2px var(--surface-terminal); }
+  .dot.news { background: var(--role-vector); }
   .away { position: fixed; inset: 0; z-index: 19; cursor: default; }
   .history { position: absolute; z-index: 20; top: calc(100% - 6px); right: var(--space-9); width: 460px; max-width: calc(100vw - 2 * var(--space-9));
     box-sizing: border-box; background: var(--surface-panel); border: 1px solid var(--text-dim); border-radius: 8px;

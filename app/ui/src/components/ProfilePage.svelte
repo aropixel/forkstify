@@ -10,6 +10,7 @@
   import { notice as word } from "../lib/wording";
   import SettingsNav from "./SettingsNav.svelte";
   import type { ProfileView } from "../lib/bindings/ProfileView";
+  import { reference, bringIn } from "../lib/reference.svelte";
 
   let p = $state<ProfileView | null>(null);
   let syncing = $state(false);
@@ -24,7 +25,7 @@
     read();
     // the sync's word comes as a notice: read again then
     const off = onNotice((n) => {
-      if (typeof n === "object" && ("Synced" in n || "SyncFailed" in n)) { syncing = false; read(); }
+      if (typeof n === "object" && ("Synced" in n || "SyncFailed" in n || "CatalogUpdated" in n || "CatalogFailed" in n)) { syncing = false; read(); }
     });
     return () => { off.then((f) => f()); };
   });
@@ -88,6 +89,18 @@
         {:else}
           <dt>{t("the service")}</dt><dd class="mono small">{p.service ?? "—"}</dd>
         {/if}
+      </dl>
+      <div class="it">
+        <span class="dot" class:ok={p.behind === 0} class:news={!!p.behind} aria-hidden="true"></span>
+        <div class="what">
+          <span class="bright">{p.behind === null ? t("the shared catalog's changes") : p.behind ? plural(p.behind, "the shared catalog has {n} change to bring in", "the shared catalog has {n} changes to bring in") : t("up to date with the shared catalog")}</span>
+          <span class="meta small">{p.updated ? t("last brought in on {date}", { date: p.updated }) : t("never brought in from this computer")}</span>
+          <span class="meta small">{t("new cards, their links, the official patches — your own changes stay yours")}</span>
+          {#if p.aside.length}<span class="small warn">{plural(p.aside.length, "{n} card changed on both sides: yours kept, the shared one aside — {names}", "{n} cards changed on both sides: yours kept, the shared ones aside — {names}").replace("{names}", p.aside.join(", "))}</span>{/if}
+        </div>
+        <button class="btn" disabled={reference.updating || p.behind === 0} onclick={bringIn}>{reference.updating ? t("bringing them in…") : t("bring them in")}</button>
+      </div>
+      <dl>
         <dt>{t("on this computer")}</dt><dd class="mono small">{p.catalog_dir}</dd>
         <dt>{t("artists")}</dt>
         <dd>{plural(p.added, "{n} added", "{n} added")} · {plural(p.to_discover, "{n} to discover", "{n} to discover")} · {plural(p.excluded, "{n} excluded", "{n} excluded")}
@@ -162,4 +175,6 @@
   .link:hover { opacity: .5; }
   .btn:disabled { opacity: .4; cursor: default; }
   .bad { color: var(--role-danger); }
+  .dot.news { background: var(--role-vector); border-color: var(--role-vector); }
+  .warn { color: var(--role-edit); }
 </style>

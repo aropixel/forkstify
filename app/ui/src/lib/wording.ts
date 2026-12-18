@@ -217,6 +217,7 @@ export function notice(n: Notice): string {
       return t(said ?? "the catalog is working…");
     }
     case "CatalogFailed": return v.why;
+    case "CatalogUpdated": return v.word;
     case "ProposalUpdated": return t("your proposal is updated — {url}", { url: v.url });
     case "ProposalInBrowser": return plural(v.count, "{n} card pushed — finish the pull request in your browser", "{n} cards pushed — finish the pull request in your browser");
     case "PullRequestOpened": return t("pull request opened — {url}", { url: v.url });

@@ -27,6 +27,19 @@ service: string | null, added: number, to_discover: number, excluded: number, my
  */
 sync: SyncSeen | null, synced_at: number | null, 
 /**
+ * The reference's changes not taken in yet, as last fetched — git
+ * store, a fork only.
+ */
+behind: number | null, 
+/**
+ * The last time they were taken in.
+ */
+updated: string | null, 
+/**
+ * Cards changed on both sides: mine kept, the reference's aside.
+ */
+aside: Array<string>, 
+/**
  * The Spotify device this profile is (0034).
  */
 device: string, language: string, languages: Array<string>, };
