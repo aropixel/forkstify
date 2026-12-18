@@ -8,6 +8,11 @@ export type Screen =
   /** The liked albums (0063). */
   | { name: "albums" }
   | { name: "connections" }
+  /** The patches (0067): the official ones, mine in their order. */
+  | { name: "patches" }
+  /** A patch looked inside: an official or applied one by its slug, or
+   * one at an address. */
+  | { name: "patch"; slug?: string; address?: string; title?: string }
   /** The settings' profile page (0058). */
   | { name: "profile" }
   /** The settings' setup page: every step redone on its own (0045, B). */
@@ -72,6 +77,8 @@ export function whereBack(): string | null {
     case "catalog": return t("my catalog");
     case "albums": return t("my albums");
     case "connections": return t("the map");
+    case "patches": return t("the patches");
+    case "patch": return left.title ?? t("the patch");
     case "profile": return t("the profile");
     case "setup": return t("setup");
     case "engine": return t("the engine");

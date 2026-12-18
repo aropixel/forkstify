@@ -45,6 +45,8 @@
       onclick={() => go({ name: "albums" })}>{t("albums")}</button>
     <button class:on={route.screen.name === "connections"} aria-current={route.screen.name === "connections" ? "page" : undefined}
       onclick={() => go({ name: "connections" })}>{t("the map")}</button>
+    <button class:on={route.screen.name === "patches" || route.screen.name === "patch"} aria-current={route.screen.name === "patches" ? "page" : undefined}
+      onclick={() => go({ name: "patches" })}>{t("patches")}</button>
   </nav>
   <Search />
   <div class="tools">

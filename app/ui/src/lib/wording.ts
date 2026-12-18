@@ -20,6 +20,19 @@ const LABELS: Record<string, string> = {
   audience: "same listeners",
 };
 
+const PATCH_KINDS: Record<string, string> = {
+  label: "a label",
+  scene: "a scene",
+  era: "an era",
+  "family-tree": "a family tree",
+  style: "a style",
+};
+
+/** A patch's kind (0069), in words: "a family tree". */
+export function patchKind(kind: string): string {
+  return PATCH_KINDS[kind] ? t(PATCH_KINDS[kind]) : kind;
+}
+
 /** A link type in words. */
 export function label(kind: string): string {
   return LABELS[kind] ? t(LABELS[kind]) : kind;

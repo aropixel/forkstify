@@ -21,6 +21,8 @@
   import MyCatalog from "./components/MyCatalog.svelte";
   import Albums from "./components/Albums.svelte";
   import Connections from "./components/Connections.svelte";
+  import Patches from "./components/Patches.svelte";
+  import PatchInside from "./components/PatchInside.svelte";
   import SetupPage from "./components/SetupPage.svelte";
   import EnginePage from "./components/EnginePage.svelte";
   import { back, go, route, whereBack } from "./lib/route.svelte";
@@ -110,6 +112,10 @@
     <Albums />
   {:else if route.screen.name === "connections"}
     <Connections />
+  {:else if route.screen.name === "patches"}
+    <Patches />
+  {:else if route.screen.name === "patch"}
+    {#key (route.screen.slug ?? "") + (route.screen.address ?? "")}<PatchInside slug={route.screen.slug ?? null} address={route.screen.address ?? null} />{/key}
   {:else if route.screen.name === "profile"}
     <ProfilePage />
   {:else if route.screen.name === "setup"}

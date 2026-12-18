@@ -4,6 +4,24 @@ Updated on **2026-12-18**. This file is the entry point for picking the work
 back up: what is done, what is waiting on Joel, what comes next.
 
 
+## The app's patches screens (2026-12-18)
+
+A **patches** entry in the header. Its page (`Patches.svelte`): the
+official patches a to z, no ranking, as a list by default or a grid
+(0068), searched, filtered by kind; each with its counts — artists,
+links, how many are new to me —, its version, "applied · followed or
+pinned", "v… is out". Above them, **applied, in order**, ↑↓ to move one
+(a later one wins), a frozen one marked; below, **add a patch from its
+address**. A patch looked inside (`PatchInside.svelte`, the mockup
+"App-Patch-Inside" without its map): what it would change — or changes,
+compared with my catalog without it — in one sentence; apply (refused
+from an address while an artist has no card, the names said), or
+applied: follow or pin, move to the newer version, take it off; its
+artists, new first, each picked to show only its links; its links by
+what they do — added, proximity changed (the bars before and after),
+removed, yours stays, already there, left aside. English and French.
+The page checks clean and the app builds; **not yet seen running**.
+
 ## Patches in the core (2026-12-18)
 
 [0070](decisions/0070-applied-patches-in-learned.md) settles where an
@@ -30,9 +48,7 @@ syncs `learned/patches/` (core and `SyncPath.php`) and its reference
 archive brings `patches/`. Tests: 7 new (192 in the core), the app's
 page checks clean.
 
-**Waiting**: the app's patches screens (the mockups: list by default,
-grid, a patch looked inside) — the core answers everything they need;
-the terminal has no patch gesture. **The service's server must be
+**Waiting**: the terminal has no patch gesture. **The service's server must be
 deployed** before a service profile applies a patch: until then it
 refuses `learned/patches/` and the whole sync round fails. A followed
 patch from an address is only refreshed by `UpdatePatch`, not at

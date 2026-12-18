@@ -89,6 +89,16 @@ export function onReferenceFetched(handler: () => void): Promise<UnlistenFn> {
   return listen("reference-fetched", () => handler());
 }
 
+/** A patch fetched from its address (0067): the page on it asks again. */
+export function onPatchFetched(handler: (address: string) => void): Promise<UnlistenFn> {
+  return listen<string>("patch-fetched", (event) => handler(event.payload));
+}
+
+/** The applied patches moved behind (a newer version fetched): ask again. */
+export function onPatches(handler: () => void): Promise<UnlistenFn> {
+  return listen("patches", () => handler());
+}
+
 /** A card made: where to go — the journey it started, or the card itself. */
 export function onCardReady(handler: (c: { slug: string; go: "listening" | "artist" | null }) => void): Promise<UnlistenFn> {
   return listen<{ slug: string; go: "listening" | "artist" | null }>("card-ready", (event) => handler(event.payload));
