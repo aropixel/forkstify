@@ -261,7 +261,12 @@ The detail is in `docs/decisions/`. In summary:
   ([0067](docs/decisions/0067-patches.md)); a patch made here is a
   local TOML file, the service hosts none, the official patches a list
   (default) or a grid, making one from "my catalog" to frame
-  ([0068](docs/decisions/0068-a-patch-made-here-is-a-local-file.md)).
+  ([0068](docs/decisions/0068-a-patch-made-here-is-a-local-file.md));
+  in the reference `patches/<slug>.toml`: `format`, `name`, `kind`
+  (closed list), `by`, an integer `version`, `[artists]` slug = MBID,
+  `[[links]]` from/to/strength/how/why or `removed`, no `audience`; an
+  official patch carries no cards, its new artists enter `cards/`
+  ([0069](docs/decisions/0069-the-patch-format.md)).
 - **Proposing a selection, from "my catalog"**: *changed by me* is the way
   in, across every state; a box per artist, the change in plain words,
   one pull request with the chosen paths only; git store only for now

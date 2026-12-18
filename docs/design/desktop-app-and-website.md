@@ -286,10 +286,11 @@ Wanted in the app (0068); nothing coded before Joel settles:
 - **Proposing it**: to the reference's `patches/` (CC0, 0031) from the
   app, as 0056 proposes cards, or by hand.
 
-### Starter patches — direction
+### Starter patches
 
-Proposed on 2026-12-18 for the reference's `patches/`, to be chosen by
-Joel; rosters checked on MusicBrainz (release labels) that day:
+Proposed on 2026-12-18; Joel kept the first six, written in 0069's
+format ([0069](../decisions/0069-the-patch-format.md)); rosters checked
+on MusicBrainz (release labels) that day:
 
 1. **Vicious Circle** — the Bordeaux label (MusicBrainz
    `3014f66e-77b0-4cbc-8798-5537f64ba857`, since 1993).
@@ -299,8 +300,7 @@ Joel; rosters checked on MusicBrainz (release labels) that day:
 4. **French touch family tree** — as in the mockup.
 5. **After Bristol** — trip-hop, its roots and its heirs.
 6. **Post-punk, the long way round** — from 1978 to the 2020s.
-7. **French alternative rock, the festive years** — Mano Negra's
-   descendants.
+7. ~~French alternative rock, the festive years~~ — not kept.
 
 
 ## A guardrail
