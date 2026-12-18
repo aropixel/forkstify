@@ -16,7 +16,9 @@ a `how` among the catalog's types but never `audience`, a `why` of
 non-empty words, or `removed = true` alone. `--since <rev>` (the pull
 request's base) compares each changed patch with its version there and
 refuses one not raised. The reference's 7 patches pass; the summary line
-counts the patches. The catalog's workflow still has to pass `--since`.
+counts the patches. The catalog's workflow passes `--since` the pull
+request's base sha ([#8](https://github.com/aropixel/forkstify-catalog/pull/8),
+merged): first exercised by the next proposal.
 
 ## The six starter patches, written (2026-12-18)
 
