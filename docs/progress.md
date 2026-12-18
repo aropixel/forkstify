@@ -27,10 +27,10 @@ description), "my patches" on the patches page (moved links, write
 v*n*, change its artists, propose, copy the address); French. The
 terminal lists them in `:patches`. Tests: 193 + 34.
 
-**Not as written in 0071**: with the service store the file goes in the
-catalog tree's `patches/` too, not the profile's data folder — that
-tree has no `.git` and `patches/` is not among the synced folders, so
-it stays on the machine all the same; to confirm or move. Not tried by
+With the service store the file goes in the catalog tree's `patches/`
+too, not the profile's data folder — Joel's call, written as
+[0072](decisions/0072-a-patch-made-here-in-the-catalog-tree-for-both-stores.md).
+Not tried by
 hand yet: making one in the app, a proposal end to end.
 
 ## Making a patch from my catalog, decided (2026-12-18)

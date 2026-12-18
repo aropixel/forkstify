@@ -276,7 +276,10 @@ The detail is in `docs/decisions/`. In summary:
   between them as I have them, a card only here flagged, the file in
   the catalog's `patches/` (my fork), proposed from the app with the
   cards it needs
-  ([0071](docs/decisions/0071-making-a-patch-from-my-catalog.md)).
+  ([0071](docs/decisions/0071-making-a-patch-from-my-catalog.md)), in the
+  catalog tree's `patches/` with the service store too, uncommitted and
+  unsynced
+  ([0072](docs/decisions/0072-a-patch-made-here-in-the-catalog-tree-for-both-stores.md)).
 - **Proposing a selection, from "my catalog"**: *changed by me* is the way
   in, across every state; a box per artist, the change in plain words,
   one pull request with the chosen paths only; git store only for now
