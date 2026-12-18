@@ -269,22 +269,81 @@ and removed at will.
 
 ### Making a patch from my catalog — to frame
 
-Wanted in the app (0068); nothing coded before Joel settles:
+Wanted in the app (0068); nothing coded before Joel settles. Framed on
+2026-12-18, from the mockups "Create a patch" and "My patches ·
+published by me" (made for the website, read here for the app), 0056's
+selection in "my catalog", and what 0067–0070 already fix: a patch is
+0069's file — `[artists]` slug = MBID, `[[links]]` from/to/strength/
+how/why or `removed`, no `audience`, an integer version —; an official
+patch carries no cards (0069, 7); a patch from an address brings none
+yet and is refused while one of its artists has no card where it is
+applied (0070, 3).
 
-- **What one picks**: artists ticked, a link going in only when both its
-  ends are (the mockup "Create a patch"); or a start from a view — a tag,
-  a filter of "my catalog", a selection on the map.
-- **Which links**: mine only (0055's layer: strength, how, why), or the
-  reference's between the ticked artists too, so the patch stands alone.
-- **Which cards**: only those the reference lacks (made here), or every
-  ticked artist's, so the patch works on a catalog without them.
-- **Where the file goes**: a folder of the profile, or a save dialog; its
-  name and slug.
-- **Its life after**: making it again from the same selection raises its
-  version; keeping the selection so "my catalog has moved, a new version"
-  can be shown (the mockup "published by me" draws it).
-- **Proposing it**: to the reference's `patches/` (CC0, 0031) from the
-  app, as 0056 proposes cards, or by hand.
+**What it is for**: sharing a slice of my catalog — a scene I know, a
+label I follow, the links I wrote — with someone else, or proposing it
+to the reference as an official patch. Not for my own listening: what
+it carries is already in my catalog.
+
+1. **What one picks — direction**: a second mode of "my catalog",
+   beside *changed by me*: **make a patch**. One box per artist, as
+   0056's selection, none ticked at the start; the filters, the search
+   and the state selector work as usual, and "tick all shown" makes a
+   tag or a search a starting point. The ticked artists are the patch's
+   `[artists]`, with their cards' MBIDs. A start from the map
+   (a selection drawn there) can come later, on the same core.
+2. **Which links — to settle.** A link goes in only when both its ends
+   are ticked (the mockup's rule). Then, which ones:
+   - **(a) the links as I have them** — the reference's, the applied
+     patches', mine laid over, as the engine walks them — each untickable
+     in a review step; my removals of a reference link between two
+     ticked artists go in as `removed = true`. The patch is my view of
+     that slice, whole. *Recommended*: a label or a scene is mostly
+     links the reference already has; without them the patch says
+     little to a catalog that lacks them (a fork behind, another
+     catalog).
+   - **(b) mine only** (0055's layer): small and personal, but empty
+     for a slice I agree with the reference on.
+   `audience` never goes in (0069, 4). The strength is the proximity as
+   the engine reads it; `how` the type, `why` the note's tokens.
+3. **Which cards — to settle.** A ticked artist whose card the
+   reference lacks (made here) would make the patch unapplicable
+   elsewhere (0070, 3):
+   - **(a) flag it**: the row says "its card is only here", the patch
+     can still be written; proposed to the reference, the card goes in
+     the same pull request (an official patch's new artists enter
+     `cards/`, 0069, 7). *Recommended*: no new format, and the reference
+     path is the one that matters.
+   - **(b) embed the cards** in the patch (0067, 3): a patch made here
+     works anywhere at once, but it reopens 0070, 3 and the format.
+   - **(c) refuse** the artist until its card is in the reference.
+4. **Where the file goes — to settle.**
+   - **(a) the catalog's `patches/`**, committed, beside the
+     reference's: with the git store it is in my fork, so its address is
+     the fork's file on GitHub (shareable as is), and proposing it is a
+     pull request like a card's. It lists with the official ones, marked
+     *made by me* — as a card is mine when it differs from the
+     reference's. *Recommended* for the git store.
+   - **(b) a folder of the profile** (`<data dir>/patches/`), a "show in
+     the folder" button; sharing is by hand. The only way with the
+     service store, which has no fork (0045).
+   - **(c) a save dialog** each time.
+   The form: a name, a kind (0069's closed list), one or two sentences,
+   `by` (the profile's name by default); the slug from the name.
+5. **Its life after — direction.** The file is its own memory: its
+   `[artists]` is the selection. "My patches" (a section of the patches
+   page) shows, for each, what my catalog would carry now against the
+   file — the same reading as a patch looked inside —, and "write v2"
+   raises the version (0069, 5), the review step showing the links
+   again. Unticked links are not remembered: the review shows them
+   again, unticked by nobody — a rare gesture, not worth a second list.
+6. **Proposing it — to settle.**
+   - **(a) from the app**, as 0056 proposes cards: one pull request to
+     the reference with `patches/<slug>.toml` and the cards it needs
+     (3a), `by` the author's word; proposing again updates the same pull
+     request, the CI checking the version raised (0069, `--since`). Git
+     store only, as 0056. *Recommended*.
+   - **(b) by hand**: the file is there, the author opens the pull
+     request.
 
 ### Starter patches
 
