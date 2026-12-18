@@ -238,6 +238,9 @@ pub enum Job {
     Previewed { slug: String, result: Result<crate::generate::Draft, String> },
     /// The reference fetched, or not (`Command::FetchReference`).
     ReferenceFetched(Result<(), String>),
+    /// A patch fetched from its address (0067) — to look inside, or, with
+    /// `take`, to move the applied one of that slug to it.
+    PatchFetched { address: String, take: Option<String>, result: Result<String, String> },
 }
 
 /// The needle: a position sampled at an instant, a duration, and whether
@@ -293,6 +296,11 @@ pub enum Answer {
     Previewed { slug: String },
     /// The reference was fetched: "changed by me" asks again.
     ReferenceFetched,
+    /// A patch at this address arrived, or failed: the page on it asks
+    /// again (`Question::PatchAt`).
+    PatchFetched { address: String },
+    /// The applied patches changed behind: the patches page asks again.
+    Patches,
 }
 
 /// What the sync last said: through or not, its word, when (seconds
@@ -379,6 +387,10 @@ pub struct Session {
     /// this draft, with no second round of calls. For the session only.
     pub(crate) previews: HashMap<String, Result<crate::generate::Draft, String>>,
     pub(crate) previewing: HashSet<String>,
+    /// The patches fetched from an address (0067), to look inside before
+    /// applying — by address, for the session only.
+    pub(crate) patches_fetched: HashMap<String, Result<String, String>>,
+    pub(crate) patches_fetching: HashSet<String>,
     /// The cards without a Spotify id being looked up, and those already
     /// looked up this session — found or not, once is enough.
     pub(crate) seeking_spotify: HashSet<String>,
@@ -685,6 +697,8 @@ impl Session {
             suggesting: HashSet::new(),
             previews: HashMap::new(),
             previewing: HashSet::new(),
+            patches_fetched: HashMap::new(),
+            patches_fetching: HashSet::new(),
             seeking_spotify: HashSet::new(),
             sought_spotify: HashSet::new(),
             jobs_tx,
@@ -2868,6 +2882,7 @@ impl Session {
             }
             // offline, nothing to say: the last fetch serves
             Job::ReferenceFetched(result) => result.ok().map(|()| Answer::ReferenceFetched),
+            Job::PatchFetched { address, take, result } => self.patch_fetched(address, take, result),
             Job::Previewed { slug, result } => {
                 self.previewing.remove(&slug);
                 self.previews.insert(slug.clone(), result);
@@ -3129,9 +3144,15 @@ impl Session {
                 self.catalog_busy = false;
                 match result {
                     Ok(update) => {
+                        // the followed official patches take what came
+                        // (0067, 8)
+                        let followed = crate::patch::follow_official(&self.catalog_dir);
+                        if !followed.is_empty() {
+                            self.learned.reload_patches();
+                        }
                         // the session owns its catalog: a card that arrived
                         // from the reference may fill a gap on show
-                        if update.cards > 0 {
+                        if update.cards > 0 || !followed.is_empty() {
                             match crate::catalog::Catalog::load(&self.catalog_dir) {
                                 Ok(mut catalog) => {
                                     // the cards it brought: "new", until the next ones

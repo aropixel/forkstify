@@ -4,6 +4,40 @@ Updated on **2026-12-18**. This file is the entry point for picking the work
 back up: what is done, what is waiting on Joel, what comes next.
 
 
+## Patches in the core (2026-12-18)
+
+[0070](decisions/0070-applied-patches-in-learned.md) settles where an
+applied patch lives — `learned/patches/<slug>.toml`, the copy as applied
+then `[applied]` (order, follow, source) — and the core does it,
+`core/src/patch.rs`: read a patch (only its links that hold together),
+apply (laid over the others), take off, reorder, follow or pin, move to
+the latest version; the followed official patches take the reference's
+newer version when the store opens and after `Cu`. The learned layer
+weaves the applied patches between the cards and my links (mine always
+wins); a patch's link carries its name, and the reason says "via the
+patch …" (terminal and app, English and French). Looking inside
+compares a patch with my catalog without it: each artist added, to
+discover, excluded or with no card; each link added, a strength
+changed, removed, the same, "yours stays", or aside. A patch from an
+address is fetched (`LookAtPatch`), looked inside (`PatchAt`) and
+applied only when every artist has a card here. The frontier: commands
+`LookAtPatch`, `ApplyPatch`, `ApplyPatchAt`, `RemovePatch`,
+`MovePatch`, `FollowPatch`, `UpdatePatch`; questions `Patches`,
+`Patch`, `PatchAt`; five notices; the app relays `patch-fetched` and
+`patches`. Sync: git settles a conflict on `learned/patches/` by the
+higher version, and counts the patches in its commit; the service store
+syncs `learned/patches/` (core and `SyncPath.php`) and its reference
+archive brings `patches/`. Tests: 7 new (192 in the core), the app's
+page checks clean.
+
+**Waiting**: the app's patches screens (the mockups: list by default,
+grid, a patch looked inside) — the core answers everything they need;
+the terminal has no patch gesture. **The service's server must be
+deployed** before a service profile applies a patch: until then it
+refuses `learned/patches/` and the whole sync round fails. A followed
+patch from an address is only refreshed by `UpdatePatch`, not at
+launch.
+
 ## `forkstify validate` checks the patches (2026-12-18)
 
 0069's checks, in `core/src/validate.rs` (`check_patch`): the file name

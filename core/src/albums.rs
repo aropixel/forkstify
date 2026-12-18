@@ -185,7 +185,7 @@ mod tests {
         let mut card: Card = toml::from_str(&format!("format = 1\nname = \"{name}\"\nmbid = \"x\"\n")).unwrap();
         card.links = links
             .iter()
-            .map(|(to, kind)| Link { to: to.to_string(), kind: kind.to_string(), note: None, proximity: Some(4), mine: false })
+            .map(|(to, kind)| Link { to: to.to_string(), kind: kind.to_string(), note: None, proximity: Some(4), mine: false, patch: None })
             .collect();
         card
     }

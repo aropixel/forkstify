@@ -95,7 +95,14 @@ pub fn reason(reason: &Reason) -> String {
     };
     let note = |note: &Option<String>| note.as_ref().map(|n| format!(" — {n}")).unwrap_or_default();
     match reason {
-        Reason::Link { kind, note: n, shared_tags } => format!("{}{}{}", label(kind), note(n), tags(shared_tags)),
+        // a patch's link with no type says only where it comes from
+        Reason::Link { kind, note: n, shared_tags, patch: Some(p) } if kind == forkstify_core::patch::KIND => {
+            format!("via the patch {p}{}{}", note(n), tags(shared_tags))
+        }
+        Reason::Link { kind, note: n, shared_tags, patch } => {
+            let via = patch.as_ref().map(|p| format!(" · via the patch {p}")).unwrap_or_default();
+            format!("{}{}{}{via}", label(kind), note(n), tags(shared_tags))
+        }
         Reason::Via { artist, reason: inner } => format!("via {artist}: {}", self::reason(inner)),
         Reason::Backed { reason: inner, artists } => {
             format!("{} · linked to {artists} artists of the branch", self::reason(inner))
@@ -323,6 +330,16 @@ pub fn notice(notice: &Notice) -> Vec<String> {
         Notice::ReleasesFailed { name, why } => vec![format!("⏹ discography of {name} (MusicBrainz) — {why}")],
         Notice::Failed { why } => vec![format!("⏹ {why}")],
         Notice::ArtistUnliked { artist } => vec![format!("✕ {artist} — out of the liked · al to come back")],
+        Notice::PatchApplied { name, aside: 0 } => vec![format!("✓ patch {name} applied")],
+        Notice::PatchApplied { name, aside } => {
+            vec![format!("✓ patch {name} applied — {aside} link(s) left aside, an artist having no card here")]
+        }
+        Notice::PatchRemoved { name } => vec![format!("✕ patch {name} taken off")],
+        Notice::PatchMissingCards { name, missing } => {
+            vec![format!("⏹ patch {name} not applied — no card here for {}", missing.join(", "))]
+        }
+        Notice::PatchUpdated { name, version } => vec![format!("✓ patch {name} at version {version}")],
+        Notice::PatchLatest { name } => vec![format!("patch {name}: already the latest version")],
         Notice::OffCatalog => {
             vec!["(off-catalog — the branches will start again from the last known artist)".to_string()]
         }
@@ -353,9 +370,10 @@ mod tests {
             kind: "member".into(),
             note: Some("Sumner, Hook and Morris".into()),
             shared_tags: vec!["uk".into(), "80s".into()],
+            patch: None,
         };
         assert_eq!(reason(&link), "shared members — Sumner, Hook and Morris · shared tags: uk, 80s");
-        let via = Reason::Via { artist: "King Hannah".into(), reason: Box::new(Reason::Link { kind: "similar".into(), note: None, shared_tags: vec![] }) };
+        let via = Reason::Via { artist: "King Hannah".into(), reason: Box::new(Reason::Link { kind: "similar".into(), note: None, shared_tags: vec![], patch: None }) };
         assert_eq!(reason(&via), "via King Hannah: similar");
         let backed = Reason::Backed { reason: Box::new(link), artists: 2 };
         assert!(reason(&backed).ends_with(" · linked to 2 artists of the branch"));

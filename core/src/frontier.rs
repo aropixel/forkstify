@@ -152,6 +152,24 @@ pub enum Command {
     /// Write numbers of `[tuning]`, by name (0050), and put them in force
     /// at once (0051). Refused whole when one is unknown or out of its range.
     SetTuning { values: Vec<(String, f64)> },
+    /// A patch at an address (0067), fetched behind to be looked inside:
+    /// `Answer::PatchFetched`, then `Question::PatchAt`.
+    LookAtPatch { address: String },
+    /// Apply an official patch, by its slug in `patches/`: laid over the
+    /// others, following its updates.
+    ApplyPatch { slug: String },
+    /// Apply the patch fetched from this address — refused while one of
+    /// its artists has no card here (0070).
+    ApplyPatchAt { address: String },
+    /// Take an applied patch off.
+    RemovePatch { slug: String },
+    /// Move an applied patch `step` places: a later one wins.
+    MovePatch { slug: String, step: isize },
+    /// Follow an applied patch's updates, or pin it to its version.
+    FollowPatch { slug: String, follow: bool },
+    /// Move an applied patch to its latest version — from `patches/`, or
+    /// fetched again from its address.
+    UpdatePatch { slug: String },
     /// Ask Spotify for tracks; the answer comes back for this query. What
     /// the catalog knows is asked directly (`search::catalog`), at every
     /// keystroke.
@@ -527,6 +545,37 @@ impl Session {
                 // drawn again at once, so the column shows the new length
                 self.set_size(n);
                 self.recompute();
+            }
+            Command::LookAtPatch { address } => self.look_at_patch(address),
+            Command::ApplyPatch { slug } => {
+                if !self.apply_patch(&slug) {
+                    return Applied::Refused;
+                }
+            }
+            Command::ApplyPatchAt { address } => {
+                if !self.apply_patch_at(&address) {
+                    return Applied::Refused;
+                }
+            }
+            Command::RemovePatch { slug } => {
+                if !self.remove_patch(&slug) {
+                    return Applied::Refused;
+                }
+            }
+            Command::MovePatch { slug, step } => {
+                if !self.move_patch(&slug, step) {
+                    return Applied::Refused;
+                }
+            }
+            Command::FollowPatch { slug, follow } => {
+                if !self.follow_patch(&slug, follow) {
+                    return Applied::Refused;
+                }
+            }
+            Command::UpdatePatch { slug } => {
+                if !self.update_patch(&slug) {
+                    return Applied::Refused;
+                }
             }
             Command::OtherDoors => self.doors_draw = self.doors_draw.wrapping_add(1),
             Command::Resume => match crate::journey::recall() {

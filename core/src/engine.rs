@@ -120,8 +120,8 @@ fn genre_tags(card: &Card) -> impl Iterator<Item = &str> {
     crate::catalog::genre_tags(&card.tags)
 }
 
-fn reason(kind: &str, note: Option<&str>, a: &Card, b: &Card) -> Reason {
-    Reason::Link { kind: kind.to_string(), note: note.map(String::from), shared_tags: shared_tags(a, b) }
+fn reason(link: &crate::catalog::Link, a: &Card, b: &Card) -> Reason {
+    Reason::Link { kind: link.kind.clone(), note: link.note.clone(), shared_tags: shared_tags(a, b), patch: link.patch.clone() }
 }
 
 fn cosine(a: &[f32], b: &[f32]) -> f32 {
@@ -150,7 +150,7 @@ pub fn graph_neighbors(
     for link in &card.links {
         if let Some(target) = catalog.cards.get(&link.to) {
             if !excluded.contains(&link.to) {
-                let why = reason(&link.kind, link.note.as_deref(), card, target);
+                let why = reason(link, card, target);
                 offer(&link.to, catalog.proximity(link), why);
             }
         }
@@ -161,7 +161,7 @@ pub fn graph_neighbors(
         }
         for link in &other.links {
             if link.to == current {
-                let why = reason(&link.kind, link.note.as_deref(), card, other);
+                let why = reason(link, card, other);
                 offer(slug, catalog.proximity(link), why);
             }
         }
@@ -1079,7 +1079,7 @@ mod tests {
     #[test]
     fn wander_leaves_the_universe_or_goes_where_asked() {
         let mut cure = the_cure();
-        cure.links = vec![Link { to: "siouxsie".into(), kind: "similar".into(), note: None, proximity: None, mine: false }];
+        cure.links = vec![Link { to: "siouxsie".into(), kind: "similar".into(), note: None, proximity: None, mine: false, patch: None }];
         let named = |name: &str| {
             let mut card = the_cure();
             card.name = name.into();
@@ -1201,8 +1201,8 @@ mod tests {
         let mut brel = the_cure();
         brel.name = "Jacques Brel".into();
         brel.links = vec![
-            Link { to: "georges-brassens".into(), kind: "similar".into(), note: None, proximity: None, mine: false },
-            Link { to: "georges-moustaki".into(), kind: "similar".into(), note: None, proximity: None, mine: false },
+            Link { to: "georges-brassens".into(), kind: "similar".into(), note: None, proximity: None, mine: false, patch: None },
+            Link { to: "georges-moustaki".into(), kind: "similar".into(), note: None, proximity: None, mine: false, patch: None },
         ];
         let mut brassens = the_cure();
         brassens.name = "Georges Brassens".into();
@@ -1250,7 +1250,7 @@ mod tests {
         moustaki.name = "Georges Moustaki".into();
         moustaki.tops = vec!["Le Métèque".into()];
         moustaki.links =
-            vec![Link { to: "georges-brassens".into(), kind: "similar".into(), note: None, proximity: None, mine: false }];
+            vec![Link { to: "georges-brassens".into(), kind: "similar".into(), note: None, proximity: None, mine: false, patch: None }];
         let mut brassens = the_cure();
         brassens.name = "Georges Brassens".into();
         brassens.tops = vec!["Les Copains d'abord".into()];
@@ -1315,6 +1315,7 @@ mod tests {
             note: None,
             proximity,
             mine: false,
+            patch: None,
         };
         let members = ["george-harrison", "john-lennon", "paul-mccartney"];
         let similars = [
@@ -1370,6 +1371,7 @@ mod tests {
             note: None,
             proximity: None,
             mine: false,
+            patch: None,
         }];
         let catalog = Catalog {
             cards: HashMap::from([("jacques-brel".to_string(), brel)]),

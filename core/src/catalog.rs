@@ -45,6 +45,10 @@ pub struct Link {
     /// Mine (0055): laid over the cards from `learned/`, never on disk.
     #[serde(skip)]
     pub mine: bool,
+    /// From a patch I applied (0067): its name. Laid over the cards from
+    /// `learned/patches/`, never on disk.
+    #[serde(skip)]
+    pub patch: Option<String>,
 }
 
 /// A door (0011): one track singled out as the way *out* of an artist

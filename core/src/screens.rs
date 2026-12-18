@@ -36,6 +36,13 @@ pub enum Question {
     Profile,
     /// The liked albums, for the header's "albums" entry (0063).
     Albums,
+    /// The official patches and those I applied (0067).
+    Patches,
+    /// A patch looked inside, against my catalog: an official one or one
+    /// I applied, by slug.
+    Patch { slug: String },
+    /// A patch at an address, once `Command::LookAtPatch` fetched it.
+    PatchAt { address: String },
 }
 
 /// What the core answers.
@@ -59,6 +66,10 @@ pub enum Reply {
     Changes(crate::fork::Changes),
     Profile(ProfileView),
     Albums(Albums),
+    Patches(crate::patch::Patches),
+    Patch(crate::patch::Inside),
+    /// No patch to show: still being fetched, or why not.
+    NoPatch { why: Option<String>, loading: bool },
 }
 
 /// The header's "albums" entry (0063): the liked albums; with none, the
@@ -554,6 +565,9 @@ impl Session {
             Question::Changes => Reply::Changes(crate::fork::changes(&self.catalog_dir)),
             Question::Profile => Reply::Profile(self.profile_view()),
             Question::Albums => Reply::Albums(self.albums_page()),
+            Question::Patches => Reply::Patches(self.patches_page()),
+            Question::Patch { slug } => self.patch_inside(&slug).map_or(Reply::Unknown, Reply::Patch),
+            Question::PatchAt { address } => self.patch_at(&address),
             Question::Tuning => Reply::Tuning(TuningView {
                 file: crate::config::tuning_on_disk(),
                 defaults: crate::config::Tuning::default(),

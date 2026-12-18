@@ -206,6 +206,9 @@ pub struct Learned {
     /// Who the Spotify account already likes — a liked track or album, or
     /// a followed artist — by lowercase name, from the same seed file.
     seed_liked: HashSet<String>,
+    /// The patches I applied (0067), in order: laid over the cards before
+    /// my own layer (`weave_into`).
+    patches: Vec<crate::patch::Applied>,
     today: i64,
 }
 
@@ -284,7 +287,8 @@ impl Learned {
         }
 
         let seed_max = seed.values().copied().fold(1.0, f64::max);
-        Learned { root, artists, seed, seed_max, seed_names, seed_spotify, seed_liked, today: today() }
+        let patches = crate::patch::applied(catalog_dir);
+        Learned { root, artists, seed, seed_max, seed_names, seed_spotify, seed_liked, patches, today: today() }
     }
 
     pub fn known(&self) -> usize {
@@ -749,7 +753,19 @@ impl Learned {
     /// `cards/` is untouched, so `Cp` and `Cd` never see them, and the
     /// vectors do not read links. The pairs whose cards held a link are
     /// remembered, for "back to the shared catalog's".
+    ///
+    /// The patches I applied come first, in their order (0067, 6): mine
+    /// is laid over them, and always wins.
     pub fn weave_into(&self, catalog: &mut crate::catalog::Catalog) {
+        self.weave_except(catalog, None);
+    }
+
+    /// The same, one applied patch left out: my catalog as it is without
+    /// it, to show what it changes.
+    pub fn weave_except(&self, catalog: &mut crate::catalog::Catalog, patch: Option<&str>) {
+        for applied in self.patches.iter().filter(|a| Some(a.slug.as_str()) != patch) {
+            crate::patch::weave(catalog, &applied.patch);
+        }
         for (from, to, link) in self.all_links() {
             weave_pair(catalog, from, to, Some(link));
         }
@@ -789,6 +805,19 @@ impl Learned {
             any |= top.top.take().is_some();
         }
         any
+    }
+
+    /// The patches I applied, in order.
+    pub fn patches(&self) -> &[crate::patch::Applied] {
+        &self.patches
+    }
+
+    /// Read the applied patches again, after one was applied, moved or
+    /// taken off — the catalog is woven again after.
+    pub fn reload_patches(&mut self) {
+        if let Some(catalog_dir) = self.root.parent() {
+            self.patches = crate::patch::applied(catalog_dir);
+        }
     }
 
     /// What is mine over the catalog (0055, 0057): my links, and the
@@ -990,6 +1019,7 @@ pub fn weave_pair(catalog: &mut crate::catalog::Catalog, from: &str, to: &str, l
         note: (!link.why.is_empty()).then(|| link.why.join(" · ")),
         proximity: Some(link.strength.clamp(1, 5)),
         mine: true,
+        patch: None,
     });
 }
 
@@ -1426,6 +1456,7 @@ impl Learned {
             seed_max: 1.0,
             seed_names: HashMap::new(), seed_spotify: HashMap::new(),
             seed_liked: HashSet::new(),
+            patches: Vec::new(),
             today: 20_000,
         }
     }
@@ -1576,6 +1607,7 @@ mod tests {
             seed_max: 10.0,
             seed_names: HashMap::new(), seed_spotify: HashMap::new(),
             seed_liked,
+            patches: Vec::new(),
             today: 20_000,
         };
         assert_eq!(learned.familiarity01("kanye-west", "Ye"), 1.0);
@@ -1599,6 +1631,7 @@ mod tests {
             seed_max: 81.0,
             seed_names: HashMap::new(), seed_spotify: HashMap::new(),
             seed_liked: HashSet::new(),
+            patches: Vec::new(),
             today: 20_000,
         };
         assert_eq!((learned.familiarity01("low", "Low") * 5.0).round(), 0.0);
@@ -1670,6 +1703,52 @@ mod tests {
         assert!(!catalog.replaced.contains(&crate::catalog::pair("a", "d")));
     }
 
+    /// 0067, 6: the cards, then the patches in their order — a later one
+    /// winning —, then mine, which always wins.
+    #[test]
+    fn patches_lie_between_the_cards_and_mine() {
+        let card = |links: &str| toml::from_str::<crate::catalog::Card>(&format!("format = 1\nname = \"x\"\nmbid = \"m\"\nlinks = [{links}]\n")).unwrap();
+        let catalog = || crate::catalog::Catalog {
+            cards: HashMap::from([
+                ("a".to_string(), card("{ to = \"b\", type = \"similar\" }")),
+                ("b".to_string(), card("")),
+                ("c".to_string(), card("")),
+            ]),
+            proximities: HashMap::new(),
+            vectors: HashMap::new(),
+            replaced: Default::default(),
+        };
+        let patch = |name: &str, links: &str| {
+            let text = format!("format = 1\nname = \"{name}\"\nkind = \"style\"\nby = \"me\"\nversion = 1\n\n[artists]\na = \"1\"\nb = \"2\"\nc = \"3\"\n\n{links}");
+            crate::patch::Applied { slug: name.to_lowercase(), patch: crate::patch::parse(&text).unwrap(), order: 0, follow: true, source: "reference".into(), text }
+        };
+        let mut learned = Learned::blank();
+        learned.patches = vec![
+            patch("First", "[[links]]\nfrom = \"a\"\nto = \"b\"\nstrength = 2\nhow = \"scene\"\n\n[[links]]\nfrom = \"b\"\nto = \"c\"\nstrength = 3\n"),
+            patch("Second", "[[links]]\nfrom = \"b\"\nto = \"a\"\nstrength = 5\n\n[[links]]\nfrom = \"c\"\nto = \"b\"\nremoved = true\n"),
+        ];
+        let mut woven = catalog();
+        learned.weave_into(&mut woven);
+        assert!(woven.cards["a"].links.is_empty(), "the card's link replaced");
+        let ba = &woven.cards["b"].links;
+        assert_eq!(ba.len(), 1, "the second patch removed b–c");
+        assert!(ba[0].to == "a" && ba[0].proximity == Some(5) && ba[0].kind == crate::patch::KIND && ba[0].patch.as_deref() == Some("Second"));
+
+        // my catalog without the second one, to show what it changes
+        let mut without = catalog();
+        learned.weave_except(&mut without, Some("second"));
+        assert_eq!(without.cards["a"].links[0].patch.as_deref(), Some("First"));
+        assert_eq!(without.cards["b"].links[0].to, "c");
+
+        // mine over both
+        learned.set_link("a", "b", MyLink { strength: 1, ..Default::default() });
+        let mut mine = catalog();
+        learned.weave_into(&mut mine);
+        assert!(mine.cards["b"].links.is_empty());
+        let ab = &mine.cards["a"].links[0];
+        assert!(ab.mine && ab.patch.is_none() && ab.proximity == Some(1));
+    }
+
     #[test]
     fn the_migration_adds_what_was_played_liked_or_connected() {
         let mut learned = Learned::blank();
@@ -1691,7 +1770,7 @@ mod tests {
         let mut learned =
             Learned { root: PathBuf::from("/nonexistent"), artists: HashMap::new(),
                       seed: HashMap::new(), seed_max: 1.0,
-                      seed_names: HashMap::new(), seed_spotify: HashMap::new(), seed_liked: HashSet::new(), today: 20_000 };
+                      seed_names: HashMap::new(), seed_spotify: HashMap::new(), seed_liked: HashSet::new(), patches: Vec::new(), today: 20_000 };
         for _ in 0..40 {
             learned.skip_artist("x");
         }

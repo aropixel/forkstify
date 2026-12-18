@@ -216,6 +216,18 @@ pub enum Notice {
     Failed { why: String },
     /// The artist, out of the liked.
     ArtistUnliked { artist: String },
+    /// A patch applied (0067): its links laid over my catalog — `aside`
+    /// of them left out, an end of theirs having no card here.
+    PatchApplied { name: String, aside: usize },
+    /// A patch taken off: its links gone with it.
+    PatchRemoved { name: String },
+    /// A patch from an address names artists with no card here: not
+    /// applied (0070) — their names.
+    PatchMissingCards { name: String, missing: Vec<String> },
+    /// A patch moved to a newer version.
+    PatchUpdated { name: String, version: u32 },
+    /// A patch asked to move on is already at its latest version.
+    PatchLatest { name: String },
 }
 
 /// What a skipped track became.

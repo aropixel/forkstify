@@ -266,7 +266,12 @@ The detail is in `docs/decisions/`. In summary:
   (closed list), `by`, an integer `version`, `[artists]` slug = MBID,
   `[[links]]` from/to/strength/how/why or `removed`, no `audience`; an
   official patch carries no cards, its new artists enter `cards/`
-  ([0069](docs/decisions/0069-the-patch-format.md)).
+  ([0069](docs/decisions/0069-the-patch-format.md)); an applied patch
+  is one file, `learned/patches/<slug>.toml` — the copy, then
+  `[applied]` order, follow, source —, the higher version winning
+  between computers, a patch from an address applied only when all its
+  artists have cards, both stores
+  ([0070](docs/decisions/0070-applied-patches-in-learned.md)).
 - **Proposing a selection, from "my catalog"**: *changed by me* is the way
   in, across every state; a box per artist, the change in plain words,
   one pull request with the chosen paths only; git store only for now

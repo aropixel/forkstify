@@ -24,7 +24,7 @@ use std::time::Duration;
 /// MusicBrainz asks every client to identify itself and to stay under one
 /// request per second. Both are honoured here — an application that gets
 /// itself blocked takes the whole ecosystem's goodwill with it.
-const AGENT: &str = concat!(
+pub const AGENT: &str = concat!(
     "forkstify/",
     env!("CARGO_PKG_VERSION"),
     " (https://github.com/aropixel/forkstify)"

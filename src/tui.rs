@@ -1783,6 +1783,7 @@ mod tests {
                     kind: "member".into(),
                     note: Some("Siouxsie Sioux and Budgie".into()),
                     shared_tags: vec!["post-punk".into(), "uk".into()],
+                    patch: None,
                 },
                 artists: vec!["the-creatures".to_string()],
                 stops: vec![stop("Right Now", "The Creatures"), stop("Miss the Girl", "The Creatures")],
@@ -2081,7 +2082,7 @@ mod tests {
         let current = headed(
             stop("Cities in Dust", "Siouxsie and the Banshees"),
             "Siouxsie and the Banshees",
-            Reason::Link { kind: "family".into(), note: Some("Robert Smith played guitar there in 1983".into()), shared_tags: vec![] },
+            Reason::Link { kind: "family".into(), note: Some("Robert Smith played guitar there in 1983".into()), shared_tags: vec![], patch: None },
         );
         let mut israel = stop("Israel", "Siouxsie and the Banshees");
         israel.encore = true;
@@ -2090,7 +2091,7 @@ mod tests {
             headed(
                 stop("Right Now", "The Creatures"),
                 "The Creatures",
-                Reason::Link { kind: "member".into(), note: None, shared_tags: vec![] },
+                Reason::Link { kind: "member".into(), note: None, shared_tags: vec![], patch: None },
             ),
             headed(stop("Alison", "Slowdive"), "Slowdive", Reason::Close { score: 0.74, shared_tags: vec![] }),
         ];

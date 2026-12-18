@@ -47,12 +47,16 @@ pub fn commit_learned(dir: &Path) -> Result<Option<String>, String> {
     let untracked = untracked_learned(dir);
     let artists = changed.iter().map(|(_, p)| p).chain(&untracked).filter(|p| p.starts_with("learned/artists/")).count();
     let marks = changed.iter().map(|(_, p)| p).chain(&untracked).filter(|p| p.starts_with("learned/marks/")).count();
+    let patches = changed.iter().map(|(_, p)| p).chain(&untracked).filter(|p| p.starts_with("learned/patches/")).count();
     let mut parts = Vec::new();
     if artists > 0 {
         parts.push(format!("{artists} artist{}", if artists > 1 { "s" } else { "" }));
     }
     if marks > 0 {
         parts.push(format!("{marks} mark file{}", if marks > 1 { "s" } else { "" }));
+    }
+    if patches > 0 {
+        parts.push(format!("{patches} patch{}", if patches > 1 { "es" } else { "" }));
     }
     if parts.is_empty() {
         parts.push(format!("{} file(s)", changed.len() + untracked.len()));
@@ -162,6 +166,14 @@ fn settle_between_computers(merging: &mut crate::git::Merging) -> Result<(), Str
                 // removed on one side, learned on the other: the counters stay
                 (None, Some(_)) => Settle::Theirs,
                 _ => Settle::Ours,
+            }
+        } else if conflict.path.starts_with("learned/patches/") {
+            // the newer version wins whole; taken off on one side, it is
+            // off (0070)
+            match (&ours, &theirs) {
+                (Some(ours), Some(theirs)) => Settle::Content(crate::patch::merge(ours, theirs).into_bytes()),
+                (None, _) => Settle::Ours,
+                (_, None) => Settle::Theirs,
             }
         } else if conflict.path == "vectors/vectors.jsonl" {
             Settle::Content(crate::embed::merge_index_text(base.as_deref(), ours.as_deref().unwrap_or(""), theirs.as_deref().unwrap_or("")).into_bytes())

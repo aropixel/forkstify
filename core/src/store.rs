@@ -42,10 +42,14 @@ pub fn is_service() -> bool {
 /// At start: git brings in what the other machines learned (0017); the
 /// service runs a whole round — what it has, then what is mine.
 pub fn open(dir: &Path) -> Result<String, String> {
-    match active() {
+    let synced = match active() {
         Store::Git => crate::sync::pull(dir),
         Store::Service { .. } => crate::service::sync(dir, true),
-    }
+    };
+    // the followed official patches take the version the catalog carries
+    // (0067, 8), before the learned layer is read
+    crate::patch::follow_official(dir);
+    synced
 }
 
 /// Every ten minutes, off the loop: what listening wrote leaves.

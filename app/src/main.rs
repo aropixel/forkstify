@@ -483,6 +483,14 @@ fn session_thread(app: AppHandle, mut requests: mpsc::UnboundedReceiver<Request>
                             Some(Answer::ReferenceFetched) => {
                                 let _ = app.emit("reference-fetched", ());
                             }
+                            // a patch fetched from its address, or the
+                            // applied ones moved (0067): the pages ask again
+                            Some(Answer::PatchFetched { address }) => {
+                                let _ = app.emit("patch-fetched", address);
+                            }
+                            Some(Answer::Patches) => {
+                                let _ = app.emit("patches", ());
+                            }
                             // `tA` outside the discography: the album as
                             // Spotify has it, for the page to show alone
                             Some(Answer::Album { stop, uri, tracks }) => {

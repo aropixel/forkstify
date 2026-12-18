@@ -629,7 +629,7 @@ mod tests {
         let mut card = card_of(name);
         card.links = links
             .iter()
-            .map(|(to, kind)| crate::catalog::Link { to: to.to_string(), kind: kind.to_string(), note: None, proximity: None, mine: false })
+            .map(|(to, kind)| crate::catalog::Link { to: to.to_string(), kind: kind.to_string(), note: None, proximity: None, mine: false, patch: None })
             .collect();
         card
     }

@@ -20,7 +20,7 @@ const BATCH: usize = 100;
 /// The service's limit on one file (0040).
 const MAX_SIZE: usize = 256 * 1024;
 /// The folders the service keeps (0040).
-const FOLDERS: [&str; 3] = ["cards", "learned/artists", "learned/marks"];
+const FOLDERS: [&str; 4] = ["cards", "learned/artists", "learned/marks", "learned/patches"];
 
 /// What a round needs to call: the service, or a fake one in the tests.
 pub trait Api {
@@ -124,7 +124,7 @@ pub fn valid_slug(slug: &str) -> bool {
         && bytes.iter().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || *b == b'-')
 }
 
-/// A path the service keeps: `cards|learned/artists|learned/marks/<slug>.toml`.
+/// A path the service keeps: `cards|learned/artists|learned/marks|learned/patches/<slug>.toml`.
 pub fn syncable(path: &str) -> bool {
     FOLDERS.iter().any(|folder| {
         path.strip_prefix(folder)
@@ -294,6 +294,17 @@ fn take(places: &Places, state: &mut State, remote: &Remote) -> Result<Taken, St
         if !merged.is_empty() {
             write(&places.catalog.join(path), Some(&merged))?;
         }
+        settle(state)?;
+        return Ok(Taken::Merged);
+    }
+    if path.starts_with("learned/patches/") {
+        // the newer version wins whole; taken off on one side, it is off
+        // (0070)
+        let merged = match (&local, &theirs) {
+            (Some(ours), Some(other)) => Some(crate::patch::merge(ours, other)),
+            _ => None,
+        };
+        write_local(places, path, merged.as_deref())?;
         settle(state)?;
         return Ok(Taken::Merged);
     }

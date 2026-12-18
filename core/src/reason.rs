@@ -7,8 +7,16 @@
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub enum Reason {
     /// A link written in the catalog: its type (`member`, `scene`… or
-    /// `mine`), its note, and the tags the two cards share.
-    Link { kind: String, note: Option<String>, shared_tags: Vec<String> },
+    /// `mine`), its note, and the tags the two cards share — and the patch
+    /// it comes from, by name, when one I applied laid it (0067, 11).
+    Link {
+        kind: String,
+        note: Option<String>,
+        shared_tags: Vec<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        patch: Option<String>,
+    },
     /// A link from an earlier artist of the branch, not the last one.
     Via { artist: String, reason: Box<Reason> },
     /// Several artists of the branch link to it — `artists` of them.

@@ -32,7 +32,12 @@ const note = (n: string | null) => (n ? ` — ${n}` : "");
 export function reason(r: Reason): string {
   if (r === "Universe") return t("stay within the journey's universe");
   if (r === "Inserted") return t("inserted by you");
-  if ("Link" in r) return `${label(r.Link.kind)}${note(r.Link.note)}${tags(r.Link.shared_tags)}`;
+  if ("Link" in r && r.Link.kind === "patch" && r.Link.patch)
+    return `${t("via the patch {name}", { name: r.Link.patch })}${note(r.Link.note)}${tags(r.Link.shared_tags)}`;
+  if ("Link" in r) {
+    const via = r.Link.patch ? ` · ${t("via the patch {name}", { name: r.Link.patch })}` : "";
+    return `${label(r.Link.kind)}${note(r.Link.note)}${tags(r.Link.shared_tags)}${via}`;
+  }
   if ("Via" in r) return t("via {artist}: {reason}", { artist: r.Via.artist, reason: reason(r.Via.reason) });
   if ("Backed" in r) return `${reason(r.Backed.reason)} · ${t("linked to {n} artists of the branch", { n: r.Backed.artists })}`;
   if ("Close" in r) return `${t("close to the branch's center ({score})", { score: r.Close.score.toFixed(2) })}${tags(r.Close.shared_tags)}`;
@@ -152,6 +157,13 @@ export function notice(n: Notice): string {
     case "AlbumIdNotUnderstood": return t("not a Spotify album link nor id: {text}", { text: v.text });
     case "ReleaseUnknown": return t("{name}'s discography has no such release", { name: v.name });
     case "ArtistUnliked": return `${v.artist} — ${t("out of the liked")}`;
+    case "PatchApplied": return v.aside === 0
+      ? t("patch {name} applied", { name: v.name })
+      : `${t("patch {name} applied", { name: v.name })} — ${plural(v.aside, "{n} link left aside, an artist having no card here", "{n} links left aside, an artist having no card here")}`;
+    case "PatchRemoved": return t("patch {name} taken off", { name: v.name });
+    case "PatchMissingCards": return t("patch {name} not applied — no card here for {missing}", { name: v.name, missing: v.missing.join(", ") });
+    case "PatchUpdated": return t("patch {name} at version {version}", { name: v.name, version: v.version });
+    case "PatchLatest": return t("patch {name}: already the latest version", { name: v.name });
     case "Edited": return v.not_committed
       ? `${v.summary} — ${t("written, not committed ({why})", { why: v.not_committed })}`
       : `${v.summary} — ${t("saved")}`;

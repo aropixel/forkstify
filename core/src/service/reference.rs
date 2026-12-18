@@ -1,5 +1,5 @@
 //! The reference catalog for the service store (0038; 0045 §2): its
-//! cards, `catalog.toml` and vectors from GitHub as an archive, with no
+//! cards, `catalog.toml`, vectors and patches (0070) from GitHub as an archive, with no
 //! git. The archive is kept as it came, beside the catalog — the pristine
 //! copy — so an update replaces only the files this machine has not
 //! changed, and a card is mine when it differs from the reference's.
@@ -32,7 +32,10 @@ pub fn latest_commit() -> Result<String, String> {
 /// What the catalog takes from the archive.
 fn kept(path: &str) -> bool {
     let one_level = |folder: &str| path.strip_prefix(folder).is_some_and(|rest| !rest.is_empty() && !rest.contains('/'));
-    path == "catalog.toml" || (one_level("cards/") && path.ends_with(".toml")) || one_level("vectors/")
+    path == "catalog.toml"
+        || (one_level("cards/") && path.ends_with(".toml"))
+        || (one_level("patches/") && path.ends_with(".toml"))
+        || one_level("vectors/")
 }
 
 /// Unpack the archive's kept files into `into`, its top folder dropped.
@@ -78,7 +81,7 @@ fn files(root: &Path) -> BTreeSet<String> {
     if root.join("catalog.toml").exists() {
         found.insert("catalog.toml".to_string());
     }
-    for folder in ["cards", "vectors"] {
+    for folder in ["cards", "vectors", "patches"] {
         if let Ok(entries) = std::fs::read_dir(root.join(folder)) {
             for entry in entries.flatten() {
                 if let Some(name) = entry.file_name().to_str() {
@@ -215,13 +218,15 @@ mod tests {
             (INDEX, "{\"slug\": \"ride\", \"v\": [2]}\n{\"slug\": \"slowdive\", \"v\": [3]}\n"),
             ("README.md", "not kept\n"),
             ("discography/ride.toml", "not kept either\n"),
+            ("patches/after-bristol.toml", "format = 1\n"),
         ]);
-        assert_eq!(unpack(bytes.as_slice(), &fresh).unwrap(), 4);
+        assert_eq!(unpack(bytes.as_slice(), &fresh).unwrap(), 5);
         assert_eq!(install_from(&places, &fresh, "abc123", None).unwrap(), 2);
         let here = |p: &str| read(&places.catalog.join(p));
         assert!(here("cards/slowdive.toml").unwrap().contains("shoegaze"), "untouched here: updated");
         assert!(here("cards/ride.toml").is_some());
         assert!(here("cards/mine.toml").is_some(), "mine stays");
+        assert!(here("patches/after-bristol.toml").is_some(), "the official patches come with it");
         assert!(here("README.md").is_none() && here("discography/ride.toml").is_none());
         let index = here(INDEX).unwrap();
         assert_eq!(index, "{\"slug\": \"mine\", \"v\": [1]}\n{\"slug\": \"ride\", \"v\": [2]}\n{\"slug\": \"slowdive\", \"v\": [3]}\n");
