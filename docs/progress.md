@@ -4,6 +4,18 @@ Updated on **2026-12-18**. This file is the entry point for picking the work
 back up: what is done, what is waiting on Joel, what comes next.
 
 
+## Making a patch from my catalog, decided (2026-12-18)
+
+Framed in `docs/design/desktop-app-and-website.md`, settled in
+[0071](decisions/0071-making-a-patch-from-my-catalog.md): a *make a
+patch* mode of "my catalog" (boxes, "tick all shown"); the links
+between the ticked artists as I have them, each untickable, my removals
+as `removed`; a card only here flagged, not embedded, and sent with the
+patch when proposed; the file in the catalog's `patches/`, committed
+(the profile's data folder with the service store); "my patches" on the
+patches page, "write v2"; proposed from the app like 0056. **Next**: the
+code — core first, then the app.
+
 ## The patches in the terminal (2026-12-18)
 
 As `:` commands, no key (rare gestures): `:patches` lists the applied

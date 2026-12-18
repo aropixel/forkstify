@@ -267,9 +267,15 @@ and removed at will.
   website's patch screens wait; the official patches as a list or a grid,
   the list by default.
 
-### Making a patch from my catalog — to frame
+### Making a patch from my catalog
 
-Wanted in the app (0068); nothing coded before Joel settles. Framed on
+**Decided** ([0071](../decisions/0071-making-a-patch-from-my-catalog.md),
+2026-12-18): the four open points below settled as recommended — the
+links as I have them, a card only here flagged, the file in the
+catalog's `patches/`, proposed from the app. The framing, kept for its
+reasons:
+
+Wanted in the app (0068). Framed on
 2026-12-18, from the mockups "Create a patch" and "My patches ·
 published by me" (made for the website, read here for the app), 0056's
 selection in "my catalog", and what 0067–0070 already fix: a patch is

@@ -271,7 +271,12 @@ The detail is in `docs/decisions/`. In summary:
   `[applied]` order, follow, source —, the higher version winning
   between computers, a patch from an address applied only when all its
   artists have cards, both stores
-  ([0070](docs/decisions/0070-applied-patches-in-learned.md)).
+  ([0070](docs/decisions/0070-applied-patches-in-learned.md)); made
+  from "my catalog" in a *make a patch* mode — artists ticked, the links
+  between them as I have them, a card only here flagged, the file in
+  the catalog's `patches/` (my fork), proposed from the app with the
+  cards it needs
+  ([0071](docs/decisions/0071-making-a-patch-from-my-catalog.md)).
 - **Proposing a selection, from "my catalog"**: *changed by me* is the way
   in, across every state; a box per artist, the change in plain words,
   one pull request with the chosen paths only; git store only for now
