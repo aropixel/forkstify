@@ -4,6 +4,16 @@ Updated on **2026-12-18**. This file is the entry point for picking the work
 back up: what is done, what is waiting on Joel, what comes next.
 
 
+## The patches in the terminal (2026-12-18)
+
+As `:` commands, no key (rare gestures): `:patches` lists the applied
+ones in their order and the official ones; `:patch <name or address>`
+looks inside — the same reading as the app's page, in lines, an address
+fetched first and shown when it arrives; `:patch apply|remove|up|down|
+follow|pin|update <name>` (an address for `apply`, once looked inside).
+A name is a slug or the start of one. In `docs/keybindings.md`. Built,
+**not yet tried in a session**.
+
 ## The app's patches screens (2026-12-18)
 
 A **patches** entry in the header. Its page (`Patches.svelte`): the
@@ -53,7 +63,7 @@ syncs `learned/patches/` (core and `SyncPath.php`) and its reference
 archive brings `patches/`. Tests: 7 new (192 in the core), the app's
 page checks clean.
 
-**Waiting**: the terminal has no patch gesture. **The service's server must be
+**Waiting**: **The service's server must be
 deployed** before a service profile applies a patch: until then it
 refuses `learned/patches/` and the whole sync round fails. A followed
 patch from an address is only refreshed by `UpdatePatch`, not at

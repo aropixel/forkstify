@@ -166,6 +166,7 @@ async fn async_run(
         leave: None,
         pending_proposal: None,
         conflicts: Vec::new(),
+        patch_looking: None,
         toast: std::cell::RefCell::new(None),
         pending_seed: None,
         mpris,
@@ -408,6 +409,9 @@ struct Live<'a> {
     /// The cards a `Cu` stopped on: `o` opens the first, `:catalog`
     /// resumes once git has them.
     conflicts: Vec<String>,
+    /// The address `:patch <address>` is fetching: shown inside once it
+    /// arrives (0067).
+    patch_looking: Option<String>,
 }
 
 /// How long a toast stays — then it fades by itself on the tick.
@@ -877,8 +881,14 @@ impl Live<'_> {
             | Answer::Suggested { .. }
             | Answer::Previewed { .. }
             | Answer::ReferenceFetched
-            | Answer::PatchFetched { .. }
             | Answer::Patches => {}
+            // `:patch <address>`: what it would change, once it is here
+            Answer::PatchFetched { address } => {
+                if self.patch_looking.as_deref() == Some(address.as_str()) {
+                    self.patch_looking = None;
+                    self.patch_overlay(&address);
+                }
+            }
             Answer::Conflicts(conflicts) if conflicts.is_empty() => self.conflicts.clear(),
             Answer::Conflicts(conflicts) => {
                 let mut lines = vec!["changed on both sides — your cards kept, the reference's aside".to_string(), String::new()];
@@ -2541,6 +2551,224 @@ impl Live<'_> {
         self.overlay = Some((title, lines));
     }
 
+    /// `:patches` (0067): the applied ones in the order they are laid,
+    /// then the official ones, a to z.
+    fn patches_overlay(&mut self) {
+        let page = self.session.patches_page();
+        let mut lines = Vec::new();
+        if !page.applied.is_empty() {
+            lines.push(" applied, in order — each laid over the ones before; your own edits win over all".to_string());
+            for (i, p) in page.applied.iter().enumerate() {
+                let mode = if p.applied.as_ref().is_some_and(|a| a.follow) { "followed" } else { "pinned" };
+                let mut line = format!("   {}. {} · v{} · {mode}", i + 1, p.name, p.version);
+                if let Some(address) = p.applied.as_ref().and_then(|a| a.address.as_ref()) {
+                    line.push_str(&format!(" · {address}"));
+                }
+                if let Some(newer) = p.newer {
+                    line.push_str(&format!(" · v{newer} is out"));
+                }
+                if p.gone {
+                    line.push_str(" · frozen: the reference no longer carries it");
+                }
+                lines.push(line);
+            }
+            lines.push(String::new());
+        }
+        if page.official.is_empty() {
+            lines.push(" no official patch in the catalog yet — they come with the reference (Cu)".to_string());
+        } else {
+            lines.push(" forkstify's own, a to z — nothing is applied until you choose".to_string());
+            for p in &page.official {
+                let mark = if p.applied.is_some() { "✓" } else { " " };
+                let new = if p.new_artists > 0 { format!(" · {} new to you", p.new_artists) } else { String::new() };
+                lines.push(format!(" {mark} {} ({}) — {}, {} artists · {} links{new} · v{}", p.name, p.slug, kind_word(&p.kind), p.artists, p.links, p.version));
+                lines.push(format!("     {}", p.description));
+            }
+        }
+        lines.push(String::new());
+        lines.push(" :patch <name> looks inside · :patch <address> another one · :patch apply|remove|up|down|follow|pin|update <name>".to_string());
+        lines.push(" esc closes".to_string());
+        self.overlay = Some((format!("patches — {} official, {} applied", page.official.len(), page.applied.len()), lines));
+    }
+
+    /// The patch a word names: an official or applied one, by slug, or by
+    /// a name that starts with it, case and accents aside.
+    fn patch_named(&self, word: &str) -> Option<(String, String)> {
+        let page = self.session.patches_page();
+        let fold = |s: &str| crate::generate::slugify(s);
+        let wanted = fold(word);
+        let all: Vec<(String, String)> =
+            page.applied.iter().chain(&page.official).map(|p| (p.slug.clone(), p.name.clone())).collect();
+        all.iter()
+            .find(|(slug, name)| *slug == word || fold(name) == wanted)
+            .or_else(|| all.iter().find(|(slug, name)| !wanted.is_empty() && (slug.starts_with(&wanted) || fold(name).starts_with(&wanted))))
+            .cloned()
+    }
+
+    /// `:patch <gesture> <name>`, or `:patch <name or address>` to look
+    /// inside.
+    fn patch_command(&mut self, word: &str, rest: &str) {
+        let is_address = |s: &str| s.starts_with("https://") || s.starts_with("http://");
+        let gestures = ["apply", "remove", "off", "up", "down", "follow", "pin", "update"];
+        if !gestures.contains(&word) {
+            let target = if rest.is_empty() { word.to_string() } else { format!("{word} {rest}") };
+            return self.look_at_patch(&target);
+        }
+        if rest.is_empty() {
+            return say!(self, "usage: :patch {word} <name>");
+        }
+        // an address is applied once looked inside: it was fetched then
+        if word == "apply" && is_address(rest) {
+            if self.session.apply_patch_at(rest) {
+                self.patch_overlay_applied(rest);
+            }
+            return;
+        }
+        let Some((slug, name)) = self.patch_named(rest) else {
+            return say!(self, "(no patch \"{rest}\" — :patches lists them)");
+        };
+        let applied = self.session.patches_page().applied.iter().any(|p| p.slug == slug);
+        if word != "apply" && !applied {
+            return say!(self, "({name} is not applied — :patch apply {slug})");
+        }
+        match word {
+            "apply" => {
+                self.session.apply_patch(&slug);
+            }
+            "remove" | "off" => {
+                self.session.remove_patch(&slug);
+            }
+            "up" | "down" => {
+                let step = if word == "up" { -1 } else { 1 };
+                if self.session.move_patch(&slug, step) {
+                    self.patches_overlay();
+                } else {
+                    say!(self, "({name} is already {})", if word == "up" { "laid first" } else { "laid last" });
+                }
+            }
+            "follow" | "pin" => {
+                if self.session.follow_patch(&slug, word == "follow") {
+                    say!(self, "✓ {name} — {}", if word == "follow" { "follows its updates" } else { "pinned to its version" });
+                }
+            }
+            _ => {
+                self.session.update_patch(&slug);
+            }
+        }
+    }
+
+    /// `:patch <name or address>`: an address is fetched first, and shown
+    /// when it arrives.
+    fn look_at_patch(&mut self, target: &str) {
+        if target.starts_with("https://") || target.starts_with("http://") {
+            self.patch_looking = Some(target.to_string());
+            self.session.look_at_patch(target.to_string());
+            return say!(self, "… fetching the patch");
+        }
+        match self.patch_named(target) {
+            Some((slug, _)) => match self.session.patch_inside(&slug) {
+                Some(inside) => self.show_inside(&inside),
+                None => say!(self, "({target}: not readable)"),
+            },
+            None => say!(self, "(no patch \"{target}\" — :patches lists them)"),
+        }
+    }
+
+    fn patch_overlay(&mut self, address: &str) {
+        match self.session.patch_at(address) {
+            forkstify_core::screens::Reply::Patch(inside) => self.show_inside(&inside),
+            forkstify_core::screens::Reply::NoPatch { why: Some(why), .. } => say!(self, "⏹ {why}"),
+            _ => say!(self, "… the patch is still on its way"),
+        }
+    }
+
+    /// Applied from its address: shown again, as applied.
+    fn patch_overlay_applied(&mut self, address: &str) {
+        let applied = self.session.patches_page().applied.into_iter().find(|p| p.applied.as_ref().and_then(|a| a.address.as_deref()) == Some(address));
+        if let Some(inside) = applied.and_then(|p| self.session.patch_inside(&p.slug)) {
+            self.show_inside(&inside);
+        }
+    }
+
+    /// A patch looked inside: what it changes in my catalog, its artists,
+    /// its links by what they do (the app's page, in lines).
+    fn show_inside(&mut self, inside: &forkstify_core::patch::Inside) {
+        use forkstify_core::patch::{Change, Standing};
+        let mut lines = Vec::new();
+        let mut head = format!(" {} · by {} · v{}", kind_word(&inside.kind), inside.by, inside.version);
+        if let Some(address) = &inside.address {
+            head.push_str(&format!(" · {address}"));
+        }
+        lines.push(head);
+        if !inside.description.is_empty() {
+            lines.push(format!(" {}", inside.description));
+        }
+        lines.push(String::new());
+        let slug_or = inside.address.clone().unwrap_or_else(|| inside.slug.clone());
+        match inside.applied {
+            None => {
+                let missing: Vec<&str> =
+                    inside.artists.iter().filter(|a| a.standing == Standing::NoCard).map(|a| a.name.as_str()).collect();
+                if inside.address.is_some() && !missing.is_empty() {
+                    lines.push(format!(" not applicable yet: a patch from an address brings no cards — none here for {}", missing.join(", ")));
+                } else {
+                    lines.push(format!(" not applied — :patch apply {slug_or} lays it over your catalog, following its updates"));
+                }
+            }
+            Some(follow) => {
+                let mut line = format!(" ✓ applied · {}", if follow { "followed" } else { "pinned" });
+                if let Some(newer) = inside.newer {
+                    line.push_str(&format!(" · v{newer} is out: :patch update {}", inside.slug));
+                }
+                lines.push(line);
+                lines.push(format!(" :patch remove|follow|pin|up|down {}", inside.slug));
+            }
+        }
+        lines.push(String::new());
+        let word = |s: Standing| match s {
+            Standing::Added => "already yours",
+            Standing::ToDiscover => "to discover",
+            Standing::Excluded => "excluded by you",
+            Standing::NoCard => "no card here",
+        };
+        let mut artists = inside.artists.clone();
+        artists.sort_by_key(|a| (a.standing == Standing::Added, a.name.to_lowercase()));
+        lines.push(format!(" the artists — {}", artists.len()));
+        for a in &artists {
+            lines.push(format!("   {} · {}", a.name, word(a.standing)));
+        }
+        let bar = |n: Option<u8>| n.map(|n| format!("{}{}", "█".repeat(n as usize), "░".repeat(5 - n as usize))).unwrap_or_default();
+        let groups: [(&str, &str, fn(&Change) -> bool); 6] = [
+            ("links added", "+", |c| *c == Change::Added),
+            ("proximities changed", "~", |c| matches!(c, Change::Strength { .. })),
+            ("links removed", "−", |c| *c == Change::Removed),
+            ("yours stays — you wrote it, the patch cannot change it", "=", |c| *c == Change::YoursStays),
+            ("already in your catalog", "·", |c| *c == Change::Same),
+            ("left aside — an artist has no card here", "·", |c| *c == Change::Aside),
+        ];
+        for (title, sign, keep) in groups {
+            let links: Vec<_> = inside.links.iter().filter(|l| keep(&l.change)).collect();
+            if links.is_empty() {
+                continue;
+            }
+            lines.push(String::new());
+            lines.push(format!(" {title} — {}", links.len()));
+            for l in links {
+                let how = l.how.as_deref().map_or("linked", crate::wording::label);
+                let strength = match l.change {
+                    Change::Strength { was } => format!(" {} to {}", bar(Some(was)), bar(l.strength)),
+                    Change::Removed => String::new(),
+                    _ => format!(" {}", bar(l.strength)),
+                };
+                let why = if l.why.is_empty() { String::new() } else { format!(" — {}", l.why.join(" · ")) };
+                lines.push(format!("   {sign} {how} · {} → {}{strength}{why}", l.from_name, l.to_name));
+            }
+        }
+        lines.push(String::new());
+        lines.push(" esc closes".to_string());
+        self.overlay = Some((format!("patch — {}", inside.name), lines));
+    }
+
     /// `x` on the question of a drawn connection: undraw it (2026-09-23).
     /// Nothing is committed — it lives in `learned/`, which forkstify
     /// commits on its own schedule (0017).
@@ -3313,6 +3541,14 @@ impl Live<'_> {
                 None => say!(self, "usage: :catalog fork <url of your fork>"),
             },
             (Some("catalog"), Some(other)) => say!(self, "(:catalog {other} — diff, propose, update, shell, or fork <url>)"),
+            // the patches (0067), as commands: the list, one looked
+            // inside, and the gestures on it
+            (Some("patches"), _) => self.patches_overlay(),
+            (Some("patch"), None) => say!(self, "usage: :patch <name or address> · :patch apply|remove|up|down|follow|pin|update <name>"),
+            (Some("patch"), Some(word)) => {
+                let rest = text.split_whitespace().skip(2).collect::<Vec<_>>().join(" ");
+                self.patch_command(word, &rest);
+            }
             (Some("comfort"), None) => say!(self, 
                 "Comfort zone: {} — {}",
                 self.session.comfort().value(),
@@ -3813,5 +4049,17 @@ mod proposal_tests {
         assert!(!text.contains("- c"), "{text}");
         assert!(text.contains("- x +1 −0 · tops\n  source: listening\n- y +2 −1 · member"), "{text}");
         assert!(text.ends_with("Forkstify: proposal 0.1.0"), "{text}");
+    }
+}
+
+/// A patch's kind (0069), in words.
+fn kind_word(kind: &str) -> &str {
+    match kind {
+        "label" => "a label",
+        "scene" => "a scene",
+        "era" => "an era",
+        "family-tree" => "a family tree",
+        "style" => "a style",
+        other => other,
     }
 }
