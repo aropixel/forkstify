@@ -8,8 +8,10 @@ back up: what is done, what is waiting on Joel, what comes next.
 
 The format settled ([0069](decisions/0069-the-patch-format.md)), the six
 patches Joel kept are written on a branch of the catalog,
-`starter-patches`, proposed to the reference in
-[pull request #6](https://github.com/aropixel/forkstify-catalog/pull/6): `patches/vicious-circle.toml`,
+`starter-patches`, **merged into the reference** on 2026-12-18
+([#6](https://github.com/aropixel/forkstify-catalog/pull/6), after
+[#7](https://github.com/aropixel/forkstify-catalog/pull/7) let the CI
+accept `patches/`; the index regenerated): `patches/vicious-circle.toml`,
 `born-bad-records.toml`, `prague-and-brno-around-2000.toml`,
 `french-touch-family-tree.toml`, `after-bristol.toml`,
 `post-punk-the-long-way-round.toml` — 87 artists, 62 links. Rosters
