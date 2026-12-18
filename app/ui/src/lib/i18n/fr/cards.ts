@@ -122,6 +122,7 @@ export const cards: Record<string, string> = {
   "add it to the queue": "ajouter à la file d'attente",
   "add {title} to the queue": "ajouter {title} à la file d'attente",
   "where a branch can go from here": "où une branche peut aller d'ici",
+  "a release added on MusicBrainz since shows; the Spotify albums you pasted stay": "une sortie ajoutée depuis sur MusicBrainz apparaît ; les albums Spotify que tu as collés restent",
   "closer to the centre means a stronger link": "plus près du centre, plus le lien est fort",
   "{n} yours": "{n} personnels",
   "{n} suggested": "{n} suggérés",

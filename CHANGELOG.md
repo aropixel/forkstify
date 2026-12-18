@@ -14,6 +14,9 @@ the version it cuts, so this file cannot fall behind.
 
 ### Added
 
+- **Ask MusicBrainz again**, on an artist's card: a release added there
+  since comes into the discography and plays, the Spotify albums you
+  pasted by hand stay.
 - **Listening by album.** An album has its own heart, on its card. *My
   albums*, a new entry of the header, lists the albums you liked —
   how many times each was heard whole, when last — filtered, sorted, or

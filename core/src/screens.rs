@@ -987,7 +987,9 @@ impl Session {
         // a card born without a Spotify id (MusicBrainz links none) gets
         // one looked for as soon as it is opened: its albums need it
         self.seek_spotify(slug);
-        let loading = self.tail_for(slug);
+        // MusicBrainz asked again counts as loading too: the old tail is
+        // still fresh meanwhile
+        let loading = self.tail_for(slug) || self.releasing.contains(slug);
         let card = &self.catalog.cards[slug];
         let wanted = card.tops.iter().map(|t| (slug.to_string(), t.clone(), card.name.clone(), None)).collect();
         self.want_art(wanted);

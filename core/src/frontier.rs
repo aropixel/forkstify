@@ -85,6 +85,10 @@ pub enum Command {
     /// A card's ids, pasted by hand as links or ids: Spotify's is written
     /// in; another MusicBrainz id makes the card again from it.
     SetIds { slug: String, musicbrainz: Option<String>, spotify: Option<String> },
+    /// A card's discography asked of MusicBrainz again, over its file
+    /// (0064) — a release added there since —, the Spotify albums pasted
+    /// by hand kept (0059); then matched with Spotify again.
+    Rediscover { slug: String },
     /// A release's Spotify album, pasted by hand as a link or an id
     /// (0059): `release` is the release group's MBID in the discography of
     /// the card `slug`. Written into the file, committed, then the
@@ -433,6 +437,11 @@ impl Session {
             }
             Command::SetIds { slug, musicbrainz, spotify } => {
                 if !self.set_ids(&slug, musicbrainz.as_deref(), spotify.as_deref()) {
+                    return Applied::Refused;
+                }
+            }
+            Command::Rediscover { slug } => {
+                if !self.release_again(&slug) {
                     return Applied::Refused;
                 }
             }

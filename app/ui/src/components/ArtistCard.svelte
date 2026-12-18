@@ -105,6 +105,11 @@
   const removeLink = (l: LinkRow) => change({ Unlink: { from: slug, to: l.to } }, t("link to {name} removed", { name: l.name }), restore(l));
   const resetLink = (l: LinkRow) =>
     change({ LinkReset: { from: slug, to: l.to } }, t("link to {name} back to the shared catalog's", { name: l.name }), restore(l));
+  // a release added on MusicBrainz since (Joel, 2026-12-18)
+  async function rediscover() {
+    await send({ Rediscover: { slug } });
+    load();
+  }
   async function resetTops() {
     await send({ TopsReset: { slug } });
     load();
@@ -283,7 +288,8 @@
       </div>
       <div class="disco">
         <div class="head"><h2>{t("discography")}</h2>
-          <span class="small meta">{card.loading ? t("being fetched from MusicBrainz and Spotify…") : plural(card.releases.length, "{n} release, newest first · what the engine draws from", "{n} releases, newest first · what the engine draws from")}</span></div>
+          <span class="small meta">{card.loading ? t("being fetched from MusicBrainz and Spotify…") : plural(card.releases.length, "{n} release, newest first · what the engine draws from", "{n} releases, newest first · what the engine draws from")}</span>
+          {#if card.mbid && !card.loading}<div><button class="link small" title={t("a release added on MusicBrainz since shows; the Spotify albums you pasted stay")} onclick={rediscover}>{t("ask MusicBrainz again")}</button></div>{/if}</div>
         <div class="tiles">
           {#each card.releases as release}<ReleaseTile {slug} {release} />{/each}
         </div>

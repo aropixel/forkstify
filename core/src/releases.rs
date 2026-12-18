@@ -402,17 +402,20 @@ pub fn projects_of(discography: &Discography) -> Vec<String> {
     discography.artists.iter().skip(1).map(|(_, name)| name.clone()).collect()
 }
 
-/// `ad` on a card with no file yet (0029 §4): the file, committed alone
-/// with `Forkstify: discography`. `Ok(None)` when nothing is kept.
+/// `ad` on a card with no file yet (0029 §4), or a card's discography
+/// asked for again (0064): the file, committed alone with `Forkstify:
+/// discography`. `Ok(None)` when nothing is kept.
 pub fn commit_one(catalog: &Path, slug: &str, discography: &Discography) -> Result<Option<usize>, String> {
     if discography.releases.is_empty() {
         return Ok(None);
     }
+    let again = path_of(catalog, slug).exists();
     write_file(catalog, slug, discography)?;
     let projects = projects_of(discography);
     let with = if projects.is_empty() { String::new() } else { format!(" — with {}", projects.join(", ")) };
     let body = format!("- {slug} · {} release(s){with}", discography.releases.len());
-    crate::sync::commit_folder(catalog, "discography", &format!("Add the discography of {slug}"), Some(&body), "discography")?;
+    let subject = if again { format!("Harvest the discography of {slug} again") } else { format!("Add the discography of {slug}") };
+    crate::sync::commit_folder(catalog, "discography", &subject, Some(&body), "discography")?;
     Ok(Some(discography.releases.len()))
 }
 

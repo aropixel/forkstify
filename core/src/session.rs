@@ -1784,6 +1784,37 @@ impl Session {
         });
     }
 
+    /// A card's discography harvested from MusicBrainz again, over its
+    /// file (0064), keeping the Spotify albums pasted by hand (0059 §4).
+    /// It reports as `Job::Released`, and the Spotify match is made anew.
+    /// `false` when it cannot be: no card, no MBID, or already under way.
+    pub fn release_again(&mut self, slug: &str) -> bool {
+        if self.releasing.contains(slug) {
+            return false;
+        }
+        let Some(mbid) = self.catalog.cards.get(slug).and_then(|c| c.mbid.clone()) else {
+            return false;
+        };
+        let old = crate::releases::read(&self.catalog_dir, slug);
+        self.releasing.insert(slug.to_string());
+        let tx = self.jobs_tx.clone();
+        let slug = slug.to_string();
+        tokio::task::spawn_local(async move {
+            let result = tokio::task::spawn_blocking(move || {
+                crate::releases::harvest(&mbid).map(|mut d| {
+                    if let Some(old) = &old {
+                        crate::releases::keep_albums(&mut d, old);
+                    }
+                    d
+                })
+            })
+            .await
+            .unwrap_or_else(|e| Err(format!("the harvest was interrupted ({e})")));
+            let _ = tx.send(Job::Released { slug, result });
+        });
+        true
+    }
+
     /// The session to librespot is opened again by itself, and the walk
     /// picks up at the track it was holding. It used to be "q then
     /// relaunch" on screen, and the evening stopped there (Joel,
@@ -3132,7 +3163,10 @@ impl Session {
                 match result.and_then(|d| crate::releases::commit_one(&self.catalog_dir, &slug, &d)) {
                     Ok(Some(n)) => {
                         self.tell(Notice::ReleasesCommitted { name, n });
-                        // what plays it comes next: the Spotify match
+                        // what plays it comes next: the Spotify match,
+                        // made anew on a file harvested again (none was
+                        // made on a first one)
+                        self.forget_tail(&slug);
                         if let Err(why) = self.harvest(&slug, !watched) {
                             self.tell(Notice::Failed { why });
                         }
