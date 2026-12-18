@@ -88,6 +88,8 @@ the version it cuts, so this file cannot fall behind.
 
 ### Changed
 
+- A notice about an artist — no Spotify id found for it, say — opens
+  its card in one click, from the corner or from the history.
 - **An artist's links as a small map.** On an artist's card, the
   artists it is tied to are drawn around it — closer the stronger the
   link —, yours, the shared catalog's, those to confirm and those

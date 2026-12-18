@@ -201,4 +201,5 @@ export const wording: Record<string, string> = {
   "{n} suggestions from Claude for {name}": "{n} suggestions de Claude pour {name}",
   "{n} card pushed — finish the pull request in your browser": "{n} fiche poussée — termine la pull request dans ton navigateur",
   "{n} cards pushed — finish the pull request in your browser": "{n} fiches poussées — termine la pull request dans ton navigateur",
+  "open its card": "ouvrir sa fiche",
 };

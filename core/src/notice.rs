@@ -107,8 +107,9 @@ pub enum Notice {
     /// Added to my forkstify (0053).
     ArtistAdded { artist: String },
     /// A card's Spotify id was looked for from its tops, and not found
-    /// for sure: its discography cannot be matched until it is set.
-    SpotifyIdNotFound { name: String },
+    /// for sure: its discography cannot be matched until it is set. The
+    /// slug, for the app to open its card from the notice.
+    SpotifyIdNotFound { name: String, slug: String },
     /// What was pasted is no link nor id of that service.
     IdNotUnderstood { what: String, text: String },
     /// What was pasted for a release is no Spotify album link nor id (0059).

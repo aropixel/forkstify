@@ -6,7 +6,7 @@
   import { go, route } from "../lib/route.svelte";
   import Icon from "./Icon.svelte";
   import Search from "./Search.svelte";
-  import { said, seen } from "../lib/notices.svelte";
+  import { cardOf, said, seen } from "../lib/notices.svelte";
   import { notice as word } from "../lib/wording";
   import { t } from "../lib/i18n/index.svelte";
   let history = $state(false);
@@ -83,6 +83,10 @@
             <span class="mono small meta when">{tick >= 0 ? ago(s.at) : ""}</span>
             <span class="mono glyph" aria-hidden="true">{({ done: "✓", work: "…", bad: "!", info: "·" })[s.tone]}</span>
             <span class="mono small what">{word(s.notice)}</span>
+            {#if cardOf(s.notice)}
+              {@const slug = cardOf(s.notice)!}
+              <button class="small card-l" onclick={() => { history = false; go({ name: "artist", slug }); }}>{t("open its card")}</button>
+            {/if}
           </div>
         {:else}
           <span class="small meta empty">{t("nothing yet")}</span>
@@ -93,6 +97,8 @@
 </header>
 
 <style>
+  .card-l { flex: none; align-self: baseline; color: var(--role-edit); text-decoration: underline; white-space: nowrap; }
+  .card-l:hover { opacity: .5; }
   header { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-6) var(--space-9);
     padding: var(--space-6) var(--space-9); border-bottom: var(--border-panel); }
   .wordmark { font-weight: 700; color: var(--text-bright); }

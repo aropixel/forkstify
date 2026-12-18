@@ -30,6 +30,13 @@ const CATALOG_ENDS = new Set(["CatalogFailed", "CatalogUpdated", "CatalogNotRelo
   "PullRequestOpened", "PullRequestFailed"]);
 const CARD_ENDS = new Set(["CardGenerated", "CardReadyBranch", "CardReadyNothing", "GenerationFailed", "AdoptFailed", "CardExists"]);
 
+/** The card a notice is about, when it names one: it can be opened
+ * from the notice (Joel, 2026-12-18). */
+export function cardOf(n: Notice): string | null {
+  const [, v] = kindOf(n);
+  return v && typeof v.slug === "string" ? v.slug : null;
+}
+
 const kindOf = (n: Notice): [string, any] => (typeof n === "string" ? [n, null] : (Object.entries(n)[0] as [string, any]));
 
 /** What starts a work, by its key. */

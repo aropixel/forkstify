@@ -3,7 +3,8 @@
   // 2026-12-09): over the page, never in its flow — the bar at the bottom
   // it replaces hid what one was reading.
   import { send } from "../lib/frontier";
-  import { close, said } from "../lib/notices.svelte";
+  import { cardOf, close, said } from "../lib/notices.svelte";
+  import { go } from "../lib/route.svelte";
   import { notice as word } from "../lib/wording";
   import { t } from "../lib/i18n/index.svelte";
 
@@ -23,6 +24,10 @@
         {#if s.tone === "work"}<span class="small meta">{t("you can go on; it says when it is done")}</span>{/if}
         {#if s.tone === "bad"}<span class="small meta">{t("stays until you close it · in the history too")}</span>{/if}
       </div>
+      {#if cardOf(s.notice)}
+        {@const slug = cardOf(s.notice)!}
+        <button class="act small" onclick={() => { go({ name: "artist", slug }); close(s.id); }}>{t("open its card")}</button>
+      {/if}
       {#if s.undo}
         {@const undo = s.undo}
         <button class="act small" onclick={() => { send(undo); close(s.id); }}>{t("undo")}</button>

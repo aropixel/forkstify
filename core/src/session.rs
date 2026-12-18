@@ -2830,8 +2830,8 @@ impl Session {
                             return Some(Answer::Discography { slug, loading: true });
                         }
                     }
-                    Ok(None) => self.tell(Notice::SpotifyIdNotFound { name }),
-                    Err(why) => self.tell(Notice::SpotifyIdNotFound { name: format!("{name} ({why})") }),
+                    Ok(None) => self.tell(Notice::SpotifyIdNotFound { name, slug: slug.clone() }),
+                    Err(why) => self.tell(Notice::SpotifyIdNotFound { name: format!("{name} ({why})"), slug: slug.clone() }),
                 }
                 Some(Answer::DiscographyStopped { slug, why: None })
             }
