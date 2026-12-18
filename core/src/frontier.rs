@@ -170,6 +170,14 @@ pub enum Command {
     /// Move an applied patch to its latest version — from `patches/`, or
     /// fetched again from its address.
     UpdatePatch { slug: String },
+    /// Make a patch from "my catalog" (0071): these artists, the links
+    /// between them as I have them less `left_out` (pairs, either way),
+    /// written in `patches/`. `slug`: a patch made here written again, its
+    /// version raised when it changed.
+    MakePatch { slug: Option<String>, made: crate::patch::Made, artists: Vec<String>, left_out: Vec<(String, String)> },
+    /// Propose a patch made here to the reference, with the cards it
+    /// needs, as one pull request (0071, 6).
+    ProposePatch { slug: String, word: Option<String> },
     /// Ask Spotify for tracks; the answer comes back for this query. What
     /// the catalog knows is asked directly (`search::catalog`), at every
     /// keystroke.
@@ -572,6 +580,12 @@ impl Session {
                     return Applied::Refused;
                 }
             }
+            Command::MakePatch { slug, made, artists, left_out } => {
+                if !self.make_patch(slug, made, &artists, &left_out) {
+                    return Applied::Refused;
+                }
+            }
+            Command::ProposePatch { slug, word } => self.propose_patch(slug, word),
             Command::UpdatePatch { slug } => {
                 if !self.update_patch(&slug) {
                     return Applied::Refused;

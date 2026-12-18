@@ -228,6 +228,11 @@ pub enum Notice {
     PatchUpdated { name: String, version: u32 },
     /// A patch asked to move on is already at its latest version.
     PatchLatest { name: String },
+    /// A patch made here (0071), written in `patches/` at this version —
+    /// `only_here` of its artists have a card the reference lacks.
+    PatchMade { name: String, version: u32, only_here: usize },
+    /// A patch made here, made again: nothing changed, its version stays.
+    PatchUnchanged { name: String },
 }
 
 /// What a skipped track became.

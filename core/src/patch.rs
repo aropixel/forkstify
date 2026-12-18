@@ -473,6 +473,213 @@ fn strength_between(catalog: &crate::catalog::Catalog, a: &str, b: &str) -> Opti
         .max()
 }
 
+// --- making a patch from my catalog (0071) ----------------------------
+
+/// Where a link of a draft comes from, in my catalog as the engine walks
+/// it.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub enum LinkSource {
+    /// The cards — the reference's, or a card made here.
+    Cards,
+    /// Mine (0055).
+    Mine,
+    /// A patch I applied, by name.
+    Patch(String),
+}
+
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub struct DraftArtist {
+    pub slug: String,
+    pub name: String,
+    /// Its card is only here: the reference lacks it (0071, 3).
+    pub only_here: bool,
+    /// No MusicBrainz id on its card: it cannot go in (0069, 2).
+    pub no_mbid: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub struct DraftLink {
+    pub from: String,
+    pub to: String,
+    pub from_name: String,
+    pub to_name: String,
+    /// 1–5; `None` for a removal.
+    pub strength: Option<u8>,
+    pub how: Option<String>,
+    pub why: Vec<String>,
+    /// A link of the cards I took away: it goes in as `removed = true`.
+    pub removed: bool,
+    pub source: LinkSource,
+}
+
+/// What a selection of "my catalog" would make (0071): its artists, and
+/// the links between them as I have them.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub struct Draft {
+    pub artists: Vec<DraftArtist>,
+    pub links: Vec<DraftLink>,
+}
+
+/// The links between the ticked artists as the engine walks them —
+/// `woven`, the cards with the applied patches and mine laid over —, one
+/// per pair, the strongest either way; and, from `cards` (the catalog as
+/// on disk), the links of the cards between them that are gone from what
+/// I walk: removed. `audience` stays out (0069, 4).
+pub fn draft(woven: &crate::catalog::Catalog, cards: &crate::catalog::Catalog, slugs: &[String], only_here: impl Fn(&str) -> bool) -> Draft {
+    let ticked: std::collections::BTreeSet<&str> = slugs.iter().map(String::as_str).filter(|s| woven.cards.contains_key(*s)).collect();
+    let name = |slug: &str| woven.cards.get(slug).map_or_else(|| crate::generate::pretty(slug), |c| c.name.clone());
+    let artists = ticked
+        .iter()
+        .map(|slug| DraftArtist {
+            slug: slug.to_string(),
+            name: name(slug),
+            only_here: only_here(slug),
+            no_mbid: woven.cards[*slug].mbid.as_deref().map_or(true, |m| m.trim().is_empty()),
+        })
+        .collect();
+    let mut pairs: BTreeMap<(String, String), DraftLink> = BTreeMap::new();
+    for from in &ticked {
+        for link in &woven.cards[*from].links {
+            if !ticked.contains(link.to.as_str()) || link.to == *from || link.kind == crate::catalog::AUDIENCE {
+                continue;
+            }
+            let strength = woven.proximity(link);
+            let key = crate::catalog::pair(from, &link.to);
+            if pairs.get(&key).is_some_and(|l| l.strength >= Some(strength)) {
+                continue;
+            }
+            let (source, how) = if link.mine {
+                (LinkSource::Mine, (link.kind != crate::catalog::MINE).then(|| link.kind.clone()))
+            } else if let Some(patch) = &link.patch {
+                (LinkSource::Patch(patch.clone()), (link.kind != KIND).then(|| link.kind.clone()))
+            } else {
+                (LinkSource::Cards, Some(link.kind.clone()))
+            };
+            let why = match (&source, &link.note) {
+                (_, None) => Vec::new(),
+                (LinkSource::Cards, Some(note)) => vec![note.clone()],
+                (_, Some(note)) => note.split(" · ").map(str::to_string).filter(|w| !w.is_empty()).collect(),
+            };
+            pairs.insert(
+                key,
+                DraftLink { from: from.to_string(), to: link.to.clone(), from_name: name(from), to_name: name(&link.to), strength: Some(strength), how, why, removed: false, source },
+            );
+        }
+    }
+    // the cards' links I no longer walk: taken away, by me or a patch
+    for from in &ticked {
+        let Some(card) = cards.cards.get(*from) else { continue };
+        for link in &card.links {
+            if !ticked.contains(link.to.as_str()) || link.to == *from || link.kind == crate::catalog::AUDIENCE {
+                continue;
+            }
+            let key = crate::catalog::pair(from, &link.to);
+            if pairs.contains_key(&key) {
+                continue;
+            }
+            let walked = |a: &str, b: &str| woven.cards.get(a).is_some_and(|c| c.links.iter().any(|l| l.to == b));
+            if walked(from, &link.to) || walked(&link.to, from) {
+                continue;
+            }
+            pairs.insert(
+                key,
+                DraftLink { from: from.to_string(), to: link.to.clone(), from_name: name(from), to_name: name(&link.to), strength: None, how: None, why: Vec::new(), removed: true, source: LinkSource::Mine },
+            );
+        }
+    }
+    Draft { artists, links: pairs.into_values().collect() }
+}
+
+/// What a patch made here says of itself.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub struct Made {
+    pub name: String,
+    pub kind: String,
+    pub by: String,
+    pub description: String,
+}
+
+/// 0069's text for a draft: its artists with an MBID, the links between
+/// them not left out.
+pub fn text_of(made: &Made, version: u32, draft: &Draft, mbids: &std::collections::HashMap<String, String>, left_out: &[(String, String)]) -> String {
+    let quote = |s: &str| toml::Value::String(s.to_string()).to_string();
+    let mut text = format!(
+        "format = 1\nname = {}\nkind = {}\nby = {}\nversion = {version}\ndescription = {}\n\n[artists]\n",
+        quote(&made.name),
+        quote(&made.kind),
+        quote(&made.by),
+        quote(made.description.trim())
+    );
+    let inside: std::collections::BTreeSet<&str> =
+        draft.artists.iter().filter(|a| mbids.contains_key(&a.slug)).map(|a| a.slug.as_str()).collect();
+    for slug in &inside {
+        text.push_str(&format!("{slug} = {}\n", quote(&mbids[*slug])));
+    }
+    let out = |l: &DraftLink| left_out.iter().any(|(a, b)| crate::catalog::pair(a, b) == crate::catalog::pair(&l.from, &l.to));
+    for link in draft.links.iter().filter(|l| inside.contains(l.from.as_str()) && inside.contains(l.to.as_str()) && !out(l)) {
+        text.push_str(&format!("\n[[links]]\nfrom = {}\nto = {}\n", quote(&link.from), quote(&link.to)));
+        if link.removed {
+            text.push_str("removed = true\n");
+            continue;
+        }
+        if let Some(strength) = link.strength {
+            text.push_str(&format!("strength = {strength}\n"));
+        }
+        if let Some(how) = &link.how {
+            text.push_str(&format!("how = {}\n", quote(how)));
+        }
+        if !link.why.is_empty() {
+            text.push_str(&format!("why = [{}]\n", link.why.iter().map(|w| quote(w)).collect::<Vec<_>>().join(", ")));
+        }
+    }
+    text
+}
+
+/// The same patch, the version aside: whether writing it again changes
+/// anything.
+fn body(text: &str) -> String {
+    text.lines().filter(|l| !l.starts_with("version = ")).collect::<Vec<_>>().join("\n")
+}
+
+/// What my catalog would carry now against a patch made here: each link
+/// the new version adds, changes or drops (0071, 5), as `InsideLink`s.
+pub fn remade(old: &Patch, new: &Patch, names: impl Fn(&str) -> String) -> Vec<InsideLink> {
+    let key = |l: &Link| crate::catalog::pair(&l.from, &l.to);
+    let before: BTreeMap<_, &Link> = old.links.iter().map(|l| (key(l), l)).collect();
+    let after: BTreeMap<_, &Link> = new.links.iter().map(|l| (key(l), l)).collect();
+    let row = |l: &Link, change: Change| InsideLink {
+        from: l.from.clone(),
+        to: l.to.clone(),
+        from_name: names(&l.from),
+        to_name: names(&l.to),
+        strength: l.strength,
+        how: l.how.clone(),
+        why: l.why.clone(),
+        change,
+    };
+    let mut rows = Vec::new();
+    for (k, l) in &after {
+        match before.get(k) {
+            None => rows.push(row(l, if l.removed { Change::Removed } else { Change::Added })),
+            Some(was) if was.removed != l.removed => rows.push(row(l, if l.removed { Change::Removed } else { Change::Added })),
+            Some(was) if was.strength != l.strength && !l.removed => rows.push(row(l, Change::Strength { was: was.strength.unwrap_or(0) })),
+            Some(was) if was.how != l.how || was.why != l.why => rows.push(row(l, Change::Same)),
+            _ => {}
+        }
+    }
+    for (k, l) in &before {
+        if !after.contains_key(k) {
+            rows.push(row(l, Change::Aside));
+        }
+    }
+    rows
+}
+
 // --- the patches page, and the session's gestures ----------------------
 
 /// A patch as the patches page lists it.
@@ -500,6 +707,15 @@ pub struct PatchRow {
     /// Applied from the reference, which no longer carries it: frozen as
     /// I have it (0067, 9).
     pub gone: bool,
+    /// Made here (0071): in `patches/`, the reference lacking it or
+    /// holding another version.
+    pub made: bool,
+    /// Made here: how many of its links my catalog now carries otherwise
+    /// — what a new version would change.
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
+    pub moved: usize,
+    /// Made here, in a fork on GitHub: the address others add it from.
+    pub share: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -518,6 +734,8 @@ pub struct AppliedRow {
 pub struct Patches {
     /// The reference's patches, applied or not, by name.
     pub official: Vec<PatchRow>,
+    /// The patches made here (0071), by name.
+    pub made: Vec<PatchRow>,
     /// The applied ones, the first laid first — the official ones among
     /// them too.
     pub applied: Vec<PatchRow>,
@@ -546,15 +764,175 @@ impl crate::session::Session {
             applied: applied.map(|a| AppliedRow { order: a.order, follow: a.follow, address: (!a.official()).then(|| a.source.clone()) }),
             newer: applied.zip(official).filter(|(a, o)| o.version > a.patch.version).map(|(_, o)| o.version),
             gone: applied.is_some_and(|a| a.official() && official.is_none()),
+            made: false,
+            moved: 0,
+            share: None,
         }
+    }
+
+    /// Whether a patch of `patches/` was made here: the reference lacks
+    /// it, or holds another text.
+    fn made_here(&self, slug: &str, text: &str) -> bool {
+        match crate::fork::reference_patch(&self.catalog_dir, slug) {
+            Ok(None) => true,
+            Ok(Some(reference)) => reference != text,
+            Err(_) => false,
+        }
+    }
+
+    /// A card the reference lacks (0071, 3).
+    fn card_only_here(&self, slug: &str) -> bool {
+        matches!(crate::fork::reference_card(&self.catalog_dir, slug), Ok(None))
+    }
+
+    /// What a selection of "my catalog" would make, as I have it now.
+    pub fn patch_draft(&self, slugs: &[String]) -> Result<Draft, String> {
+        let cards = crate::catalog::Catalog::load(&self.catalog_dir).map_err(|e| e.to_string())?;
+        Ok(draft(&self.catalog, &cards, slugs, |s| self.card_only_here(s)))
+    }
+
+    /// A patch made here, made again from my catalog as it is now: its
+    /// text at the next version, and how its links moved.
+    fn remake(&self, patch: &Patch, cards: &crate::catalog::Catalog) -> (Patch, Vec<InsideLink>) {
+        let slugs: Vec<String> = patch.artists.keys().cloned().collect();
+        let fresh = draft(&self.catalog, cards, &slugs, |_| false);
+        let made = Made { name: patch.name.clone(), kind: patch.kind.clone(), by: patch.by.clone(), description: patch.description.clone() };
+        let text = text_of(&made, patch.version + 1, &fresh, &self.mbids(), &[]);
+        let new = parse(&text).unwrap_or_else(|_| patch.clone());
+        let name = |slug: &str| self.catalog.cards.get(slug).map_or_else(|| crate::generate::pretty(slug), |c| c.name.clone());
+        let moved = remade(patch, &new, name);
+        (new, moved)
+    }
+
+    fn mbids(&self) -> std::collections::HashMap<String, String> {
+        self.catalog
+            .cards
+            .iter()
+            .filter_map(|(slug, card)| card.mbid.as_ref().filter(|m| !m.trim().is_empty()).map(|m| (slug.clone(), m.trim().to_string())))
+            .collect()
+    }
+
+    /// `Question::PatchRemade`: what a new version of a patch made here
+    /// would change.
+    pub fn patch_remade(&self, slug: &str) -> Option<Vec<InsideLink>> {
+        let (_, patch, _) = official(&self.catalog_dir).into_iter().find(|(s, ..)| s == slug)?;
+        let cards = crate::catalog::Catalog::load(&self.catalog_dir).ok()?;
+        Some(self.remake(&patch, &cards).1)
+    }
+
+    /// Where others add a patch made here: the fork's file on GitHub.
+    fn share_of(&self, slug: &str) -> Option<String> {
+        if crate::store::is_service() {
+            return None;
+        }
+        let origin = crate::git::remote_url(&self.catalog_dir, "origin")?;
+        origin.contains("github.com").then(|| format!("https://raw.githubusercontent.com/{}/main/patches/{slug}.toml", crate::fork::short_repo(&origin)))
+    }
+
+    /// `Command::MakePatch` (0071): written in `patches/`, committed with
+    /// the git store; written again, its version raised when it changed.
+    pub fn make_patch(&mut self, slug: Option<String>, made: Made, artists: &[String], left_out: &[(String, String)]) -> bool {
+        let fail = |this: &Self, why: String| {
+            this.tell(crate::notice::Notice::Failed { why });
+            false
+        };
+        if made.name.trim().is_empty() {
+            return fail(self, "a patch needs a name".to_string());
+        }
+        if !crate::validate::PATCH_KINDS.contains(&made.kind.as_str()) {
+            return fail(self, format!("{}: not a kind of patch", made.kind));
+        }
+        let again = slug.is_some();
+        let slug = slug.unwrap_or_else(|| crate::generate::slugify(&made.name));
+        let path = self.catalog_dir.join("patches").join(format!("{slug}.toml"));
+        let existing = std::fs::read_to_string(&path).ok();
+        if let Some(text) = &existing {
+            if !again {
+                return fail(self, format!("a patch {slug} already exists — another name"));
+            }
+            if !self.made_here(&slug, text) {
+                return fail(self, format!("{slug} is the reference's own patch"));
+            }
+        }
+        let draft = match self.patch_draft(artists) {
+            Ok(draft) => draft,
+            Err(why) => return fail(self, why),
+        };
+        let mbids = self.mbids();
+        if draft.artists.iter().filter(|a| mbids.contains_key(&a.slug)).count() < 2 {
+            return fail(self, "a patch needs two artists with a MusicBrainz id at least".to_string());
+        }
+        let was = existing.as_deref().and_then(|t| parse(t).ok()).map_or(0, |p| p.version);
+        let text = text_of(&made, was.max(1), &draft, &mbids, left_out);
+        if existing.as_deref().is_some_and(|old| body(old) == body(&text)) {
+            self.tell(crate::notice::Notice::PatchUnchanged { name: made.name });
+            return true;
+        }
+        let version = if existing.is_some() { was + 1 } else { 1 };
+        let text = text_of(&made, version, &draft, &mbids, left_out);
+        if let Err(why) = parse(&text) {
+            return fail(self, why);
+        }
+        if let Err(why) = std::fs::create_dir_all(path.parent().unwrap()).and_then(|()| std::fs::write(&path, &text)) {
+            return fail(self, why.to_string());
+        }
+        if !crate::store::is_service() {
+            let subject = if version == 1 { format!("Patch made here: {}", made.name) } else { format!("Patch made here: {}, version {version}", made.name) };
+            let message = crate::git::message(&subject, None, &crate::sync::trailer("patch"));
+            if let Err(why) = crate::git::commit_paths(&self.catalog_dir, &[format!("patches/{slug}.toml")], &message) {
+                return fail(self, format!("written, not committed: {why}"));
+            }
+        }
+        let only_here = draft.artists.iter().filter(|a| a.only_here && mbids.contains_key(&a.slug)).count();
+        self.tell(crate::notice::Notice::PatchMade { name: made.name, version, only_here });
+        true
+    }
+
+    /// `Command::ProposePatch` (0071, 6): behind, as a selection of
+    /// cards is proposed.
+    pub fn propose_patch(&mut self, slug: String, word: Option<String>) {
+        if self.catalog_busy {
+            self.tell(crate::notice::Notice::CatalogBusy);
+            return;
+        }
+        self.tell(crate::notice::Notice::CatalogWorking { gesture: crate::frontier::CatalogGesture::Propose });
+        self.catalog_busy = true;
+        let dir = self.catalog_dir.clone();
+        let tx = self.jobs_tx.clone();
+        tokio::task::spawn_local(async move {
+            let job = tokio::task::spawn_blocking(move || {
+                let proposal = crate::fork::propose_patch(&dir, &slug, word.as_deref());
+                let opened = match &proposal {
+                    Ok(p) if p.through_gh && p.existing.is_none() => Some(crate::fork::create_pull_request(p)),
+                    _ => None,
+                };
+                crate::session::Job::ProposedSelection(proposal, opened)
+            })
+            .await
+            .unwrap_or_else(|e| crate::session::Job::Proposed(Err(format!("interrupted ({e})"))));
+            let _ = tx.send(job);
+        });
     }
 
     /// `Question::Patches`.
     pub fn patches_page(&self) -> Patches {
         let official = official(&self.catalog_dir);
         let find = |slug: &str| self.learned.patches().iter().find(|a| a.slug == slug && a.official());
-        let mut rows: Vec<PatchRow> = official.iter().map(|(slug, patch, _)| self.patch_row(slug, patch, find(slug), Some(patch))).collect();
+        let (made, theirs): (Vec<_>, Vec<_>) = official.iter().partition(|(slug, _, text)| self.made_here(slug, text));
+        let mut rows: Vec<PatchRow> = theirs.iter().map(|(slug, patch, _)| self.patch_row(slug, patch, find(slug), Some(patch))).collect();
         rows.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
+        let cards = if made.is_empty() { None } else { crate::catalog::Catalog::load(&self.catalog_dir).ok() };
+        let mut mine: Vec<PatchRow> = made
+            .iter()
+            .map(|(slug, patch, _)| {
+                let mut row = self.patch_row(slug, patch, find(slug), Some(patch));
+                row.made = true;
+                row.moved = cards.as_ref().map_or(0, |cards| self.remake(patch, cards).1.len());
+                row.share = self.share_of(slug);
+                row
+            })
+            .collect();
+        mine.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
         let applied = self
             .learned
             .patches()
@@ -564,7 +942,7 @@ impl crate::session::Session {
                 self.patch_row(&a.slug, &a.patch, Some(a), fresh)
             })
             .collect();
-        Patches { official: rows, applied }
+        Patches { official: rows, made: mine, applied }
     }
 
     /// Its artists' covers, from their harvested tracks.
@@ -913,6 +1291,64 @@ strength = 3
         assert_eq!(merge(PATCH, &newer), newer);
         assert_eq!(merge(&newer, PATCH), newer);
         assert_eq!(merge(PATCH, &PATCH.replace("Trip-hop.", "Other.")), PATCH, "same version: mine");
+    }
+
+    /// 0071: the links between the ticked artists as I have them, my
+    /// removal of a card's link as `removed`, never `audience`; a card
+    /// with no MBID stays out of the file.
+    #[test]
+    fn a_draft_is_my_catalog_between_the_ticked() {
+        use std::collections::HashMap;
+        let card = |mbid: &str, links: &str| {
+            toml::from_str::<crate::catalog::Card>(&format!("format = 1\nname = \"x\"\nmbid = \"{mbid}\"\nlinks = [{links}]\n")).unwrap()
+        };
+        let catalog = || crate::catalog::Catalog {
+            cards: HashMap::from([
+                ("a".to_string(), card("m-a", "{ to = \"b\", type = \"scene\", note = \"same town\" }, { to = \"c\", type = \"similar\" }, { to = \"d\", type = \"audience\" }")),
+                ("b".to_string(), card("m-b", "")),
+                ("c".to_string(), card("m-c", "")),
+                ("d".to_string(), card("m-d", "")),
+                ("e".to_string(), card("", "{ to = \"a\", type = \"member\" }")),
+            ]),
+            proximities: HashMap::new(),
+            vectors: HashMap::new(),
+            replaced: Default::default(),
+        };
+        let mut learned = crate::learned::Learned::blank();
+        learned.set_link("b", "c", crate::learned::MyLink { strength: 5, why: vec!["shared drummer".into()], ..Default::default() });
+        learned.set_link("a", "c", crate::learned::MyLink { removed: true, ..Default::default() });
+        let mut woven = catalog();
+        learned.weave_into(&mut woven);
+        let ticked: Vec<String> = ["a", "b", "c", "d", "e"].iter().map(|s| s.to_string()).collect();
+        let draft = draft(&woven, &catalog(), &ticked, |s| s == "b");
+        assert!(draft.artists.iter().any(|a| a.slug == "b" && a.only_here));
+        assert!(draft.artists.iter().any(|a| a.slug == "e" && a.no_mbid));
+        let link = |a: &str, b: &str| draft.links.iter().find(|l| crate::catalog::pair(&l.from, &l.to) == crate::catalog::pair(a, b));
+        assert_eq!(link("a", "b").unwrap().source, LinkSource::Cards);
+        assert_eq!(link("a", "b").unwrap().why, ["same town"]);
+        let bc = link("b", "c").unwrap();
+        assert!(bc.source == LinkSource::Mine && bc.strength == Some(5) && bc.how.is_none());
+        assert!(link("a", "c").unwrap().removed, "my removal goes in");
+        assert!(link("a", "d").is_none(), "no audience");
+
+        let mbids: HashMap<String, String> = [("a", "m-a"), ("b", "m-b"), ("c", "m-c"), ("d", "m-d")].iter().map(|(s, m)| (s.to_string(), m.to_string())).collect();
+        let made = Made { name: "A Scene".into(), kind: "scene".into(), by: "joel".into(), description: "Two sentences.".into() };
+        let text = text_of(&made, 1, &draft, &mbids, &[("b".into(), "a".into())]);
+        let patch = parse(&text).unwrap();
+        assert_eq!(patch.artists.len(), 4, "e has no MBID: {text}");
+        assert!(patch.links.iter().all(|l| crate::catalog::pair(&l.from, &l.to) != crate::catalog::pair("a", "b")), "left out");
+        assert!(patch.links.iter().any(|l| l.removed));
+        let mut report = crate::validate::Report::default();
+        let cards: HashMap<String, String> = mbids.iter().map(|(s, m)| (s.clone(), m.clone())).collect();
+        let types: Vec<String> = ["member", "collab", "similar", "family", "scene", "influence", "audience"].iter().map(|s| s.to_string()).collect();
+        crate::validate::check_patch("a-scene", &text, &types, &cards, &mut report);
+        assert!(report.errors.is_empty(), "{:?}\n{text}", report.errors);
+
+        // made again: the link left out comes back, as added
+        let again = parse(&text_of(&made, 2, &draft, &mbids, &[])).unwrap();
+        let moved = remade(&patch, &again, |s| s.to_string());
+        assert_eq!(moved.len(), 1);
+        assert_eq!(moved[0].change, Change::Added);
     }
 
     #[test]

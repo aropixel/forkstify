@@ -6,8 +6,10 @@ import type { ArtistCard } from "./ArtistCard";
 import type { CatalogRow } from "./CatalogRow";
 import type { Changes } from "./Changes";
 import type { Connections } from "./Connections";
+import type { Draft } from "./Draft";
 import type { Home } from "./Home";
 import type { Inside } from "./Inside";
+import type { InsideLink } from "./InsideLink";
 import type { Patches } from "./Patches";
 import type { Preview } from "./Preview";
 import type { ProfileView } from "./ProfileView";
@@ -17,4 +19,4 @@ import type { TuningView } from "./TuningView";
 /**
  * What the core answers.
  */
-export type Reply = { "Home": Home } | { "Collection": Array<Artist> } | { "Catalog": Array<CatalogRow> } | { "Connections": Connections } | { "Preview": Preview } | { "Artist": ArtistCard } | { "NoAlbum": { why: string, loading: boolean, } } | { "Album": AlbumCard } | "Unknown" | { "Tuning": TuningView } | { "Proposals": Proposals } | { "Changes": Changes } | { "Profile": ProfileView } | { "Albums": Albums } | { "Patches": Patches } | { "Patch": Inside } | { "NoPatch": { why: string | null, loading: boolean, } };
+export type Reply = { "Home": Home } | { "Collection": Array<Artist> } | { "Catalog": Array<CatalogRow> } | { "Connections": Connections } | { "Preview": Preview } | { "Artist": ArtistCard } | { "NoAlbum": { why: string, loading: boolean, } } | { "Album": AlbumCard } | "Unknown" | { "Tuning": TuningView } | { "Proposals": Proposals } | { "Changes": Changes } | { "Profile": ProfileView } | { "Albums": Albums } | { "Patches": Patches } | { "Patch": Inside } | { "PatchDraft": Draft } | { "PatchRemade": Array<InsideLink> } | { "NoPatch": { why: string | null, loading: boolean, } };

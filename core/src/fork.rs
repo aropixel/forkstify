@@ -644,16 +644,16 @@ pub fn propose(dir: &Path) -> Result<Proposal, String> {
     if crate::git::commit_folders_on(dir, &diff.base, "HEAD", &["cards", "discography"], &message, PROPOSAL_BRANCH)?.is_none() {
         return Err("nothing to propose once the cards are compared".to_string());
     }
-    send(dir, &origin_url, &upstream_url, title, body, diff.new.len() + diff.edited.len())
+    send(dir, &origin_url, &upstream_url, title, body, diff.new.len() + diff.edited.len(), PROPOSAL_BRANCH)
 }
 
 /// The proposal branch pushed, and what follows: the open pull request
 /// updated, or `gh` ready to open one, or the browser's comparison page.
-fn send(dir: &Path, origin_url: &str, upstream_url: &str, title: String, body: String, count: usize) -> Result<Proposal, String> {
-    crate::git::push(dir, "origin", &[format!("+refs/heads/{PROPOSAL_BRANCH}:refs/heads/{PROPOSAL_BRANCH}")])?;
+fn send(dir: &Path, origin_url: &str, upstream_url: &str, title: String, body: String, count: usize, branch: &str) -> Result<Proposal, String> {
+    crate::git::push(dir, "origin", &[format!("+refs/heads/{branch}:refs/heads/{branch}")])?;
 
     let owner = short_repo(origin_url).split('/').next().unwrap_or("me").to_string();
-    let head = format!("{owner}:{PROPOSAL_BRANCH}");
+    let head = format!("{owner}:{branch}");
     let upstream = short_repo(upstream_url);
     let through_gh = gh_ready();
     let account = through_gh.then(|| gh(&["api", "user", "--jq", ".login"]).ok()).flatten();
@@ -682,7 +682,7 @@ fn send(dir: &Path, origin_url: &str, upstream_url: &str, title: String, body: S
             "--repo",
             &upstream,
             "--head",
-            PROPOSAL_BRANCH,
+            branch,
             "--state",
             "open",
             "--json",
@@ -905,7 +905,72 @@ pub fn propose_selection(dir: &Path, slugs: &[String], word: Option<&str>) -> Re
     if crate::git::commit_files_on(dir, &base, &files, &message, PROPOSAL_BRANCH)?.is_none() {
         return Err("nothing to propose once compared with the reference".to_string());
     }
-    send(dir, &origin_url, &upstream_url, title, body, chosen.len())
+    send(dir, &origin_url, &upstream_url, title, body, chosen.len(), PROPOSAL_BRANCH)
+}
+
+/// The reference's copy of a patch, as last fetched — `None` for one the
+/// reference does not have, `Err` when there is no reference to ask.
+pub fn reference_patch(dir: &Path, slug: &str) -> Result<Option<String>, String> {
+    if crate::store::is_service() {
+        let places = crate::service::files::Places::of(dir);
+        return Ok(std::fs::read_to_string(places.pristine.join("patches").join(format!("{slug}.toml"))).ok());
+    }
+    let base = base(dir)?;
+    Ok(crate::git::show(dir, &base, &format!("patches/{slug}.toml")))
+}
+
+/// Propose a patch made here to the reference (0071, 6): its file and
+/// the cards of its artists the reference lacks, on a branch of its own
+/// — `patch-<slug>` — so it is a pull request apart from the cards'.
+/// Proposing it again updates the same pull request.
+pub fn propose_patch(dir: &Path, slug: &str, word: Option<&str>) -> Result<Proposal, String> {
+    git_only()?;
+    if crate::sync::is_local(dir) {
+        return Err("local mode — nothing to propose from: make a fork of the reference first".to_string());
+    }
+    let upstream_url = remote_url(dir, "upstream").ok_or("no upstream remote — this catalog is not a fork of the reference")?;
+    let origin_url = remote_url(dir, "origin").ok_or("no origin remote")?;
+    fetch_reference(dir)?;
+    let base = base(dir)?;
+    let path = format!("patches/{slug}.toml");
+    let text = crate::git::show(dir, "HEAD", &path).ok_or_else(|| format!("{path} is not committed"))?;
+    let patch = crate::patch::parse(&text)?;
+    let mut files = vec![(path, Some(text))];
+    let mut cards = Vec::new();
+    for artist in patch.artists.keys() {
+        let card = format!("cards/{artist}.toml");
+        if crate::git::show(dir, &base, &card).is_none() {
+            if let Some(mine) = crate::git::show(dir, "HEAD", &card) {
+                files.push((card, Some(mine)));
+                cards.push(artist.clone());
+            }
+        }
+    }
+    let known = crate::git::show(dir, &base, &format!("patches/{slug}.toml")).is_some();
+    let title = if known { format!("Patch: {}, version {}", patch.name, patch.version) } else { format!("Patch: {}", patch.name) };
+    let mut body = String::new();
+    if let Some(word) = word.map(str::trim).filter(|w| !w.is_empty()) {
+        body.push_str(word);
+        body.push_str("\n\n");
+    }
+    body.push_str(&format!(
+        "`patches/{slug}.toml` — {}, by {}: {} artists, {} links.\n\n{}\n",
+        patch.kind,
+        patch.by,
+        patch.artists.len(),
+        patch.links.len(),
+        patch.description
+    ));
+    if !cards.is_empty() {
+        body.push_str(&format!("\nIts artists the reference lacks, their cards with it: {}.\n", cards.join(", ")));
+    }
+    old_worktree(dir);
+    let branch = format!("patch-{slug}");
+    let message = format!("{title}\n\n{}", body.trim_end());
+    if crate::git::commit_files_on(dir, &base, &files, &message, &branch)?.is_none() {
+        return Err("the reference already has this patch as it is".to_string());
+    }
+    send(dir, &origin_url, &upstream_url, title, body, 1 + cards.len(), &branch)
 }
 
 /// `y` on the proposal: the pull request, through gh.

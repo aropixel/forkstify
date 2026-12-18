@@ -22,4 +22,18 @@ newer: number | null,
  * Applied from the reference, which no longer carries it: frozen as
  * I have it (0067, 9).
  */
-gone: boolean, };
+gone: boolean, 
+/**
+ * Made here (0071): in `patches/`, the reference lacking it or
+ * holding another version.
+ */
+made: boolean, 
+/**
+ * Made here: how many of its links my catalog now carries otherwise
+ * — what a new version would change.
+ */
+moved: number, 
+/**
+ * Made here, in a fork on GitHub: the address others add it from.
+ */
+share: string | null, };

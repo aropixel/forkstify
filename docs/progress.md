@@ -4,6 +4,35 @@ Updated on **2026-12-18**. This file is the entry point for picking the work
 back up: what is done, what is waiting on Joel, what comes next.
 
 
+## Making a patch, in the core and the app (2026-12-18)
+
+0071 coded. **Core** (`core/src/patch.rs`): `draft` — the ticked
+artists, the links between them as the engine walks them (cards,
+applied patches, mine; one per pair, `audience` out), the cards' links
+I no longer walk as `removed`, each with its source; a card only here
+(`fork::reference_card` answers none) and a card without MBID flagged;
+`text_of` writes 0069's text, `Command::MakePatch` writes it in
+`patches/<slug>.toml` and commits it (git store), its version raised
+only when the text changed (`PatchMade`, `PatchUnchanged`); the
+patches page splits off `made` — a file of `patches/` the reference
+lacks or holds otherwise —, each with `moved` (the links a new version
+would change, `Question::PatchRemade`) and its raw GitHub address in
+the fork; `Command::ProposePatch` → `fork::propose_patch`, one pull
+request on a branch `patch-<slug>` with the file and the cards only
+here. **App**: "make a patch" on my catalog (a box per artist, the
+head's box ticks or unticks all shown, the ticks kept through filters
+and search), the review and form screen (`PatchMaker.svelte`: artists
+flagged, links grouped by source, untickable, name / kind / by /
+description), "my patches" on the patches page (moved links, write
+v*n*, change its artists, propose, copy the address); French. The
+terminal lists them in `:patches`. Tests: 193 + 34.
+
+**Not as written in 0071**: with the service store the file goes in the
+catalog tree's `patches/` too, not the profile's data folder — that
+tree has no `.git` and `patches/` is not among the synced folders, so
+it stays on the machine all the same; to confirm or move. Not tried by
+hand yet: making one in the app, a proposal end to end.
+
 ## Making a patch from my catalog, decided (2026-12-18)
 
 Framed in `docs/design/desktop-app-and-website.md`, settled in

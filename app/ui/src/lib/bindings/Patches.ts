@@ -10,6 +10,10 @@ export type Patches = {
  */
 official: Array<PatchRow>, 
 /**
+ * The patches made here (0071), by name.
+ */
+made: Array<PatchRow>, 
+/**
  * The applied ones, the first laid first — the official ones among
  * them too.
  */

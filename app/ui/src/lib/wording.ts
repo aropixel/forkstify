@@ -177,6 +177,10 @@ export function notice(n: Notice): string {
     case "PatchMissingCards": return t("patch {name} not applied — no card here for {missing}", { name: v.name, missing: v.missing.join(", ") });
     case "PatchUpdated": return t("patch {name} at version {version}", { name: v.name, version: v.version });
     case "PatchLatest": return t("patch {name}: already the latest version", { name: v.name });
+    case "PatchMade": return v.only_here === 0
+      ? t("patch {name} written, version {version}", { name: v.name, version: v.version })
+      : `${t("patch {name} written, version {version}", { name: v.name, version: v.version })} — ${plural(v.only_here, "{n} of its cards is only here: it goes with the patch when proposed", "{n} of its cards are only here: they go with the patch when proposed")}`;
+    case "PatchUnchanged": return t("patch {name}: nothing changed, its version stays", { name: v.name });
     case "Edited": return v.not_committed
       ? `${v.summary} — ${t("written, not committed ({why})", { why: v.not_committed })}`
       : `${v.summary} — ${t("saved")}`;

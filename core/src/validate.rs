@@ -30,7 +30,7 @@ use std::path::Path;
 const LINK_TYPES: [&str; 7] = ["member", "collab", "similar", "family", "scene", "influence", "audience"];
 
 /// What a patch may be (0069, 5).
-const PATCH_KINDS: [&str; 5] = ["label", "scene", "era", "family-tree", "style"];
+pub const PATCH_KINDS: [&str; 5] = ["label", "scene", "era", "family-tree", "style"];
 
 /// A patch's keys, and a link's (0069, 2): anything else is a typo.
 const PATCH_KEYS: [&str; 8] = ["format", "name", "kind", "by", "version", "description", "artists", "links"];

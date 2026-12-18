@@ -2574,6 +2574,17 @@ impl Live<'_> {
             }
             lines.push(String::new());
         }
+        if !page.made.is_empty() {
+            lines.push(" made here (0071) — in the catalog's patches/".to_string());
+            for p in &page.made {
+                let moved = if p.moved > 0 { format!(" · your catalog has moved: {} link(s)", p.moved) } else { String::new() };
+                lines.push(format!("   {} ({}) · v{}{moved}", p.name, p.slug, p.version));
+                if let Some(share) = &p.share {
+                    lines.push(format!("     {share}"));
+                }
+            }
+            lines.push(String::new());
+        }
         if page.official.is_empty() {
             lines.push(" no official patch in the catalog yet — they come with the reference (Cu)".to_string());
         } else {
@@ -2598,7 +2609,7 @@ impl Live<'_> {
         let fold = |s: &str| crate::generate::slugify(s);
         let wanted = fold(word);
         let all: Vec<(String, String)> =
-            page.applied.iter().chain(&page.official).map(|p| (p.slug.clone(), p.name.clone())).collect();
+            page.applied.iter().chain(&page.official).chain(&page.made).map(|p| (p.slug.clone(), p.name.clone())).collect();
         all.iter()
             .find(|(slug, name)| *slug == word || fold(name) == wanted)
             .or_else(|| all.iter().find(|(slug, name)| !wanted.is_empty() && (slug.starts_with(&wanted) || fold(name).starts_with(&wanted))))

@@ -13,6 +13,9 @@ export type Screen =
   /** A patch looked inside: an official or applied one by its slug, or
    * one at an address. */
   | { name: "patch"; slug?: string; address?: string; title?: string }
+  /** A patch being made from my catalog (0071): its review and its form —
+   * the artists are in `lib/making.svelte.ts`. */
+  | { name: "patch-make" }
   /** The settings' profile page (0058). */
   | { name: "profile" }
   /** The settings' setup page: every step redone on its own (0045, B). */
@@ -79,6 +82,7 @@ export function whereBack(): string | null {
     case "connections": return t("the map");
     case "patches": return t("the patches");
     case "patch": return left.title ?? t("the patch");
+    case "patch-make": return t("the new patch");
     case "profile": return t("the profile");
     case "setup": return t("setup");
     case "engine": return t("the engine");

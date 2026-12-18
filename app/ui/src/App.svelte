@@ -23,6 +23,7 @@
   import Connections from "./components/Connections.svelte";
   import Patches from "./components/Patches.svelte";
   import PatchInside from "./components/PatchInside.svelte";
+  import PatchMaker from "./components/PatchMaker.svelte";
   import SetupPage from "./components/SetupPage.svelte";
   import EnginePage from "./components/EnginePage.svelte";
   import { back, go, route, whereBack } from "./lib/route.svelte";
@@ -112,6 +113,8 @@
     <Albums />
   {:else if route.screen.name === "connections"}
     <Connections />
+  {:else if route.screen.name === "patch-make"}
+    <PatchMaker />
   {:else if route.screen.name === "patches"}
     <Patches />
   {:else if route.screen.name === "patch"}

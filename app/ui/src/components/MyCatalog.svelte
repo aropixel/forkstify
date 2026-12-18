@@ -24,6 +24,7 @@
   import SortHead from "./SortHead.svelte";
   import Icon from "./Icon.svelte";
   import { t, plural } from "../lib/i18n/index.svelte";
+  import { making, startMaking, stopMaking } from "../lib/making.svelte";
 
   let rows = $state<CatalogRow[] | null>(null);
   let query = $state(kept.query);
@@ -37,7 +38,7 @@
   onMount(load);
 
   // --- "changed by me": propose a selection (0056)
-  const proposing = $derived(only.includes("changed by me"));
+  const proposing = $derived(only.includes("changed by me") && !making.on);
   let changes = $state<Record<string, CardChange> | null>(null);
   let unavailable = $state<string | null>(null);
   /** The boxes unticked: everything is chosen until then. */
@@ -154,6 +155,25 @@
     // plural fills {n} only: the names go in after
     plural(a.tied, "{n} link: {names}", "{n} links: {names}").replace("{names}", a.ties.map((tie) => tie.name).join(", ")) +
     (a.tied > a.ties.length ? ` ${t("and {n} more", { n: a.tied - a.ties.length })}` : "");
+  // --- "make a patch" (0071): a box per artist, none ticked at first;
+  // the filters and the search narrow the list, the ticks stay
+  const ticked = $derived(new Set(making.slugs));
+  const tickPatch = (slug: string) =>
+    (making.slugs = ticked.has(slug) ? making.slugs.filter((s) => s !== slug) : [...making.slugs, slug]);
+  const allShownTicked = $derived(shown.length > 0 && shown.every((a) => ticked.has(a.slug)));
+  function tickShown() {
+    if (allShownTicked) making.slugs = making.slugs.filter((s) => !shownSlugs.has(s));
+    else making.slugs = [...new Set([...making.slugs, ...shown.map((a) => a.slug)])];
+  }
+  function toggleMaking() {
+    if (making.on) stopMaking();
+    else {
+      startMaking();
+      only = only.filter((o) => o !== "changed by me");
+    }
+  }
+  const boxed = $derived(proposing || making.on);
+
   // "add an artist": the home's search makes the card of whoever it finds
   function add() {
     go({ name: "home" });
@@ -165,7 +185,8 @@
   <section class="top" aria-label={t("my catalog")}>
     <div class="title">
       <h1 class="mono">{t("my catalog")}</h1>
-      <span class="meta grow">{rows ? proposing ? t("{n} artists you changed — tick what to propose to the shared catalog", { n: shown.length }) : (standing === "added" ? t("{n} artists in your forkstify", { n: shown.length }) : standing === "to discover" ? t("{n} cards you have not decided on", { n: shown.length }) : t("{n} artists out of your forkstify", { n: shown.length })) : t("reading the cards…")}</span>
+      <span class="meta grow">{rows ? making.on ? t("tick the artists of the patch — {n} shown", { n: shown.length }) : proposing ? t("{n} artists you changed — tick what to propose to the shared catalog", { n: shown.length }) : (standing === "added" ? t("{n} artists in your forkstify", { n: shown.length }) : standing === "to discover" ? t("{n} cards you have not decided on", { n: shown.length }) : t("{n} artists out of your forkstify", { n: shown.length })) : t("reading the cards…")}</span>
+      <button class="btn" class:on={making.on} aria-pressed={making.on} onclick={toggleMaking}>{making.on ? t("stop making a patch") : t("make a patch")}</button>
       <button class="btn" onclick={add}><Icon name="plus" size={16} /> {t("add an artist")}</button>
     </div>
     <div class="tools">
@@ -182,7 +203,7 @@
         <p class="news meta"><b>{t("{n} new", { n: news.length })}</b> {t("since the update of the catalog on {date} — add the ones you want in your forkstify, exclude the others; until then they come up in your branches now and then.", { date: news[0].arrived ?? "" })}</p>
       {/if}
       <div class="group" role="group" aria-label={t("only")}><span class="small meta">{t("only:")}</span>
-        {#each ["liked", "never played", "changed by me"] as const as o}
+        {#each (making.on ? ["liked", "never played"] as const : ["liked", "never played", "changed by me"] as const) as o}
           <button class="btn s" class:on={usable(o) && only.includes(o)} class:off={!usable(o)} aria-pressed={usable(o) && only.includes(o)} aria-disabled={!usable(o)}
             title={usable(o) ? "" : t("only an artist you added can be liked")} onclick={() => toggle(o)}>{t(`${o}|filter`)}</button>
         {/each}
@@ -191,11 +212,14 @@
   </section>
 
   <section class="list" aria-label={t("artists")}>
-    <div class="row head small meta" class:boxed={proposing}>{#if proposing}<span></span>{/if}<span></span>{#each ["artist", "familiarity", "links", "last played"] as const as o}<SortHead label={t(o)} on={sort === o} {desc} onclick={() => sortBy(o)} />{/each}<span></span></div>
+    <div class="row head small meta" class:boxed>{#if making.on}<input type="checkbox" class="box" aria-label={allShownTicked ? t("untick every artist shown") : t("tick every artist shown")}
+      title={allShownTicked ? t("untick every artist shown") : t("tick every artist shown")} checked={allShownTicked} onchange={tickShown} />{:else if proposing}<span></span>{/if}<span></span>{#each ["artist", "familiarity", "links", "last played"] as const as o}<SortHead label={t(o)} on={sort === o} {desc} onclick={() => sortBy(o)} />{/each}<span></span></div>
     {#each shown as a (a.slug)}
       {@const c = proposing && changes ? changes[a.slug] : undefined}
-      <div class="row" class:boxed={proposing} class:disc={standingOf(a) === "to discover"} class:excl={a.excluded}>
-        {#if proposing}
+      <div class="row" class:boxed class:disc={standingOf(a) === "to discover"} class:excl={a.excluded}>
+        {#if making.on}
+          <input type="checkbox" class="box" aria-label={t("put {name} in the patch", { name: a.name })} checked={ticked.has(a.slug)} onchange={() => tickPatch(a.slug)} />
+        {:else if proposing}
           <input type="checkbox" class="box" aria-label={t("propose {name}", { name: a.name })} disabled={!c} checked={!!c && !unticked.includes(a.slug)} onchange={() => tick(a.slug)} />
         {/if}
         <button class="pic" tabindex="-1" aria-hidden="true" onclick={() => go({ name: "artist", slug: a.slug })}><Cover url={a.cover} size={40} /></button>
@@ -260,7 +284,14 @@
     {/each}
   </section>
 
-  {#if proposing}
+  {#if making.on}
+    <section class="bar" aria-label={t("make a patch")}>
+      <span class="mono"><b>{making.slugs.length}</b> {t("artists ticked")}</span>
+      {#if making.slug}<span class="small meta">{t("a new version of {name}", { name: making.made?.name ?? making.slug })}</span>{/if}
+      <button class="btn primary" disabled={making.slugs.length < 2} onclick={() => go({ name: "patch-make" })}>{t("see its links, then write it")}</button>
+      <span class="small meta">{t("a link goes in when both its artists are ticked — your plays and likes never do")}</span>
+    </section>
+  {:else if proposing}
     <section class="bar" aria-label={t("propose to the shared catalog")}>
       {#if unavailable}
         <span class="meta">{unavailable}</span>
@@ -292,6 +323,7 @@
   .group { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
   .btn.s { min-height: 32px; padding: 0 var(--space-5); font-size: var(--text-term); }
   .btn.on { border-color: var(--role-branch); background: var(--surface-raised); font-weight: 700; }
+  .row.head .box { align-self: center; }
   .btn.off { opacity: .4; cursor: not-allowed; }
   .seg { display: inline-flex; border: 1px solid var(--text-dim); border-radius: 6px; overflow: hidden; }
   .seg button { min-height: 32px; padding: 0 var(--space-5); font-size: var(--text-term); display: inline-flex; align-items: center; gap: var(--space-3);

@@ -340,6 +340,11 @@ pub fn notice(notice: &Notice) -> Vec<String> {
         }
         Notice::PatchUpdated { name, version } => vec![format!("✓ patch {name} at version {version}")],
         Notice::PatchLatest { name } => vec![format!("patch {name}: already the latest version")],
+        Notice::PatchMade { name, version, only_here: 0 } => vec![format!("✓ patch {name} written, version {version}")],
+        Notice::PatchMade { name, version, only_here } => {
+            vec![format!("✓ patch {name} written, version {version} — {only_here} of its cards only here: proposed with it")]
+        }
+        Notice::PatchUnchanged { name } => vec![format!("patch {name}: nothing changed, its version stays")],
         Notice::OffCatalog => {
             vec!["(off-catalog — the branches will start again from the last known artist)".to_string()]
         }

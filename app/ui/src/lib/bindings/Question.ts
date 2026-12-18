@@ -3,4 +3,4 @@
 /**
  * What a screen asks.
  */
-export type Question = "Home" | { "Collection": { filter: string, } } | "Catalog" | "Connections" | { "Preview": { slug: string, } } | { "Artist": { slug: string, } } | { "Album": { slug: string, title: string, } } | "Tuning" | { "Proposals": { slug: string, } } | "Changes" | "Profile" | "Albums" | "Patches" | { "Patch": { slug: string, } } | { "PatchAt": { address: string, } };
+export type Question = "Home" | { "Collection": { filter: string, } } | "Catalog" | "Connections" | { "Preview": { slug: string, } } | { "Artist": { slug: string, } } | { "Album": { slug: string, title: string, } } | "Tuning" | { "Proposals": { slug: string, } } | "Changes" | "Profile" | "Albums" | "Patches" | { "Patch": { slug: string, } } | { "PatchAt": { address: string, } } | { "PatchDraft": { slugs: Array<string>, } } | { "PatchRemade": { slug: string, } };

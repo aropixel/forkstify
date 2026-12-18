@@ -43,6 +43,10 @@ pub enum Question {
     Patch { slug: String },
     /// A patch at an address, once `Command::LookAtPatch` fetched it.
     PatchAt { address: String },
+    /// What these artists of "my catalog" would make as a patch (0071).
+    PatchDraft { slugs: Vec<String> },
+    /// What a new version of a patch made here would change.
+    PatchRemade { slug: String },
 }
 
 /// What the core answers.
@@ -68,6 +72,8 @@ pub enum Reply {
     Albums(Albums),
     Patches(crate::patch::Patches),
     Patch(crate::patch::Inside),
+    PatchDraft(crate::patch::Draft),
+    PatchRemade(Vec<crate::patch::InsideLink>),
     /// No patch to show: still being fetched, or why not.
     NoPatch { why: Option<String>, loading: bool },
 }
@@ -568,6 +574,8 @@ impl Session {
             Question::Patches => Reply::Patches(self.patches_page()),
             Question::Patch { slug } => self.patch_inside(&slug).map_or(Reply::Unknown, Reply::Patch),
             Question::PatchAt { address } => self.patch_at(&address),
+            Question::PatchDraft { slugs } => self.patch_draft(&slugs).map_or(Reply::Unknown, Reply::PatchDraft),
+            Question::PatchRemade { slug } => self.patch_remade(&slug).map_or(Reply::Unknown, Reply::PatchRemade),
             Question::Tuning => Reply::Tuning(TuningView {
                 file: crate::config::tuning_on_disk(),
                 defaults: crate::config::Tuning::default(),

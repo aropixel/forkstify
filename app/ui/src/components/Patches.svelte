@@ -15,6 +15,8 @@
   import type { Patches } from "../lib/bindings/Patches";
   import type { PatchRow } from "../lib/bindings/PatchRow";
   import { t, plural } from "../lib/i18n/index.svelte";
+  import { startMaking } from "../lib/making.svelte";
+  import type { InsideLink } from "../lib/bindings/InsideLink";
 
   let page = $state<Patches | null>(null);
   let query = $state(kept.query);
@@ -51,6 +53,42 @@
     await send({ MovePatch: { slug: p.slug, step } });
     load();
   }
+  // --- made here (0071): what a new version would carry, write it, propose it
+  let opened = $state<string | null>(null);
+  let moved = $state<InsideLink[] | null>(null);
+  let proposing = $state<string | null>(null);
+  let word = $state("");
+  async function showMoved(p: PatchRow) {
+    if (opened === p.slug) { opened = null; return; }
+    opened = p.slug;
+    moved = null;
+    const r = await ask({ PatchRemade: { slug: p.slug } });
+    moved = typeof r === "object" && "PatchRemade" in r ? r.PatchRemade : [];
+  }
+  /** Its artists and its words, to make it again — reviewed, or from my
+   * catalog to change who is in it. */
+  async function remake(p: PatchRow, where: "review" | "catalog") {
+    const r = await ask({ Patch: { slug: p.slug } });
+    if (!(typeof r === "object" && "Patch" in r)) return;
+    const i = r.Patch;
+    startMaking({ slug: p.slug, slugs: i.artists.filter((a) => a.standing !== "NoCard").map((a) => a.slug), made: { name: i.name, kind: i.kind, by: i.by, description: i.description } });
+    go(where === "review" ? { name: "patch-make" } : { name: "catalog" });
+  }
+  function makeNew() {
+    startMaking();
+    go({ name: "catalog" });
+  }
+  async function propose(p: PatchRow) {
+    await send({ ProposePatch: { slug: p.slug, word: word.trim() || null } });
+    proposing = null;
+    word = "";
+  }
+  const movedWord = (l: InsideLink) => {
+    if (typeof l.change === "object") return t("proximity changed");
+    return t(({ Added: "link added", Removed: "now removed", Same: "its words changed", Aside: "no longer in it", YoursStays: "", } as Record<string, string>)[l.change] ?? "");
+  };
+  const copy = (text: string) => navigator.clipboard?.writeText(text);
+
   async function look() {
     const at = address.trim();
     if (!at) return;
@@ -92,6 +130,61 @@
       </ol>
     </section>
   {/if}
+
+  <section class="band" aria-label={t("my patches")}>
+    <div class="sub"><h2>{t("my patches")}</h2>
+      <span class="small meta">{t("made from your catalog, in its patches/ folder — for others to apply, or to propose to the shared catalog")}</span>
+      <button class="btn s push" onclick={makeNew}>{t("make a patch")}</button></div>
+    {#if page?.made.length}
+      <ul class="applied">
+        {#each page.made as p (p.slug)}
+          <li class="mrow">
+            <div class="arow">
+              <div class="who">
+                <button class="mono name" onclick={() => open(p)}>{p.name}</button>
+                <span class="small meta">{patchKind(p.kind)} · v{p.version} · {counts(p)}</span>
+              </div>
+              <div class="marks">
+                {#if p.moved}<button class="small new" aria-expanded={opened === p.slug} onclick={() => showMoved(p)}>{plural(p.moved, "your catalog has moved: {n} link", "your catalog has moved: {n} links")} {opened === p.slug ? "▴" : "▾"}</button>
+                {:else}<button class="small meta" aria-expanded={opened === p.slug} onclick={() => showMoved(p)}>{t("up to date with your catalog")}</button>{/if}
+                <button class="btn s" onclick={() => remake(p, "review")}>{t("write v{n}", { n: p.version + 1 })}</button>
+                <button class="btn s" onclick={() => remake(p, "catalog")}>{t("change its artists")}</button>
+                <button class="btn s" aria-expanded={proposing === p.slug} onclick={() => (proposing = proposing === p.slug ? null : p.slug)}>{t("propose")}</button>
+              </div>
+            </div>
+            {#if p.share}
+              <div class="share small"><span class="meta">{t("its address, for others to add:")}</span> <span class="mono">{p.share}</span>
+                <button class="small link" onclick={() => copy(p.share ?? "")}>{t("copy")}</button>
+                <span class="meta">{t("— online once your catalog has synced")}</span></div>
+            {/if}
+            {#if proposing === p.slug}
+              <form class="line" onsubmit={(e) => { e.preventDefault(); propose(p); }}>
+                <input class="in wide" type="text" placeholder={t("a word for whoever reviews it (optional)")} bind:value={word} />
+                <button class="btn s primary" type="submit">{t("propose to the shared catalog")}</button>
+                <span class="small meta">{t("one pull request: the patch, and the cards only here it needs")}</span>
+              </form>
+            {/if}
+            {#if opened === p.slug}
+              <div class="moved">
+                {#if moved === null}<span class="small meta">{t("comparing…")}</span>
+                {:else if !moved.length}<span class="small meta">{t("Your catalog carries these artists as the patch says: nothing to write.")}</span>
+                {:else}
+                  <span class="small meta">{t("what v{n} would carry, compared with v{m}", { n: p.version + 1, m: p.version })}</span>
+                  <ul>
+                    {#each moved as l (l.from + "→" + l.to)}
+                      <li class="small"><span class="mono">{l.from_name} → {l.to_name}</span> · {movedWord(l)}{#if typeof l.change === "object"} · {l.change.Strength.was} → {l.strength}{/if}</li>
+                    {/each}
+                  </ul>
+                {/if}
+              </div>
+            {/if}
+          </li>
+        {/each}
+      </ul>
+    {:else if page}
+      <p class="small meta">{t("None yet. In my catalog, tick the artists of a scene or a label you know: the links between them, as you have them, make the patch.")}</p>
+    {/if}
+  </section>
 
   <section class="list" aria-label={t("forkstify's patches")}>
     <div class="tools">
@@ -198,6 +291,16 @@
   .foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-6); }
   .done { color: var(--role-playing); font-weight: 700; }
   .new { color: var(--role-edit); font-weight: 700; }
+  .mrow { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-3) 0; border-bottom: 1px solid var(--rule-color); }
+  .mrow .arow { border-bottom: 0; padding: 0; }
+  .marks { flex-wrap: wrap; justify-content: flex-end; }
+  .push { margin-left: auto; }
+  .share { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: baseline; }
+  .share .mono { overflow-wrap: anywhere; }
+  .link { color: var(--role-catalog); text-decoration: underline; }
+  .moved { padding: var(--space-3) var(--space-6); background: var(--surface-panel); border-radius: 6px; }
+  .moved ul { list-style: none; margin: var(--space-3) 0 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+  .primary { background: var(--role-edit); border-color: var(--role-edit); color: var(--text-on-accent); font-weight: 700; }
   .address { display: flex; flex-direction: column; gap: var(--space-5); padding-top: var(--space-8); border-top: 1px solid var(--rule-color); }
   .line { display: flex; flex-wrap: wrap; gap: var(--space-6); align-items: center; }
 </style>
