@@ -3,7 +3,7 @@
 //!   forkstify journey <seed> [catalog]     navigate dry (no sound)
 //!   forkstify listen  <seed> [catalog]     navigate and play (Spotify)
 //!   forkstify check   <artist> [catalog]   a card's neighbors in space
-//!   forkstify validate [catalog]           the cards against their rules (the reference's action)
+//!   forkstify validate [catalog] [--since <rev>]  cards, discographies, patches (the reference's action)
 //!
 //! `journey` prints segments without playing — fast, for iterating on the
 //! engine. `listen` plays them through the embedded librespot device.
@@ -456,8 +456,17 @@ fn main() -> anyhow::Result<()> {
         // what the reference's action runs on every pull request: the
         // cards against their rules, exit 1 on any error
         [command, rest @ ..] if command == "validate" => {
-            let dir = catalog_path(rest.first());
-            let report = validate::validate(&dir);
+            let mut since = None;
+            let mut path = None;
+            let mut args = rest.iter();
+            while let Some(arg) = args.next() {
+                match arg.as_str() {
+                    "--since" => since = args.next().cloned(),
+                    _ => path = Some(arg),
+                }
+            }
+            let dir = catalog_path(path);
+            let report = validate::validate(&dir, since.as_deref());
             for warning in &report.warnings {
                 println!("  ~ {warning}");
             }
@@ -465,10 +474,11 @@ fn main() -> anyhow::Result<()> {
                 println!("  ⏹ {error}");
             }
             println!(
-                "{} {} card(s), {} discography(ies) — {} error(s), {} warning(s)",
+                "{} {} card(s), {} discography(ies), {} patch(es) — {} error(s), {} warning(s)",
                 if report.ok() { "✓" } else { "⏹" },
                 report.cards,
                 report.discographies,
+                report.patches,
                 report.errors.len(),
                 report.warnings.len()
             );
@@ -522,7 +532,7 @@ fn main() -> anyhow::Result<()> {
         [command, rest @ ..] if command == "service" => return service_command(rest),
         [command, target, rest @ ..] => (command.as_str(), target, rest.first()),
         _ => {
-            eprintln!("usage: forkstify [journey|listen|check <seed>] [catalog]\n       forkstify import <catalog url> [catalog]\n       forkstify vectors [catalog] [--texts]\n       forkstify discography [catalog] [--artist <slug>]…\n       forkstify service sign-in|join <address> · sync · status · sign-out\n       forkstify validate [catalog]\n       forkstify merge-learned <base> <ours> <theirs>   (git merge driver)");
+            eprintln!("usage: forkstify [journey|listen|check <seed>] [catalog]\n       forkstify import <catalog url> [catalog]\n       forkstify vectors [catalog] [--texts]\n       forkstify discography [catalog] [--artist <slug>]…\n       forkstify service sign-in|join <address> · sync · status · sign-out\n       forkstify validate [catalog] [--since <rev>]\n       forkstify merge-learned <base> <ours> <theirs>   (git merge driver)");
             std::process::exit(2);
         }
     };
