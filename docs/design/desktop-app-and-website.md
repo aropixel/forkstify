@@ -261,9 +261,47 @@ and removed at will.
   version in `learned/`, frozen when the file disappears; "via the
   patch…" in the reasons. Mockups: page *App* "Patches in the desktop
   app", page *Website* "My patches" and "Patch page — missing states".
-- **To settle**: whether the service hosts patches published from the
-  website (mockups "published by me", "Create a patch"); making a patch
-  from "my catalog" in the app; grid or list for the official patches.
+- **Decided** (2026-12-18, [0068](../decisions/0068-a-patch-made-here-is-a-local-file.md)):
+  creating a patch writes a local TOML file — shared at an address, or
+  proposed to the reference by pull request; the service hosts none, the
+  website's patch screens wait; the official patches as a list or a grid,
+  the list by default.
+
+### Making a patch from my catalog — to frame
+
+Wanted in the app (0068); nothing coded before Joel settles:
+
+- **What one picks**: artists ticked, a link going in only when both its
+  ends are (the mockup "Create a patch"); or a start from a view — a tag,
+  a filter of "my catalog", a selection on the map.
+- **Which links**: mine only (0055's layer: strength, how, why), or the
+  reference's between the ticked artists too, so the patch stands alone.
+- **Which cards**: only those the reference lacks (made here), or every
+  ticked artist's, so the patch works on a catalog without them.
+- **Where the file goes**: a folder of the profile, or a save dialog; its
+  name and slug.
+- **Its life after**: making it again from the same selection raises its
+  version; keeping the selection so "my catalog has moved, a new version"
+  can be shown (the mockup "published by me" draws it).
+- **Proposing it**: to the reference's `patches/` (CC0, 0031) from the
+  app, as 0056 proposes cards, or by hand.
+
+### Starter patches — direction
+
+Proposed on 2026-12-18 for the reference's `patches/`, to be chosen by
+Joel; rosters checked on MusicBrainz (release labels) that day:
+
+1. **Vicious Circle** — the Bordeaux label (MusicBrainz
+   `3014f66e-77b0-4cbc-8798-5537f64ba857`, since 1993).
+2. **Born Bad Records** — the Paris label (MusicBrainz
+   `c82f5a52-138e-46b0-b359-acab96b71ce6`, since 2006).
+3. **Prague and Brno, around 2000** — the Czech scene.
+4. **French touch family tree** — as in the mockup.
+5. **After Bristol** — trip-hop, its roots and its heirs.
+6. **Post-punk, the long way round** — from 1978 to the 2020s.
+7. **French alternative rock, the festive years** — Mano Negra's
+   descendants.
+
 
 ## A guardrail
 

@@ -20,7 +20,14 @@ a copy of the applied version is kept in `learned/`, so a patch that
 disappears stays frozen. Nothing coded. Note: the mockups' shortcut sheet
 still shows `ab` (0052 made it `ax`). To settle: whether the service
 hosts patches published from the website, making a patch from the app,
-grid or list for the official patches.
+grid or list for the official patches. **Then, the same day**
+([0068](decisions/0068-a-patch-made-here-is-a-local-file.md)): a patch
+made here is a local TOML file, the service hosts none, the website's
+patch screens wait; the official patches a list (default) or a grid;
+making one from "my catalog" in the app wanted, its framing in the
+design note. Seven starter patches proposed (two labels, Vicious Circle
+and Born Bad; the Czech scene around 2000; four by style), waiting for
+Joel's choice.
 
 ## Polish and fixes after a day on `app/dev` (2026-12-17)
 
