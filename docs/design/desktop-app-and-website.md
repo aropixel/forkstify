@@ -249,20 +249,21 @@ Asked by Joel on 2026-11-29.
 
 ## Patches
 
-A friend's or a label's set of connections, applied and removed at will.
+A friend's, a label's or forkstify's own set of links and cards, applied
+and removed at will.
 
-- **Decided**: **a layer composed at load time**; removing a patch removes
-  the layer. It supersedes 0008 (see above).
-- **Direction**:
-  - A patch carries added links, removed links, changed proximities — and
-    **cards**, since a label mostly brings artists the reference lacks.
-  - Precedence: the reference, then the patches in the order applied, then
-    **my own edits, which always win**.
-  - Following a patch's updates by default; a version can be pinned, so
-    nobody reshapes your branches behind your back.
-  - A branch that comes through a patch says so: "*via Label X's patch*".
-  - Removing a patch keeps the learned layer, which is about artists and
-    tracks, not links.
+- **Decided** (2026-12-18, [0067](../decisions/0067-patches.md)): one
+  TOML file, cards and links in 0055's shape; the official list in the
+  reference under `patches/`, by pull request, followed by the service
+  (0041); any other patch from its address; the layers reference →
+  patches in the order applied → mine, which always wins; a patch's new
+  artists *to discover*; followed or pinned; a copy of the applied
+  version in `learned/`, frozen when the file disappears; "via the
+  patch…" in the reasons. Mockups: page *App* "Patches in the desktop
+  app", page *Website* "My patches" and "Patch page — missing states".
+- **To settle**: whether the service hosts patches published from the
+  website (mockups "published by me", "Create a patch"); making a patch
+  from "my catalog" in the app; grid or list for the official patches.
 
 ## A guardrail
 
@@ -630,8 +631,8 @@ settle**; the sequence at the end is a **direction**.
 9. **Updating the app.** Without automatic updates, old versions break
    against the service's API. Tauri's updater has its own signature, free,
    with our own key.
-10. **Deleting an account whose patches others apply**: does the patch
-    disappear for them, become orphaned, or stay frozen?
+10. ~~**Deleting an account whose patches others apply**~~ — settled by
+    [0067](../decisions/0067-patches.md): it stays frozen for them.
 11. **Reviewing proposals to the reference**: who reads them, and from what
     volume more reviewers are needed.
 
@@ -690,8 +691,8 @@ settle**; the sequence at the end is a **direction**.
   requires it.
 - The sync protocol between the app and the service: edits, counters,
   working offline.
-- The patch format, and the decisions superseding 0008, 0016, 0017, 0025
-  and completing 0022.
+- ~~The patch format~~ — settled by
+  [0067](../decisions/0067-patches.md). The decisions completing 0022.
 - The Developer Terms' exact definition of "Spotify Content" (the reasoning
   above assumes an id obtained through MusicBrainz is not), and where a
   generated card's artist id comes from (MusicBrainz or a Spotify search).

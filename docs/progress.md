@@ -1,8 +1,26 @@
 # Progress
 
-Updated on **2026-12-17**. This file is the entry point for picking the work
+Updated on **2026-12-18**. This file is the entry point for picking the work
 back up: what is done, what is waiting on Joel, what comes next.
 
+
+## Patches decided (2026-12-18)
+
+From Joel's mockups of the day (Claude Design, artifact "forkstify —
+listening screen": page *App* "Patches in the desktop app", page
+*Website* "My patches" and "Patch page — missing states") and his answers,
+[0067](decisions/0067-patches.md): a patch is one TOML file (cards, and
+links in 0055's shape), laid over by a gesture of the listener's; the
+**official list lives in the reference under `patches/`**, proposed by
+pull request and followed by the service as the pyramid says (0041); any
+other patch comes **from its address**. Layers: the reference, the
+patches in the order applied, my own layer which always wins. A patch's
+new artists are *to discover*; a patch follows its updates or is pinned;
+a copy of the applied version is kept in `learned/`, so a patch that
+disappears stays frozen. Nothing coded. Note: the mockups' shortcut sheet
+still shows `ab` (0052 made it `ax`). To settle: whether the service
+hosts patches published from the website, making a patch from the app,
+grid or list for the official patches.
 
 ## Polish and fixes after a day on `app/dev` (2026-12-17)
 

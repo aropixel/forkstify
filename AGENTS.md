@@ -252,6 +252,13 @@ The detail is in `docs/decisions/`. In summary:
   added date in `learned/`) and *to discover*; "liked, never a starting
   point" waits for a count of journey starts
   ([0061](docs/decisions/0061-the-app-home-five-doors-then-the-map.md)).
+- **Patches**: one TOML file of cards and links, laid over by the
+  listener's own gesture; the official list in the reference under
+  `patches/`, by pull request, followed by the service; any other from
+  its address; reference → patches in the order applied → mine, which
+  always wins; a patch's new artists *to discover*; followed or pinned,
+  a copy in `learned/`, frozen when the file disappears
+  ([0067](docs/decisions/0067-patches.md)).
 - **Proposing a selection, from "my catalog"**: *changed by me* is the way
   in, across every state; a box per artist, the change in plain words,
   one pull request with the chosen paths only; git store only for now
