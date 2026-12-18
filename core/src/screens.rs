@@ -612,7 +612,7 @@ impl Session {
     /// A cover to show an artist by, there being no portrait: a top's
     /// album first, the record they are known by, else any of theirs
     /// already read; none before their discography is.
-    fn artist_cover(&self, slug: &str) -> Option<String> {
+    pub(crate) fn artist_cover(&self, slug: &str) -> Option<String> {
         let tail = self.tail.of(slug);
         let card = self.catalog.cards.get(slug)?;
         card.tops

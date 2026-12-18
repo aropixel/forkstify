@@ -13,7 +13,12 @@ links, how many are new to me —, its version, "applied · followed or
 pinned", "v… is out". Above them, **applied, in order**, ↑↓ to move one
 (a later one wins), a frozen one marked; below, **add a patch from its
 address**. A patch looked inside (`PatchInside.svelte`, the mockup
-"App-Patch-Inside" without its map): what it would change — or changes,
+"App-Patch-Inside"), its map in `PatchMap.svelte` — the artists as
+discs with a cover of theirs (green to discover, blue already mine,
+red dashed without a card), the links drawn by what they do, laid out
+by a small deterministic force layout (checked on three of the
+reference's patches); one picked lights its links, on the map and in
+the list: what it would change — or changes,
 compared with my catalog without it — in one sentence; apply (refused
 from an address while an artist has no card, the names said), or
 applied: follow or pin, move to the newer version, take it off; its

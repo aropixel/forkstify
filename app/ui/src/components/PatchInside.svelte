@@ -11,6 +11,7 @@
   import type { InsideLink } from "../lib/bindings/InsideLink";
   import type { InsideArtist } from "../lib/bindings/InsideArtist";
   import type { Standing } from "../lib/bindings/Standing";
+  import PatchMap from "./PatchMap.svelte";
   import { t, plural } from "../lib/i18n/index.svelte";
 
   let { slug, address }: { slug: string | null; address: string | null } = $props();
@@ -198,6 +199,9 @@
             : plural(patch.links.length, "{n} link", "{n} links")}</span>
           {#if picked}<button class="small more" onclick={() => (picked = null)}>{t("all of them")}</button>{/if}
         </div>
+        {#if patch.links.length}
+          <PatchMap artists={patch.artists} links={patch.links} {picked} onpick={(s) => (picked = s)} />
+        {/if}
         {#each groups as g (g.key)}
           {@const before = groups.slice(0, groups.indexOf(g)).reduce((n, x) => n + x.links.length, 0)}
           {#if before < budget}

@@ -339,6 +339,8 @@ pub struct InsideArtist {
     pub slug: String,
     pub name: String,
     pub standing: Standing,
+    /// A cover of theirs, standing in for a portrait on the patch's map.
+    pub cover: Option<String>,
 }
 
 /// What a link of the patch does to my catalog.
@@ -411,7 +413,7 @@ pub fn inside(slug: &str, patch: &Patch, catalog: &crate::catalog::Catalog, lear
             } else {
                 Standing::ToDiscover
             };
-            InsideArtist { slug: slug.clone(), name, standing }
+            InsideArtist { slug: slug.clone(), name, standing, cover: None }
         })
         .collect();
     // the new ones first, then a to z (the mockup)
@@ -565,9 +567,21 @@ impl crate::session::Session {
         Patches { official: rows, applied }
     }
 
+    /// Its artists' covers, from their harvested tracks.
+    fn with_covers(&self, mut inside: Inside) -> Inside {
+        for artist in &mut inside.artists {
+            artist.cover = self.artist_cover(&artist.slug);
+        }
+        inside
+    }
+
     /// `Question::Patch`: an applied one, against my catalog without it;
     /// else an official one.
     pub fn patch_inside(&self, slug: &str) -> Option<Inside> {
+        self.patch_inside_bare(slug).map(|inside| self.with_covers(inside))
+    }
+
+    fn patch_inside_bare(&self, slug: &str) -> Option<Inside> {
         let official = official(&self.catalog_dir).into_iter().find(|(s, ..)| s == slug).map(|(_, p, _)| p);
         if let Some(applied) = self.learned.patches().iter().find(|a| a.slug == slug) {
             let mut catalog = crate::catalog::Catalog::load(&self.catalog_dir).ok()?;
@@ -592,7 +606,7 @@ impl crate::session::Session {
                     let slug = slug_of(address, &patch);
                     let mut inside = inside(&slug, &patch, &self.catalog, &self.learned);
                     inside.address = Some(address.to_string());
-                    Reply::Patch(inside)
+                    Reply::Patch(self.with_covers(inside))
                 }
                 Err(why) => Reply::NoPatch { why: Some(why), loading: false },
             },
