@@ -20,8 +20,16 @@ own generator (`generate::draft`); 12 have no Spotify id (MusicBrainz
 links none) and Deep Sweden has neither tops nor tags beyond `cz`.
 Their discographies not harvested (MusicBrainz busy). The catalog's CI
 lets `patches/` change; `forkstify validate` does not check patches
-yet (0069's consequences). A seventh, French alternative rock of the
-80s–90s (Bérurier Noir, Mano Negra, Ludwig von 88…), proposed to Joel.
+yet (0069's consequences). Then, the same day: Joel pasted eleven of
+the twelve Spotify ids (Deep Sweden is not on Spotify); the Czech patch
+renamed `czech-republic-around-2000` ("Czech Republic, around 2000"),
+with Vladimír Václavek's part on Deep Sweden's records; and a seventh,
+`french-alternative-rock.toml` ("French alternative rock, the
+eighties": the Bondage and Boucherie scene and its edges — Les Thugs,
+Lucrate Milk, Noir Désir, Les Rita Mitsouko —, not the 90s heirs), 21
+artists, 20 links, most of them members MusicBrainz shares between the
+bands; 16 new cards, 8 without a Spotify id; OTH's Deezer tops were
+another artist's and are left out.
 
 ## Patches decided (2026-12-18)
 
