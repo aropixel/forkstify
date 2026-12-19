@@ -799,6 +799,21 @@ engine), the top bar with search and history open.
   counted bubbles far away, the navigator, a switch per link origin,
   the journey drawn on the map, the list view. `audience` stays off the
   map (0026), so its grey dashes are not drawn.
+- **Decided** (Joel, 2026-12-19): **the journey on the map, then the
+  counted bubbles**, together. The map's centre is the artist on air,
+  else the one picked; the "around" stops become how far from it the
+  artists stay unfolded (no more fading); beyond, they fold into
+  bubbles grouped by the artist they are reached through, drawn amid
+  their members with a thin line to it, opened on a click. The
+  journey's artists are never folded.
+- **Done** (2026-12-19): **the journey on the map** — a bent gradient
+  line through the last ten artists played (the older, the fainter),
+  the queue in mint dashes, the branches on offer in violet dots from
+  the queue's end, each numbered on its first step (a click takes it, as
+  on the listening screen); "the journey" a switch in the filter bar,
+  on by default, kept; its artists stay on the map whatever the
+  filters; the map opens on what plays. Not drawn for a journey by
+  album. **Next**: the bubbles.
 
 ### Getting started (2026-12-05)
 

@@ -161,4 +161,7 @@ export const connections: Record<string, string> = {
   "drag to move · scroll to zoom · click an artist to see its ties": "glisser pour déplacer · molette pour zoomer · clic sur un artiste pour voir ses liens",
   "centre here": "centrer ici",
   "bring it to the middle of the map, closer": "l'amener au milieu de la carte, de plus près",
+  "the journey you took": "le voyage parcouru",
+  "the branches on offer, numbered": "les branches proposées, numérotées",
+  "the artists played, what is queued and the branches on offer, drawn on the map": "les artistes écoutés, la file d'attente et les branches proposées, tracés sur la carte",
 };

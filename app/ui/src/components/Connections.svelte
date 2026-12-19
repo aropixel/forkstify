@@ -32,6 +32,7 @@
   import { layout, type Point } from "../lib/layout";
   import type { CatalogRow } from "../lib/bindings/CatalogRow";
   import type { Edge } from "../lib/bindings/Edge";
+  import type { State } from "../lib/bindings/State";
   import type { Kind } from "../lib/bindings/Kind";
   import Cover from "./Cover.svelte";
   import Gauge from "./Gauge.svelte";
@@ -44,7 +45,10 @@
    * wheel is passing over. */
   type HomeMap = { weights: Record<string, number>; spin: string | null };
   /** `playing`: the artist on air, lit as the boards light it (Signal 4). */
-  let { home = null, sel = $bindable(null), playing = null }: { home?: HomeMap | null; sel?: string | null; playing?: string | null } = $props();
+  /** `journey`: the session's state, drawn on the map (Signal 4): the
+   * artists played, what is queued, the branches on offer. */
+  let { home = null, sel = $bindable(null), playing = null, journey = null }:
+    { home?: HomeMap | null; sel?: string | null; playing?: string | null; journey?: State | null } = $props();
 
   let rows = $state<CatalogRow[] | null>(null);
   let edges = $state<Edge[]>([]);
@@ -77,6 +81,54 @@
   let hovEdge = $state<number | null>(null);
   /** The legend and the gestures, folded behind "?" (Signal 4). */
   let legend = $state(false);
+  /** The journey drawn on the map: on by default while something plays. */
+  let trail = $state(true);
+
+  // --- the journey on the map (Signal 4): a gradient line through the
+  // last artists played, then what is queued, then the branches on offer
+  // in dotted lines, numbered as on the listening screen
+  /** How many artists of the journey's past the line goes back over. */
+  const TRAIL = 10;
+  /** The artists played, in order, each once in a row, the last TRAIL. */
+  const played = $derived.by(() => {
+    if (!journey) return [];
+    const out: string[] = [];
+    for (const stop of [...journey.past, ...(journey.current ? [journey.current] : [])])
+      if (stop.slug && out[out.length - 1] !== stop.slug) out.push(stop.slug);
+    return out.slice(-TRAIL);
+  });
+  /** What is queued, from what plays. */
+  const queued = $derived.by(() => {
+    if (!journey) return [];
+    const out: string[] = played.length ? [played[played.length - 1]] : [];
+    for (const stop of journey.queue) if (stop.slug && out[out.length - 1] !== stop.slug) out.push(stop.slug);
+    return out.length > 1 ? out : [];
+  });
+  /** Each branch on offer, from the end of what is queued. */
+  const offered = $derived.by(() => {
+    if (!journey || journey.journey.by_album) return [];
+    const from = queued[queued.length - 1] ?? played[played.length - 1];
+    if (!from) return [];
+    return journey.branches.map((b) => [from, ...b.artists.filter((a, i, all) => a !== from && all.indexOf(a) === i)]);
+  });
+  /** The journey's artists: never left off the map (nor folded, to come). */
+  const inJourney = $derived(new Set(trail ? [...played, ...queued, ...offered.flat()] : []));
+  const showTrail = $derived(trail && !home && played.length > 0);
+  const MINT = [61, 242, 176], VIOLET = [167, 139, 255];
+  const mix = (f: number) => `rgb(${MINT.map((c, i) => Math.round(c + (VIOLET[i] - c) * f)).join(",")})`;
+  /** A bent line from a to b, so the journey never reads as a link. */
+  const BEND = 0.28;
+  const control = (a: Point, b: Point, side: number) => ({ x: (a.x + b.x) / 2 - (b.y - a.y) * BEND * side, y: (a.y + b.y) / 2 + (b.x - a.x) * BEND * side });
+  function bend(a: Point, b: Point, side = 1) {
+    const c = control(a, b, side);
+    return `M${a.x},${a.y} Q${c.x},${c.y} ${b.x},${b.y}`;
+  }
+  /** Where a branch's number sits: on its first step's curve, halfway. */
+  function badge(a: Point, b: Point) {
+    const c = control(a, b, -1);
+    return { x: (a.x + 2 * c.x + b.x) / 4, y: (a.y + 2 * c.y + b.y) / 4 };
+  }
+  const takeBranch = (i: number) => send({ Fork: { branch: i + 1, when: "EndOfBranch" } });
   /** "few links": the map stands out the artists with at most this many links. */
   let fewest = $state<number | null>(null);
   /** Which of an artist's three states (0053) are on the map: the added
@@ -92,7 +144,7 @@
   // the states asked for; the one picked always; and while connecting,
   // the artists to discover too, to be tied to
   const kept = $derived((rows ?? []).filter((r) => !out.has(r.slug)
-    && (standings[standingOf(r)] || r.slug === sel || (linking && standingOf(r) === "to discover"))));
+    && (standings[standingOf(r)] || r.slug === sel || inJourney.has(r.slug) || (linking && standingOf(r) === "to discover"))));
   const counts = $derived.by(() => {
     const n: Record<Standing, number> = { "added": 0, "to discover": 0, "excluded": 0 };
     for (const r of rows ?? []) n[standingOf(r)]++;
@@ -130,7 +182,7 @@
   const countAt = (n: number) => kept.filter((r) => ties(r.slug) <= n && (r.familiarity >= least || r.slug === sel)).length;
   /** An artist "few links" stands out. */
   const thin = (slug: string) => fewest !== null && ties(slug) <= fewest;
-  const onMap = $derived(new Set(kept.filter((r) => (tiedAtAll.has(r.slug) || fewest !== null) && (r.familiarity >= least || r.slug === sel)).map((r) => r.slug)));
+  const onMap = $derived(new Set(kept.filter((r) => ((tiedAtAll.has(r.slug) || fewest !== null) && (r.familiarity >= least || r.slug === sel)) || inJourney.has(r.slug)).map((r) => r.slug)));
   /** The lines drawn: between two artists on the map. */
   const lines = $derived(drawn.filter((e) => onMap.has(e.from) && onMap.has(e.to)));
   const adj = $derived.by(() => {
@@ -171,7 +223,7 @@
   function look(r: CatalogRow): { w: number; dot: boolean } {
     const w = size(r.familiarity);
     if (w * view.k >= LEAST) return { w, dot: false };
-    if (r.slug === sel || r.slug === playing || dist.has(r.slug) || r.familiarity >= 4 || thin(r.slug)) return { w: LEAST / view.k, dot: false };
+    if (r.slug === sel || r.slug === playing || (showTrail && inJourney.has(r.slug)) || dist.has(r.slug) || r.familiarity >= 4 || thin(r.slug)) return { w: LEAST / view.k, dot: false };
     return { w: Math.min(w, Math.max(w * 0.35, 7 / view.k)), dot: true };
   }
   const save = () => localStorage.setItem(key, JSON.stringify(Object.fromEntries(Object.entries(pos).map(([s, p]) => [s, [Math.round(p.x), Math.round(p.y)]]))));
@@ -230,7 +282,7 @@
     `${t("close in the vectors ({n}%)", { n: Math.round(g.closeness * 100) })}${g.shared.length ? ` · ${t("shares {tags}", { tags: g.shared.join(", ") })}` : ""}`;
 
   // the map's filters are kept on this machine, per profile, as the places
-  const keepFilters = () => localStorage.setItem(`${key}.filters`, JSON.stringify({ steps, least, fewest, standings }));
+  const keepFilters = () => localStorage.setItem(`${key}.filters`, JSON.stringify({ steps, least, fewest, standings, trail }));
   onMount(() => {
     profileName().then((p) => {
       key = `forkstify.map.${p}`;
@@ -240,6 +292,7 @@
       if ([1, 2, 3].includes(f.steps)) steps = f.steps;
       if (typeof f.least === "number" && f.least >= 0 && f.least <= 5) least = f.least;
       if (typeof f.fewest === "number" && f.fewest >= 0 && f.fewest <= 5) fewest = f.fewest;
+      if (typeof f.trail === "boolean") trail = f.trail;
       if (f.standings && typeof f.standings === "object")
         for (const k of ["added", "to discover", "excluded"] as const) if (typeof f.standings[k] === "boolean") standings[k] = f.standings[k];
       // the filters saved before the three boxes
@@ -316,7 +369,7 @@
     if (e.button !== 0) return;
     // the buttons laid over the map keep their click: a capture would take
     // it from them, and the map would read a click in the void
-    if ((e.target as Element).closest(".zoom, .find, .help, .tip")) return;
+    if ((e.target as Element).closest(".zoom, .find, .help, .tip, .bnum")) return;
     const slug = (e.target as HTMLElement).closest("[data-slug]")?.getAttribute("data-slug") ?? null;
     const line = (e.target as Element).closest("[data-edge]")?.getAttribute("data-edge");
     const edge = !slug && line !== undefined && line !== null ? lines[Number(line)] ?? null : null;
@@ -401,7 +454,7 @@
     return t("played {n}y ago", { n: Math.round(days / 365) });
   }
   // a name shows when there is room for it, or when it matters
-  const named = (r: CatalogRow, dot: boolean) => !dot && (r.slug === sel || r.slug === playing || r.slug === home?.spin || dist.get(r.slug) === 0 || dist.get(r.slug) === 1
+  const named = (r: CatalogRow, dot: boolean) => !dot && (r.slug === sel || r.slug === playing || (showTrail && inJourney.has(r.slug)) || r.slug === home?.spin || dist.get(r.slug) === 0 || dist.get(r.slug) === 1
     || size(r.familiarity) * view.k >= 60 || (!focus && r.familiarity >= 5) || (!focus && fewNamed && thin(r.slug)));
   /** The artists "few links" stands out are named, while they are not too many. */
   const fewNamed = $derived(fewest !== null && countAt(fewest) <= 60);
@@ -445,7 +498,11 @@
   // the places are kept, the view is not
   let fitted = false;
   $effect(() => {
-    if (rows && width && height && !fitted) { fitted = true; requestAnimationFrame(fit); }
+    if (rows && width && height && !fitted) {
+      fitted = true;
+      // the map opens on what plays, when something does (Signal 4)
+      requestAnimationFrame(() => { fit(); if (!home && playing && onMap.has(playing)) centre(playing); });
+    }
   });
 
   // the zoom buttons stay in sight: when the map's foot is below the
@@ -515,6 +572,11 @@
             onclick={() => { fewest = n; keepFilters(); }}>{n === null ? t("off") : n === 0 ? t("none") : `≤ ${n}`}{n === null ? "" : ` (${countAt(n)})`}</button>
         {/each}
       </div>
+      {#if journey && (journey.current || journey.past.length)}
+        <span class="sep" aria-hidden="true"></span>
+        <button class="sg-chip trail-chip" class:on={trail} role="checkbox" aria-checked={trail} title={t("the artists played, what is queued and the branches on offer, drawn on the map")}
+          onclick={() => { trail = !trail; keepFilters(); }}><span class="tl" aria-hidden="true"></span>{t("the journey")}</button>
+      {/if}
       <span class="shown small meta">{plural(onMap.size, "showing {n} artist", "showing {n} artists")}{" "}{t("of {m}", { m: (rows ?? []).filter((r) => !r.excluded || standings["excluded"]).length })}
         {#if hiding}<button class="link" onclick={everything}>{t("show everything")}</button>{/if}</span>
     </div>
@@ -540,11 +602,43 @@
               <line class="hit" data-edge={i} x1={a.x} y1={a.y} x2={b.x} y2={b.y}><title>{bySlug.get(e.from)?.name} → {bySlug.get(e.to)?.name}</title></line>
             {/if}
           {/each}
+          {#if showTrail}
+            <!-- the journey: played (fading with age), queued, then the branches -->
+            {#each played.slice(1) as slug, i}
+              {@const a = pos[played[i]]}{@const b = pos[slug]}
+              {#if a && b}
+                <defs><linearGradient id="jt{i}" gradientUnits="userSpaceOnUse" x1={a.x} y1={a.y} x2={b.x} y2={b.y}>
+                  <stop offset="0" stop-color={mix(i / Math.max(1, played.length - 1))} /><stop offset="1" stop-color={mix((i + 1) / Math.max(1, played.length - 1))} />
+                </linearGradient></defs>
+                <path class="trail" d={bend(a, b)} stroke="url(#jt{i})" style="opacity:{0.35 + 0.65 * ((i + 1) / Math.max(1, played.length - 1))}" />
+              {/if}
+            {/each}
+            {#each queued.slice(1) as slug, i}
+              {@const a = pos[queued[i]]}{@const b = pos[slug]}
+              {#if a && b}<path class="trail queued" d={bend(a, b)} />{/if}
+            {/each}
+            {#each offered as path}
+              {#each path.slice(1) as slug, i}
+                {@const a = pos[path[i]]}{@const b = pos[slug]}
+                {#if a && b}<path class="trail branch" d={bend(a, b, -1)} />{/if}
+              {/each}
+            {/each}
+          {/if}
           {#if band && pos[band.from]}<line class="band" x1={pos[band.from].x} y1={pos[band.from].y} x2={band.at.x} y2={band.at.y} />{/if}
         </svg>
         {#if spoken && pos[spoken.from] && pos[spoken.to]}
           <!-- the line's kind, on it (Signal 4): under the pointer, or picked -->
           <span class="elabel" class:mine={spoken.mine} style="left:{(pos[spoken.from].x + pos[spoken.to].x) / 2}px; top:{(pos[spoken.from].y + pos[spoken.to].y) / 2}px; transform: translate(-50%, -50%) scale({1 / view.k})">{edgeWord(spoken)}</span>
+        {/if}
+        {#if showTrail}
+          {#each offered as path, i}
+            {@const a = pos[path[0]]}{@const b = pos[path[1]]}
+            {#if a && b}
+              {@const at = badge(a, b)}
+              <button class="bnum" style="left:{at.x}px; top:{at.y}px; transform: translate(-50%, -50%) scale({1 / view.k})"
+                aria-label={t("add branch {n} at the horizon", { n: i + 1 })} title={journey?.branches[i]?.label ?? ""} onclick={() => takeBranch(i)}>{i + 1}</button>
+            {/if}
+          {/each}
         {/if}
         {#each rows ?? [] as r (r.slug)}
           {@const p = pos[r.slug]}
@@ -594,6 +688,8 @@
               <span><span class="ring disc" aria-hidden="true"></span>{t("to discover")}</span>
               <span><span class="ring excl" aria-hidden="true"></span>{t("excluded")}</span>
               <span><span class="ring now" aria-hidden="true"></span>{t("playing now")}</span>
+              <span><span class="line trailk" aria-hidden="true"></span>{t("the journey you took")}</span>
+              <span><span class="line branchk" aria-hidden="true"></span>{t("the branches on offer, numbered")}</span>
               <span class="meta">{t("bigger = more familiar")}</span>
               <h3>{t("on the map")}</h3>
               <dl>
@@ -894,4 +990,15 @@
   .shown { display: inline-flex; align-items: center; gap: 10px; margin-left: auto; }
   .link { color: var(--role-catalog); text-decoration: underline; text-underline-offset: 3px; }
   .link:hover { color: var(--ink); }
+  /* the journey on the map: a bent gradient line, the queue in dashes, the branches dotted */
+  .edges path.trail { fill: none; stroke-width: 4px; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+  .edges path.trail.queued { stroke: var(--role-playing); stroke-width: 3px; stroke-dasharray: 8 7; opacity: .7; }
+  .edges path.trail.branch { stroke: var(--role-branch); stroke-width: 2.5px; stroke-dasharray: 1 7; opacity: .9; }
+  .bnum { position: absolute; z-index: 3; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%;
+    border: 2px solid var(--role-branch); background: var(--panel); font-family: var(--font-display); font-weight: 700; font-size: 13px; color: var(--role-branch); transform-origin: center; }
+  .bnum:hover { background: var(--role-branch); color: #0B0D18; box-shadow: 0 0 0 6px var(--role-branch-tint); }
+  .trail-chip { gap: 8px; }
+  .tl { width: 22px; height: 3px; border-radius: 2px; background: var(--grad-journey); }
+  .line.trailk { border: 0; height: 3px; background: var(--grad-journey); }
+  .line.branchk { border-top: 2.5px dotted var(--role-branch); }
 </style>
