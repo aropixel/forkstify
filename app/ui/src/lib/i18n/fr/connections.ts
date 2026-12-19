@@ -175,4 +175,6 @@ export const connections: Record<string, string> = {
   "(+{n} in bubbles)": "(+{n} en bulles)",
   "the map around the artist on air again": "la carte de nouveau autour de l'artiste en lecture",
   "back to what plays": "revenir à ce qui joue",
+  "every link": "tous les liens",
+  "every link drawn; otherwise only those of the artist under the pointer or picked": "tous les liens tracés ; sinon seulement ceux de l'artiste survolé ou choisi",
 };

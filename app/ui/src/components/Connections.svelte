@@ -83,6 +83,12 @@
   let hovEdge = $state<number | null>(null);
   /** The legend and the gestures, folded behind "?" (Signal 4). */
   let legend = $state(false);
+  /** Every link drawn, or only those of the artist under the pointer
+   * or picked (the default: a lighter map, Joel 2026-12-19). */
+  let allLinks = $state(false);
+  /** Whether a line is drawn: always, or tied to what the eye is on. */
+  const drawnLine = (e: Edge) => allLinks || same(tie, e) || (!!hov && (e.from === hov || e.to === hov)) || (!!sel && (e.from === sel || e.to === sel))
+    || (!!linking && !!sel && (e.from === sel || e.to === sel));
   /** The journey drawn on the map: on by default while something plays. */
   let trail = $state(true);
 
@@ -199,11 +205,11 @@
   // into bubbles, one per artist it is reached through, opened on a click
   const centreSlug = $derived(home ? null : sel && onMap.has(sel) ? sel : playing && onMap.has(playing) ? playing : null);
   /** With no centre, the map folds from the artists known best: the
-   * familiarity 4 and 5 on the map, else the ten most familiar. */
-  const ANCHORS = 10;
+   * familiarity 5 on the map, else the eight most familiar. */
+  const ANCHORS = 8;
   const anchors = $derived.by(() => {
     const on = (rows ?? []).filter((r) => onMap.has(r.slug));
-    const best = on.filter((r) => r.familiarity >= 4);
+    const best = on.filter((r) => r.familiarity >= 5);
     return (best.length ? best : [...on].sort((a, b) => b.familiarity - a.familiarity).slice(0, ANCHORS)).map((r) => r.slug);
   });
   /** The bubbles opened, by the artist they hang from: closed again when the centre moves. */
@@ -372,7 +378,7 @@
     `${t("close in the vectors ({n}%)", { n: Math.round(g.closeness * 100) })}${g.shared.length ? ` · ${t("shares {tags}", { tags: g.shared.join(", ") })}` : ""}`;
 
   // the map's filters are kept on this machine, per profile, as the places
-  const keepFilters = () => localStorage.setItem(`${key}.filters`, JSON.stringify({ steps, least, fewest, standings, trail }));
+  const keepFilters = () => localStorage.setItem(`${key}.filters`, JSON.stringify({ steps, least, fewest, standings, trail, allLinks }));
   onMount(() => {
     profileName().then((p) => {
       key = `forkstify.map.${p}`;
@@ -383,6 +389,7 @@
       if (typeof f.least === "number" && f.least >= 0 && f.least <= 5) least = f.least;
       if (typeof f.fewest === "number" && f.fewest >= 0 && f.fewest <= 5) fewest = f.fewest;
       if (typeof f.trail === "boolean") trail = f.trail;
+      if (typeof f.allLinks === "boolean") allLinks = f.allLinks;
       if (f.standings && typeof f.standings === "object")
         for (const k of ["added", "to discover", "excluded"] as const) if (typeof f.standings[k] === "boolean") standings[k] = f.standings[k];
       // the filters saved before the three boxes
@@ -570,6 +577,8 @@
     const line = (e.target as Element).closest("[data-edge]")?.getAttribute("data-edge");
     hovEdge = !slug && line != null ? Number(line) : null;
     clearTimeout(hovTimer);
+    // on one of the hovered artist's lines: keep them drawn, to click one
+    if (!slug && hovEdge !== null) return;
     if (slug === hov) return;
     if (slug) hovTimer = setTimeout(() => { if (!press) hov = slug; }, 120);
     else hov = null;
@@ -672,8 +681,10 @@
             onclick={() => { fewest = n; keepFilters(); }}>{n === null ? t("off") : n === 0 ? t("none") : `≤ ${n}`}{n === null ? "" : ` (${countAt(n)})`}</button>
         {/each}
       </div>
+      <span class="sep" aria-hidden="true"></span>
+      <button class="sg-chip" class:on={allLinks} role="checkbox" aria-checked={allLinks} title={t("every link drawn; otherwise only those of the artist under the pointer or picked")}
+        onclick={() => { allLinks = !allLinks; keepFilters(); }}>{t("every link")}</button>
       {#if journey && (journey.current || journey.past.length)}
-        <span class="sep" aria-hidden="true"></span>
         <button class="sg-chip trail-chip" class:on={trail} role="checkbox" aria-checked={trail} title={t("the artists played, what is queued and the branches on offer, drawn on the map")}
           onclick={() => { trail = !trail; keepFilters(); }}><span class="tl" aria-hidden="true"></span>{t("the journey")}</button>
       {/if}
@@ -694,7 +705,7 @@
         <svg class="edges" viewBox="-20000 -20000 40000 40000" aria-hidden="true">
           {#each lines as e, i}
             {@const a = pos[e.from]}{@const b = pos[e.to]}
-            {#if a && b && shown.has(e.from) && shown.has(e.to)}
+            {#if a && b && shown.has(e.from) && shown.has(e.to) && drawnLine(e)}
               <line class:mine={e.mine} class:patch={!!e.patch && !e.mine} style="stroke-width:{[1, 1.75, 2.5, 3.5, 5][Math.max(1, Math.min(5, e.proximity)) - 1]}" class:on={same(tie, e) || (focus !== null && (e.from === focus || e.to === focus)) || (!!centreSlug && !!sel && (e.from === sel || e.to === sel))}
                 class:picked={same(tie, e)} class:dim={(tie !== null && !same(tie, e)) || (tie === null && focus !== null && !(dist.has(e.from) && dist.has(e.to)))
                   || (tie === null && focus === null && fewest !== null && !thin(e.from) && !thin(e.to))}
@@ -979,7 +990,7 @@
   .edges line.picked { stroke: var(--role-branch); opacity: 1; }
   .edges line.dim { opacity: .14; }
   .edges line.band { stroke: var(--role-branch); stroke-width: 2px; stroke-dasharray: 4 4; opacity: 1; }
-  .node { position: absolute; transform: translate(-50%, -50%); padding: 0; border: 0; border-radius: 50%; background: none;
+  .node { position: absolute; z-index: 1; transform: translate(-50%, -50%); padding: 0; border: 0; border-radius: 50%; background: none;
     color: var(--ink); cursor: pointer; transition: opacity var(--dur) ease; }
   /* an artist: a round disc ringed in blue, kept off the lines by the ground */
   .node img, .initial { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; border-radius: 50%;
@@ -1113,7 +1124,7 @@
   .line.trailk { border: 0; height: 3px; background: var(--grad-journey); }
   .line.branchk { border-top: 2.5px dotted var(--role-branch); }
   /* the counted bubbles: far from the centre, a group folded, opened on a click */
-  .bubble { position: absolute; z-index: 1; transform: translate(-50%, -50%); display: inline-flex; align-items: center; justify-content: center;
+  .bubble { position: absolute; z-index: 0; transform: translate(-50%, -50%); display: inline-flex; align-items: center; justify-content: center;
     border-radius: 50%; border: 1px solid var(--line-strong); background: var(--veil-3); backdrop-filter: blur(6px);
     font-family: var(--font-display); font-weight: 700; color: var(--ink); }
   .bubble:hover { background: var(--role-branch-tint); border-color: var(--role-branch); color: var(--role-branch); }

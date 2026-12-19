@@ -834,6 +834,11 @@ engine), the top bar with search and history open.
   filtered). Lighter to draw too: a pan re-renders no node (they read
   the zoom alone), the wheel zooms once a frame, a folded artist and its
   lines are not drawn at all; the first framing takes the bubbles in.
+- **Trying** (Joel, 2026-12-19): **the links hidden by default** — only
+  those of the artist under the pointer or picked are drawn (and the
+  tie clicked); "every link" in the filter bar draws them all, kept.
+  The artists always above the bubbles. Folded a little more: with no
+  centre, from the familiarity 5 only, else the eight most familiar.
 
 ### Getting started (2026-12-05)
 
