@@ -905,7 +905,8 @@ engine), the top bar with search and history open.
   card over the map's top right; then "or take a door", the five doors
   as compact cards (a round cover, the reason numbered, the name, why),
   a click starting the journey. The side column beside the map is gone. The
-  map opens three zoom steps closer than the whole map (Joel, the same
+  map opens on the artists it names, centred on them, three zoom steps
+  closer than the whole map (Joel, the same
   day); "whole map" shows it all.
 - **Direction** (proposed 2026-12-19 by the design agent, Joel's call
   to come): background work as a state, not as events — the history

@@ -350,6 +350,16 @@
     view = { k, x: mx - (mx - view.x) * (k / zoom), y: my - (my - view.y) * (k / zoom) };
   }
   function fit() { fitTo([...shown], 2); }
+  /** The home's map, opened: centred on the artists it names — not the
+   * middle of the whole map, often empty — three zoom steps closer than
+   * the whole map (Joel, 2026-12-19). */
+  function openHome() {
+    const ps = [...homeNamed].map((s) => pos[s]).filter(Boolean);
+    if (!ps.length) return;
+    const k = Math.min(4, zoom * 1.4 ** 3);
+    const cx = ps.reduce((a, p) => a + p.x, 0) / ps.length, cy = ps.reduce((a, p) => a + p.y, 0) / ps.length;
+    view = { k, x: width / 2 - cx * k, y: height / 2 - cy * k };
+  }
   /** `most`: how close it may come. */
   function fitTo(slugs: string[], most = 4, more: Point[] = []) {
     const ps = [...slugs.filter((s) => pos[s]).map((s) => pos[s]), ...more];
@@ -547,7 +557,7 @@
       // the map opens on what plays, when something does (Signal 4)
       // the home's map opens closer: three steps of the zoom past the
       // whole map (Joel, 2026-12-19); "whole map" still shows it all
-      requestAnimationFrame(() => { fit(); if (home) zoomAt(width / 2, height / 2, 1.4 ** 3); else if (playing && onMap.has(playing)) centre(playing); });
+      requestAnimationFrame(() => { fit(); if (home) openHome(); else if (playing && onMap.has(playing)) centre(playing); });
     }
   });
 
