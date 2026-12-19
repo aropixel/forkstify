@@ -8,6 +8,7 @@
   // grid (mockups "App-Patches-Official-List" and "-Official"), a to z,
   // no ranking; the ones I applied, in the order they are laid; and any
   // other from its address, looked inside before it is applied.
+  import Skeleton from "./Skeleton.svelte";
   import { onMount } from "svelte";
   import { ask, send, onPatches, onNotice } from "../lib/frontier";
   import { go } from "../lib/route.svelte";
@@ -228,7 +229,7 @@
     {/if}
 
     {#if !page}
-      <p class="meta">{t("reading the patches…")}</p>
+      <div class="sg-list"><Skeleton rows={5} label={t("reading the patches…")} /></div>
     {:else if !page.official.length}
       <div class="panel empty">
         <p class="meta">{t("Your catalog holds no patch yet: they come with the shared catalog's changes.")}

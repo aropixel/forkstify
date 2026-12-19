@@ -12,6 +12,7 @@
   // album liked, the records already heard whole, else the artists heard
   // the most and their records (mockup "Albums-Empty", the two ideas Joel
   // kept the same day).
+  import Skeleton from "./Skeleton.svelte";
   import { onMount } from "svelte";
   import { ask, send } from "../lib/frontier";
   import { go } from "../lib/route.svelte";
@@ -204,6 +205,8 @@
         <p class="lead">{t("No album liked yet. Open an album and press the heart beside its title: it joins your albums, and each of them starts a journey by album — the record whole, then three more.")}</p>
       {/if}
     </section>
+  {:else}
+    <section class="list sg-list" aria-label={t("the albums")}><Skeleton rows={6} label={t("reading your albums…")} /></section>
   {/if}
 </main>
 

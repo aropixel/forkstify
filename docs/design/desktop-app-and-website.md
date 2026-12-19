@@ -839,6 +839,11 @@ engine), the top bar with search and history open.
   tie clicked); "every link" in the filter bar draws them all, kept.
   The artists always above the bubbles. Folded a little more: with no
   centre, from the familiarity 5 only, else the eight most familiar.
+- **Done** (2026-12-19): **"while it loads"** (Signal 3) — a shared
+  `Skeleton` (`sg-sk` in the pieces): rows that keep their shape, a slow
+  shimmer (none under reduced motion), what is read said below and to a
+  screen reader, a count and a bar when one is known; on my catalog,
+  my albums and the patches.
 
 ### Getting started (2026-12-05)
 

@@ -177,4 +177,5 @@ export const connections: Record<string, string> = {
   "back to what plays": "revenir à ce qui joue",
   "every link": "tous les liens",
   "every link drawn; otherwise only those of the artist under the pointer or picked": "tous les liens tracés ; sinon seulement ceux de l'artiste survolé ou choisi",
+  "loading": "chargement",
 };

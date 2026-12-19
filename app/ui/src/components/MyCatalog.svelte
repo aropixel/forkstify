@@ -14,6 +14,7 @@
   // me" on, it is where a selection is proposed to the shared catalog
   // (0056): across every state, a box per artist, the change in plain
   // words, one pull request.
+  import Skeleton from "./Skeleton.svelte";
   import { onMount } from "svelte";
   import { ask, onReferenceFetched, send } from "../lib/frontier";
   import { go } from "../lib/route.svelte";
@@ -291,7 +292,7 @@
         </div>
       {/if}
     {:else}
-      {#if rows}<p class="meta pad">{query.trim() ? t("no artist here for “{q}”", { q: query.trim() }) : t("no artist here")}</p>{/if}
+      {#if !rows}<Skeleton rows={8} round label={t("reading the cards…")} />{:else}<p class="meta pad">{query.trim() ? t("no artist here for “{q}”", { q: query.trim() }) : t("no artist here")}</p>{/if}
     {/each}
   </section>
 

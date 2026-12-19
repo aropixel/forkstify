@@ -189,3 +189,10 @@ button.sg-chip:hover { background: var(--veil-2); color: var(--ink); }
 @media (prefers-reduced-motion: reduce) {
   .sg-play.on, .sg-spin, .sg-btn[aria-busy="true"]::before, .btn[aria-busy="true"]::before, .sg-play[aria-busy="true"]::after { animation: none; }
 }
+
+/* while it loads (Signal 3): rows keep their shape, a slow shimmer */
+.sg-sk { display: block; height: 12px; border-radius: 6px; background: linear-gradient(90deg, var(--veil-2), var(--veil-3), var(--veil-2)); background-size: 200% 100%; animation: sg-sk 1.4s linear infinite; }
+.sg-sk-cv { width: 44px; height: 44px; border-radius: 8px; }
+.sg-sk-round { border-radius: 50%; }
+@keyframes sg-sk { to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .sg-sk { animation: none; } }
