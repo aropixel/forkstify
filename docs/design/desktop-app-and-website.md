@@ -686,8 +686,25 @@ engine), the top bar with search and history open.
   the name's initials on one of six gradients, always the same for a
   name (`lib/placeholder.ts`, `Cover`'s `name`; `round` for an artist).
   The board's "*start*" in the gradient is left out: the sentence is
-  translated whole. The map's own circles and labels wait for the map
-  screen.
+  translated whole.
+- **Done** (2026-12-19): **the map** in Signal, as the boards "Map" and
+  "Map, an artist selected", and the home's map with it — the title 48
+  in Sora, "find an artist" a pill field; the filters in one glass bar
+  that doubles as the legend (states as chips with their count, "around"
+  and "known at least" as round stops, "few links" as chips); the map on
+  a dotted ground in a rounded frame; artists round, ringed in blue,
+  their initials when no cover, mint when liked, dashed cyan to
+  discover, dashed grey and struck excluded, a white ring when picked,
+  growing under the pointer, the wheel's pass in the journey's light;
+  the labels in Sora on the ground, no box; the links blue, yours
+  yellow, their thickness the closeness (1 to 5), glowing when lit;
+  zoom and buttons on glass. The panel beside it a glass card: the
+  artist round, the familiarity in mint, "start a journey" the mint
+  action, "exclude" outlined red; the links as rows, *yours* a yellow
+  chip, the others their gauge; the gestures with their keys. The
+  board's "familiarity at least" bar stays six stops (the filter takes
+  0 to 5); the suggestion, to-confirm and patch strokes wait for the
+  map to draw those links.
 
 ### Getting started (2026-12-05)
 

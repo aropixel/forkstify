@@ -36,6 +36,7 @@
   import Cover from "./Cover.svelte";
   import Gauge from "./Gauge.svelte";
   import Icon from "./Icon.svelte";
+  import { initials } from "../lib/placeholder";
   import LinkEditor, { type Written } from "./LinkEditor.svelte";
 
 
@@ -449,43 +450,54 @@
   {#if !home}
   <section class="top" aria-label={t("the map")}>
     <div class="title">
-      <h1 class="mono">{t("the map")}</h1>
-      <span class="meta grow">{rows ? `${plural(kept.length, "{n} artist", "{n} artists")} · ${plural(drawn.length, "{n} link between them", "{n} links between them")}, ${t("{n} of them yours", { n: drawn.filter((e) => e.mine).length })}` : t("reading the cards…")}</span>
+      <h1>{t("the map")}</h1>
+      <span class="sub grow">{rows ? `${plural(kept.length, "{n} artist", "{n} artists")} · ${plural(drawn.length, "{n} link between them", "{n} links between them")}, ${t("{n} of them yours", { n: drawn.filter((e) => e.mine).length })}` : t("reading the cards…")}</span>
       <div class="acts">
-        <form class="group" onsubmit={findIt}>
+        <form class="sg-field sg-field-pill find" onsubmit={findIt}>
+          <Icon name="search" size={18} stroke={1.8} />
           <label for="mq" class="hidden">{t("find an artist on the map")}</label>
-          <input id="mq" class="in" type="search" placeholder={t("find an artist")} bind:value={find} />
+          <input id="mq" type="search" placeholder={t("find an artist")} bind:value={find} />
         </form>
-        <button class="btn add" onclick={() => document.getElementById("q")?.focus()}><Icon name="plus" size={16} /> {t("add an artist")}</button>
+        <button class="sg-btn" onclick={() => document.getElementById("q")?.focus()}><Icon name="plus" size={16} /> {t("add an artist")}</button>
       </div>
     </div>
     <div class="tools">
       <div class="group" role="group" aria-label={t("which artists")}><span class="small meta">{t("artists:")}</span>
         {#each STANDINGS as o}
-          <button class="chk {o.c}" class:on={standings[o.k]} role="checkbox" aria-checked={standings[o.k]} title={t(o.tip)}
-            onclick={() => { standings = { ...standings, [o.k]: !standings[o.k] }; keepFilters(); }}><span class="box" aria-hidden="true"></span>{t(o.k)} <span class="mono meta">{rows ? counts[o.k] : ""}</span></button>
+          <button class="sg-chip {o.c}" class:on={standings[o.k]} role="checkbox" aria-checked={standings[o.k]} title={t(o.tip)}
+            onclick={() => { standings = { ...standings, [o.k]: !standings[o.k] }; keepFilters(); }}>{t(o.k)}{#if rows}<span class="sg-count">{counts[o.k]}</span>{/if}</button>
         {/each}
       </div>
+      <span class="sep" aria-hidden="true"></span>
       <div class="group" role="group" aria-label={t("around the artist picked")}><span class="small meta">{t("around:")}</span>
-        {#each [1, 2, 3] as n}
-          <button class="btn s" class:on={steps === n} aria-pressed={steps === n} onclick={() => { steps = n; keepFilters(); }}>{plural(n, "{n} step", "{n} steps")}</button>
-        {/each}
+        <span class="stops">
+          {#each [1, 2, 3] as n}
+            {#if n > 1}<i aria-hidden="true"></i>{/if}
+            <button class:on={steps === n} aria-pressed={steps === n} aria-label={plural(n, "{n} step", "{n} steps")} title={plural(n, "{n} step", "{n} steps")} onclick={() => { steps = n; keepFilters(); }}>{n}</button>
+          {/each}
+        </span>
       </div>
+      <span class="sep" aria-hidden="true"></span>
       <div class="group" role="group" aria-label={t("familiarity at least")}><span class="small meta">{t("known at least:")}</span>
-        {#each [0, 1, 2, 3, 4, 5] as n}
-          <button class="btn s" class:on={least === n} aria-pressed={least === n} aria-label={n ? t("familiarity {n} or more", { n }) : t("any familiarity")}
-            onclick={() => { least = n; keepFilters(); }}>{n || t("any")}</button>
-        {/each}
+        <span class="stops">
+          {#each [0, 1, 2, 3, 4, 5] as n}
+            <button class:on={least === n} aria-pressed={least === n} aria-label={n ? t("familiarity {n} or more", { n }) : t("any familiarity")}
+              title={n ? t("familiarity {n} or more", { n }) : t("any familiarity")}
+              onclick={() => { least = n; keepFilters(); }}>{n || t("any")}</button>
+          {/each}
+        </span>
       </div>
+      <span class="sep" aria-hidden="true"></span>
       <div class="group" role="group" aria-label={t("few links")}><span class="small meta">{t("few links:")}</span>
         {#each [null, 0, 1, 2, 3, 5] as n}
-          <button class="btn s" class:on={fewest === n} aria-pressed={fewest === n}
+          <button class="sg-chip" class:on={fewest === n} aria-pressed={fewest === n}
             title={n === null ? t("every artist alike") : n === 0 ? t("the artists with no link, brought onto the map") : plural(n, "the artists with {n} link or fewer", "the artists with {n} links or fewer")}
             onclick={() => { fewest = n; keepFilters(); }}>{n === null ? t("off") : n === 0 ? t("none") : `≤ ${n}`}{n === null ? "" : ` (${countAt(n)})`}</button>
         {/each}
       </div>
       <div class="legend small meta">
         <span><span class="line cat" aria-hidden="true"></span>{t("link")}</span>
+        <span><span class="line mine" aria-hidden="true"></span>{t("yours")}</span>
         <span><span class="ring" aria-hidden="true"></span>{t("liked")}</span>
         {#if standings["to discover"] || linking}<span><span class="ring disc" aria-hidden="true"></span>{t("to discover")}</span>{/if}
         {#if standings["excluded"]}<span><span class="ring excl" aria-hidden="true"></span>{t("excluded")}</span>{/if}
@@ -508,7 +520,7 @@
           {#each lines as e, i}
             {@const a = pos[e.from]}{@const b = pos[e.to]}
             {#if a && b}
-              <line class:on={same(tie, e) || (focus !== null && (e.from === focus || e.to === focus))}
+              <line class:mine={e.mine} style="stroke-width:{[1, 1.75, 2.5, 3.5, 5][Math.max(1, Math.min(5, e.proximity)) - 1]}" class:on={same(tie, e) || (focus !== null && (e.from === focus || e.to === focus))}
                 class:picked={same(tie, e)} class:dim={(tie !== null && !same(tie, e)) || (tie === null && focus !== null && !(dist.has(e.from) && dist.has(e.to)))
                   || (tie === null && focus === null && fewest !== null && !thin(e.from) && !thin(e.to))}
                 x1={a.x} y1={a.y} x2={b.x} y2={b.y} />
@@ -527,81 +539,84 @@
               aria-pressed={r.slug === sel} aria-label={t("{name}, familiarity {n} of 5", { name: r.name, n: r.familiarity }) + (r.liked ? `, ${t("liked")}` : "")}
               onkeydown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); pick(sel === r.slug ? null : r.slug); } }}>
               {#if l.dot}<span class="pip"></span>
-              {:else if r.cover}<img src={r.cover} alt="" loading="lazy" draggable="false" />{:else}<span class="mono initial">{r.name.slice(0, 1)}</span>{/if}
-              {#if named(r, l.dot)}<span class="label mono" aria-hidden="true" style="font-size:{12 * far}px; margin-top:{7 * far}px">{r.name}</span>{/if}
+              {:else if r.cover}<img src={r.cover} alt="" loading="lazy" draggable="false" />{:else}<span class="initial" style="font-size:{Math.max(10, Math.round(l.w * 0.3))}px">{initials(r.name).slice(0, 2)}</span>{/if}
+              {#if named(r, l.dot)}<span class="label" aria-hidden="true" style="font-size:{12 * far}px; margin-top:{7 * far}px">{r.name}</span>{/if}
             </button>
           {/if}
         {/each}
       </div>
       <div class="zoom" role="group" aria-label={t("zoom")} style="bottom: calc(var(--space-5) + {lift}px)">
-        <button class="btn s" aria-label={t("zoom in")} onclick={() => zoomAt(width / 2, height / 2, 1.4)}>+</button>
-        <button class="btn s" aria-label={t("zoom out")} onclick={() => zoomAt(width / 2, height / 2, 1 / 1.4)}>−</button>
-        <button class="btn s" onclick={fit}>{t("whole map")}</button>
+        <span class="pm glass">
+          <button aria-label={t("zoom in")} onclick={() => zoomAt(width / 2, height / 2, 1.4)}>+</button>
+          <button aria-label={t("zoom out")} onclick={() => zoomAt(width / 2, height / 2, 1 / 1.4)}>−</button>
+        </span>
+        <button class="sg-btn sg-btn-s glass" onclick={fit}>{t("whole map")}</button>
         {#if sure}
-          <button class="btn s warn" onclick={() => { sure = false; load(true); }}>{t("rearrange: lose your placements")}</button>
-          <button class="btn s" onclick={() => (sure = false)}>{t("keep them")}</button>
+          <button class="sg-btn sg-btn-s sg-btn-danger glass" onclick={() => { sure = false; load(true); }}>{t("rearrange: lose your placements")}</button>
+          <button class="sg-btn sg-btn-s glass" onclick={() => (sure = false)}>{t("keep them")}</button>
         {:else}
-          <button class="btn s" title={t("place every artist again, by their ties")} onclick={() => (sure = true)}>{t("rearrange")}</button>
+          <button class="sg-btn sg-btn-s glass" title={t("place every artist again, by their ties")} onclick={() => (sure = true)}>{t("rearrange")}</button>
         {/if}
       </div>
-      {#if linking && picked}<p class="hint small">{t("click the artist to tie {name} to — esc to cancel", { name: picked.name })}</p>{/if}
+      {#if linking && picked}<p class="hint small glass">{t("click the artist to tie {name} to — esc to cancel", { name: picked.name })}</p>{/if}
     </div>
 
     {#if !home}
-    <aside aria-label={t("selected artist")} aria-live="polite">
+    <aside class="side" aria-label={t("selected artist")} aria-live="polite">
       {#if tie}
         {@const tl = tie}
         {@const a = bySlug.get(tl.from)}
         {@const b = bySlug.get(tl.to)}
         <div class="col">
           <span class="small meta">{tl.mine ? t("your link — drawn or changed by you, never proposed") : t("a link of the shared catalog")}</span>
-          <h2 class="mono"><button class="name" onclick={() => pick(tl.from)}>{a?.name ?? tl.from}</button>
+          <h2><button class="name" onclick={() => pick(tl.from)}>{a?.name ?? tl.from}</button>
             <span class="accent" aria-hidden="true">→</span> <button class="name" onclick={() => pick(tl.to)}>{b?.name ?? tl.to}</button></h2>
         </div>
         <div class="col facts">
-          <span class="near"><span class="small meta">{t("how strong")}</span> <Gauge value={tl.proximity} kind={tl.mine ? "mine" : tl.kind === "audience" ? "aud" : "cat"} /> <span class="mono small">{t("{n} of 5", { n: tl.proximity })}</span></span>
+          <span class="near"><span class="small meta">{t("how strong")}</span> <Gauge value={tl.proximity} kind={tl.mine ? "mine" : tl.kind === "audience" ? "aud" : "cat"} /> <span class="small tn">{t("{n} of 5", { n: tl.proximity })}</span></span>
           {#if howOf(tl)}<span><span class="small meta">{t("how")}</span> <b class="bright">{label(tl.kind)}</b></span>{/if}
-          {#if tl.why.length}<span class="whys"><span class="small meta">{t("why")}</span> {#each tl.why as w}<span class="why small">{w}</span>{/each}</span>
+          {#if tl.why.length}<span class="whys"><span class="small meta">{t("why")}</span> {#each tl.why as w}<span class="sg-chip sg-chip-yours">{w}</span>{/each}</span>
           {:else if tl.note}<span><span class="small meta">{t("why")}</span> <span class="bright">{tl.note}</span></span>{/if}
           {#if tl.kind === "audience"}<span class="small meta">{t("what a service reports, not a similarity")}</span>{/if}
         </div>
         <div class="row">
-          <button class="btn" onclick={() => { editing = { from: tl.from, to: tl.to }; }}>{tl.kind === "audience" ? t("confirm it") : t("change it")}</button>
-          {#if tl.replaced}<button class="btn" title={t("forget your change")} onclick={() => backToShared(tl)}>{t("back to the shared catalog's")}</button>{/if}
-          <button class="btn danger" title={t("for you only")} onclick={() => untie(tl)}>{t("remove it")}</button>
+          <button class="sg-btn sg-btn-s" onclick={() => { editing = { from: tl.from, to: tl.to }; }}>{tl.kind === "audience" ? t("confirm it") : t("change it")}</button>
+          {#if tl.replaced}<button class="sg-btn sg-btn-s" title={t("forget your change")} onclick={() => backToShared(tl)}>{t("back to the shared catalog's")}</button>{/if}
+          <button class="sg-btn sg-btn-s sg-btn-danger" title={t("for you only")} onclick={() => untie(tl)}>{t("remove it")}</button>
         </div>
         <div class="row">
-          <button class="btn s" onclick={() => go({ name: "artist", slug: tl.from })}>{t("open {name}", { name: a?.name ?? tl.from })}</button>
-          <button class="btn s" onclick={() => go({ name: "artist", slug: tl.to })}>{t("open {name}", { name: b?.name ?? tl.to })}</button>
+          <button class="sg-btn sg-btn-s sg-btn-quiet" onclick={() => go({ name: "artist", slug: tl.from })}>{t("open {name}", { name: a?.name ?? tl.from })}</button>
+          <button class="sg-btn sg-btn-s sg-btn-quiet" onclick={() => go({ name: "artist", slug: tl.to })}>{t("open {name}", { name: b?.name ?? tl.to })}</button>
         </div>
       {:else if !picked}
         <p class="meta">{t("pick an artist to see what it is tied to.")}</p>
       {:else}
         <div class="who">
-          <Cover url={picked.cover} size={88} />
+          <Cover url={picked.cover} name={picked.name} size={64} round />
           <div class="col">
-            <h2 class="mono">{picked.name}</h2>
+            <h2>{picked.name}</h2>
             <span class="small meta">{picked.tags.slice(0, 3).join(" · ")}</span>
             <span class="small meta fam">
-              <span class="segs" role="img" aria-label={t("familiarity {n} of 5", { n: picked.familiarity })}>{#each [1, 2, 3, 4, 5] as i}<span class="s" class:on={i <= picked.familiarity}></span>{/each}</span>
+              <span class="segs" role="img" aria-label={t("familiarity {n} of 5", { n: picked.familiarity })} title={t("familiarity {n} of 5", { n: picked.familiarity })}>{#each [1, 2, 3, 4, 5] as i}<span class="s" class:on={i <= picked.familiarity}></span>{/each}</span>
               {ago(picked.days)}</span>
           </div>
         </div>
         <div class="row">
-          <button class="btn play" onclick={() => start(picked.slug)}>{t("start a journey")}</button>
-          <button class="btn" onclick={() => go({ name: "artist", slug: picked.slug })}>{t("open the card")}</button>
+          <button class="sg-btn sg-btn-s sg-btn-go" onclick={() => start(picked.slug)}>{t("start a journey")}</button>
+          <button class="sg-btn sg-btn-s" onclick={() => go({ name: "artist", slug: picked.slug })}>{t("open the card")}</button>
           {#if !picked.added && !picked.excluded}
-            <button class="btn s" title={t("to discover: add it to your forkstify")} onclick={() => add(picked)}>{t("add")}</button>
+            <button class="sg-btn sg-btn-s" title={t("to discover: add it to your forkstify")} onclick={() => add(picked)}>{t("add")}</button>
           {/if}
-          <button class="btn s" class:danger={!picked.excluded} title={picked.excluded ? t("back in your forkstify: played, proposed, on the map") : t("out of your forkstify: never played nor proposed, off the map, the catalog and the search")}
+          <button class="sg-btn sg-btn-s" class:sg-btn-danger={!picked.excluded} title={picked.excluded ? t("back in your forkstify: played, proposed, on the map") : t("out of your forkstify: never played nor proposed, off the map, the catalog and the search")}
             onclick={() => exclude(picked)}>{picked.excluded ? t("include again") : t("exclude")}</button>
         </div>
         <div class="col ties">
           <h3>{t("links")}</h3>
           {#each pickedTies as pt}
             <button class="nb" onclick={() => (tie = pt.edge)}>
-              <span class="mono bright">{bySlug.get(pt.slug)?.name ?? pt.slug}{#if pt.edge.mine} <span class="yours small">{t("yours")}</span>{/if}</span>
+              <span class="sg-name nm">{bySlug.get(pt.slug)?.name ?? pt.slug}</span>
               <span class="small meta">{t("strength {n}", { n: pt.edge.proximity })}{howOf(pt.edge) ? ` · ${label(pt.edge.kind)}` : ""}{pt.edge.why.length ? ` — ${pt.edge.why.join(" · ")}` : pt.edge.note ? ` — ${pt.edge.note}` : ""}</span>
+              <span class="end">{#if pt.edge.mine}<span class="sg-chip sg-chip-yours">{t("yours")}</span>{:else}<Gauge value={pt.edge.proximity} kind={pt.edge.kind === "audience" ? "aud" : "cat"} />{/if}</span>
             </button>
           {:else}
             <span class="small meta">{t("none inside your catalog yet")}</span>
@@ -615,29 +630,29 @@
             {#each c.proposed as p (p.slug)}
               <div class="prop">
                 <button class="nb" onclick={() => (editing = { from: c.slug, to: p.slug, name: p.name, initial: { strength: p.proximity, how: p.kind, why: p.reason ? [p.reason] : [] } })}>
-                  <span class="mono bright"><span class="ai small">claude</span> {p.name}</span>
+                  <span class="sg-name nm"><span class="sg-chip sg-chip-branch ai">claude</span> {p.name}</span>
                   <span class="small meta">{label(p.kind)} — {p.reason}</span>
                 </button>
-                <button class="lnk small" title={t("it will not be proposed again")} onclick={() => dismiss(p.slug)}>{t("dismiss")}</button>
+                <button class="sg-btn sg-btn-s sg-btn-quiet" title={t("it will not be proposed again")} onclick={() => dismiss(p.slug)}>{t("dismiss")}</button>
               </div>
             {/each}
             {#each c.guessed as g (g.slug)}
               <div class="prop">
                 <button class="nb" onclick={() => (editing = { from: c.slug, to: g.slug, name: g.name })}>
-                  <span class="mono bright">{g.name}</span>
+                  <span class="sg-name nm">{g.name}</span>
                   <span class="small meta">{why(g)}</span>
                 </button>
-                <button class="lnk small" title={t("it will not be guessed again")} onclick={() => dismiss(g.slug)}>{t("dismiss")}</button>
+                <button class="sg-btn sg-btn-s sg-btn-quiet" title={t("it will not be guessed again")} onclick={() => dismiss(g.slug)}>{t("dismiss")}</button>
               </div>
             {:else}
               {#if !c.proposed.length}<span class="small meta">{t("nothing near that is not linked already")}</span>{/if}
             {/each}
             {#if c.asking}<span class="small meta asking">{t("Claude is looking for links — playback goes on")}</span>
-            {:else if c.agent}<button class="btn s start" title={t("Claude Code reads your liked artists and proposes links — it uses your Claude account")} onclick={askClaude}>{c.proposed.length ? t("ask Claude again") : t("ask Claude")}</button>{/if}
+            {:else if c.agent}<button class="sg-btn sg-btn-s start" title={t("Claude Code reads your liked artists and proposes links — it uses your Claude account")} onclick={askClaude}>{c.proposed.length ? t("ask Claude again") : t("ask Claude")}</button>{/if}
             <span class="small meta">{t("click one to link it")}</span>
           </div>
         {/if}
-        <button class="btn start" class:on={linking} aria-pressed={linking} onclick={() => (linking = !linking)}>
+        <button class="sg-btn start" class:linking aria-pressed={linking} onclick={() => (linking = !linking)}>
           <Icon name="plus" size={16} /> {linking ? t("now click the other artist") : t("link to another artist")}</button>
       {/if}
       <!-- always in sight (Joel, 2026-12-04): the gestures the map hides -->
@@ -645,12 +660,12 @@
         <h3 class="how">{t("on the map")}</h3>
         <dl>
           <dt>{t("drag")}</dt><dd>{t("move an artist, or the map")}</dd>
-          <dt><kbd class="mono">ctrl</kbd> + {t("drag")}</dt><dd>{t("move an artist with everyone it is tied to")}{navigator.platform.startsWith("Mac") ? ` ${t("(cmd on a Mac)")}` : ""}</dd>
-          <dt><kbd class="mono">shift</kbd> + {t("drag")}</dt><dd>{t("from one artist to another: link them")}</dd>
+          <dt><kbd class="sg-key">ctrl</kbd> + {t("drag")}</dt><dd>{t("move an artist with everyone it is tied to")}{navigator.platform.startsWith("Mac") ? ` ${t("(cmd on a Mac)")}` : ""}</dd>
+          <dt><kbd class="sg-key">shift</kbd> + {t("drag")}</dt><dd>{t("from one artist to another: link them")}</dd>
           <dt>{t("hover")}</dt><dd>{t("an artist and its ties, lit")}</dd>
           <dt>{t("click a line")}</dt><dd>{t("what ties the two")}</dd>
           <dt>{t("wheel")}</dt><dd>{t("zoom")}</dd>
-          <dt><kbd class="mono">esc</kbd></dt><dd>{t("stop linking")}</dd>
+          <dt><kbd class="sg-key">esc</kbd></dt><dd>{t("stop linking")}</dd>
         </dl>
       </div>
     </aside>
@@ -669,129 +684,151 @@
 
 <style>
   main { flex-grow: 1; display: flex; flex-direction: column; }
-  .top { display: flex; flex-direction: column; gap: var(--space-8); padding: var(--space-9); }
-  .title { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-5) var(--space-8); }
-  h1 { margin: 0; font-size: var(--text-2xl); line-height: var(--leading-tight); color: var(--text-bright); }
+  .top { display: flex; flex-direction: column; gap: 18px; padding: 8px 48px 20px; }
+  .title { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 16px; }
+  h1 { margin: 0; font-family: var(--font-display); font-weight: 700; font-size: 48px; line-height: 1.05; letter-spacing: var(--track-tight); }
+  .sub { color: var(--ink-quiet); padding-bottom: 6px; }
   .grow { flex-grow: 1; }
-  .acts { align-self: center; display: flex; align-items: center; gap: var(--space-8); }
-  .btn.add { min-height: 32px; height: 32px; box-sizing: border-box; }
-  .meta { color: var(--text-meta); }
-  .bright { color: var(--text-bright); font-weight: 700; }
+  .acts { display: flex; align-items: center; gap: 10px; }
+  .find { width: 240px; height: 40px; color: var(--ink-quiet); }
+  .find input { color: var(--ink); }
+  .meta { color: var(--ink-quiet); }
+  .bright { color: var(--ink); font-weight: 600; }
   .hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-6) var(--space-8); }
-  .group { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
-  .in { width: 180px; height: 32px; box-sizing: border-box; padding: 0 var(--space-5); background: var(--surface-panel);
-    color: var(--text-bright); border: 1px solid var(--text-dim); border-radius: 6px; font: inherit; }
-  .btn.s { min-height: 32px; padding: 0 var(--space-5); font-size: var(--text-term); }
-  .btn.on { border-color: var(--role-branch); background: var(--surface-raised); font-weight: 700; }
-  .chk { display: inline-flex; align-items: center; gap: var(--space-3); min-height: 32px; padding: 0 var(--space-5); border: 1px solid var(--text-dim);
-    border-radius: 6px; font-size: var(--text-term); color: var(--text-meta); }
-  .chk:hover { background: var(--surface-raised); }
-  .chk.on { color: var(--text-bright); border-color: var(--seg); background: var(--surface-raised); }
-  .chk .box { width: 14px; height: 14px; box-sizing: border-box; border: 2px solid var(--seg); border-radius: 3px; }
-  .chk.on .box { background: var(--seg); }
-  .st-added { --seg: var(--role-catalog); }
-  .st-disc { --seg: var(--role-vector); }
-  .st-excl { --seg: var(--text-dim); }
-  .btn.warn { border-color: var(--role-danger); color: var(--role-danger); }
-  .legend { flex: 1 0 100%; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: var(--space-3) var(--space-8); }
-  .legend > span { display: inline-flex; align-items: center; gap: var(--space-3); }
-  .line { width: 22px; border-top: 2px solid var(--role-catalog); }
+  /* the filters: one glass bar; the bar doubles as a legend */
+  .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 12px 16px; border-radius: var(--radius);
+    background: rgba(15, 18, 32, .82); border: 1px solid var(--line-strong); box-shadow: 0 14px 34px rgba(0, 0, 0, .45); }
+  .group { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .sep { width: 1px; height: 22px; background: var(--line-strong); }
+  .sg-chip .sg-count { margin-right: -6px; }
+  .sg-chip.on .sg-count { background: rgba(8, 10, 18, .15); color: var(--bg); }
+  .stops { display: inline-flex; align-items: center; gap: 4px; }
+  .stops i { width: 10px; height: 1px; background: var(--line-strong); }
+  .stops button { min-width: 28px; height: 28px; padding: 0 8px; border-radius: var(--radius-pill); border: 1px solid var(--line-strong);
+    font-size: var(--size-label); color: var(--ink-quiet); }
+  .stops button:hover { color: var(--ink); background: var(--veil-2); }
+  .stops button.on { background: var(--ink); border-color: var(--ink); color: var(--bg); font-weight: 700; }
+  .legend { flex: 1 0 100%; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px 18px; }
+  .legend > span { display: inline-flex; align-items: center; gap: 8px; }
+  .line { width: 30px; height: 0; border-top: 2.5px solid var(--role-catalog); border-radius: 2px; }
+  .line.mine { border-top-color: var(--role-yours); }
   .ring { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--role-playing); }
-  .ring.disc { border: 2px dashed var(--role-vector); }
-  .ring.excl { border: 0; background: var(--text-dim); }
-  .panel { flex-grow: 1; box-sizing: border-box; display: flex; align-items: flex-start; gap: var(--space-9); padding: var(--space-9);
-    border-top: var(--border-panel); background: var(--surface-panel); }
-  .map { position: relative; flex: 1 1 0; min-width: 0; height: calc(100vh - var(--stick, 120px) - 120px); min-height: 480px;
-    overflow: hidden; border: 1px solid var(--rule-color); border-radius: 8px; cursor: grab; touch-action: none; user-select: none; }
+  .ring.disc { border: 2px dashed var(--role-comfort); }
+  .ring.excl { border: 2px dashed var(--ink-faint); }
+
+  .panel { flex-grow: 1; display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; align-items: start; padding: 0 48px 48px; }
+  /* the map: a dotted ground in a rounded frame (Signal) */
+  .map { position: relative; min-width: 0; height: calc(100vh - var(--stick, 120px) - 120px); min-height: 480px;
+    overflow: hidden; border-radius: var(--radius-l); border: 1px solid var(--line); cursor: grab; touch-action: none; user-select: none;
+    background: radial-gradient(circle, rgba(255, 255, 255, .07) 1px, transparent 1.5px) 0 0 / 28px 28px,
+      radial-gradient(600px 320px at 50% 50%, rgba(61, 242, 176, .07), transparent 70%), rgba(8, 10, 18, .6); }
   .map.linking, .map.linking .node { cursor: crosshair; }
   .world { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
   .edges { position: absolute; left: -20000px; top: -20000px; width: 40000px; height: 40000px; overflow: visible; pointer-events: none; }
-  .edges line.hit { stroke: transparent; stroke-width: 12; opacity: 1; pointer-events: stroke; cursor: pointer; }
-  .edges line.picked { stroke: var(--role-branch); }
-  .edges line { stroke: var(--role-catalog); stroke-width: 1.5; opacity: .55; vector-effect: non-scaling-stroke; }
-  .edges line.on { opacity: 1; stroke-width: 3; }
-  .edges line.dim { opacity: .12; }
-  .edges line.band { stroke: var(--role-branch); stroke-width: 2; stroke-dasharray: 4 3; opacity: 1; }
+  /* the stroke says who says so: shared solid blue, yours solid yellow;
+     its thickness the closeness */
+  .edges line { stroke: var(--role-catalog); stroke-linecap: round; opacity: .6; vector-effect: non-scaling-stroke;
+    transition: opacity var(--dur) ease; }
+  .edges line.mine { stroke: var(--role-yours); }
+  .edges line.hit { stroke: transparent; stroke-width: 12px !important; opacity: 1; pointer-events: stroke; cursor: pointer; }
+  .edges line.on { opacity: 1; filter: drop-shadow(0 0 6px currentColor); }
+  .edges line.picked { stroke: var(--role-branch); opacity: 1; }
+  .edges line.dim { opacity: .14; }
+  .edges line.band { stroke: var(--role-branch); stroke-width: 2px; stroke-dasharray: 4 4; opacity: 1; }
   .node { position: absolute; transform: translate(-50%, -50%); padding: 0; border: 0; border-radius: 50%; background: none;
-    color: var(--text-bright); cursor: pointer; }
+    color: var(--ink); cursor: pointer; transition: opacity var(--dur) ease; }
+  /* an artist: a round disc ringed in blue, kept off the lines by the ground */
   .node img, .initial { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; border-radius: 50%;
-    object-fit: cover; box-shadow: 0 0 0 3px var(--surface-panel); background: var(--surface-raised); pointer-events: none; }
-  .node.liked img, .node.liked .initial { box-shadow: 0 0 0 2px var(--surface-panel), 0 0 0 4px var(--role-playing); }
-  .node.excluded img, .node.excluded .initial { filter: grayscale(1); opacity: .5; }
-  .node:hover img, .node:hover .initial { box-shadow: 0 0 0 2px var(--surface-panel), 0 0 0 4px var(--text-bright); }
-  .node.sel img, .node.sel .initial { box-shadow: 0 0 0 2px var(--surface-panel), 0 0 0 6px var(--role-branch); }
-  .node:focus-visible { outline: 2px solid var(--text-bright); outline-offset: 6px; }
-  .node.dim { opacity: .15; }
-  .node.dot .pip { display: block; width: 100%; height: 100%; border-radius: 50%; background: var(--text-meta); pointer-events: none; }
+    object-fit: cover; border: 2.5px solid var(--role-catalog); box-shadow: 0 0 0 4px var(--bg);
+    background: linear-gradient(135deg, #232846, #3B2F74); pointer-events: none;
+    font-family: var(--font-display); font-weight: 700; color: var(--ink-quiet); transition: transform var(--dur) ease, box-shadow var(--dur) ease; }
+  .node.liked img, .node.liked .initial { border-color: var(--role-playing); }
+  .node.excluded img, .node.excluded .initial { filter: grayscale(1); opacity: .5; border-style: dashed; border-color: var(--ink-faint); }
+  .node:hover img, .node:hover .initial { transform: scale(1.1); box-shadow: 0 0 0 4px var(--bg), 0 0 0 9px var(--veil-3); }
+  .node.sel img, .node.sel .initial { box-shadow: 0 0 0 4px var(--bg), 0 0 0 6.5px var(--ink), 0 8px 26px rgba(238, 241, 255, .25); }
+  .node:focus-visible { outline: none; box-shadow: none; }
+  .node:focus-visible img, .node:focus-visible .initial { box-shadow: 0 0 0 4px var(--bg), 0 0 0 6px var(--role-branch), 0 0 0 10px var(--role-branch-tint); }
+  .node.dim { opacity: .22; }
+  .node.dot .pip { display: block; width: 100%; height: 100%; border-radius: 50%; background: var(--ink-faint); pointer-events: none; }
   .node.dot.liked .pip { background: var(--role-playing); }
-  .node.dot.sel .pip { background: var(--role-branch); }
-  .node.few { outline: 2px dashed var(--role-edit); outline-offset: 3px; border-radius: 50%; }
-  .map.deep .node.dim { opacity: .05; }
-  .map.deep .edges line.dim { opacity: .03; }
+  .node.dot.sel .pip { background: var(--ink); box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--ink); }
+  .node.few { outline: 2px dashed var(--role-yours); outline-offset: 3px; border-radius: 50%; }
+  .map.deep .node.dim { opacity: .06; }
+  .map.deep .edges line.dim { opacity: .04; }
   .node.dim:hover { opacity: 1; }
-  .label { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: 7px; padding: 0 4px; border-radius: 3px;
-    background: var(--surface-panel); white-space: nowrap; font-size: 12px; line-height: 1.3; pointer-events: none; }
+  .label { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: 7px; white-space: nowrap;
+    font-family: var(--font-display); font-weight: 600; font-size: 13px; line-height: 1.3; color: var(--ink);
+    text-shadow: 0 1px 6px var(--bg), 0 0 2px var(--bg), 0 0 2px var(--bg); pointer-events: none; }
   .node.sel .label { font-weight: 700; }
   /* the three states (0053): to discover ringed in dashes, excluded greyed and struck */
-  .node.disc:not(.dot)::after { content: ""; position: absolute; inset: -5px; border: 2px dashed var(--role-vector); border-radius: 50%; pointer-events: none; }
-  .node.disc img, .node.disc .initial { opacity: .8; }
-  .node.disc .label { color: var(--role-vector); }
-  .node.dot.disc .pip { background: none; border: 2px dashed var(--role-vector); box-sizing: border-box; }
-  .node.excluded .label { color: var(--text-meta); text-decoration: line-through; }
-  .zoom { position: absolute; right: var(--space-5); bottom: var(--space-5); display: flex; flex-wrap: wrap; gap: var(--space-2); }
-  .zoom .btn { background: var(--surface-panel); }
-  .hint { position: absolute; left: var(--space-5); top: var(--space-5); margin: 0; padding: var(--space-2) var(--space-5);
-    border-radius: 6px; background: var(--surface-raised); color: var(--text-bright); }
-  aside { flex: none; width: 320px; display: flex; flex-direction: column; gap: var(--space-8); }
-  aside p { margin: 0; }
-  .who { display: flex; align-items: center; gap: var(--space-6); }
-  .col { min-width: 0; display: flex; flex-direction: column; gap: var(--space-2); }
-  h2 { margin: 0; font-size: var(--text-lg); color: var(--text-bright); }
-  h3 { margin: 0; font-size: var(--text-term); font-weight: 700; color: var(--role-catalog); }
-  .yours { font-family: inherit; font-weight: 400; padding: 0 var(--space-2); border: 1px solid var(--role-edit); border-radius: 4px; color: var(--role-edit); }
-  .whys { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
-  .why { padding: 0 var(--space-4); border-radius: 999px; background: color-mix(in oklab, var(--role-edit) 16%, transparent); color: var(--text-primary); }
-  .fam { display: flex; align-items: center; gap: var(--space-5); }
+  .node.disc img, .node.disc .initial { border-style: dashed; border-color: var(--role-comfort); }
+  .node.disc .label { color: var(--role-comfort); }
+  .node.dot.disc .pip { background: none; border: 2px dashed var(--role-comfort); }
+  .node.excluded .label { color: var(--ink-quiet); text-decoration: line-through; }
+  /* everything over the map floats on glass */
+  .glass { background: rgba(15, 18, 32, .82); border: 1px solid var(--line-strong); box-shadow: 0 14px 34px rgba(0, 0, 0, .45); }
+  .zoom { position: absolute; right: 18px; bottom: 18px; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+  .pm { display: inline-flex; border-radius: 14px; overflow: hidden; }
+  .pm button { display: flex; align-items: center; justify-content: center; width: 38px; height: 36px; font-size: 18px; color: var(--ink); }
+  .pm button + button { border-left: 1px solid var(--line); }
+  .pm button:hover { background: var(--veil-3); }
+  .hint { position: absolute; left: 18px; top: 18px; margin: 0; padding: 6px 14px; border-radius: var(--radius-pill); color: var(--ink); }
+
+  /* the artist picked, or the link: a glass panel beside the map */
+  .side { display: flex; flex-direction: column; gap: 18px; padding: 22px; border-radius: var(--radius-l);
+    background: var(--veil-1); border: 1px solid var(--line); min-width: 0; }
+  .side p { margin: 0; }
+  .who { display: flex; align-items: flex-start; gap: 14px; }
+  .col { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+  h2 { margin: 0; font-family: var(--font-display); font-weight: 700; font-size: 20px; letter-spacing: -.02em; color: var(--ink); }
+  h3 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: var(--size-text); color: var(--ink); }
+  .whys { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .fam { display: flex; align-items: center; gap: 8px; padding-top: 6px; }
   .segs { display: inline-flex; gap: 2px; }
-  .segs .s { display: block; width: 5px; height: 10px; border-radius: 1px; background: var(--text-dim); }
-  .segs .on { background: var(--role-catalog); }
-  .row { display: flex; flex-wrap: wrap; gap: var(--space-3); }
-  .play { border-color: var(--role-playing); color: var(--role-playing); font-weight: 700; }
-  .ties { gap: var(--space-3); }
-  .nb { display: flex; flex-direction: column; align-items: flex-start; width: 100%; min-height: 44px; justify-content: center;
-    padding: var(--space-2) var(--space-5); border-radius: 6px; text-align: left; }
-  .nb:hover { background: var(--surface-raised); }
+  .segs .s { display: block; width: 5px; height: 12px; border-radius: 2px; background: var(--veil-3); }
+  .segs .on { background: var(--role-playing); }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; }
+  .ties { gap: 0; }
+  .ties h3 { padding-bottom: 8px; }
+  .nb { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto; align-items: center; gap: 0 16px;
+    width: 100%; padding: 10px 12px; border-radius: 12px; text-align: left; }
+  .nb + .nb, .prop + .prop { border-top: 1px solid var(--line); }
+  .nb:hover { background: var(--veil-2); border-top-color: transparent; }
+  .nb .nm { grid-column: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .nb .small { grid-column: 1; }
+  .nb .end { grid-column: 2; grid-row: 1 / span 2; }
   .start { align-self: flex-start; }
-  h3.vec { color: var(--role-vector); }
-  .prop { display: flex; align-items: center; gap: var(--space-3); }
+  .start.linking { border-color: var(--role-branch); background: var(--role-branch-tint); color: var(--role-branch); }
+  .prop { display: flex; align-items: center; gap: 8px; }
   .prop .nb { flex: 1; min-width: 0; }
-  .ai { color: var(--role-vector); }
+  .ai { min-height: 20px; padding: 0 8px; margin-right: 4px; font-size: 11px; vertical-align: 1px; }
   .asking { font-style: italic; }
-  .lnk { color: var(--text-bright); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--text-dim); }
-  .gestures { margin-top: var(--space-6); padding-top: var(--space-6); border-top: 1px solid var(--rule-color); }
-  h3.how { color: var(--text-bright); }
-  dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: var(--space-2) var(--space-5); font-size: var(--text-term); }
-  dt { white-space: nowrap; color: var(--text-bright); }
-  dd { margin: 0; color: var(--text-meta); }
-  kbd { padding: 0 var(--space-2); border: 1px solid var(--text-dim); border-radius: 4px; }
+  .gestures { margin-top: 4px; padding-top: 18px; border-top: 1px solid var(--line); gap: 12px; }
+  dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 10px 12px; font-size: var(--size-meta); }
+  dt { white-space: nowrap; color: var(--ink); }
+  dd { margin: 0; color: var(--ink-quiet); }
   .accent { color: var(--role-branch); }
-  .name:hover { opacity: .5; }
-  .facts { gap: var(--space-3); }
-  .near { display: inline-flex; align-items: center; gap: var(--space-3); }
-  .danger { border-color: var(--role-danger); color: var(--role-danger); }
-  /* the home's map (0061): the map alone, faded by the draw's weights */
-  /* a row's item on the home: it takes the width left beside the panel */
+  .name:hover { color: var(--role-catalog); }
+  .facts { gap: 8px; }
+  .near { display: inline-flex; align-items: center; gap: 8px; }
+  /* the home's map (0061): the map alone, faded by the draw's weights,
+     in the frame the home gives it */
   main.home { flex: 1 1 0; min-width: 0; }
-  .home .panel { padding: 0; border: 0; background: none; }
-  .home .map { height: 520px; min-height: 0; border: 0; border-radius: 0; }
+  .home .panel { display: flex; padding: 0; }
+  .home .map { flex: 1 1 0; height: 520px; min-height: 0; border: 0; border-radius: 0; background: none; }
   .node.w1 { opacity: .35; }
   .node.w2 { opacity: .65; }
   .node.w1:hover, .node.w1:focus-visible, .node.w2:hover, .node.w2:focus-visible { opacity: 1; }
   .node.wait { opacity: .55; }
   .world.glide { transition: transform 260ms ease-out; }
+  /* the wheel passing over an artist: the journey's light on it */
   .node.spin { z-index: 2; }
-  .node.spin img, .node.spin .initial { box-shadow: 0 0 0 2px var(--surface-panel), 0 0 0 7px var(--text-bright); }
+  .node.spin img, .node.spin .initial { border-color: transparent; background-image: var(--grad-journey);
+    box-shadow: 0 0 0 4px var(--bg), 0 0 0 12px var(--role-branch-tint), 0 10px 34px rgba(61, 242, 176, .4); color: var(--ink-on-light); }
   .node.spin .label { font-weight: 700; }
   @media (prefers-reduced-motion: reduce) { .node.wait { opacity: 1; } }
+  @media (max-width: 1100px) {
+    .top { padding: 8px 24px 16px; }
+    .panel { grid-template-columns: minmax(0, 1fr); padding: 0 24px 24px; }
+  }
 </style>
