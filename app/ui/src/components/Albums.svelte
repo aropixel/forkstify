@@ -109,18 +109,18 @@
 </script>
 
 {#snippet heart(a: AlbumRow)}
-  <button class="ico heart" class:liked={a.liked} aria-pressed={a.liked}
+  <button class="sg-ico sg-ico-s heart" class:liked={a.liked} aria-pressed={a.liked}
     aria-label={a.liked ? t("liked: take {title} out of my albums", { title: a.title }) : t("like {title}: keep it in my albums", { title: a.title })}
-    title={a.liked ? t("album liked") : t("like this album")} onclick={() => toggle(a)}><Icon name="heart" size={22} /></button>
+    title={a.liked ? t("album liked") : t("like this album")} onclick={() => toggle(a)}><Icon name="heart" size={18} /></button>
 {/snippet}
 
 {#snippet tile(a: AlbumRow, why: string)}
   <div class="tile">
-    <button class="pic" tabindex="-1" aria-hidden="true" onclick={() => open(a)}><Cover url={a.cover} size={160} /></button>
+    <button class="pic" tabindex="-1" aria-hidden="true" onclick={() => open(a)}><Cover url={a.cover} name={a.title} size={160} /></button>
     <div class="under">
       <div class="who">
-        <button class="mono name" onclick={() => open(a)}>{a.title}</button>
-        <span class="mono">{a.artist}</span>
+        <button class="sg-name name" onclick={() => open(a)}>{a.title}</button>
+        <span class="art">{a.artist}</span>
       </div>
       {@render heart(a)}
     </div>
@@ -132,20 +132,23 @@
   <section class="top" aria-label={t("my albums")}>
     <div class="title">
       <div class="grow words">
-        <h1 class="mono">{t("my albums")}</h1>
-        <span class="meta">{!page ? t("reading your albums…") : likedCount ? plural(likedCount, "{n} album liked", "{n} albums liked") : t("none yet")}{#if page && !empty} · {t("start one: it plays whole, and three more show from the start — forkstify picks if you don't")}{/if}</span>
+        <h1 class="sg-h1">{t("my albums")}</h1>
+        <span class="count">{!page ? t("reading your albums…") : likedCount ? plural(likedCount, "{n} album liked", "{n} albums liked") : t("none yet")}{#if page && !empty}{" · "}{t("start one: it plays whole, and three more show from the start — forkstify picks if you don't")}{/if}</span>
       </div>
       {#if page && !empty}
-        <button class="btn pick" onclick={pick}><span aria-hidden="true" class="branch">↻</span> {t(picked ? "pick again" : "let forkstify pick one")}</button>
+        <button class="sg-btn" onclick={pick}><Icon name="reroll" size={16} /> {t(picked ? "pick again" : "let forkstify pick one")}</button>
       {/if}
     </div>
     {#if page && !empty}
       <div class="tools">
-        <label for="aq" class="hidden">{t("filter my albums")}</label>
-        <input id="aq" class="in" type="search" placeholder={t("an album or an artist")} bind:value={query} />
+        <div class="sg-field sg-field-pill find">
+          <Icon name="search" size={18} stroke={1.8} />
+          <label for="aq" class="hidden">{t("filter my albums")}</label>
+          <input id="aq" type="search" placeholder={t("an album or an artist")} bind:value={query} />
+        </div>
         <div class="group" role="group" aria-label={t("only")}><span class="small meta">{t("only:")}</span>
           {#each ["not heard this month", "often listened"] as const as o}
-            <button class="btn s" class:on={only === o} aria-pressed={only === o} onclick={() => (only = only === o ? "" : o)}>{t(o)}</button>
+            <button class="sg-chip" class:on={only === o} aria-pressed={only === o} onclick={() => (only = only === o ? "" : o)}>{t(o)}</button>
           {/each}
         </div>
       </div>
@@ -153,27 +156,27 @@
   </section>
 
   {#if page && !empty}
-    <section class="list" aria-label={t("the albums")}>
-      <div class="row head small meta"><span></span>{#each ["album", "artist", "year", "listened whole", "last listened"] as const as o}<SortHead label={t(o)} on={sort === o} {desc} onclick={() => sortBy(o)} />{/each}<span></span></div>
+    <section class="list sg-list" aria-label={t("the albums")}>
+      <div class="row sg-lr sg-lr-head"><span></span>{#each ["album", "artist", "year", "listened whole", "last listened"] as const as o}<SortHead label={t(o)} on={sort === o} {desc} onclick={() => sortBy(o)} />{/each}<span></span></div>
       {#each shown as a (key(a))}
         {@const here = picked === key(a)}
-        <div class="row" class:pick={here} class:gone={!a.liked} id="al-{key(a)}">
-          <button class="pic" tabindex="-1" aria-hidden="true" onclick={() => open(a)}><Cover url={a.cover} size={40} /></button>
-          <div class="who"><button class="mono name" onclick={() => open(a)}>{a.title}</button></div>
+        <div class="row sg-lr" class:pick={here} class:gone={!a.liked} id="al-{key(a)}">
+          <button class="pic" tabindex="-1" aria-hidden="true" onclick={() => open(a)}><Cover url={a.cover} name={a.title} size={44} /></button>
+          <div class="who"><button class="sg-name name" onclick={() => open(a)}>{a.title}</button></div>
           <div class="who"><button class="artist" onclick={() => go({ name: "artist", slug: a.slug })}>{a.artist}</button></div>
-          <span class="small meta mono">{a.year ?? ""}</span>
+          <span class="small meta tn">{a.year ?? ""}</span>
           <span class="whole" title={wholeLine(a)}>
             <span class="segs" role="img" aria-label={wholeLine(a)}>
               {#each [1, 2, 3, 4, 5] as i}<span class="s" class:on={a.whole > 0 && i <= Math.max(1, Math.round((a.whole / most) * 5))}></span>{/each}
             </span>
-            <span class="small mono">{a.whole}×</span>
+            <span class="small meta tn">{a.whole}×</span>
           </span>
-          <span class="small meta mono">{ago(a.days)}</span>
+          <span class="small meta tn">{ago(a.days)}</span>
           <div class="marks">
-            {#if here}<span class="small picked">{t("picked")}</span>{/if}
+            {#if here}<span class="sg-chip sg-chip-branch">{t("picked")}</span>{/if}
             {@render heart(a)}
-            <button class="play" aria-label={t("listen to {title}, {artist}, whole", { title: a.title, artist: a.artist })}
-              title={a.tracks.length ? t("listen to the album, then more albums") : t("open the album")} onclick={() => listen(a)}><Icon name="play" size={16} /></button>
+            <button class="sg-play sg-play-s" aria-label={t("listen to {title}, {artist}, whole", { title: a.title, artist: a.artist })}
+              title={a.tracks.length ? t("listen to the album, then more albums") : t("open the album")} onclick={() => listen(a)}><Icon name="play" size={14} /></button>
           </div>
         </div>
       {/each}
@@ -191,7 +194,7 @@
         <p class="lead">{t("No album liked yet, and none heard whole so far. The artists you listen to the most, and their records: a heart keeps the ones you come back to.")}</p>
         {#each page.artists as g (g.slug)}
           <div class="group-artist">
-            <div class="sub"><h2 class="mono"><button onclick={() => go({ name: "artist", slug: g.slug })}>{g.artist}</button></h2><span class="small meta">{plural(g.albums.length, "{n} album", "{n} albums")}</span></div>
+            <div class="sub"><h2><button onclick={() => go({ name: "artist", slug: g.slug })}>{g.artist}</button></h2><span class="small meta">{plural(g.albums.length, "{n} album", "{n} albums")}</span></div>
             <div class="strip">
               {#each g.albums as a (key(a))}{@render tile(a, wholeLine(a))}{/each}
             </div>
@@ -205,58 +208,59 @@
 </main>
 
 <style>
-  main { flex-grow: 1; display: flex; flex-direction: column; }
-  .top { display: flex; flex-direction: column; gap: var(--space-8); padding: var(--space-9); }
-  .title { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-8) var(--space-9); }
-  .words { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
-  h1 { margin: 0; font-size: var(--text-2xl); line-height: var(--leading-tight); color: var(--text-bright); }
-  h2 { margin: 0; font-size: var(--text-lg); color: var(--text-bright); }
-  h2 button:hover { opacity: .5; }
+  main { flex-grow: 1; display: flex; flex-direction: column; padding: 0 48px 48px; }
+  .top { display: flex; flex-direction: column; gap: 20px; padding: 8px 0 20px; }
+  .title { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 20px; }
+  .words { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .count { color: var(--ink-quiet); }
+  h2 { margin: 0; font-family: var(--font-display); font-weight: 700; font-size: 20px; letter-spacing: -.02em; color: var(--ink); }
+  h2 button:hover { color: var(--role-catalog); }
   .grow { flex: 1 1 520px; }
-  .pad { padding: var(--space-6) 0; margin: 0; }
-  .pick { border: 2px solid var(--role-branch); font-weight: 700; color: var(--text-bright); }
-  .branch { color: var(--role-branch); }
-  .tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-6) var(--space-9); }
+  .meta { color: var(--ink-quiet); }
+  .pad { padding: 18px 12px; margin: 0; color: var(--ink-quiet); }
+  .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
   .hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .in { width: 220px; height: 32px; box-sizing: border-box; padding: 0 var(--space-5);
-    background: var(--surface-panel); color: var(--text-bright); border: 1px solid var(--text-dim); border-radius: 6px; font: inherit; }
-  .group { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
-  .btn.s { min-height: 32px; padding: 0 var(--space-5); font-size: var(--text-term); }
-  .btn.on { border-color: var(--role-branch); background: var(--surface-raised); font-weight: 700; }
-  .list { flex-grow: 1; box-sizing: border-box; padding: var(--space-9); border-top: var(--border-panel); background: var(--surface-panel);
-    display: flex; flex-direction: column; }
-  .row { display: grid; grid-template-columns: 40px minmax(0, 2fr) minmax(0, 1fr) 64px 150px 120px 150px; align-items: center; justify-items: start;
-    gap: 0 var(--space-9); padding: 10px 0; border-bottom: 1px solid var(--rule-color); }
-  .row > * { min-width: 0; }
-  .row.head { padding-top: 0; }
-  .row.pick { box-shadow: inset 3px 0 0 var(--role-branch); }
-  .row.pick .pic { margin-left: var(--space-5); }
-  .row.gone { opacity: .4; }
-  .pic:hover, .name:hover, .artist:hover { opacity: .5; }
+  .find { width: 300px; height: 40px; color: var(--ink-quiet); }
+  .find input { color: var(--ink); }
+  .group { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .row { grid-template-columns: 44px minmax(0, 2fr) minmax(0, 1fr) 60px 150px 110px minmax(120px, auto); }
+  /* the one forkstify picked: lit in the branch's colour */
+  .row.pick { background: var(--role-branch-tint); box-shadow: inset 0 0 0 1px rgba(167, 139, 255, .4); border-top-color: transparent; }
+  .row.pick + .sg-lr { border-top-color: transparent; }
+  .row.gone { opacity: .45; }
+  .pic { display: flex; border-radius: 8px; }
+  .pic:hover { opacity: .75; }
+  .name:hover, .artist:hover { color: var(--role-catalog); }
   .who { display: flex; flex-direction: column; min-width: 0; }
   .who > * { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; max-width: 100%; text-align: left; }
-  .name { font-weight: 700; color: var(--text-bright); }
-  .whole { display: flex; align-items: center; gap: var(--space-5); }
+  .name { color: var(--ink); }
+  .artist { font-size: var(--size-meta); color: var(--ink-quiet); }
+  .whole { display: flex; align-items: center; gap: 10px; }
   .segs { display: inline-flex; gap: 2px; }
-  .segs .s { display: block; width: 5px; height: 10px; border-radius: 1px; background: var(--text-dim); }
+  .segs .s { display: block; width: 5px; height: 12px; border-radius: 2px; background: var(--veil-3); }
   .segs .on { background: var(--role-playing); }
-  .marks { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-3); justify-self: stretch; white-space: nowrap; }
-  .picked { font-weight: 700; color: var(--role-branch); }
-  .ico { width: 44px; height: 44px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; flex: none; }
-  .ico:hover { background: var(--surface-raised); }
-  .heart { color: var(--role-playing); }
+  .marks { display: flex; align-items: center; justify-content: flex-end; gap: 6px; white-space: nowrap; }
+  .marks .sg-play { margin: 4px 4px 4px 8px; }
+  .heart { color: var(--ink-quiet); }
+  .heart:hover { color: var(--role-playing); }
+  .heart.liked { color: var(--role-playing); }
   .heart.liked :global(svg path) { fill: currentColor; }
-  .play { flex: none; width: 36px; height: 36px; border-radius: 50%; background: var(--role-playing); color: var(--text-on-accent);
-    display: inline-flex; align-items: center; justify-content: center; padding-left: 2px; box-sizing: border-box; }
-  .play:hover { opacity: .6; }
-  .play :global(svg path) { fill: currentColor; }
-  .empty { gap: var(--space-9); }
-  .lead { margin: 0; max-width: 62ch; font-size: var(--text-lg); line-height: 1.5; color: var(--text-bright); }
-  .sub { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 var(--space-6); }
-  .group-artist { display: flex; flex-direction: column; gap: var(--space-6); }
-  .group-artist .sub { justify-content: flex-start; }
-  .strip { display: grid; grid-template-columns: repeat(auto-fill, 160px); gap: var(--space-8); }
-  .tile { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
-  .under { margin-top: var(--space-3); display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); }
-  .under .ico { margin: -8px -8px 0 0; }
+  /* no album liked yet: the records heard whole, or the artists heard the most */
+  .empty { gap: 36px; }
+  .list.empty { padding: 28px; }
+  .lead { margin: 0; max-width: 62ch; font-size: 17px; line-height: 1.5; color: var(--ink); }
+  .sub { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 14px; }
+  .group-artist { display: flex; flex-direction: column; gap: 16px; }
+  .strip { display: grid; grid-template-columns: repeat(auto-fill, 160px); gap: 22px 18px; }
+  .tile { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .tile .pic { border-radius: 16px; }
+  .under { margin-top: 10px; display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+  .under .who .name { white-space: normal; }
+  .art { font-size: var(--size-meta); color: var(--ink-quiet); }
+  .under .heart { margin: -4px -6px 0 0; }
+  @media (max-width: 1100px) {
+    main { padding: 0 24px 24px; }
+    .row { grid-template-columns: 44px minmax(0, 2fr) minmax(0, 1fr) 60px 110px minmax(110px, auto); }
+    .row > .whole, .row.sg-lr-head > :global(.head:nth-last-child(3)) { display: none; }
+  }
 </style>

@@ -25,6 +25,7 @@
   import Icon from "./Icon.svelte";
   import { t, plural } from "../lib/i18n/index.svelte";
   import { making, startMaking, stopMaking } from "../lib/making.svelte";
+  import { initials } from "../lib/placeholder";
 
   let rows = $state<CatalogRow[] | null>(null);
   let query = $state(kept.query);
@@ -174,6 +175,10 @@
   }
   const boxed = $derived(proposing || making.on);
 
+  async function start(slug: string) {
+    await send({ Start: { seed: { Artist: slug } } });
+    go({ name: "listening" });
+  }
   // "add an artist": the home's search makes the card of whoever it finds
   function add() {
     go({ name: "home" });
@@ -184,19 +189,24 @@
 <main>
   <section class="top" aria-label={t("my catalog")}>
     <div class="title">
-      <h1 class="mono">{t("my catalog")}</h1>
-      <span class="meta grow">{rows ? making.on ? t("tick the artists of the patch — {n} shown", { n: shown.length }) : proposing ? t("{n} artists you changed — tick what to propose to the shared catalog", { n: shown.length }) : (standing === "added" ? t("{n} artists in your forkstify", { n: shown.length }) : standing === "to discover" ? t("{n} cards you have not decided on", { n: shown.length }) : t("{n} artists out of your forkstify", { n: shown.length })) : t("reading the cards…")}</span>
-      <button class="btn" class:on={making.on} aria-pressed={making.on} onclick={toggleMaking}>{making.on ? t("stop making a patch") : t("make a patch")}</button>
-      <button class="btn" onclick={add}><Icon name="plus" size={16} /> {t("add an artist")}</button>
+      <div class="grow words">
+      <h1 class="sg-h1">{t("my catalog")}</h1>
+      <span class="sub">{rows ? making.on ? t("tick the artists of the patch — {n} shown", { n: shown.length }) : proposing ? t("{n} artists you changed — tick what to propose to the shared catalog", { n: shown.length }) : (standing === "added" ? t("{n} artists in your forkstify", { n: shown.length }) : standing === "to discover" ? t("{n} cards you have not decided on", { n: shown.length }) : t("{n} artists out of your forkstify", { n: shown.length })) : t("reading the cards…")}</span>
+      </div>
+      <button class="sg-btn" class:making={making.on} aria-pressed={making.on} onclick={toggleMaking}>{making.on ? t("stop making a patch") : t("make a patch")}</button>
+      <button class="sg-btn" onclick={add}><Icon name="plus" size={16} /> {t("add an artist")}</button>
     </div>
     <div class="tools">
-      <label for="cq" class="hidden">{t("search my catalog")}</label>
-      <input id="cq" class="in" type="search" placeholder={t("an artist or a tag")} bind:value={query} />
-      <div class="seg" role="group" aria-label={t("which artists")}>
+      <div class="sg-field sg-field-pill find">
+        <Icon name="search" size={18} stroke={1.8} />
+        <label for="cq" class="hidden">{t("search my catalog")}</label>
+        <input id="cq" type="search" placeholder={t("an artist or a tag")} bind:value={query} />
+      </div>
+      <div class="sg-seg" role="group" aria-label={t("which artists")}>
         {#each standings as { s, tip }}
           {@const on = proposing ? scope === s : standing === s}
           <button class:on class={s === "added" ? "st-added" : s === "to discover" ? "st-disc" : "st-excl"} aria-pressed={on} title={t(tip)}
-            onclick={() => (proposing ? (scope = scope === s ? null : s) : (standing = s))}><span class="dot" aria-hidden="true"></span>{t(s)} <span class="n mono">{rows ? counts[s] : ""}</span></button>
+            onclick={() => (proposing ? (scope = scope === s ? null : s) : (standing = s))}><span class="dot" aria-hidden="true"></span>{t(s)}{#if rows}<span class="sg-count">{counts[s]}</span>{/if}</button>
         {/each}
       </div>
       {#if !proposing && standing === "to discover" && news.length}
@@ -204,27 +214,27 @@
       {/if}
       <div class="group" role="group" aria-label={t("only")}><span class="small meta">{t("only:")}</span>
         {#each (making.on ? ["liked", "never played"] as const : ["liked", "never played", "changed by me"] as const) as o}
-          <button class="btn s" class:on={usable(o) && only.includes(o)} class:off={!usable(o)} aria-pressed={usable(o) && only.includes(o)} aria-disabled={!usable(o)}
+          <button class="sg-chip" class:on={usable(o) && only.includes(o)} class:off={!usable(o)} aria-pressed={usable(o) && only.includes(o)} aria-disabled={!usable(o)}
             title={usable(o) ? "" : t("only an artist you added can be liked")} onclick={() => toggle(o)}>{t(`${o}|filter`)}</button>
         {/each}
       </div>
     </div>
   </section>
 
-  <section class="list" aria-label={t("artists")}>
-    <div class="row head small meta" class:boxed>{#if making.on}<input type="checkbox" class="box" aria-label={allShownTicked ? t("untick every artist shown") : t("tick every artist shown")}
+  <section class="list sg-list" aria-label={t("artists")}>
+    <div class="row sg-lr sg-lr-head" class:boxed>{#if making.on}<input type="checkbox" class="sg-box" aria-label={allShownTicked ? t("untick every artist shown") : t("tick every artist shown")}
       title={allShownTicked ? t("untick every artist shown") : t("tick every artist shown")} checked={allShownTicked} onchange={tickShown} />{:else if proposing}<span></span>{/if}<span></span>{#each ["artist", "familiarity", "links", "last played"] as const as o}<SortHead label={t(o)} on={sort === o} {desc} onclick={() => sortBy(o)} />{/each}<span></span></div>
     {#each shown as a (a.slug)}
       {@const c = proposing && changes ? changes[a.slug] : undefined}
-      <div class="row" class:boxed class:disc={standingOf(a) === "to discover"} class:excl={a.excluded}>
+      <div class="row sg-lr" class:boxed class:disc={standingOf(a) === "to discover"} class:excl={a.excluded}>
         {#if making.on}
-          <input type="checkbox" class="box" aria-label={t("put {name} in the patch", { name: a.name })} checked={ticked.has(a.slug)} onchange={() => tickPatch(a.slug)} />
+          <input type="checkbox" class="sg-box" aria-label={t("put {name} in the patch", { name: a.name })} checked={ticked.has(a.slug)} onchange={() => tickPatch(a.slug)} />
         {:else if proposing}
-          <input type="checkbox" class="box" aria-label={t("propose {name}", { name: a.name })} disabled={!c} checked={!!c && !unticked.includes(a.slug)} onchange={() => tick(a.slug)} />
+          <input type="checkbox" class="sg-box" aria-label={t("propose {name}", { name: a.name })} disabled={!c} checked={!!c && !unticked.includes(a.slug)} onchange={() => tick(a.slug)} />
         {/if}
-        <button class="pic" tabindex="-1" aria-hidden="true" onclick={() => go({ name: "artist", slug: a.slug })}><Cover url={a.cover} size={40} /></button>
+        <button class="pic" tabindex="-1" aria-hidden="true" onclick={() => go({ name: "artist", slug: a.slug })}><Cover url={a.cover} name={a.name} size={44} round /></button>
         <div class="who">
-          <button class="mono name" onclick={() => go({ name: "artist", slug: a.slug })}>{a.name}{#if isNew(a)}<span class="new">{t("new")}</span>{/if}</button>
+          <button class="sg-name name" onclick={() => go({ name: "artist", slug: a.slug })}>{a.name}{#if isNew(a)}<span class="new">{t("new")}</span>{/if}</button>
           <span class="small meta">{a.tags.slice(0, 3).join(" · ")}</span>
         </div>
         <span class="fam" role="img" aria-label={t("familiarity {n} of 5", { n: a.familiarity })} title={t("familiarity {n} of 5", { n: a.familiarity })}>
@@ -234,38 +244,39 @@
           {#each a.ties as tie}
             <button class="tie" class:mine={tie.mine} title={`${tie.name} · ${tie.mine ? t("your link") : t("link, {how}", { how: label(tie.kind) })}`}
               onclick={() => go({ name: "artist", slug: tie.slug })}>
-              {#if tie.cover}<img src={tie.cover} alt="" loading="lazy" />{:else}<span class="mono">{tie.name.slice(0, 1)}</span>{/if}
+              {#if tie.cover}<img src={tie.cover} alt="" loading="lazy" />{:else}<span>{initials(tie.name).slice(0, 1)}</span>{/if}
             </button>
           {/each}
-          {#if a.tied > a.ties.length}<span class="mono small meta more">+{a.tied - a.ties.length}</span>{/if}
-          {#if !a.tied}<span class="small dim">—</span>{/if}
+          {#if a.tied > a.ties.length}<span class="sg-count more">+{a.tied - a.ties.length}</span>{/if}
+          {#if !a.tied}<span class="small dim">{t("no link yet")}</span>{/if}
         </span>
-        <span class="mono small meta">{ago(a.days)}</span>
+        <span class="small meta tn">{ago(a.days)}</span>
         <span class="marks">
           {#if standingOf(a) === "to discover"}
-            <button class="btn s add" aria-label={t("add {name} to my forkstify", { name: a.name })} onclick={() => gesture(a, "Add")}>{t("add")}</button>
-            <button class="btn s quiet" aria-label={t("exclude {name}", { name: a.name })} onclick={() => gesture(a, "Exclude")}>{t("exclude")}</button>
+            <button class="sg-btn sg-btn-s add" aria-label={t("add {name} to my forkstify", { name: a.name })} onclick={() => gesture(a, "Add")}>{t("add")}</button>
+            <button class="sg-btn sg-btn-s sg-btn-quiet" aria-label={t("exclude {name}", { name: a.name })} onclick={() => gesture(a, "Exclude")}>{t("exclude")}</button>
           {:else if a.excluded}
-            <button class="btn s" aria-label={t("include {name} again", { name: a.name })} onclick={() => gesture(a, "Include")}>{t("include again")}</button>
+            <button class="sg-btn sg-btn-s" aria-label={t("include {name} again", { name: a.name })} onclick={() => gesture(a, "Include")}>{t("include again")}</button>
           {/if}
           {#if c}
             <button class="small edit what" aria-expanded={opened === a.slug} onclick={() => (opened = opened === a.slug ? null : a.slug)}>{said(c).join(" · ")} <span aria-hidden="true">{opened === a.slug ? "▴" : "▾"}</span></button>
           {:else if a.changed}<span class="small edit">{a.changed === "added" ? t("added by you") : a.changed === "edited" ? t("edited by you") : `${a.changed} by you`}</span>{/if}
-          {#if a.liked}<span class="heart" role="img" aria-label={t("liked")}><Icon name="heart" size={16} /></span>{/if}
+          {#if a.liked}<span class="heart" role="img" aria-label={t("liked")} title={t("liked")}><Icon name="heart" size={18} /></span>{/if}
+          {#if !a.excluded && !boxed}<button class="sg-play sg-play-s" aria-label={t("start a journey from {name}", { name: a.name })} title={t("start a journey")} onclick={() => start(a.slug)}><Icon name="play" size={14} /></button>{/if}
         </span>
       </div>
       {#if c && opened === a.slug}
         <div class="change">
           {#if c.new}
             <p class="small meta">{t("a card the shared catalog does not have yet")}</p>
-            {#if c.tags_after.length}<div class="chips">{#each c.tags_after as t}<span class="chip">{t}</span>{/each}</div>{/if}
+            {#if c.tags_after.length}<div class="chips">{#each c.tags_after as t}<span class="sg-chip">{t}</span>{/each}</div>{/if}
             {#if c.tops_after.length}<p class="small"><span class="meta">{t("top tracks")}</span> {c.tops_after.join(" · ")}</p>{/if}
             {#if c.description_after}<p class="small">{c.description_after}</p>{/if}
           {:else}
             {#if c.what.includes("tags")}
               <div class="chips"><span class="small meta">{t("tags")}</span>
-                {#each c.tags_after as t}<span class="chip" class:plus={!c.tags_before.includes(t)}>{t}</span>{/each}
-                {#each c.tags_before.filter((tag) => !c.tags_after.includes(tag)) as tag}<span class="chip minus" title={t("removed")}>{tag}</span>{/each}
+                {#each c.tags_after as t}<span class="sg-chip" class:plus={!c.tags_before.includes(t)}>{t}</span>{/each}
+                {#each c.tags_before.filter((tag) => !c.tags_after.includes(tag)) as tag}<span class="sg-chip minus" title={t("removed")}>{tag}</span>{/each}
               </div>
             {/if}
             {#if c.what.includes("description")}
@@ -286,9 +297,9 @@
 
   {#if making.on}
     <section class="bar" aria-label={t("make a patch")}>
-      <span class="mono"><b>{making.slugs.length}</b> {t("artists ticked")}</span>
+      <span><b class="tn">{making.slugs.length}</b> {t("artists ticked")}</span>
       {#if making.slug}<span class="small meta">{t("a new version of {name}", { name: making.made?.name ?? making.slug })}</span>{/if}
-      <button class="btn primary" disabled={making.slugs.length < 2} onclick={() => go({ name: "patch-make" })}>{t("see its links, then write it")}</button>
+      <button class="sg-btn sg-btn-main" disabled={making.slugs.length < 2} onclick={() => go({ name: "patch-make" })}>{t("see its links, then write it")}</button>
       <span class="small meta">{t("a link goes in when both its artists are ticked — your plays and likes never do")}</span>
     </section>
   {:else if proposing}
@@ -296,10 +307,10 @@
       {#if unavailable}
         <span class="meta">{unavailable}</span>
       {:else}
-        <span class="mono"><b>{chosen.length}</b> {t("chosen")}</span>
+        <span><b class="tn">{chosen.length}</b> {t("chosen")}</span>
         <label for="pw" class="hidden">{t("a word for whoever reviews it")}</label>
-        <input id="pw" class="in" type="text" placeholder={t("a word for whoever reviews it (optional)")} bind:value={word} />
-        <button class="btn primary" disabled={!chosen.length || sending} onclick={propose}>{sending ? t("proposing…") : t("propose to the shared catalog")}</button>
+        <input id="pw" class="sg-field word" type="text" placeholder={t("a word for whoever reviews it (optional)")} bind:value={word} />
+        <button class="sg-btn sg-btn-main" aria-busy={sending} disabled={!chosen.length || sending} onclick={propose}>{sending ? t("proposing…") : t("propose to the shared catalog")}</button>
         <span class="small meta">{t("one pull request — your links never go")}</span>
       {/if}
     </section>
@@ -307,91 +318,85 @@
 </main>
 
 <style>
-  main { flex-grow: 1; display: flex; flex-direction: column; }
-  .top { display: flex; flex-direction: column; gap: var(--space-8); padding: var(--space-9); }
-  .title { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-5) var(--space-8); }
-  h1 { margin: 0; font-size: var(--text-2xl); line-height: var(--leading-tight); color: var(--text-bright); }
-  .grow { flex-grow: 1; }
-  .meta { color: var(--text-meta); }
-  .dim { color: var(--text-dim); }
-  .pad { padding: var(--space-6) 0; }
-  .tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-6) var(--space-9); }
+  main { flex-grow: 1; display: flex; flex-direction: column; padding: 0 48px 48px; }
+  .top { display: flex; flex-direction: column; gap: 20px; padding: 8px 0 20px; }
+  .title { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+  .words { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .sub { color: var(--ink-quiet); }
+  .grow { flex: 1 1 420px; }
+  .sg-btn.making { border-color: var(--role-yours); background: var(--role-yours-tint); color: var(--role-yours); }
+  .meta { color: var(--ink-quiet); }
+  .dim { color: var(--ink-faint); }
+  .pad { padding: 18px 12px; margin: 0; }
+  .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
   .hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  /* the same size as on the connections map (Joel, 2026-12-09) */
-  .in { width: 220px; height: 32px; box-sizing: border-box; padding: 0 var(--space-5);
-    background: var(--surface-panel); color: var(--text-bright); border: 1px solid var(--text-dim); border-radius: 6px; font: inherit; }
-  .group { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
-  .btn.s { min-height: 32px; padding: 0 var(--space-5); font-size: var(--text-term); }
-  .btn.on { border-color: var(--role-branch); background: var(--surface-raised); font-weight: 700; }
-  .row.head .box { align-self: center; }
-  .btn.off { opacity: .4; cursor: not-allowed; }
-  .seg { display: inline-flex; border: 1px solid var(--text-dim); border-radius: 6px; overflow: hidden; }
-  .seg button { min-height: 32px; padding: 0 var(--space-5); font-size: var(--text-term); display: inline-flex; align-items: center; gap: var(--space-3);
-    border-left: 1px solid var(--text-dim); color: var(--text-meta); }
-  .seg button:first-child { border-left: 0; }
-  .seg button:hover { background: var(--surface-raised); }
-  .seg button.on { background: var(--surface-raised); color: var(--text-bright); font-weight: 700; box-shadow: inset 0 -3px 0 var(--seg); }
-  .seg .dot { display: block; width: 8px; height: 8px; border-radius: 50%; background: var(--seg); }
-  .seg .st-disc .dot { background: none; border: 2px dashed var(--seg); box-sizing: border-box; }
-  .seg .n { font-size: var(--text-term); font-weight: 400; color: var(--text-meta); }
+  .find { width: 300px; height: 40px; color: var(--ink-quiet); }
+  .find input { color: var(--ink); }
+  .group { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .sg-chip.off { opacity: .4; cursor: not-allowed; }
+  /* the three states, one at a time: a dot of each one's colour */
+  .sg-seg button { display: inline-flex; align-items: center; gap: 8px; }
+  .sg-seg .dot { display: block; width: 8px; height: 8px; border-radius: 50%; background: var(--seg); }
+  .sg-seg .st-disc .dot { background: none; border: 2px dashed var(--seg); width: 10px; height: 10px; }
+  .sg-seg .sg-count { margin-right: -8px; }
+  .sg-seg button.on .sg-count { background: rgba(8, 10, 18, .15); color: var(--bg); }
   .st-added { --seg: var(--role-catalog); }
+  .st-disc { --seg: var(--role-comfort); }
+  .st-excl { --seg: var(--ink-faint); }
   .news { flex-basis: 100%; margin: 0; }
-  .news b { color: var(--role-vector); }
-  .new { display: inline-block; margin-left: var(--space-3); padding: 0 6px; border: 1px solid var(--role-vector); border-radius: 4px;
-    font-size: var(--text-term); font-weight: 400; line-height: 18px; color: var(--role-vector); }
-  .row.disc .pic { outline: 2px dashed var(--role-vector); outline-offset: 2px; border-radius: 6px; }
+  .news b { color: var(--role-comfort); }
+  .new { display: inline-flex; align-items: center; height: 20px; margin-left: 8px; padding: 0 8px; border-radius: var(--radius-pill);
+    background: var(--role-comfort-tint); font-family: var(--font-text); font-size: 11px; font-weight: 600; color: var(--role-comfort); vertical-align: 2px; }
+  .row.disc .pic :global(.cover) { outline: 2px dashed var(--role-comfort); outline-offset: 2px; }
+  .row.disc .pic { border-radius: 50%; }
   .row.excl .pic { filter: grayscale(1); opacity: .5; }
-  .row.excl .name { color: var(--text-meta); }
-  .btn.add { border-color: var(--role-vector); color: var(--role-vector); }
-  .btn.quiet { color: var(--text-meta); }
-  .st-disc { --seg: var(--role-vector); }
-  .st-excl { --seg: var(--text-dim); }
-  .list { flex-grow: 1; box-sizing: border-box; padding: var(--space-9); border-top: var(--border-panel); background: var(--surface-panel);
-    display: flex; flex-direction: column; }
-  .row { display: grid; grid-template-columns: 40px minmax(0, 1fr) 96px 150px 110px 220px; align-items: center; justify-items: start;
-    gap: 0 var(--space-9); padding: 10px 0; border-bottom: 1px solid var(--rule-color); }
-  .row > * { min-width: 0; }
-  .row.head { padding-top: 0; }
-  .pic:hover, .name:hover, .tie:hover { opacity: .5; }
+  .row.excl .name { color: var(--ink-quiet); text-decoration: line-through; }
+  .sg-btn.add { border-color: var(--role-comfort); color: var(--role-comfort); }
+  .row { grid-template-columns: 44px minmax(0, 1.4fr) 96px 160px 110px minmax(150px, auto); }
+  .row.boxed { grid-template-columns: 20px 44px minmax(0, 1.4fr) 96px 160px 110px minmax(150px, auto); }
+  .pic { display: flex; border-radius: 50%; }
+  .pic:hover { opacity: .75; }
+  .name:hover, .tie:hover { color: var(--role-catalog); }
   .who { display: flex; flex-direction: column; }
   .who > * { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; max-width: 100%; text-align: left; }
-  .name { font-weight: 700; color: var(--text-bright); }
+  .who .small { font-size: var(--size-meta); }
+  .name { color: var(--ink); }
+  /* familiarity in mint, as on the map's panel */
   .fam { display: inline-flex; gap: 2px; }
-  .fam .s { display: block; width: 5px; height: 10px; border-radius: 1px; background: var(--text-dim); }
-  .fam .on { background: var(--role-catalog); }
-  .ties { display: flex; align-items: center; padding-left: 2px; }
-  .tie { flex: none; display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; margin-left: -7px;
-    box-sizing: border-box; border-radius: 50%; border: 2px solid var(--role-catalog); box-shadow: 0 0 0 2px var(--surface-panel);
-    overflow: hidden; background: var(--surface-raised); color: var(--text-bright); font-size: var(--text-term); padding: 0; }
+  .fam .s { display: block; width: 5px; height: 12px; border-radius: 2px; background: var(--veil-3); }
+  .fam .on { background: var(--role-playing); }
+  /* the artists it is tied to, stacked: yours ringed in yellow */
+  .ties { display: flex; align-items: center; }
+  .tie { flex: none; display: flex; align-items: center; justify-content: center; width: 26px; height: 26px; margin-left: -8px; padding: 0;
+    border-radius: 50%; border: 2px solid var(--panel); overflow: hidden; background: linear-gradient(135deg, #232846, #3B2F74);
+    font-family: var(--font-display); font-weight: 700; font-size: 11px; color: var(--ink-quiet); }
   .tie:first-child { margin-left: 0; }
-  .tie.mine { border-color: var(--role-edit); }
+  .tie.mine { border-color: var(--role-yours); }
   .tie img { display: block; width: 100%; height: 100%; object-fit: cover; }
-  .more { margin-left: var(--space-3); }
-  .marks { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-3); justify-self: stretch; white-space: nowrap; }
-  .edit { font-weight: 700; color: var(--role-edit); }
+  .more { margin-left: 6px; }
+  .marks { display: flex; align-items: center; justify-content: flex-end; gap: 8px; white-space: nowrap; }
+  .marks .sg-play { margin: 4px 4px 4px 6px; }
+  .edit { font-size: var(--size-label); font-weight: 600; color: var(--role-yours); }
   .what { overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
   .what:hover { text-decoration: underline; }
-  .row.boxed { grid-template-columns: 20px 40px minmax(0, 1fr) 96px 150px 110px 260px; }
-  /* drawn here: WebKitGTK's own box draws a check too big for it */
-  .box { appearance: none; -webkit-appearance: none; margin: 0; flex: none; width: 18px; height: 18px; box-sizing: border-box;
-    border: 2px solid var(--text-dim); border-radius: 4px; display: grid; place-content: center; cursor: pointer; }
-  .box::before { content: ""; width: 9px; height: 5px; box-sizing: border-box; border: solid var(--text-on-accent);
-    border-width: 0 0 2px 2px; transform: translateY(-1px) rotate(-45deg); visibility: hidden; }
-  .box:checked { background: var(--role-edit); border-color: var(--role-edit); }
-  .box:checked::before { visibility: visible; }
-  .box:disabled { opacity: .4; cursor: default; }
-  .box:focus-visible { outline: var(--border-focus); outline-offset: 2px; }
-  .change { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-5) var(--space-6) var(--space-6) 76px;
-    border-bottom: 1px solid var(--rule-color); background: var(--surface-terminal); }
-  .change p { margin: 0; }
-  .chips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
-  .chip { padding: 0 var(--space-4); border-radius: 999px; border: 1px solid var(--text-dim); font-size: var(--text-term); color: var(--text-primary); }
-  .chip.plus { border-color: var(--role-edit); color: var(--role-edit); font-weight: 700; }
-  .chip.minus { text-decoration: line-through; color: var(--text-meta); }
-  .bar { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-5) var(--space-8);
-    padding: var(--space-6) var(--space-9); background: var(--surface-raised); border-top: 1px solid var(--role-edit); }
-  .primary { background: var(--role-edit); border-color: var(--role-edit); color: var(--text-on-accent); font-weight: 700; }
-  .primary:disabled { opacity: .4; cursor: default; }
   .heart { display: flex; color: var(--role-playing); }
   .heart :global(svg path) { fill: currentColor; }
+  /* what you changed, opened under its row */
+  .change { display: flex; flex-direction: column; gap: 8px; margin: 2px 0 6px; padding: 14px 18px 16px 72px; border-radius: 12px; background: var(--veil-2); }
+  .change p { margin: 0; }
+  .chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .sg-chip.plus { background: var(--role-yours-tint); border-color: transparent; color: var(--role-yours); font-weight: 600; }
+  .sg-chip.minus { text-decoration: line-through; color: var(--ink-faint); }
+  /* making a patch, proposing: a glass bar that stays at the bottom */
+  .bar { position: sticky; bottom: 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; margin-top: 20px;
+    padding: 14px 22px; border-radius: var(--radius-l); background: rgba(15, 18, 32, .88); border: 1px solid var(--line-strong);
+    box-shadow: 0 20px 50px rgba(0, 0, 0, .5); backdrop-filter: blur(12px); }
+  .bar b { font-family: var(--font-display); font-size: 18px; }
+  .word { width: 320px; height: 40px; }
+  @media (max-width: 1100px) {
+    main { padding: 0 24px 24px; }
+    .row { grid-template-columns: 44px minmax(0, 1fr) 96px 110px minmax(120px, auto); }
+    .row.boxed { grid-template-columns: 20px 44px minmax(0, 1fr) 96px 110px minmax(120px, auto); }
+    .row > .ties, .row.sg-lr-head > :global(.head:nth-last-child(3)) { display: none; }
+  }
 </style>

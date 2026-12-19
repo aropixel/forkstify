@@ -705,6 +705,23 @@ engine), the top bar with search and history open.
   board's "familiarity at least" bar stays six stops (the filter takes
   0 to 5); the suggestion, to-confirm and patch strokes wait for the
   map to draw those links.
+- **Done** (2026-12-19): **my catalog** and **my albums** in Signal, as
+  the boards "Catalog" and "Albums" — the title 48 in Sora, the search a
+  pill field, the filters as chips, the three states a segmented control
+  with their counts; the list in a glass panel, rows rounded with a
+  hairline between them, the column titles small and spaced (still
+  sorting on a click); artists round with their initials when no cover,
+  albums square; familiarity and "listened whole" in mint; the artists
+  an artist is tied to stacked round, yours ringed yellow; each row ends
+  on a small play button — on the catalog it starts a journey from the
+  artist (new there, as on the board), on the albums the album whole.
+  The list, its rows and the tick box became shared pieces (`sg-list`,
+  `sg-lr`, `sg-box`), with the page title (`sg-h1`). Kept from before,
+  where the boards say less: the three states one at a time rather
+  than among the "only" chips, the albums' artist in its own sortable
+  column, the catalog's heart a mark (an artist has no like to give), the
+  making-a-patch and proposing bars, now a glass bar held at the
+  bottom.
 
 ### Getting started (2026-12-05)
 

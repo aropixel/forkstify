@@ -35,8 +35,11 @@ doors, the map's frame; covers not known as initials on a gradient
 **Then the map** (`Connections.svelte`, the home's map with it): the
 glass filter bar, round artists ringed by their state, links by who
 says so and thick by closeness, the glass panel beside. Checked the
-same way at 1440 px, with and without an artist picked. **Next**: the
-catalog and the albums, then the cards, patches, settings.
+same way at 1440 px, with and without an artist picked. **Then my catalog and
+my albums**: the list in a glass panel with rounded rows, shared now
+as `sg-list`/`sg-lr`; a play button on each row (a journey from the
+artist is new on the catalog). Checked at 1440 and 1000 px. **Next**:
+the album card and the artist card, then patches, settings.
 
 ## The app brings the shared catalog's changes in (2026-12-18)
 

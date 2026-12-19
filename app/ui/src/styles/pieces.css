@@ -148,6 +148,29 @@ button.sg-chip:hover { background: var(--veil-2); color: var(--ink); }
 .sg-title { font-family: var(--font-display); font-weight: 700; font-size: var(--size-title); letter-spacing: var(--track-tight); line-height: 1.15; }
 .sg-display { font-family: var(--font-display); font-weight: 700; font-size: var(--size-display); letter-spacing: var(--track-tight); line-height: 1.05; }
 
+/* — a page's title: Sora 48, its counts quiet below — */
+.sg-h1 { margin: 0; font-family: var(--font-display); font-weight: 700; font-size: 48px; line-height: 1.05; letter-spacing: var(--track-tight); color: var(--ink); }
+
+/* — lists: rows in a glass panel, a hairline between them, the row
+   under the pointer on a veil; column titles small and spaced — */
+.sg-list { display: flex; flex-direction: column; padding: 18px; border-radius: var(--radius-l); background: var(--veil-1); border: 1px solid var(--line); min-width: 0; }
+.sg-lr { display: grid; align-items: center; gap: 0 16px; padding: 8px 12px; border-radius: 12px; min-width: 0; }
+.sg-lr > * { min-width: 0; }
+.sg-lr + .sg-lr { border-top: 1px solid var(--line); }
+.sg-lr:not(.sg-lr-head):hover { background: var(--veil-2); border-top-color: transparent; }
+.sg-lr:not(.sg-lr-head):hover + .sg-lr { border-top-color: transparent; }
+.sg-lr-head { padding-bottom: 10px; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-faint); }
+.sg-lr-head + .sg-lr { border-top-color: transparent; }
+
+/* — a box to tick, drawn here (WebKitGTK's own check is too big) — */
+.sg-box { appearance: none; -webkit-appearance: none; margin: 0; flex: none; width: 20px; height: 20px; border: 1.5px solid var(--ink-quiet);
+  border-radius: 6px; display: grid; place-content: center; cursor: pointer; background: none; }
+.sg-box::before { content: ""; width: 10px; height: 5px; border: solid var(--ink-on-light); border-width: 0 0 2px 2px;
+  transform: translateY(-1px) rotate(-45deg); visibility: hidden; }
+.sg-box:checked { background: var(--role-playing); border-color: var(--role-playing); }
+.sg-box:checked::before { visibility: visible; }
+.sg-box:disabled { opacity: .35; cursor: default; }
+
 /* — over the page: pop-overs and menus (opaque, lifted), dialogs on a
    dark veil with the largest radius — */
 .sg-pop { display: flex; flex-direction: column; gap: 4px; padding: 10px; border-radius: var(--radius);
