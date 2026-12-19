@@ -191,7 +191,86 @@
     return m;
   });
   /** Whom the map is about: the artist hovered, else the one picked. */
-  const focus = $derived(hov ?? (sel && onMap.has(sel) ? sel : null));
+  // --- the counted bubbles (Signal 4; Joel, 2026-12-19): the map has a
+  // centre — the artist picked, else the one on air —; what lies further
+  // than "around" steps from it, and from the journey's artists, folds
+  // into bubbles, one per artist it is reached through, opened on a click
+  const centreSlug = $derived(home ? null : sel && onMap.has(sel) ? sel : playing && onMap.has(playing) ? playing : null);
+  /** The bubbles opened, by the artist they hang from: closed again when the centre moves. */
+  let opened = $state<Set<string>>(new Set());
+  $effect(() => { centreSlug; untrack(() => (opened = new Set())); });
+  /** Each artist folded, and the bubble it is in: the artist at "around"
+   * steps it is reached through, or `~` and its first member for those
+   * tied to nothing unfolded. */
+  const folds = $derived.by(() => {
+    const gate = new Map<string, string>();
+    if (!centreSlug) return gate;
+    const sources = [centreSlug, ...(showTrail ? [...inJourney].filter((s) => onMap.has(s)) : [])];
+    const depth = new Map<string, number>();
+    const via = new Map<string, string>();
+    let ring = [...new Set(sources)];
+    for (const s of ring) depth.set(s, 0);
+    for (let n = 1; ring.length; n++) {
+      const next: string[] = [];
+      for (const s of ring) for (const o of adj.get(s) ?? []) if (!depth.has(o)) {
+        depth.set(o, n);
+        // the bubble a far artist goes in: its way in at "around" steps
+        via.set(o, n <= steps ? o : via.get(s) ?? s);
+        next.push(o);
+      }
+      ring = next;
+    }
+    const pinned = (slug: string) => slug === sel || slug === playing || inJourney.has(slug);
+    for (const slug of onMap) {
+      const d = depth.get(slug);
+      if (d !== undefined && d <= steps) continue;
+      if (pinned(slug)) continue;
+      gate.set(slug, d === undefined ? "" : via.get(slug)!);
+    }
+    // the ones tied to nothing unfolded: one bubble per group of them
+    const loose = [...gate].filter(([, g]) => g === "").map(([s]) => s);
+    const seen = new Set<string>();
+    for (const s of loose) {
+      if (seen.has(s)) continue;
+      const key = `~${s}`;
+      const stack = [s];
+      seen.add(s);
+      while (stack.length) {
+        const x = stack.pop()!;
+        gate.set(x, key);
+        for (const o of adj.get(x) ?? []) if (!seen.has(o) && gate.get(o) === "") { seen.add(o); stack.push(o); }
+      }
+    }
+    for (const [slug, g] of gate) if (opened.has(g)) gate.delete(slug);
+    return gate;
+  });
+  /** The artists drawn: on the map, not folded. */
+  const shown = $derived(new Set([...onMap].filter((s) => !folds.has(s))));
+  /** The bubbles: where they sit (amid their members), how many, from whom. */
+  const bubbles = $derived.by(() => {
+    const by = new Map<string, string[]>();
+    for (const [slug, g] of folds) (by.get(g) ?? by.set(g, []).get(g)!).push(slug);
+    return [...by].filter(([, m]) => m.every((s) => pos[s])).map(([g, members]) => ({
+      key: g,
+      from: g.startsWith("~") ? null : g,
+      members,
+      x: members.reduce((a, s) => a + pos[s].x, 0) / members.length,
+      y: members.reduce((a, s) => a + pos[s].y, 0) / members.length,
+      w: Math.round(34 + Math.min(30, Math.sqrt(members.length) * 6)),
+    }));
+  });
+  function openBubble(b: { key: string; members: string[] }) {
+    opened = new Set([...opened, b.key]);
+    requestAnimationFrame(() => fitTo([...b.members, ...(b.key.startsWith("~") ? [] : [b.key]), ...(centreSlug ? [centreSlug] : [])], Math.max(1, view.k)));
+  }
+  /** Back to the map around what plays. */
+  function toPlaying() {
+    sel = null;
+    tie = null;
+    if (playing) requestAnimationFrame(() => centre(playing!));
+  }
+  // with a centre, a click folds rather than fades: only hovering lights
+  const focus = $derived(hov ?? (!centreSlug && sel && onMap.has(sel) ? sel : null));
   /** How many steps each artist around the focus is, hovered or picked. */
   const dist = $derived.by(() => {
     const d = new Map<string, number>();
@@ -312,12 +391,14 @@
     const k = Math.min(4, Math.max(0.08, view.k * factor));
     view = { k, x: mx - (mx - view.x) * (k / view.k), y: my - (my - view.y) * (k / view.k) };
   }
-  function fit() {
-    const ps = Object.entries(pos).filter(([s]) => onMap.has(s)).map(([, p]) => p);
+  function fit() { fitTo([...shown], 2); }
+  /** `most`: how close it may come; opening a bubble stays a step back. */
+  function fitTo(slugs: string[], most = 4) {
+    const ps = slugs.filter((s) => pos[s]).map((s) => pos[s]);
     if (!ps.length || !width || !height) return;
     const xs = ps.map((p) => p.x), ys = ps.map((p) => p.y);
     const [x0, x1, y0, y1] = [Math.min(...xs) - 60, Math.max(...xs) + 60, Math.min(...ys) - 60, Math.max(...ys) + 60];
-    const k = Math.min(4, Math.min(width / (x1 - x0), height / (y1 - y0)));
+    const k = Math.min(most, Math.min(width / (x1 - x0), height / (y1 - y0)));
     view = { k, x: (width - (x1 + x0) * k) / 2, y: (height - (y1 + y0) * k) / 2 };
   }
   function centre(slug: string, close = 1) {
@@ -369,7 +450,7 @@
     if (e.button !== 0) return;
     // the buttons laid over the map keep their click: a capture would take
     // it from them, and the map would read a click in the void
-    if ((e.target as Element).closest(".zoom, .find, .help, .tip, .bnum")) return;
+    if ((e.target as Element).closest(".zoom, .find, .help, .tip, .bnum, .bubble")) return;
     const slug = (e.target as HTMLElement).closest("[data-slug]")?.getAttribute("data-slug") ?? null;
     const line = (e.target as Element).closest("[data-edge]")?.getAttribute("data-edge");
     const edge = !slug && line !== undefined && line !== null ? lines[Number(line)] ?? null : null;
@@ -454,7 +535,7 @@
     return t("played {n}y ago", { n: Math.round(days / 365) });
   }
   // a name shows when there is room for it, or when it matters
-  const named = (r: CatalogRow, dot: boolean) => !dot && (r.slug === sel || r.slug === playing || (showTrail && inJourney.has(r.slug)) || r.slug === home?.spin || dist.get(r.slug) === 0 || dist.get(r.slug) === 1
+  const named = (r: CatalogRow, dot: boolean) => !dot && (r.slug === sel || r.slug === playing || (showTrail && inJourney.has(r.slug)) || r.slug === home?.spin || dist.get(r.slug) === 0 || dist.get(r.slug) === 1 || (!!centreSlug && (adj.get(centreSlug) ?? []).includes(r.slug))
     || size(r.familiarity) * view.k >= 60 || (!focus && r.familiarity >= 5) || (!focus && fewNamed && thin(r.slug)));
   /** The artists "few links" stands out are named, while they are not too many. */
   const fewNamed = $derived(fewest !== null && countAt(fewest) <= 60);
@@ -577,7 +658,7 @@
         <button class="sg-chip trail-chip" class:on={trail} role="checkbox" aria-checked={trail} title={t("the artists played, what is queued and the branches on offer, drawn on the map")}
           onclick={() => { trail = !trail; keepFilters(); }}><span class="tl" aria-hidden="true"></span>{t("the journey")}</button>
       {/if}
-      <span class="shown small meta">{plural(onMap.size, "showing {n} artist", "showing {n} artists")}{" "}{t("of {m}", { m: (rows ?? []).filter((r) => !r.excluded || standings["excluded"]).length })}
+      <span class="shown small meta">{plural(shown.size, "showing {n} artist", "showing {n} artists")}{#if folds.size}{" "}{t("(+{n} in bubbles)", { n: folds.size })}{/if}{" "}{t("of {m}", { m: (rows ?? []).filter((r) => !r.excluded || standings["excluded"]).length })}
         {#if hiding}<button class="link" onclick={everything}>{t("show everything")}</button>{/if}</span>
     </div>
   </section>
@@ -594,8 +675,8 @@
         <svg class="edges" viewBox="-20000 -20000 40000 40000" aria-hidden="true">
           {#each lines as e, i}
             {@const a = pos[e.from]}{@const b = pos[e.to]}
-            {#if a && b}
-              <line class:mine={e.mine} class:patch={!!e.patch && !e.mine} style="stroke-width:{[1, 1.75, 2.5, 3.5, 5][Math.max(1, Math.min(5, e.proximity)) - 1]}" class:on={same(tie, e) || (focus !== null && (e.from === focus || e.to === focus))}
+            {#if a && b && shown.has(e.from) && shown.has(e.to)}
+              <line class:mine={e.mine} class:patch={!!e.patch && !e.mine} style="stroke-width:{[1, 1.75, 2.5, 3.5, 5][Math.max(1, Math.min(5, e.proximity)) - 1]}" class:on={same(tie, e) || (focus !== null && (e.from === focus || e.to === focus)) || (!!centreSlug && !!sel && (e.from === sel || e.to === sel))}
                 class:picked={same(tie, e)} class:dim={(tie !== null && !same(tie, e)) || (tie === null && focus !== null && !(dist.has(e.from) && dist.has(e.to)))
                   || (tie === null && focus === null && fewest !== null && !thin(e.from) && !thin(e.to))}
                 x1={a.x} y1={a.y} x2={b.x} y2={b.y} />
@@ -624,6 +705,9 @@
               {/each}
             {/each}
           {/if}
+          {#each bubbles as b (b.key)}
+            {#if b.from && pos[b.from]}<line class="gate" x1={pos[b.from].x} y1={pos[b.from].y} x2={b.x} y2={b.y} />{/if}
+          {/each}
           {#if band && pos[band.from]}<line class="band" x1={pos[band.from].x} y1={pos[band.from].y} x2={band.at.x} y2={band.at.y} />{/if}
         </svg>
         {#if spoken && pos[spoken.from] && pos[spoken.to]}
@@ -640,9 +724,16 @@
             {/if}
           {/each}
         {/if}
+        {#each bubbles as b (b.key)}
+          {@const name = b.from ? bySlug.get(b.from)?.name ?? b.from : null}
+          <button class="bubble" style="left:{b.x}px; top:{b.y}px; width:{b.w / Math.min(1, view.k)}px; height:{b.w / Math.min(1, view.k)}px; font-size:{13 / Math.min(1, view.k)}px"
+            aria-label={name ? plural(b.members.length, "{n} more artist beyond {name}, open", "{n} more artists beyond {name}, open").replace("{name}", name) : plural(b.members.length, "{n} more artist, tied to nothing shown, open", "{n} more artists, tied to nothing shown, open")}
+            title={name ? plural(b.members.length, "{n} more artist beyond {name}", "{n} more artists beyond {name}").replace("{name}", name) : plural(b.members.length, "{n} more artist, tied to nothing shown", "{n} more artists, tied to nothing shown")}
+            onclick={() => openBubble(b)}>+{b.members.length}</button>
+        {/each}
         {#each rows ?? [] as r (r.slug)}
           {@const p = pos[r.slug]}
-          {#if p && onMap.has(r.slug)}
+          {#if p && shown.has(r.slug)}
             {@const l = look(r)}
             <button class="node {weightClass(r.slug)}" class:spin={home?.spin === r.slug} class:wait={!!home?.spin && home.spin !== r.slug} class:dot={l.dot} class:few={thin(r.slug) && focus === null} class:liked={r.liked} class:now={r.slug === playing} class:excluded={r.excluded} class:disc={!r.added && !r.excluded} class:sel={r.slug === sel}
               class:dim={focus !== null ? !dist.has(r.slug) : fewest !== null && !thin(r.slug)}
@@ -753,6 +844,7 @@
           <button class="sg-btn sg-btn-s sg-btn-go" onclick={() => start(picked.slug)}>{t("start a journey")}</button>
           <button class="sg-btn sg-btn-s" onclick={() => go({ name: "artist", slug: picked.slug })}>{t("open the card")}</button>
           {#if onMap.has(picked.slug)}<button class="sg-btn sg-btn-s" title={t("bring it to the middle of the map, closer")} onclick={() => centre(picked.slug, 1.5)}>{t("centre here")}</button>{/if}
+          {#if playing && playing !== picked.slug && onMap.has(playing)}<button class="sg-btn sg-btn-s sg-btn-quiet" title={t("the map around the artist on air again")} onclick={toPlaying}>{t("back to what plays")}</button>{/if}
           {#if !picked.added && !picked.excluded}
             <button class="sg-btn sg-btn-s" title={t("to discover: add it to your forkstify")} onclick={() => add(picked)}>{t("add")}</button>
           {/if}
@@ -1001,4 +1093,10 @@
   .tl { width: 22px; height: 3px; border-radius: 2px; background: var(--grad-journey); }
   .line.trailk { border: 0; height: 3px; background: var(--grad-journey); }
   .line.branchk { border-top: 2.5px dotted var(--role-branch); }
+  /* the counted bubbles: far from the centre, a group folded, opened on a click */
+  .bubble { position: absolute; z-index: 1; transform: translate(-50%, -50%); display: inline-flex; align-items: center; justify-content: center;
+    border-radius: 50%; border: 1px solid var(--line-strong); background: var(--veil-3); backdrop-filter: blur(6px);
+    font-family: var(--font-display); font-weight: 700; color: var(--ink); }
+  .bubble:hover { background: var(--role-branch-tint); border-color: var(--role-branch); color: var(--role-branch); }
+  .edges line.gate { stroke: var(--line-strong); stroke-width: 1px; stroke-dasharray: 2 4; opacity: 1; }
 </style>

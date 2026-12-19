@@ -813,7 +813,21 @@ engine), the top bar with search and history open.
   on the listening screen); "the journey" a switch in the filter bar,
   on by default, kept; its artists stay on the map whatever the
   filters; the map opens on what plays. Not drawn for a journey by
-  album. **Next**: the bubbles.
+  album.
+- **Done** (2026-12-19): **the counted bubbles** — with a centre (the
+  artist picked, else the one on air; none on the home), what lies
+  further than "around" steps from it and from the journey's artists
+  folds into a bubble "+n", one per artist it is reached through at
+  "around" steps ("12 more artists beyond Portishead"), drawn amid its
+  members with a thin dotted line to that artist; those tied to nothing
+  unfolded fold by group of their own. A click opens a bubble and fits
+  the view on it, the centre kept in sight; moving the centre closes
+  them again. The picked artist, the one on air and the journey's are
+  never folded. With a centre, a click no longer fades the rest (the
+  bubbles do that work), hovering still lights; the count reads
+  "showing *n* artists (+*m* in bubbles) of *k*"; "back to what plays"
+  in the panel of an artist picked while something plays. Without a
+  centre the map is as before.
 
 ### Getting started (2026-12-05)
 
