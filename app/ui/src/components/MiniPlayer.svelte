@@ -48,7 +48,7 @@
   /* the player floats above the page: a glass bar, pill-cornered (Signal) */
   .mini { height: 56px; padding: 2px 48px 6px; }
   .bar { position: relative; height: 48px; display: flex; align-items: center; gap: var(--space-6); padding: 0 8px 0 6px;
-    border-radius: var(--radius-pill); background: rgba(15, 18, 32, .8); border: 1px solid var(--line-strong);
+    border-radius: var(--radius-pill); background: rgba(15, 18, 32, .94); border: 1px solid var(--line-strong);
     box-shadow: 0 12px 32px rgba(0, 0, 0, .45); backdrop-filter: blur(14px); overflow: hidden; }
   .bar > :global(.cover) { border-radius: 50%; }
   .what { flex-grow: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
