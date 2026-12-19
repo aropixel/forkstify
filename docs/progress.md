@@ -29,8 +29,11 @@ browser at 1440 px (one line, as the mockup) and 1100 px (wraps);
 the rest not looked at in the app yet. **Then listening**
 (`NowPlaying`, `Journey`, `Branches`), as the board: checked in a
 headless browser with a mock state at 1440 and 1000 px, not yet in
-the app with real music. **Next**: Joel's look in the app, then the
-home.
+the app with real music. **Then the home**: the resume band, the five
+doors, the map's frame; covers not known as initials on a gradient
+(`lib/placeholder.ts`). Checked the same way at 1440 and 1000 px.
+**Next**: the map screen (its circles and links, which the home's map
+shares), then the catalog, albums, cards, patches, settings.
 
 ## The app brings the shared catalog's changes in (2026-12-18)
 

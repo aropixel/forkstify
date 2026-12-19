@@ -784,7 +784,7 @@
   /* a row's item on the home: it takes the width left beside the panel */
   main.home { flex: 1 1 0; min-width: 0; }
   .home .panel { padding: 0; border: 0; background: none; }
-  .home .map { height: 620px; min-height: 0; }
+  .home .map { height: 520px; min-height: 0; border: 0; border-radius: 0; }
   .node.w1 { opacity: .35; }
   .node.w2 { opacity: .65; }
   .node.w1:hover, .node.w1:focus-visible, .node.w2:hover, .node.w2:focus-visible { opacity: 1; }

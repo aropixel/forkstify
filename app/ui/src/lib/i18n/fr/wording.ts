@@ -150,6 +150,7 @@ export const wording: Record<string, string> = {
   "little known, one link from {from}": "peu connu, à un lien de {from}",
   "little known, {n} links from {from}": "peu connu, à {n} liens de {from}",
   "added today": "ajouté aujourd'hui",
+  "added {n} day ago": "ajouté il y a {n} jour",
   "added {n} days ago": "ajouté il y a {n} jours",
   "{n} play": "{n} écoute",
   "{n} plays": "{n} écoutes",

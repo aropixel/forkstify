@@ -675,6 +675,19 @@ engine), the top bar with search and history open.
   queue's × and arrows, the artists without a card as dashed chips,
   "tracks per branch". The board's "this branch is next" has no
   counterpart: taking a branch queues it at once.
+- **Done** (2026-12-19): **the home** in Signal, as the board "Home" —
+  the journey to resume as a quiet band (its cover 64, a branch chip
+  for the fork, `r`, the middle play button, the journey's gradient as
+  its progress), "where do we start?" 48 in Sora, the five doors as
+  big covers (20 px corners, a violet ring under the pointer) under a
+  round number and their kind in violet, the first door's "start here"
+  the screen's main action; then "or find your own way in" beside the
+  map in a rounded frame on a dotted ground. A cover not known shows
+  the name's initials on one of six gradients, always the same for a
+  name (`lib/placeholder.ts`, `Cover`'s `name`; `round` for an artist).
+  The board's "*start*" in the gradient is left out: the sentence is
+  translated whole. The map's own circles and labels wait for the map
+  screen.
 
 ### Getting started (2026-12-05)
 

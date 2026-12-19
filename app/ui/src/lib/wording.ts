@@ -247,7 +247,7 @@ export function door(why: Why): string {
     return why.Far.hops === 1
       ? t("little known, one link from {from}", { from: why.Far.from })
       : t("little known, {n} links from {from}", { n: why.Far.hops, from: why.Far.from });
-  if ("Added" in why) return why.Added.days === 0 ? t("added today") : t("added {n} days ago", { n: why.Added.days });
+  if ("Added" in why) return why.Added.days === 0 ? t("added today") : plural(why.Added.days, "added {n} day ago", "added {n} days ago");
   if ("Familiarity" in why) return t("familiarity {n}%", { n: Math.round(why.Familiarity * 100) });
   if ("TrackSeed" in why) return t("a track: it plays, then the branches fork from {artist}", { artist: why.TrackSeed.artist });
   return t("last played {n} months ago", { n: why.Neglected.months });
