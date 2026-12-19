@@ -1044,7 +1044,9 @@
   .line.branchk { border-top: 2.5px dotted var(--role-branch); }
   /* the filter bar, lighter (Signal 4): quiet chips, groups unrolled sideways */
   .fb { flex-wrap: wrap; gap: 10px 12px; padding: 10px 16px; }
-  .fb-g { display: inline-flex; align-items: center; gap: 6px; }
+  /* a group never shrinks under its content: the next one would ride over it */
+  .fb-g { display: inline-flex; flex: none; align-items: center; gap: 6px; }
+  .fb > .sg-chip, .fb > .sep, .fb > .shown { flex: none; }
   .fb-l { font-size: 12px; color: var(--ink-quiet); white-space: nowrap; }
   .fb .sg-chip { height: 30px; border-color: transparent; background: none; color: var(--ink-faint); }
   .fb .sg-chip:hover { color: var(--ink); background: var(--veil-1); }
@@ -1055,7 +1057,7 @@
   .fb-m.st-disc { border: 1.5px dashed var(--role-catalog); }
   .fb-m.st-excl { border: 1.5px solid var(--ink-faint); background: linear-gradient(45deg, transparent 42%, var(--ink-faint) 42%, var(--ink-faint) 58%, transparent 58%); }
   .fb .fb-c:not(.in) .fb-m { opacity: .45; }
-  .fb-bar { flex: 0 0 84px; }
+  .fb-bar { flex: none; width: 84px; }
   .fb-bar > button { height: 8px; }
   .fb .fx { border-color: var(--line-strong); color: var(--ink-quiet); gap: 6px; padding-right: 8px; }
   .fx b { font-weight: 600; color: var(--ink); }
