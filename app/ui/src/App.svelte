@@ -159,7 +159,7 @@
      coming and going must not move what it is measured against */
   .over { position: absolute; top: 100%; left: 0; right: 0; }
   main { flex-grow: 1; display: flex; flex-direction: column; }
-  .panel { flex-grow: 1; display: flex; border-top: 1px solid var(--line); }
+  .panel { display: flex; }
   .pad { padding: var(--space-9); }
   .failure { padding: var(--space-9); color: var(--role-danger); }
   .start { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-6); }

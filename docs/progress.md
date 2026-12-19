@@ -26,7 +26,11 @@ bar, the search, the history, the one-line player (a floating glass
 bar), the notices (now bottom centre), the shortcuts, the settings'
 tabs, the gauge and the covers. The top bar checked in a headless
 browser at 1440 px (one line, as the mockup) and 1100 px (wraps);
-the rest not looked at in the app yet. **Next**: listening.
+the rest not looked at in the app yet. **Then listening**
+(`NowPlaying`, `Journey`, `Branches`), as the board: checked in a
+headless browser with a mock state at 1440 and 1000 px, not yet in
+the app with real music. **Next**: Joel's look in the app, then the
+home.
 
 ## The app brings the shared catalog's changes in (2026-12-18)
 

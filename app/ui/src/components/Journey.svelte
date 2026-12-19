@@ -1,7 +1,7 @@
 <script lang="ts">
   // The journey as one playlist: what played, what plays, what is queued,
   // the horizon, then the next fork's branches written in the list's own
-  // grammar (mockup "bottom A", in mono and Work Sans, 2026-12-17). The
+  // grammar (mockup "bottom A", 2026-12-17; drawn in Signal, 2026-12-19). The
   // rows go by group — the seed, each branch taken, an encore — and the
   // column on the right says each group's name and reason, on a line that
   // is green up to what plays and the branches' colour after it.
@@ -13,6 +13,7 @@
   import type { Stop } from "../lib/bindings/Stop";
   import Cover from "./Cover.svelte";
   import Branches from "./Branches.svelte";
+  import Icon from "./Icon.svelte";
 
   let { view }: { view: State } = $props();
 
@@ -62,8 +63,8 @@
 
 <section aria-label={t("the journey")}>
   <div class="head">
-    <span class="mono title">{t("the journey")}</span>
-    <span class="meta">{plural(rows.length - from, "{n} track", "{n} tracks")} · {t("you are at {n}", { n: at - from + 1 })} · {t("{n} still to play", { n: view.queue.length })} ·
+    <h2 class="sg-title">{t("the journey")}</h2>
+    <span class="small meta">{plural(rows.length - from, "{n} track", "{n} tracks")} · {t("you are at {n}", { n: at - from + 1 })} · {t("{n} still to play", { n: view.queue.length })} ·
       {plural(view.journey.forks, "{n} fork so far", "{n} forks so far")}, {plural(view.journey.artists, "{n} artist traversed", "{n} artists traversed")}</span>
   </div>
   {#each groups as group}
@@ -78,10 +79,10 @@
           <div class="row" class:played={i < at} class:current={i === at && view.current} class:jumpable={i !== at}
             onclick={(e) => i !== at && !(e.target as Element).closest("button") && send({ JumpTo: { row: i } })}>
             <div class="jump" title={i < at ? t("go back to it") : i === at ? "" : t("jump to it")}>
-              <span class="tn n">{i === at && view.current ? "▶︎" : i - from + 1}</span>
-              <Cover url={info?.cover ?? null} size={40} alt={info?.album ? t("cover of {title}", { title: info.album }) : ""} />
+              <span class="tn n">{#if i === at && view.current}<span class="eq" class:still={view.paused} aria-label={t(view.paused ? "paused" : "now playing")}><i></i><i></i><i></i></span>{:else}{i - from + 1}{/if}</span>
+              <Cover url={info?.cover ?? null} size={44} alt={info?.album ? t("cover of {title}", { title: info.album }) : ""} />
               <span class="what">
-                <button class="mono t" aria-label={t("play {title} now", { title: info?.title ?? stop.title })}
+                <button class="sg-name t" aria-label={t("play {title} now", { title: info?.title ?? stop.title })}
                   onclick={() => i !== at && send({ JumpTo: { row: i } })}>{info?.title ?? stop.title}</button>
                 <span><button class="artist link" title={t("{name}'s card →", { name: stop.artist })}
                   onclick={() => go({ name: "artist", slug: stop.slug, hint: stop.artist })}>{stop.artist}</button></span>
@@ -101,10 +102,10 @@
               <span>{stop.encore ? t("encore") : plays(info?.plays ?? 0)}</span>
               <span class="heart">{info?.liked && stop.source !== "Liked" ? "♥" : ""}</span>
               {#if i > at}
-                <button class="x" aria-label={t("remove {title} from the journey", { title: stop.title })} title={t("remove")} onclick={() => send({ RemoveQueued: { row: i } })}>×</button>
+                <button class="sg-ico sg-ico-s x" aria-label={t("remove {title} from the journey", { title: stop.title })} title={t("remove")} onclick={() => send({ RemoveQueued: { row: i } })}><Icon name="close" size={16} stroke={1.8} /></button>
                 <span class="move">
-                  <button class="mv" aria-label={t("move {title} up", { title: stop.title })} title={t("earlier")} disabled={i === at + 1} onclick={() => send({ MoveQueued: { row: i, step: -1 } })}>▴</button>
-                  <button class="mv" aria-label={t("move {title} down", { title: stop.title })} title={t("later")} disabled={i === rows.length - 1} onclick={() => send({ MoveQueued: { row: i, step: 1 } })}>▾</button>
+                  <button class="mv" aria-label={t("move {title} up", { title: stop.title })} title={t("earlier")} disabled={i === at + 1} onclick={() => send({ MoveQueued: { row: i, step: -1 } })}><Icon name="up" size={14} stroke={2} /></button>
+                  <button class="mv" aria-label={t("move {title} down", { title: stop.title })} title={t("later")} disabled={i === rows.length - 1} onclick={() => send({ MoveQueued: { row: i, step: 1 } })}><Icon name="down" size={14} stroke={2} /></button>
                 </span>
               {:else}
                 <span aria-hidden="true"></span><span aria-hidden="true"></span>
@@ -123,65 +124,78 @@
 </section>
 
 <style>
-  section { flex-grow: 1; min-width: 0; padding: var(--space-9); display: flex; flex-direction: column; font-size: 15px; }
-  .head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-8); margin-bottom: var(--space-5); }
-  .title { font-weight: 700; color: var(--text-bright); }
+  /* the journey: one big glass panel; one rail on the right for every
+     note and every branch (Signal) */
+  section { flex-grow: 1; min-width: 0; margin: 0 48px 48px; padding: 28px; border-radius: var(--radius-l);
+    background: var(--veil-1); border: 1px solid var(--line); display: flex; flex-direction: column; }
+  .head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; padding-bottom: 14px; }
+  .head h2 { margin: 0; }
+  .meta { color: var(--ink-quiet); }
   /* a group: its rows, and the right column with its name and reason */
-  .grp { display: grid; grid-template-columns: minmax(0, 1fr) 340px; column-gap: var(--space-9); }
-  .rows { min-width: 0; display: flex; flex-direction: column; }
-  .note { position: relative; display: flex; flex-direction: column; justify-content: center; gap: var(--space-1); min-width: 0;
-    padding-left: var(--space-8); border-left: 2px solid var(--role-branch); font-family: var(--font-mono); font-size: var(--text-cell); }
-  .note::before { content: ""; position: absolute; left: -7px; top: calc(50% - 6px); width: 12px; height: 12px; box-sizing: border-box;
-    border-radius: 50%; background: var(--surface-panel); border: 2px solid var(--role-branch); }
+  .grp { display: grid; grid-template-columns: minmax(0, 1fr) 320px; column-gap: 28px; }
+  .rows { min-width: 0; display: flex; flex-direction: column; gap: 2px; padding: 10px 0; }
+  .note { position: relative; display: flex; flex-direction: column; justify-content: center; gap: 4px; min-width: 0;
+    padding-left: 26px; border-left: 3px solid var(--role-branch); }
+  .note::before { content: ""; position: absolute; left: -9px; top: calc(50% - 7.5px); width: 15px; height: 15px;
+    border-radius: 50%; background: var(--panel); border: 3px solid var(--role-branch); }
   .done .note { border-left-color: var(--role-playing); }
   .done .note::before { border-color: var(--role-playing); background: var(--role-playing); }
   .now .note { border-image: linear-gradient(to bottom, var(--role-playing) 50%, var(--role-branch) 50%) 1; }
-  .now .note::before { border-color: var(--role-playing); background: var(--role-playing);
-    box-shadow: 0 0 0 3px var(--surface-panel), 0 0 0 5px var(--role-playing); }
+  .now .note::before { border-color: var(--role-playing); background: var(--role-playing); box-shadow: 0 0 0 6px var(--role-playing-tint); }
   .bare .note::before { display: none; }
-  .k { font-size: 13px; font-weight: 700; color: var(--text-meta); }
+  .k { font-size: var(--size-label); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--role-branch); }
   .done .k, .now .k { color: var(--role-playing); }
-  .why { font-size: 13px; line-height: 1.4; color: var(--text-meta); }
-  .now .why { color: var(--text-primary); }
+  .why { font-size: var(--size-meta); line-height: 1.4; color: var(--ink-quiet); }
+  .now .why { color: var(--ink); }
   .inline-why { display: none; }
 
-  .row { display: flex; align-items: flex-start; border-bottom: 1px solid var(--rule-color); }
-  .jump { flex: 1.4 1 0; min-width: 0; display: grid; grid-template-columns: 3ch 40px minmax(0, 1fr);
-    align-items: start; gap: 0 var(--space-6); padding: 10px 0; text-align: left; }
+  .row { display: flex; align-items: center; gap: 0 16px; padding: 0 12px; border-radius: 12px; }
+  .jump { flex: 1.3 1 0; min-width: 0; display: grid; grid-template-columns: 28px 44px minmax(0, 1fr);
+    align-items: center; gap: 0 16px; padding: 8px 0; text-align: left; }
   .row.jumpable { cursor: pointer; }
-  .row.jumpable:hover { background: var(--surface-raised); }
-  .current { background: var(--surface-raised); }
-  .n { text-align: right; color: var(--text-meta); line-height: 40px; }
-  .current .n { color: var(--role-playing); }
-  .what { min-width: 0; display: flex; flex-direction: column; font-size: 13px; line-height: 1.6; }
-  .t { font-size: 14px; line-height: 1.3; font-weight: 700; color: var(--text-bright); text-align: left; }
+  .row.jumpable:hover { background: var(--veil-2); }
+  .row.jumpable:hover .n { color: var(--ink); }
+  .current { background: var(--role-playing-tint); }
+  .n { display: flex; justify-content: flex-end; font-size: var(--size-label); color: var(--ink-quiet); }
+  .current .n, .current .t { color: var(--role-playing); }
+  /* what plays: three bars that move, still while paused */
+  .eq { display: inline-flex; align-items: flex-end; gap: 2px; height: 14px; }
+  .eq i { width: 3px; border-radius: 1px; background: var(--role-playing); animation: eq 900ms ease-in-out infinite alternate; }
+  .eq i:nth-child(1) { height: 60%; }
+  .eq i:nth-child(2) { height: 100%; animation-delay: -300ms; }
+  .eq i:nth-child(3) { height: 40%; animation-delay: -600ms; }
+  .eq.still i { animation: none; }
+  @keyframes eq { to { height: 25%; } }
+  @media (prefers-reduced-motion: reduce) { .eq i { animation: none; } }
+  .what { min-width: 0; display: flex; flex-direction: column; font-size: var(--size-meta); line-height: 1.4; color: var(--ink-quiet); }
+  .what > * { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .t { font-size: var(--size-text); color: var(--ink); text-align: left; }
   .artist { text-align: left; }
-  .artist:hover { text-decoration: underline; color: var(--text-bright); }
+  .artist:hover { color: var(--role-catalog); }
   .current .t { cursor: default; }
-  /* what played stays as written, bold title included, and fades as a
-     whole (Joel, 2026-12-17) */
+  /* what played stays as written and fades as a whole (Joel, 2026-12-17) */
   .played { opacity: .55; }
   .played:hover { opacity: 1; }
-  .current :global(.cover) { outline: 2px solid var(--role-playing); outline-offset: 2px; }
-  .album { flex: 1 1 0; min-width: 0; padding: 20px 0 0 var(--space-6); text-align: left; align-self: stretch;
-    display: block; overflow: hidden; text-overflow: ellipsis; font-size: 13px; }
-  button.album:hover { text-decoration: underline; color: var(--text-bright); }
+  .album { flex: 1 1 0; min-width: 0; text-align: left; display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+    font-size: var(--size-meta); color: var(--ink-quiet); }
+  button.album:hover { color: var(--role-catalog); }
   /* every row keeps the same columns, × or not: the album column above
      lines up only if this block is as wide on each row */
   .end { flex: none; display: grid; grid-template-columns: 2ch 13ch 2ch 32px 20px; gap: 0 var(--space-3); align-items: center;
-    height: 40px; white-space: nowrap; padding: 10px var(--space-6) 0 var(--space-6); }
-  /* the marks and the arrows are terminal glyphs: mono draws them whole */
+    white-space: nowrap; font-size: var(--size-label); }
+  /* the marks are terminal glyphs: mono draws them whole */
   .src, .heart { text-align: center; font-family: var(--font-mono); }
   .src.Top, .src.Liked { color: var(--role-playing); }
-  .src.Tail { color: var(--role-vector); }
+  .src.Tail { color: var(--role-comfort); }
   .heart { color: var(--role-playing); }
-  .x { width: 32px; height: 32px; border-radius: 6px; color: var(--text-bright); font-size: var(--text-lg); line-height: 1; }
-  .x:hover { background: var(--surface-raised); }
+  .x { color: var(--ink-quiet); }
+  .x:hover { color: var(--role-danger); }
   .move { display: flex; flex-direction: column; }
-  .mv { font-family: var(--font-mono); width: 20px; height: 16px; line-height: 1; color: var(--text-meta); border-radius: 3px; }
-  .mv:hover { background: var(--surface-raised); color: var(--text-bright); }
+  .mv { display: flex; align-items: center; justify-content: center; width: 20px; height: 16px; color: var(--ink-quiet); border-radius: 4px; }
+  .mv:hover { background: var(--veil-2); color: var(--ink); }
   .mv:disabled { opacity: .25; cursor: default; }
   @media (max-width: 1100px) {
+    section { margin: 0 24px 24px; padding: 20px; }
     .album { display: none; }
     .grp { grid-template-columns: minmax(0, 1fr); }
     .note { display: none; }

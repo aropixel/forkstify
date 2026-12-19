@@ -34,79 +34,70 @@
 </script>
 
 <section aria-label={t("now playing")}>
-  <Cover url={info?.cover ?? null} size={212} alt={info?.album ? t("cover of {title}", { title: info.album }) : ""} />
+  <Cover url={info?.cover ?? null} size={200} alt={info?.album ? t("cover of {title}", { title: info.album }) : ""} />
   <div class="body">
-    <div class="titles">
-      <span class="where">▶︎ {t("now · track {n} of {total}", { n: at + 1, total: view.rows.length })}{view.loading ? ` · ${t("looking it up")}` : ""}{view.paused ? ` · ${t("paused")}` : ""}</span>
-      <h1 class="mono">{info?.title ?? current.title}</h1>
-      <span class="artist">{#if current.slug}<button class="link" title={t("open the card")} onclick={() => go({ name: "artist", slug: current.slug })}>{current.artist}</button>{:else}{current.artist}{/if}{#if info?.album}<span class="meta album"><span class="meta sep"> · </span><button class="link meta" title={t("open the album")} onclick={() => go({ name: "album", slug: current.slug, title: info.album!, row: at })}>{info.album}</button></span>{/if}</span>
-    </div>
+    <span class="sg-kick where">{t("now · track {n} of {total}", { n: at + 1, total: view.rows.length })}{view.loading ? ` · ${t("looking it up")}` : ""}{view.paused ? ` · ${t("paused")}` : ""}</span>
+    <h1><span class="lit">{info?.title ?? current.title}</span></h1>
+    <span class="artist">{#if current.slug}<button class="link" title={t("open the card")} onclick={() => go({ name: "artist", slug: current.slug })}>{current.artist}</button>{:else}{current.artist}{/if}{#if info?.album}<span class="album"><span class="sep"> · </span><button class="link" title={t("open the album")} onclick={() => go({ name: "album", slug: current.slug, title: info.album!, row: at })}>{info.album}</button></span>{/if}</span>
     {#if why}<p class="why">{why}</p>{/if}
     <div class="needle">
-      <span class="tn meta">{view.needle ? time(view.needle[0]) : "–:––"}</span>
+      <span class="tn time">{view.needle ? time(view.needle[0]) : "–:––"}</span>
       <div class="seek" role="slider" tabindex="0" aria-label={t("position in the track")} title={t("click to go there")}
         aria-valuemin={0} aria-valuemax={view.needle ? Math.round(view.needle[1] / 1000) : 0}
         aria-valuenow={view.needle ? Math.round(view.needle[0] / 1000) : 0}
-        onclick={seekAt} onkeydown={seekBy}><div class="track"><div style="width:{share}%"></div></div></div>
-      <span class="tn meta">{view.needle ? time(view.needle[1]) : "–:––"}</span>
+        onclick={seekAt} onkeydown={seekBy}><span class="sg-prog"><i style="width:{share}%"></i></span></div>
+      <span class="tn time">{view.needle ? time(view.needle[1]) : "–:––"}</span>
     </div>
     <div class="controls">
-      <div class="group">
-        <button class="ico plain" aria-label={t("previous track")} title={t("previous")} onclick={() => send("Previous")}><Icon name="previous" /></button>
-        <button class="ico main" aria-label={t(view.paused ? "play" : "pause")} title={t(view.paused ? "play" : "pause")} onclick={() => send("TogglePause")}>
-          <Icon name={view.paused ? "play" : "pause"} />
-        </button>
-        <button class="ico plain" aria-label={t("next track")} title={t("next")} onclick={() => send("Next")}><Icon name="next" /></button>
-        <button class="ico plain repeat" class:on={view.repeat} aria-pressed={view.repeat}
-          aria-label={t(view.repeat ? "looping on this track: stop looping" : "loop on this track")} title={t(view.repeat ? "looping on this track" : "loop on this track")}
-          onclick={() => send({ Repeat: { on: !view.repeat } })}><Icon name="repeat" /></button>
-      </div>
-      <div class="group">
-        <button class="ico plain heart" class:liked={info?.liked} aria-pressed={info?.liked ?? false}
-          aria-label={t(info?.liked ? "liked: remove the like" : "like: more often")} title={t(info?.liked ? "liked" : "more often")}
-          onclick={() => send({ Track: { aim: { Row: null }, gesture: "Like" } })}><Icon name="heart" /></button>
-        <button class="ico plain" aria-label={t("less often: play this track less")} title={t("less often")}
-          onclick={() => send({ Track: { aim: { Row: null }, gesture: "Skip" } })}><Icon name="less" /></button>
-        <button class="ico plain danger" aria-label={t("never again: never play this track")} title={t("never again")}
-          onclick={() => send({ Track: { aim: { Row: null }, gesture: "Ban" } })}><Icon name="never" /></button>
-        <button class="ico plain apart tn" aria-label={t("encore: one more track by this artist, right after this one")}
-          title={t("encore: one more by this artist, right after this track")}
-          onclick={() => send({ Encore: { row: null, count: 1, when: "Now" } })}>+1</button>
-      </div>
+      <button class="sg-ico" aria-label={t("previous track")} title={t("previous")} onclick={() => send("Previous")}><Icon name="previous" /></button>
+      <button class="sg-play" class:on={!view.paused} aria-busy={view.loading} aria-label={t(view.paused ? "play" : "pause")} title={t(view.paused ? "play" : "pause")} onclick={() => send("TogglePause")}>
+        <Icon name={view.paused ? "play" : "pause"} />
+      </button>
+      <button class="sg-ico" aria-label={t("next track")} title={t("next")} onclick={() => send("Next")}><Icon name="next" /></button>
+      <span class="gap" aria-hidden="true"></span>
+      <button class="sg-ico sg-ico-s heart" class:liked={info?.liked} aria-pressed={info?.liked ?? false}
+        aria-label={t(info?.liked ? "liked: remove the like" : "like: more often")} title={t(info?.liked ? "liked" : "more often")}
+        onclick={() => send({ Track: { aim: { Row: null }, gesture: "Like" } })}><Icon name="heart" size={20} stroke={1.8} /></button>
+      <button class="sg-ico sg-ico-s quiet" aria-label={t("less often: play this track less")} title={t("less often")}
+        onclick={() => send({ Track: { aim: { Row: null }, gesture: "Skip" } })}><Icon name="less" size={20} stroke={1.8} /></button>
+      <button class="sg-ico sg-ico-s danger" aria-label={t("never again: never play this track")} title={t("never again")}
+        onclick={() => send({ Track: { aim: { Row: null }, gesture: "Ban" } })}><Icon name="never" size={20} stroke={1.8} /></button>
+      <button class="sg-ico sg-ico-s quiet" class:on={view.repeat} aria-pressed={view.repeat}
+        aria-label={t(view.repeat ? "looping on this track: stop looping" : "loop on this track")} title={t(view.repeat ? "looping on this track" : "loop on this track")}
+        onclick={() => send({ Repeat: { on: !view.repeat } })}><Icon name="repeat" size={20} stroke={1.8} /></button>
+      <button class="sg-ico sg-ico-s quiet encore tn" aria-label={t("encore: one more track by this artist, right after this one")}
+        title={t("encore: one more by this artist, right after this track")}
+        onclick={() => send({ Encore: { row: null, count: 1, when: "Now" } })}>+1</button>
     </div>
   </div>
 </section>
 
 <style>
-  section { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-9); padding: var(--space-9); }
-  .body { flex: 999 1 420px; min-width: 0; display: flex; flex-direction: column; gap: var(--space-6); }
-  .titles { display: flex; flex-direction: column; }
+  section { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 32px; padding: 24px 48px 36px; }
+  section > :global(.cover) { margin-top: 27px; }
+  .body { flex: 999 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
   .where { color: var(--role-playing); }
-  h1 { margin: 0; font-size: var(--text-2xl); line-height: var(--leading-tight); color: var(--text-bright); }
-  .artist { font-size: var(--text-lg); }
-  .album { font-size: var(--text-cell); }
-  .sep { padding: 0 10px; }
+  h1 { margin: 0; font-family: var(--font-display); font-weight: 700; font-size: 48px; line-height: 1.05; letter-spacing: var(--track-tight); }
+  .lit { background: var(--grad-journey); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .artist { font-family: var(--font-display); font-weight: 600; font-size: 20px; color: var(--ink); }
+  .album { font-family: var(--font-text); font-weight: 400; font-size: var(--size-text); color: var(--ink-quiet); }
+  .sep { padding: 0 6px; }
   .link { text-align: left; }
-  .link:hover { opacity: .5; }
-  .meta { color: var(--text-meta); }
-  .why { margin: 0; }
-  .needle { display: flex; align-items: center; gap: var(--space-6); }
+  .link:hover { color: var(--role-catalog); }
+  .why { margin: 0; color: var(--ink-quiet); }
+  .needle { display: flex; align-items: center; gap: 10px; padding-top: 6px; max-width: 720px; }
+  .time { font-size: var(--size-meta); color: var(--ink-quiet); }
   /* a taller target than the line it holds */
   .seek { flex-grow: 1; display: flex; align-items: center; height: 20px; cursor: pointer; }
-  .seek:hover .track { height: 6px; }
-  .track { flex-grow: 1; height: 4px; border-radius: 2px; overflow: hidden; background: var(--text-dim); }
-  .track div { height: 100%; background: var(--role-playing); }
-  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-6) var(--space-9); }
-  .group { display: flex; align-items: center; gap: var(--space-3); }
-  .ico { width: 44px; height: 44px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; }
-  .ico:hover { background: var(--surface-raised); }
-  .ico:active { opacity: .5; }
-  .plain { color: var(--text-bright); }
-  .main { width: 52px; height: 52px; border-radius: 50%; background: var(--role-playing); color: var(--text-on-accent); }
-  .main:hover { background: var(--role-playing); opacity: .5; }
+  .seek:hover .sg-prog { height: 8px; }
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-left: -14px; }
+  .gap { width: 10px; }
+  .quiet { color: var(--ink-quiet); }
+  .quiet:hover { color: var(--ink); }
+  .quiet.on { color: var(--role-playing); }
   .heart { color: var(--role-playing); }
   .heart.liked :global(svg path) { fill: currentColor; }
-  .repeat.on { color: var(--role-playing); background: var(--surface-raised); }
-  .danger { color: var(--role-danger); }
-  .apart { margin-left: var(--space-8); font-size: var(--text-lg); font-weight: 700; }
+  .danger { color: var(--ink-quiet); }
+  .danger:hover { color: var(--role-danger); }
+  .encore { font-size: var(--size-meta); font-weight: 700; }
 </style>

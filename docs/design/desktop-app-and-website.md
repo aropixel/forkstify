@@ -661,6 +661,20 @@ engine), the top bar with search and history open.
   the covers. **One departure**: the notices move from the bottom-right
   corner to the bottom centre, as Signal's short messages, still
   several at a time.
+- **Done** (2026-12-19): **listening** in Signal, as the board
+  "Listening" — the hero (the 200 cover, the kick in mint, the title
+  48 in Sora lit by the journey's gradient, the artist 20, the
+  progress in the gradient, the big play button breathing, the
+  gestures as small round buttons), then the journey in one glass
+  panel: rounded rows, the one playing tinted mint with three moving
+  bars, the album and the plays quiet; one rail on the right for every
+  note and every branch (mint up to what plays, violet after), the
+  branches' rail dashed with their round number, "take this branch" a
+  small button, the actions under a line. Kept from today's screen,
+  absent from the board: repeat and `+1` among the gestures, the
+  queue's × and arrows, the artists without a card as dashed chips,
+  "tracks per branch". The board's "this branch is next" has no
+  counterpart: taking a branch queues it at once.
 
 ### Getting started (2026-12-05)
 
