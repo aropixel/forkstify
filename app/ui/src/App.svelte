@@ -112,7 +112,7 @@
   {:else if route.screen.name === "albums"}
     <Albums />
   {:else if route.screen.name === "connections"}
-    <Connections />
+    <Connections playing={view?.current?.slug ?? null} />
   {:else if route.screen.name === "patch-make"}
     <PatchMaker />
   {:else if route.screen.name === "patches"}

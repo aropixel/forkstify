@@ -43,7 +43,8 @@
   /** The home's map: each artist's weight in a draw, and the one the
    * wheel is passing over. */
   type HomeMap = { weights: Record<string, number>; spin: string | null };
-  let { home = null, sel = $bindable(null) }: { home?: HomeMap | null; sel?: string | null } = $props();
+  /** `playing`: the artist on air, lit as the boards light it (Signal 4). */
+  let { home = null, sel = $bindable(null), playing = null }: { home?: HomeMap | null; sel?: string | null; playing?: string | null } = $props();
 
   let rows = $state<CatalogRow[] | null>(null);
   let edges = $state<Edge[]>([]);
@@ -72,6 +73,10 @@
   let least = $state(0);
   /** The artist under the pointer: it and its ties are lit. */
   let hov = $state<string | null>(null);
+  /** The line under the pointer: its kind shows on it. */
+  let hovEdge = $state<number | null>(null);
+  /** The legend and the gestures, folded behind "?" (Signal 4). */
+  let legend = $state(false);
   /** "few links": the map stands out the artists with at most this many links. */
   let fewest = $state<number | null>(null);
   /** Which of an artist's three states (0053) are on the map: the added
@@ -98,6 +103,15 @@
     { k: "to discover", c: "st-disc", tip: "the catalog's cards you have not decided on yet" },
     { k: "excluded", c: "st-excl", tip: "out of your forkstify — off the map unless this is on" },
   ];
+  /** "show everything": every artist of my forkstify on the map again. */
+  const hiding = $derived(!standings["to discover"] || least > 0 || fewest !== null);
+  function everything() {
+    standings = { ...standings, "added": true, "to discover": true };
+    least = 0;
+    fewest = null;
+    keepFilters();
+    requestAnimationFrame(fit);
+  }
   const showStanding = (k: Standing) => { standings = { ...standings, [k]: true }; keepFilters(); };
   // every link, mine or not: one of the shared catalog plays as much as
   // one I drew, so the map hides none (Joel, 2026-12-11); mine stay told
@@ -145,14 +159,19 @@
     .map((e) => ({ slug: e.from === sel ? e.to : e.from, edge: e }))
     .sort((a, b) => Number(b.edge.mine) - Number(a.edge.mine) || b.edge.proximity - a.edge.proximity));
 
-  const size = (fam: number) => 38 + fam * 6;
+  /** Five sizes, as the boards draw them (Signal 4): rare, now and
+   * then, regular, often, all the time. */
+  const SIZES = [28, 28, 38, 48, 64, 88];
+  const size = (fam: number) => SIZES[Math.max(0, Math.min(5, fam))];
+  /** From 48 up the cover shows; below, the initials. */
+  const COVER = 48;
   /** Far away, an artist is a dot; the most familiar, the one picked and
    * those around it keep their cover, never smaller than this on screen. */
   const LEAST = 24;
   function look(r: CatalogRow): { w: number; dot: boolean } {
     const w = size(r.familiarity);
     if (w * view.k >= LEAST) return { w, dot: false };
-    if (r.slug === sel || dist.has(r.slug) || r.familiarity >= 4 || thin(r.slug)) return { w: LEAST / view.k, dot: false };
+    if (r.slug === sel || r.slug === playing || dist.has(r.slug) || r.familiarity >= 4 || thin(r.slug)) return { w: LEAST / view.k, dot: false };
     return { w: Math.min(w, Math.max(w * 0.35, 7 / view.k)), dot: true };
   }
   const save = () => localStorage.setItem(key, JSON.stringify(Object.fromEntries(Object.entries(pos).map(([s, p]) => [s, [Math.round(p.x), Math.round(p.y)]]))));
@@ -248,10 +267,10 @@
     const k = Math.min(4, Math.min(width / (x1 - x0), height / (y1 - y0)));
     view = { k, x: (width - (x1 + x0) * k) / 2, y: (height - (y1 + y0) * k) / 2 };
   }
-  function centre(slug: string) {
+  function centre(slug: string, close = 1) {
     const p = pos[slug];
     if (!p) return;
-    const k = Math.max(view.k, 1);
+    const k = Math.max(view.k, close);
     view = { k, x: width / 2 - p.x * k, y: height / 2 - p.y * k };
   }
   function pick(slug: string | null) {
@@ -297,7 +316,7 @@
     if (e.button !== 0) return;
     // the buttons laid over the map keep their click: a capture would take
     // it from them, and the map would read a click in the void
-    if ((e.target as Element).closest(".zoom")) return;
+    if ((e.target as Element).closest(".zoom, .find, .help, .tip")) return;
     const slug = (e.target as HTMLElement).closest("[data-slug]")?.getAttribute("data-slug") ?? null;
     const line = (e.target as Element).closest("[data-edge]")?.getAttribute("data-edge");
     const edge = !slug && line !== undefined && line !== null ? lines[Number(line)] ?? null : null;
@@ -382,7 +401,7 @@
     return t("played {n}y ago", { n: Math.round(days / 365) });
   }
   // a name shows when there is room for it, or when it matters
-  const named = (r: CatalogRow, dot: boolean) => !dot && (r.slug === sel || r.slug === home?.spin || dist.get(r.slug) === 0 || dist.get(r.slug) === 1
+  const named = (r: CatalogRow, dot: boolean) => !dot && (r.slug === sel || r.slug === playing || r.slug === home?.spin || dist.get(r.slug) === 0 || dist.get(r.slug) === 1
     || size(r.familiarity) * view.k >= 60 || (!focus && r.familiarity >= 5) || (!focus && fewNamed && thin(r.slug)));
   /** The artists "few links" stands out are named, while they are not too many. */
   const fewNamed = $derived(fewest !== null && countAt(fewest) <= 60);
@@ -395,12 +414,18 @@
   function over(e: PointerEvent) {
     if (press) return;
     const slug = (e.target as Element).closest("[data-slug]")?.getAttribute("data-slug") ?? null;
+    const line = (e.target as Element).closest("[data-edge]")?.getAttribute("data-edge");
+    hovEdge = !slug && line != null ? Number(line) : null;
     clearTimeout(hovTimer);
     if (slug === hov) return;
     if (slug) hovTimer = setTimeout(() => { if (!press) hov = slug; }, 120);
     else hov = null;
   }
-  const leave = () => { clearTimeout(hovTimer); hov = null; };
+  const leave = () => { clearTimeout(hovTimer); hov = null; hovEdge = null; };
+  /** What a line says on itself, under the pointer or picked. */
+  const edgeWord = (e: Edge) => (e.patch ? t("via the patch {name}", { name: e.patch }) : e.kind === "mine" ? t("your link") : label(e.kind));
+  /** The line whose kind shows on it: the one clicked, else the one hovered. */
+  const spoken = $derived(tie ? lines.find((e) => same(tie, e)) ?? null : hovEdge !== null ? lines[hovEdge] ?? null : null);
 
   // the home's map follows the wheel: it glides to each artist the wheel
   // passes over, close enough to see it, and stays on the one drawn
@@ -453,11 +478,6 @@
       <h1>{t("the map")}</h1>
       <span class="sub grow">{rows ? `${plural(kept.length, "{n} artist", "{n} artists")} · ${plural(drawn.length, "{n} link between them", "{n} links between them")}, ${t("{n} of them yours", { n: drawn.filter((e) => e.mine).length })}` : t("reading the cards…")}</span>
       <div class="acts">
-        <form class="sg-field sg-field-pill find" onsubmit={findIt}>
-          <Icon name="search" size={18} stroke={1.8} />
-          <label for="mq" class="hidden">{t("find an artist on the map")}</label>
-          <input id="mq" type="search" placeholder={t("find an artist")} bind:value={find} />
-        </form>
         <button class="sg-btn" onclick={() => document.getElementById("q")?.focus()}><Icon name="plus" size={16} /> {t("add an artist")}</button>
       </div>
     </div>
@@ -495,15 +515,8 @@
             onclick={() => { fewest = n; keepFilters(); }}>{n === null ? t("off") : n === 0 ? t("none") : `≤ ${n}`}{n === null ? "" : ` (${countAt(n)})`}</button>
         {/each}
       </div>
-      <div class="legend small meta">
-        <span><span class="line cat" aria-hidden="true"></span>{t("link")}</span>
-        <span><span class="line mine" aria-hidden="true"></span>{t("yours")}</span>
-        <span><span class="ring" aria-hidden="true"></span>{t("liked")}</span>
-        {#if standings["to discover"] || linking}<span><span class="ring disc" aria-hidden="true"></span>{t("to discover")}</span>{/if}
-        {#if standings["excluded"]}<span><span class="ring excl" aria-hidden="true"></span>{t("excluded")}</span>{/if}
-        <span>{t("bigger = more familiar")}</span>
-        <span>{t("far away: dots, but the most familiar")}</span>
-      </div>
+      <span class="shown small meta">{plural(onMap.size, "showing {n} artist", "showing {n} artists")}{" "}{t("of {m}", { m: (rows ?? []).filter((r) => !r.excluded || standings["excluded"]).length })}
+        {#if hiding}<button class="link" onclick={everything}>{t("show everything")}</button>{/if}</span>
     </div>
   </section>
   {/if}
@@ -520,7 +533,7 @@
           {#each lines as e, i}
             {@const a = pos[e.from]}{@const b = pos[e.to]}
             {#if a && b}
-              <line class:mine={e.mine} style="stroke-width:{[1, 1.75, 2.5, 3.5, 5][Math.max(1, Math.min(5, e.proximity)) - 1]}" class:on={same(tie, e) || (focus !== null && (e.from === focus || e.to === focus))}
+              <line class:mine={e.mine} class:patch={!!e.patch && !e.mine} style="stroke-width:{[1, 1.75, 2.5, 3.5, 5][Math.max(1, Math.min(5, e.proximity)) - 1]}" class:on={same(tie, e) || (focus !== null && (e.from === focus || e.to === focus))}
                 class:picked={same(tie, e)} class:dim={(tie !== null && !same(tie, e)) || (tie === null && focus !== null && !(dist.has(e.from) && dist.has(e.to)))
                   || (tie === null && focus === null && fewest !== null && !thin(e.from) && !thin(e.to))}
                 x1={a.x} y1={a.y} x2={b.x} y2={b.y} />
@@ -529,17 +542,21 @@
           {/each}
           {#if band && pos[band.from]}<line class="band" x1={pos[band.from].x} y1={pos[band.from].y} x2={band.at.x} y2={band.at.y} />{/if}
         </svg>
+        {#if spoken && pos[spoken.from] && pos[spoken.to]}
+          <!-- the line's kind, on it (Signal 4): under the pointer, or picked -->
+          <span class="elabel" class:mine={spoken.mine} style="left:{(pos[spoken.from].x + pos[spoken.to].x) / 2}px; top:{(pos[spoken.from].y + pos[spoken.to].y) / 2}px; transform: translate(-50%, -50%) scale({1 / view.k})">{edgeWord(spoken)}</span>
+        {/if}
         {#each rows ?? [] as r (r.slug)}
           {@const p = pos[r.slug]}
           {#if p && onMap.has(r.slug)}
             {@const l = look(r)}
-            <button class="node {weightClass(r.slug)}" class:spin={home?.spin === r.slug} class:wait={!!home?.spin && home.spin !== r.slug} class:dot={l.dot} class:few={thin(r.slug) && focus === null} class:liked={r.liked} class:excluded={r.excluded} class:disc={!r.added && !r.excluded} class:sel={r.slug === sel}
+            <button class="node {weightClass(r.slug)}" class:spin={home?.spin === r.slug} class:wait={!!home?.spin && home.spin !== r.slug} class:dot={l.dot} class:few={thin(r.slug) && focus === null} class:liked={r.liked} class:now={r.slug === playing} class:excluded={r.excluded} class:disc={!r.added && !r.excluded} class:sel={r.slug === sel}
               class:dim={focus !== null ? !dist.has(r.slug) : fewest !== null && !thin(r.slug)}
               data-slug={r.slug} style="left:{p.x}px; top:{p.y}px; width:{l.w}px; height:{l.w}px{thin(r.slug) && focus === null ? `; outline-width:${2 * far}px; outline-offset:${3 * far}px` : ""}"
               aria-pressed={r.slug === sel} aria-label={t("{name}, familiarity {n} of 5", { name: r.name, n: r.familiarity }) + (r.liked ? `, ${t("liked")}` : "")}
               onkeydown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); pick(sel === r.slug ? null : r.slug); } }}>
               {#if l.dot}<span class="pip"></span>
-              {:else if r.cover}<img src={r.cover} alt="" loading="lazy" draggable="false" />{:else}<span class="initial" style="font-size:{Math.max(10, Math.round(l.w * 0.3))}px">{initials(r.name).slice(0, 2)}</span>{/if}
+              {:else if r.cover && (size(r.familiarity) >= COVER || r.slug === sel || r.slug === playing)}<img src={r.cover} alt="" loading="lazy" draggable="false" />{:else}<span class="initial" style="font-size:{Math.max(10, Math.round(l.w * 0.3))}px">{initials(r.name).slice(0, 2)}</span>{/if}
               {#if named(r, l.dot)}<span class="label" aria-hidden="true" style="font-size:{12 * far}px; margin-top:{7 * far}px">{r.name}</span>{/if}
             </button>
           {/if}
@@ -558,6 +575,41 @@
           <button class="sg-btn sg-btn-s glass" title={t("place every artist again, by their ties")} onclick={() => (sure = true)}>{t("rearrange")}</button>
         {/if}
       </div>
+      {#if !home}
+        <form class="sg-field sg-field-pill find glass" onsubmit={findIt}>
+          <Icon name="search" size={18} stroke={1.8} />
+          <label for="mq" class="hidden">{t("find an artist on the map")}</label>
+          <input id="mq" type="search" placeholder={t("find an artist on the map")} bind:value={find} />
+        </form>
+        <div class="help">
+          <button class="sg-ico glass" aria-expanded={legend} aria-label={t("legend and gestures")} title={t("legend and gestures")} onclick={() => (legend = !legend)}>?</button>
+          {#if legend}
+            <div class="legend glass small">
+              <h3>{t("legend")}</h3>
+              <span><span class="line cat" aria-hidden="true"></span>{t("link, from the shared catalog")}</span>
+              <span><span class="line mine" aria-hidden="true"></span>{t("yours")}</span>
+              <span><span class="line patch" aria-hidden="true"></span>{t("from a patch")}</span>
+              <span class="meta">{t("thicker = closer")}</span>
+              <span><span class="ring" aria-hidden="true"></span>{t("liked")}</span>
+              <span><span class="ring disc" aria-hidden="true"></span>{t("to discover")}</span>
+              <span><span class="ring excl" aria-hidden="true"></span>{t("excluded")}</span>
+              <span><span class="ring now" aria-hidden="true"></span>{t("playing now")}</span>
+              <span class="meta">{t("bigger = more familiar")}</span>
+              <h3>{t("on the map")}</h3>
+              <dl>
+                <dt>{t("drag")}</dt><dd>{t("move an artist, or the map")}</dd>
+                <dt><kbd class="sg-key">ctrl</kbd> + {t("drag")}</dt><dd>{t("move an artist with everyone it is tied to")}{navigator.platform.startsWith("Mac") ? ` ${t("(cmd on a Mac)")}` : ""}</dd>
+                <dt><kbd class="sg-key">shift</kbd> + {t("drag")}</dt><dd>{t("from one artist to another: link them")}</dd>
+                <dt>{t("hover")}</dt><dd>{t("an artist and its ties, lit")}</dd>
+                <dt>{t("click a line")}</dt><dd>{t("what ties the two")}</dd>
+                <dt>{t("wheel")}</dt><dd>{t("zoom")}</dd>
+                <dt><kbd class="sg-key">esc</kbd></dt><dd>{t("stop linking")}</dd>
+              </dl>
+            </div>
+          {/if}
+        </div>
+        {#if !linking}<p class="tip small glass" style="bottom: calc(18px + {lift}px)">{t("drag to move · scroll to zoom · click an artist to see its ties")}</p>{/if}
+      {/if}
       {#if linking && picked}<p class="hint small glass">{t("click the artist to tie {name} to — esc to cancel", { name: picked.name })}</p>{/if}
     </div>
 
@@ -604,6 +656,7 @@
         <div class="row">
           <button class="sg-btn sg-btn-s sg-btn-go" onclick={() => start(picked.slug)}>{t("start a journey")}</button>
           <button class="sg-btn sg-btn-s" onclick={() => go({ name: "artist", slug: picked.slug })}>{t("open the card")}</button>
+          {#if onMap.has(picked.slug)}<button class="sg-btn sg-btn-s" title={t("bring it to the middle of the map, closer")} onclick={() => centre(picked.slug, 1.5)}>{t("centre here")}</button>{/if}
           {#if !picked.added && !picked.excluded}
             <button class="sg-btn sg-btn-s" title={t("to discover: add it to your forkstify")} onclick={() => add(picked)}>{t("add")}</button>
           {/if}
@@ -655,19 +708,6 @@
         <button class="sg-btn start" class:linking aria-pressed={linking} onclick={() => (linking = !linking)}>
           <Icon name="plus" size={16} /> {linking ? t("now click the other artist") : t("link to another artist")}</button>
       {/if}
-      <!-- always in sight (Joel, 2026-12-04): the gestures the map hides -->
-      <div class="col gestures" aria-label={t("on the map")}>
-        <h3 class="how">{t("on the map")}</h3>
-        <dl>
-          <dt>{t("drag")}</dt><dd>{t("move an artist, or the map")}</dd>
-          <dt><kbd class="sg-key">ctrl</kbd> + {t("drag")}</dt><dd>{t("move an artist with everyone it is tied to")}{navigator.platform.startsWith("Mac") ? ` ${t("(cmd on a Mac)")}` : ""}</dd>
-          <dt><kbd class="sg-key">shift</kbd> + {t("drag")}</dt><dd>{t("from one artist to another: link them")}</dd>
-          <dt>{t("hover")}</dt><dd>{t("an artist and its ties, lit")}</dd>
-          <dt>{t("click a line")}</dt><dd>{t("what ties the two")}</dd>
-          <dt>{t("wheel")}</dt><dd>{t("zoom")}</dd>
-          <dt><kbd class="sg-key">esc</kbd></dt><dd>{t("stop linking")}</dd>
-        </dl>
-      </div>
     </aside>
     {/if}
   </section>
@@ -690,7 +730,6 @@
   .sub { color: var(--ink-quiet); padding-bottom: 6px; }
   .grow { flex-grow: 1; }
   .acts { display: flex; align-items: center; gap: 10px; }
-  .find { width: 240px; height: 40px; color: var(--ink-quiet); }
   .find input { color: var(--ink); }
   .meta { color: var(--ink-quiet); }
   .bright { color: var(--ink); font-weight: 600; }
@@ -708,8 +747,6 @@
     font-size: var(--size-label); color: var(--ink-quiet); }
   .stops button:hover { color: var(--ink); background: var(--veil-2); }
   .stops button.on { background: var(--ink); border-color: var(--ink); color: var(--bg); font-weight: 700; }
-  .legend { flex: 1 0 100%; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px 18px; }
-  .legend > span { display: inline-flex; align-items: center; gap: 8px; }
   .line { width: 30px; height: 0; border-top: 2.5px solid var(--role-catalog); border-radius: 2px; }
   .line.mine { border-top-color: var(--role-yours); }
   .ring { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--role-playing); }
@@ -831,4 +868,30 @@
     .top { padding: 8px 24px 16px; }
     .panel { grid-template-columns: minmax(0, 1fr); padding: 0 24px 24px; }
   }
+  /* Signal 4: the playing artist in the journey's gradient, breathing */
+  .node.now { z-index: 2; }
+  .node.now img, .node.now .initial { border-color: transparent; background-image: var(--grad-journey); color: var(--ink-on-light);
+    box-shadow: 0 0 0 4px var(--bg), 0 0 0 12px var(--role-branch-tint), 0 10px 34px rgba(61, 242, 176, .4); animation: breathe 2.4s ease-in-out infinite; }
+  .node.now img { padding: 3px; background-clip: border-box; }
+  @keyframes breathe { 50% { box-shadow: 0 0 0 4px var(--bg), 0 0 0 16px rgba(167, 139, 255, .08), 0 10px 40px rgba(61, 242, 176, .55); } }
+  @media (prefers-reduced-motion: reduce) { .node.now img, .node.now .initial { animation: none; } }
+  .edges line.patch { stroke-dasharray: 10 6; }
+  /* a line's kind, on it */
+  .elabel { position: absolute; z-index: 3; display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: var(--radius-pill);
+    background: #171B31; border: 1px solid var(--line-strong); font-size: 11px; color: var(--ink); white-space: nowrap; pointer-events: none; transform-origin: center; }
+  .elabel.mine { border-color: var(--role-yours); color: var(--role-yours); }
+  /* over the map, on glass: the search top left, "?" top right, the tip bottom left */
+  .find { position: absolute; left: 18px; top: 18px; z-index: 4; width: 260px; height: 40px; color: var(--ink-quiet); }
+  .help { position: absolute; right: 18px; top: 18px; z-index: 4; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+  .help > .sg-ico { font-family: var(--font-display); font-weight: 700; color: var(--ink); }
+  .help .legend { display: flex; flex-direction: column; gap: 8px; width: 320px; max-height: 60vh; overflow-y: auto; padding: 16px 18px; border-radius: var(--radius); color: var(--ink-quiet); cursor: default; background: #12162A; }
+  .help .legend h3 { margin: 6px 0 2px; }
+  .help .legend > span { display: inline-flex; align-items: center; gap: 10px; }
+  .line.patch { border-top-style: dashed; }
+  .ring.now { border: 0; background: var(--grad-journey); }
+  .tip { position: absolute; left: 18px; bottom: 18px; z-index: 4; margin: 0; padding: 6px 12px; border-radius: var(--radius-pill); color: var(--ink-quiet); }
+  .hint { left: 50%; transform: translateX(-50%); z-index: 4; }
+  .shown { display: inline-flex; align-items: center; gap: 10px; margin-left: auto; }
+  .link { color: var(--role-catalog); text-decoration: underline; text-underline-offset: 3px; }
+  .link:hover { color: var(--ink); }
 </style>

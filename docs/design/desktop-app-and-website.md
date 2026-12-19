@@ -786,6 +786,19 @@ engine), the top bar with search and history open.
   patch" in the journey and in the branches, its tooltip naming the
   artist it is tied to (the one before it). The three numbers on the
   engine page, a section "listening to a patch".
+- **Done** (2026-12-19): **the map, closer to the board "Signal 4"** —
+  the artist on air in the journey's gradient, breathing; a link laid
+  by an applied patch in long blue dashes (`Edge.patch`); a line's kind
+  on it, in a pill, under the pointer or clicked; "showing *n* artists
+  of *m* · show everything" at the end of the filter bar; the legend
+  and the gestures folded behind a "?" on the map; the search on the
+  map top left, a tip bottom left, on glass; "centre here" on the
+  artist picked; five sizes (28, 38, 48, 64, 88 by familiarity), the
+  cover from 48, the initials below. Left for later, to decide one by
+  one: the rings carrying the origin (liked would move to a heart), the
+  counted bubbles far away, the navigator, a switch per link origin,
+  the journey drawn on the map, the list view. `audience` stays off the
+  map (0026), so its grey dashes are not drawn.
 
 ### Getting started (2026-12-05)
 

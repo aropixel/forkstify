@@ -13,4 +13,9 @@ why: Array<string>,
  * Mine over one the cards held: it can go back to the shared
  * catalog's.
  */
-replaced: boolean, };
+replaced: boolean, 
+/**
+ * The applied patch that laid it, by name (0067): the map draws it
+ * in long dashes.
+ */
+patch: string | null, };

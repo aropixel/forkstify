@@ -306,6 +306,9 @@ pub struct Edge {
     /// Mine over one the cards held: it can go back to the shared
     /// catalog's.
     pub replaced: bool,
+    /// The applied patch that laid it, by name (0067): the map draws it
+    /// in long dashes.
+    pub patch: Option<String>,
 }
 
 /// The ties a row of "my catalog" shows; the rest is a count.
@@ -824,6 +827,7 @@ impl Session {
                     mine: link.mine,
                     why: self.why_of(slug, &link.to, link),
                     replaced: link.mine && self.catalog.replaced.contains(&crate::catalog::pair(slug, &link.to)),
+                    patch: link.patch.clone(),
                 })
             })
             .collect();

@@ -65,7 +65,6 @@ export const connections: Record<string, string> = {
   "link": "lien",
   "liked": "liké",
   "bigger = more familiar": "plus gros = plus familier",
-  "far away: dots, but the most familiar": "de loin : des points, sauf les plus familiers",
 
   // the map
   "connections map": "carte des connexions",
@@ -150,4 +149,16 @@ export const connections: Record<string, string> = {
   "what ties the two": "ce qui lie les deux",
   "wheel": "molette",
   "stop linking": "arrêter de lier",
+  "showing {n} artist": "{n} artiste affiché",
+  "showing {n} artists": "{n} artistes affichés",
+  "of {m}": "sur {m}",
+  "show everything": "tout montrer",
+  "legend and gestures": "légende et gestes",
+  "legend": "légende",
+  "from a patch": "d'un patch",
+  "thicker = closer": "plus épais = plus proche",
+  "playing now": "en lecture",
+  "drag to move · scroll to zoom · click an artist to see its ties": "glisser pour déplacer · molette pour zoomer · clic sur un artiste pour voir ses liens",
+  "centre here": "centrer ici",
+  "bring it to the middle of the map, closer": "l'amener au milieu de la carte, de plus près",
 };
