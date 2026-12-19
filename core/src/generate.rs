@@ -193,9 +193,24 @@ fn get(url: &str) -> Result<Option<serde_json::Value>, String> {
     Err(format!("{host} is busy — try again in a moment"))
 }
 
+/// When MusicBrainz was last called, by any thread: the calls go one
+/// at a time, a pause apart, however many harvests and generations run
+/// beside each other — each pausing on its own let a branch's worth of
+/// harvests ask at once, and MusicBrainz turn them all away (Joel,
+/// 2026-12-19).
+static MB_LAST: std::sync::Mutex<Option<std::time::Instant>> = std::sync::Mutex::new(None);
+
 pub fn musicbrainz(path: &str) -> Result<Option<serde_json::Value>, String> {
-    std::thread::sleep(MB_PAUSE);
-    get(&format!("https://musicbrainz.org/ws/2/{path}"))
+    let mut last = MB_LAST.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(at) = *last {
+        let since = at.elapsed();
+        if since < MB_PAUSE {
+            std::thread::sleep(MB_PAUSE - since);
+        }
+    }
+    let answer = get(&format!("https://musicbrainz.org/ws/2/{path}"));
+    *last = Some(std::time::Instant::now());
+    answer
 }
 
 /// Deezer's answers are all optional to a card (tops, neighbours, a

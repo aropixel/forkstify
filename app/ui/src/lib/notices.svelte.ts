@@ -90,6 +90,9 @@ export function hear(n: Notice) {
   const key = starts(kind, v);
   // a work said again (a retry) replaces itself
   if (key) for (const s of said.all) if (s.key === key && s.shown) s.shown = false;
+  // one of a kind in the corner: the same message again replaces the
+  // last rather than stacking on it — the history keeps them all (2026-12-19)
+  else for (const s of said.all) if (s.shown && !s.key && kindOf(s.notice)[0] === kind) s.shown = false;
   const tone: Tone = BAD.has(kind) ? "bad" : key ? "work" : kind === "Playing" || kind === "Synced" ? "info" : "done";
   const s: Said = { id: next++, notice: n, tone, at: new Date(), shown: !QUIET.has(kind), undo: null, key };
   said.all = [s, ...said.all].slice(0, LAST);

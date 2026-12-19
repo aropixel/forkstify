@@ -381,6 +381,9 @@ pub struct Session {
     /// The cards whose `discography/` file is being harvested from
     /// MusicBrainz, so a second `ad` does not ask again.
     pub(crate) releasing: HashSet<String>,
+    /// Those among them asked behind the listener's back (a branch shown,
+    /// the warm-up): they end in silence, whatever came of them.
+    releasing_quiet: HashSet<String>,
     /// Albums and covers by track address, from Spotify when the tail has
     /// none for a row (`fetch_art`) — this machine's cache.
     pub(crate) art: HashMap<String, crate::spotify::Art>,
@@ -706,6 +709,7 @@ impl Session {
             loading: false,
             harvesting: HashMap::new(),
             releasing: HashSet::new(),
+            releasing_quiet: HashSet::new(),
             art: crate::spotify::load_art(),
             art_asked: HashSet::new(),
             known: HashMap::new(),
@@ -1761,7 +1765,7 @@ impl Session {
         };
         let Some(releases) = releases else {
             let name = card.name.clone();
-            self.release(slug);
+            self.release(slug, quiet);
             return if usable { Ok(true) } else { Err(format!("no discography of {name} yet — asking MusicBrainz")) };
         };
         // an old tail plays on while the new match runs: nobody waits on it
@@ -1807,10 +1811,19 @@ impl Session {
     }
 
     /// A card with no `discography/` file: harvest it from MusicBrainz
-    /// behind, once (0029 §4). It reports as `Job::Released`.
-    pub fn release(&mut self, slug: &str) {
+    /// behind, once (0029 §4). It reports as `Job::Released`. Asked
+    /// quietly, one at a time, and only when nothing else is harvested:
+    /// the next need asks again, and what the listener asks for always
+    /// goes (2026-12-19).
+    pub fn release(&mut self, slug: &str, quiet: bool) {
         if crate::releases::path_of(&self.catalog_dir, slug).exists() || self.releasing.contains(slug) {
             return;
+        }
+        if quiet && !self.releasing.is_empty() {
+            return;
+        }
+        if quiet {
+            self.releasing_quiet.insert(slug.to_string());
         }
         let Some(mbid) = self.catalog.cards.get(slug).and_then(|c| c.mbid.clone()) else {
             return;
@@ -3293,22 +3306,32 @@ impl Session {
                 self.releasing.remove(&slug);
                 let name = self.name_of(&slug);
                 let watched = watching.as_deref() == Some(slug.as_str());
+                // asked behind the listener's back: nothing to tell, a
+                // failure asked again by the next need (2026-12-19)
+                let quiet = self.releasing_quiet.remove(&slug) && !watched;
                 match result.and_then(|d| crate::releases::commit_one(&self.catalog_dir, &slug, &d)) {
                     Ok(Some(n)) => {
-                        self.tell(Notice::ReleasesCommitted { name, n });
+                        if !quiet {
+                            self.tell(Notice::ReleasesCommitted { name, n });
+                        }
                         // what plays it comes next: the Spotify match,
                         // made anew on a file harvested again (none was
                         // made on a first one)
                         self.forget_tail(&slug);
                         if let Err(why) = self.harvest(&slug, !watched) {
-                            self.tell(Notice::Failed { why });
+                            if !quiet {
+                                self.tell(Notice::Failed { why });
+                            }
                         }
                         None
                     }
                     Ok(None) => {
-                        self.tell(Notice::NoReleases { name });
+                        if !quiet {
+                            self.tell(Notice::NoReleases { name });
+                        }
                         watched.then_some(Answer::DiscographyStopped { slug, why: None })
                     }
+                    Err(_) if quiet => None,
                     Err(why) => {
                         self.tell(Notice::ReleasesFailed { name, why });
                         watched.then_some(Answer::DiscographyStopped { slug, why: None })

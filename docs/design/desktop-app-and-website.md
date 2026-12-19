@@ -882,6 +882,27 @@ engine), the top bar with search and history open.
   with the home's reply (`Home.recent`): what a computer did is not
   catalog material. A command the binary cannot take (a dev binary
   older than its page) now says so as a failure instead of nothing.
+- **Done** (2026-12-19): **the discographies fetched behind no longer
+  stack notices.** A branch shown asked MusicBrainz for every artist
+  without a discography at once; each harvest paused on its own, so
+  they all called together, MusicBrainz turned them away, and each
+  result — committed or failed — left a notice, the failures staying
+  until closed. Now every MusicBrainz call of the app goes through one
+  gate, a pause apart, whatever thread asks; a harvest asked behind the
+  listener's back starts only when no other is under way (the next need
+  asks again) and ends in silence, success or failure; one asked by the
+  listener still says how it went. In the corner, a message of the same
+  kind replaces the one shown instead of stacking (the history keeps
+  them all).
+- **Direction** (proposed 2026-12-19 by the design agent, Joel's call
+  to come): background work as a state, not as events — the history
+  icon turning while something is fetched, one aggregated line in its
+  panel ("discographies: 7 of 11 · 4 waiting for MusicBrainz"), the red
+  badge only for what needs a gesture; "waiting" rather than "failed"
+  while the app retries by itself; a discreet mark on a track whose
+  artist is drawn from its tops only for now; at most two notices
+  shown, never a lasting one without an action; the history worded in
+  sentences.
 - **Dropped** (Joel, 2026-12-19, after use): **the counted bubbles** —
   they brought nothing; the map draws every artist its filters keep, as
   before. **The links on a click only**: none is drawn until an artist
