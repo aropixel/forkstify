@@ -17,7 +17,7 @@
 </nav>
 
 <style>
-  nav { display: flex; align-items: flex-end; gap: var(--space-9); padding: var(--space-6) 48px 0; }
+  nav { display: flex; align-items: flex-end; gap: 24px; padding: 0 48px; margin-bottom: 32px; }
   .sg-kick { padding-bottom: 12px; }
   .tabs { flex-grow: 1; }
 </style>

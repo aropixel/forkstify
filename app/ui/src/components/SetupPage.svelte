@@ -8,6 +8,7 @@
   import { back, route } from "../lib/route.svelte";
   import Setup from "./Setup.svelte";
   import { t, plural, fill } from "../lib/i18n/index.svelte";
+  import Icon from "./Icon.svelte";
   import SettingsNav from "./SettingsNav.svelte";
   import type { SetupState } from "../lib/bindings/SetupState";
   import type { CoverageView } from "../lib/bindings/CoverageView";
@@ -91,24 +92,24 @@
 {:else}
   <SettingsNav />
   <main class="page">
-    <h1>{t("setup")}</h1>
+    <h1 class="sg-h1">{t("setup")}</h1>
     <p class="meta">{t("Redo any step on its own. Nothing else is touched.")}</p>
     {#if !setup}
       <p class="meta">{t("reading where things stand…")}</p>
     {/if}
     {#each groups as g}
-      <section aria-label={g.title}>
-        <h2>{g.title} <span>· {g.note}</span></h2>
+      <section class="panel" aria-label={g.title}>
+        <h2 class="kick"><b>{g.title}</b> · {g.note}</h2>
         {#each g.items as i}
           <div class="it" class:done={i.done}>
-            <span class="dot mono" role="img" aria-label={i.done ? t("done") : t("to do")}>{i.done ? "✓" : ""}</span>
+            <span class="ok" role="img" aria-label={i.done ? t("done") : t("to do")}>{#if i.done}<Icon name="check" size={16} />{/if}</span>
             <div class="what">
-              <button class="title" aria-expanded={open === i.key} onclick={() => (open = open === i.key ? null : i.key)}>{i.title}</button>
+              <button class="sg-name title" aria-expanded={open === i.key} onclick={() => (open = open === i.key ? null : i.key)}>{i.title}</button>
               <span class="meta small">{i.line}</span>
               {#if redone[i.key]}<span class="small note">{t(redone[i.key] ?? "")}</span>{/if}
             </div>
             {#if i.action}
-              <button class="btn" class:pri={!i.done && !i.blocked} disabled={!!i.blocked}
+              <button class="sg-btn sg-btn-s" class:sg-btn-main={!i.done && !i.blocked} disabled={!!i.blocked}
                 onclick={() => { if (i.key !== "catalog") doing = i.key; }}>{i.blocked ?? i.action}</button>
             {:else}<span></span>{/if}
             {#if open === i.key}<p class="more meta small">{i.detail}</p>{/if}
@@ -116,28 +117,29 @@
         {/each}
       </section>
     {/each}
-    {#if route.behind.length}<p><button class="btn" onclick={back}>{t("back to forkstify")}</button></p>{/if}
+    {#if route.behind.length}<p><button class="sg-btn sg-btn-main" onclick={back}>{t("back to forkstify")}</button></p>{/if}
   </main>
 {/if}
 
 <style>
-  .page { max-width: 800px; margin: 0 auto; padding: var(--space-9); display: flex; flex-direction: column; gap: var(--space-5); }
-  .page { padding-top: 32px; gap: var(--space-8); }
-  h1 { margin: 0; font-family: var(--font-mono); font-size: var(--text-2xl); line-height: var(--leading-tight); color: var(--text-bright); font-weight: normal; }
-  h2 { margin: var(--space-8) 0 0; font-size: var(--text-term); font-weight: 400; color: var(--text-meta); }
+  .page { width: 100%; max-width: 780px; margin: 0 auto; padding: 0 48px 48px; display: flex; flex-direction: column; gap: 14px; }
+  .page > .meta { margin-bottom: 10px; }
   p { margin: 0; }
-  .it { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: var(--space-2) var(--space-6); align-items: center;
-    padding: var(--space-6) 0; border-bottom: 1px solid var(--text-rule); }
-  .dot { width: 26px; height: 26px; box-sizing: border-box; border-radius: 50%; border: 1.5px solid var(--text-dim);
-    display: inline-flex; align-items: center; justify-content: center; font-size: 12px; }
-  .done .dot { border-color: var(--role-playing); color: var(--role-playing); }
-  .what { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
-  .title { min-height: 32px; text-align: left; color: var(--text-bright); font-weight: 700; }
-  .title:hover { opacity: .5; }
-  .note { color: var(--role-edit); }
+  .meta { color: var(--ink-quiet); }
+  .panel { display: flex; flex-direction: column; padding: 14px 28px 6px; border-radius: var(--radius-l); background: var(--veil-1); border: 1px solid var(--line); }
+  .kick { margin: 0; padding-top: 6px; font-size: var(--size-label); font-weight: 400; color: var(--ink-quiet); }
+  .kick b { font-weight: 600; color: var(--ink); }
+  /* a step: done is a mint ring with its check */
+  .it { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 4px 16px; align-items: center; padding: 16px 0; }
+  .it + .it { border-top: 1px solid var(--line); }
+  .ok { width: 30px; height: 30px; border-radius: 50%; border: 1.5px dashed var(--line-strong); display: inline-flex; align-items: center; justify-content: center; }
+  .done .ok { border: 0; background: var(--role-playing-tint); color: var(--role-playing); }
+  .what { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .title { align-self: flex-start; text-align: left; color: var(--ink); }
+  .title:hover { color: var(--role-catalog); }
+  .note { color: var(--role-yours); }
   .more { grid-column: 2 / 4; max-width: 66ch; }
-  .btn:disabled { opacity: .4; cursor: default; }
-  .pri { background: var(--text-bright); border-color: var(--text-bright); color: var(--surface-terminal); font-weight: 700; }
-  .pri:hover { background: var(--text-bright); opacity: .7; }
+  .sg-btn:disabled { opacity: .45; cursor: default; }
   section { display: flex; flex-direction: column; }
+  @media (max-width: 800px) { .page { padding: 0 24px 24px; } }
 </style>

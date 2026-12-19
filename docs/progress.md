@@ -44,7 +44,10 @@ an artist not kept, release tiles and the three dialogs they open.
 Checked at 1440 px: both cards, a link picked, the list view, the link
 dialog. **Then the patches**: the list, a patch inside (the comparison as
 chips, its map on the map's rules), making one. Checked at 1440 px.
-**Next**: the settings (profile, setup, engine), the last screens.
+**Then the settings**: profile, setup, the engine, and the assistant a
+step reopens. Checked at 1440 px. Every screen of the boards is now in
+Signal. **Next**: Joel's pass in the real app (`app/dev`), then the
+fixes it brings.
 
 ## The app brings the shared catalog's changes in (2026-12-18)
 

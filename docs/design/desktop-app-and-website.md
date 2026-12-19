@@ -759,6 +759,17 @@ engine), the top bar with search and history open.
   patch row carries no covers: its initials on a tint stand in); a link
   of yours that stays is yellow dotted, not the board's red, red being
   what the patch removes.
+- **Done** (2026-12-19): **the settings** in Signal, as the boards
+  "Settings · Profile", "Setup" and "Engine" — the three tabs under a
+  kicker; the profile and setup pages as one column of glass panels
+  (a state a lit dot, a step done a mint ring with its check, the step
+  still to do a violet action); the engine's sections as glass panels,
+  its bars small rounded segments, violet when set, yellow when changed
+  from the default, a dot under the default, − and + round buttons, the
+  drawings in the roles' colours, "apply" in a glass bar held at the
+  bottom. The assistant a step reopens (`Setup.svelte`) restyled too:
+  the glass rail of steps, the current one violet. Kept beyond the
+  boards: the profiles and the folders panels on the profile page.
 
 ### Getting started (2026-12-05)
 

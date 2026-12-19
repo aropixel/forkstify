@@ -49,15 +49,15 @@
 
 <SettingsNav />
 <main class="page">
-  <h1>{t("profile")}{#if p} <span class="mono name">{p.name}</span>{/if}</h1>
+  <h1 class="sg-h1">{t("profile")}{#if p}{" "}<span class="lit">{p.name}</span>{/if}</h1>
   {#if failed}<p class="bad small">{failed}</p>{/if}
   {#if !p}
     <p class="meta">{t("reading the profile…")}</p>
   {:else}
-    <section aria-label={t("language")}>
-      <h2>{t("language")} <span>· {t("of this app, for this profile")}</span></h2>
+    <section class="panel" aria-label={t("language")}>
+      <div class="head"><h2 class="sg-title">{t("language")}</h2><span class="small meta">{t("of this app, for this profile")}</span></div>
       <div class="row">
-        <div class="seg" role="group" aria-label={t("language")}>
+        <div class="sg-seg" role="group" aria-label={t("language")}>
           {#each p.languages as code}
             <button class:on={lang.code === code} aria-pressed={lang.code === code} onclick={() => language(code as Language)}>{NAMES[code] ?? code}</button>
           {/each}
@@ -66,42 +66,42 @@
       </div>
     </section>
 
-    <section aria-label={t("sync")}>
-      <h2>{t("sync")} <span>· {t("your learning and your cards, between your computers")}</span></h2>
+    <section class="panel" aria-label={t("sync")}>
+      <div class="head"><h2 class="sg-title">{t("sync")}</h2><span class="small meta">{t("your learning and your cards, between your computers")}</span></div>
       <div class="it">
-        <span class="dot" class:ok={p.sync?.ok} class:ko={p.sync && !p.sync.ok} aria-hidden="true"></span>
+        <span class="led" class:ok={p.sync?.ok} class:ko={p.sync && !p.sync.ok} aria-hidden="true"></span>
         <div class="what">
-          <span class="bright">{p.sync ? (p.sync.ok ? t("synced") : t("not synced")) : t("not synced yet in this session")}</span>
+          <span class="sg-name bright">{p.sync ? (p.sync.ok ? t("synced") : t("not synced")) : t("not synced yet in this session")}</span>
           {#if p.sync}<span class="meta small">{p.sync.word} · {ago(p.sync.at)}</span>{/if}
           {#if p.sync && !p.sync.ok && p.synced_at}<span class="meta small">{t("last synced {when}", { when: ago(p.synced_at) })}</span>{/if}
           <span class="meta small">{t("forkstify syncs at start, every ten minutes and when it closes")}</span>
         </div>
-        <button class="btn" disabled={syncing} onclick={sync}>{syncing ? t("syncing…") : t("sync now")}</button>
+        <button class="sg-btn sg-btn-s" aria-busy={syncing} disabled={syncing} onclick={sync}>{syncing ? t("syncing…") : t("sync now")}</button>
       </div>
     </section>
 
-    <section aria-label={t("catalog")}>
-      <h2>{t("catalog")} <span>· {p.store === "git" ? t("a git repository") : t("the service")}</span></h2>
+    <section class="panel" aria-label={t("catalog")}>
+      <div class="head"><h2 class="sg-title">{t("catalog")}</h2><span class="small meta">{p.store === "git" ? t("a git repository") : t("the service")}</span></div>
       <dl>
         {#if p.store === "git"}
-          <dt>{t("your fork")}</dt><dd class="mono small">{p.origin ?? t("none — this catalog stays on this computer")}</dd>
-          <dt>{t("the shared catalog")}</dt><dd class="mono small">{p.upstream ?? (p.origin ? t("the same — no fork") : "—")}</dd>
+          <dt>{t("your fork")}</dt><dd class="code">{p.origin ?? t("none — this catalog stays on this computer")}</dd>
+          <dt>{t("the shared catalog")}</dt><dd class="code">{p.upstream ?? (p.origin ? t("the same — no fork") : "—")}</dd>
         {:else}
-          <dt>{t("the service")}</dt><dd class="mono small">{p.service ?? "—"}</dd>
+          <dt>{t("the service")}</dt><dd class="code">{p.service ?? "—"}</dd>
         {/if}
       </dl>
       <div class="it">
-        <span class="dot" class:ok={p.behind === 0} class:news={!!p.behind} aria-hidden="true"></span>
+        <span class="led" class:ok={p.behind === 0} class:news={!!p.behind} aria-hidden="true"></span>
         <div class="what">
-          <span class="bright">{p.behind === null ? t("the shared catalog's changes") : p.behind ? plural(p.behind, "the shared catalog has {n} change to bring in", "the shared catalog has {n} changes to bring in") : t("up to date with the shared catalog")}</span>
+          <span class="sg-name bright">{p.behind === null ? t("the shared catalog's changes") : p.behind ? plural(p.behind, "the shared catalog has {n} change to bring in", "the shared catalog has {n} changes to bring in") : t("up to date with the shared catalog")}</span>
           <span class="meta small">{p.updated ? t("last brought in on {date}", { date: p.updated }) : t("never brought in from this computer")}</span>
           <span class="meta small">{t("new cards, their links, the official patches — your own changes stay yours")}</span>
           {#if p.aside.length}<span class="small warn">{plural(p.aside.length, "{n} card changed on both sides: yours kept, the shared one aside — {names}", "{n} cards changed on both sides: yours kept, the shared ones aside — {names}").replace("{names}", p.aside.join(", "))}</span>{/if}
         </div>
-        <button class="btn" disabled={reference.updating || p.behind === 0} onclick={bringIn}>{reference.updating ? t("bringing them in…") : t("bring them in")}</button>
+        <button class="sg-btn sg-btn-s" disabled={reference.updating || p.behind === 0} onclick={bringIn}>{reference.updating ? t("bringing them in…") : t("bring them in")}</button>
       </div>
       <dl>
-        <dt>{t("on this computer")}</dt><dd class="mono small">{p.catalog_dir}</dd>
+        <dt>{t("on this computer")}</dt><dd class="code">{p.catalog_dir}</dd>
         <dt>{t("artists")}</dt>
         <dd>{plural(p.added, "{n} added", "{n} added")} · {plural(p.to_discover, "{n} to discover", "{n} to discover")} · {plural(p.excluded, "{n} excluded", "{n} excluded")}
           <button class="link small" onclick={() => go({ name: "catalog" })}>{t("my catalog")}</button></dd>
@@ -111,70 +111,70 @@
       </dl>
     </section>
 
-    <section aria-label={t("Spotify")}>
-      <h2>Spotify <span>· {t("the sound")}</span></h2>
+    <section class="panel" aria-label={t("Spotify")}>
+      <div class="head"><h2 class="sg-title">Spotify</h2><span class="small meta">{t("the sound")}</span></div>
       <dl>
-        <dt>{t("this computer, on your phone")}</dt><dd class="mono small">{p.device}</dd>
+        <dt>{t("this computer, on your phone")}</dt><dd class="code">{p.device}</dd>
       </dl>
       <p class="meta small">{t("signing in again or another account: the setup's sound step")} <button class="link small" onclick={() => go({ name: "setup" }, true)}>{t("setup")}</button></p>
     </section>
 
-    <section aria-label={t("profiles")}>
-      <h2>{t("profiles")} <span>· {t("each its own catalog, learning and Spotify device")}</span></h2>
+    <section class="panel" aria-label={t("profiles")}>
+      <div class="head"><h2 class="sg-title">{t("profiles")}</h2><span class="small meta">{t("each its own catalog, learning and Spotify device")}</span></div>
       {#each p.profiles as name}
         <div class="it">
-          <span class="dot" class:ok={name === p.name} aria-hidden="true"></span>
+          <span class="led" class:ok={name === p.name} aria-hidden="true"></span>
           <div class="what">
-            <span class="mono bright">{name}</span>
+            <span class="sg-name bright">{name}</span>
             {#if name === p.name}<span class="meta small">{t("the one listening")}</span>{/if}
           </div>
           {#if name !== p.name}
-            <button class="btn" disabled={leaving !== null} onclick={() => leave(name)}>{leaving === name ? t("closing, then opening {name}…", { name }) : t("switch to {name}", { name })}</button>
+            <button class="sg-btn sg-btn-s" disabled={leaving !== null} onclick={() => leave(name)}>{leaving === name ? t("closing, then opening {name}…", { name }) : t("switch to {name}", { name })}</button>
           {:else}<span></span>{/if}
         </div>
       {/each}
       <p class="meta small">{t("a new profile: from a terminal, forkstify --profile <name>")}</p>
     </section>
 
-    <section aria-label={t("folders")}>
-      <h2>{t("folders")} <span>· {t("where this profile keeps its things")}</span></h2>
+    <section class="panel" aria-label={t("folders")}>
+      <div class="head"><h2 class="sg-title">{t("folders")}</h2><span class="small meta">{t("where this profile keeps its things")}</span></div>
       <dl>
-        <dt>{t("settings")}</dt><dd class="mono small">{p.config_dir}</dd>
-        <dt>{t("data")}</dt><dd class="mono small">{p.data_dir}</dd>
-        <dt>{t("state")}</dt><dd class="mono small">{p.state_dir}</dd>
+        <dt>{t("settings")}</dt><dd class="code">{p.config_dir}</dd>
+        <dt>{t("data")}</dt><dd class="code">{p.data_dir}</dd>
+        <dt>{t("state")}</dt><dd class="code">{p.state_dir}</dd>
       </dl>
     </section>
   {/if}
-  {#if route.behind.length}<p><button class="btn" onclick={back}>{t("back to forkstify")}</button></p>{/if}
+  {#if route.behind.length}<p><button class="sg-btn sg-btn-main" onclick={back}>{t("back to forkstify")}</button></p>{/if}
 </main>
 
 <style>
-  .page { max-width: 800px; margin: 0 auto; padding: 32px var(--space-9) var(--space-9); display: flex; flex-direction: column; gap: var(--space-8); }
-  h1 { margin: 0; font-family: var(--font-mono); font-size: var(--text-2xl); line-height: var(--leading-tight); color: var(--text-bright); font-weight: normal; }
-  h1 .name { color: var(--role-comfort); }
-  h2 { margin: var(--space-8) 0 var(--space-3); font-size: var(--text-term); font-weight: 400; color: var(--text-meta); }
+  .page { width: 100%; max-width: 780px; margin: 0 auto; padding: 0 48px 48px; display: flex; flex-direction: column; gap: 14px; }
+  h1 { margin: 0 0 10px; }
+  .lit { background: var(--grad-journey); -webkit-background-clip: text; background-clip: text; color: transparent; }
   p { margin: 0; }
-  section { display: flex; flex-direction: column; gap: var(--space-3); }
-  .row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-6) var(--space-9); }
-  .seg { display: inline-flex; border: 1px solid var(--text-dim); border-radius: 6px; overflow: hidden; }
-  .seg button { min-height: 32px; padding: 0 var(--space-6); border-left: 1px solid var(--text-dim); color: var(--text-meta); font-size: var(--text-term); }
-  .seg button:first-child { border-left: 0; }
-  .seg button:hover { background: var(--surface-raised); }
-  .seg button.on { background: var(--surface-raised); color: var(--text-bright); font-weight: 700; box-shadow: inset 0 -3px 0 var(--role-comfort); }
-  .it { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; gap: var(--space-2) var(--space-6); align-items: center;
-    padding: var(--space-6) 0; border-bottom: 1px solid var(--text-rule); }
-  .dot { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--text-dim); box-sizing: border-box; }
-  .dot.ok { background: var(--role-playing); border-color: var(--role-playing); }
-  .dot.ko { background: var(--role-danger); border-color: var(--role-danger); }
-  .what { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
-  .bright { color: var(--text-bright); font-weight: 700; }
-  dl { margin: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-3) var(--space-9); }
-  dt { color: var(--text-meta); }
-  dd { margin: 0; overflow-wrap: anywhere; }
-  .link { margin-left: var(--space-3); color: var(--role-edit); text-decoration: underline; }
-  .link:hover { opacity: .5; }
-  .btn:disabled { opacity: .4; cursor: default; }
+  .meta { color: var(--ink-quiet); }
+  .panel { display: flex; flex-direction: column; gap: 12px; padding: 28px; border-radius: var(--radius-l); background: var(--veil-1); border: 1px solid var(--line); }
+  .head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; }
+  h2 { margin: 0; }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; }
+  /* a state: a lit dot, what it is, what to do */
+  .it { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; gap: 4px 16px; align-items: center; padding: 14px 0; }
+  .it + .it, dl + .it, .it + dl { border-top: 1px solid var(--line); padding-top: 16px; }
+  .led { width: 10px; height: 10px; border-radius: 50%; background: var(--ink-faint); }
+  .led.ok { background: var(--role-playing); box-shadow: 0 0 0 5px var(--role-playing-tint); }
+  .led.ko { background: var(--role-danger); box-shadow: 0 0 0 5px var(--role-danger-tint); }
+  .led.news { background: var(--role-catalog); box-shadow: 0 0 0 5px var(--role-catalog-tint); }
+  .what { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .bright { color: var(--ink); }
+  dl { margin: 0; display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 12px 20px; align-items: baseline; }
+  dt { color: var(--ink-quiet); }
+  dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+  .code { font-family: var(--font-mono); font-size: var(--size-meta); color: var(--ink); }
+  .link { margin-left: 8px; font-size: var(--size-meta); color: var(--role-catalog); text-decoration: underline; text-underline-offset: 3px; }
+  .link:hover { color: var(--ink); }
+  .sg-btn:disabled { opacity: .45; cursor: default; }
   .bad { color: var(--role-danger); }
-  .dot.news { background: var(--role-vector); border-color: var(--role-vector); }
-  .warn { color: var(--role-edit); }
+  .warn { color: var(--role-yours); }
+  @media (max-width: 800px) { .page { padding: 0 24px 24px; } dl { grid-template-columns: minmax(0, 1fr); gap: 2px 0; } dd { margin-bottom: 8px; } }
 </style>

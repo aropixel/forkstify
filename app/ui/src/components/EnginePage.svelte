@@ -10,6 +10,7 @@
   import type { TuningView } from "../lib/bindings/TuningView";
   import { COMFORT } from "../lib/wording";
   import { t, plural } from "../lib/i18n/index.svelte";
+  import Icon from "./Icon.svelte";
   import SettingsNav from "./SettingsNav.svelte";
 
   let { comfort }: { comfort: number } = $props();
@@ -271,26 +272,25 @@
   <main>
     <div class="intro">
       <div class="col">
-        <h1>{t("the engine, laid bare")}</h1>
-        <p>{t("Every number forkstify uses to choose a track or build a branch. Each one says what it does in plain words. Click a bar to change it, or use − and + for a fine step; the small mark under a bar is the default.")} {t("They are the")} <span class="mono">[tuning]</span> {t("section of")} <span class="mono">config.toml</span>{t(": this page writes there, nothing else. Nothing moves until you press")} <b>{t("apply")}</b>{t(": then the file is written and the engine uses the new numbers at once, from the next draw.")}</p>
+        <h1 class="sg-h1">{t("the engine, laid bare")}</h1>
+        <p>{t("Every number forkstify uses to choose a track or build a branch. Each one says what it does in plain words. Click a bar to change it, or use − and + for a fine step; the small mark under a bar is the default.")} {t("They are the")} <span class="code">[tuning]</span> {t("section of")} <span class="code">config.toml</span>{t(": this page writes there, nothing else. Nothing moves until you press")} <b>{t("apply")}</b>{t(": then the file is written and the engine uses the new numbers at once, from the next draw.")}</p>
       </div>
       <div class="line">
         <div class="col right">
           <span class={nChanged ? "chg" : "meta"}>{nChanged ? plural(nChanged, "1 changed from the defaults", "{n} changed from the defaults") : t("all at their defaults")}</span>
         </div>
-        <button class="btn" class:off={!nChanged} aria-disabled={!nChanged} onclick={() => nChanged && resetAll()}>{t("reset all to defaults")}</button>
+        <button class="sg-btn sg-btn-s" class:off={!nChanged} aria-disabled={!nChanged} onclick={() => nChanged && resetAll()}>{t("reset all to defaults")}</button>
       </div>
     </div>
 
     {#each SECTIONS as s}
-      <section class="sec" class:vec={s.vec} class:old={s.old} aria-labelledby="sec-{s.n}">
+      <section class="sec panel" class:vec={s.vec} class:old={s.old} aria-labelledby="sec-{s.n}">
         <div class="sec-h">
-          <span class="mono meta" aria-hidden="true">{s.n}</span>
-          <h2 id="sec-{s.n}" class="mono">{t(s.title)}</h2>
+          <h2 id="sec-{s.n}" class="sg-title"><span class="num" aria-hidden="true">{s.n} ·</span> {t(s.title)}</h2>
           <span class="meta">{t(s.note)}</span>
           {#if s.old}
             <span class="grow"></span>
-            <button class="btn sbtn" aria-expanded={legacy} onclick={() => (legacy = !legacy)}>{legacy ? t("hide") : plural(s.rows.length, "show {n} setting", "show {n} settings")}</button>
+            <button class="sg-btn sg-btn-s sg-btn-quiet" aria-expanded={legacy} onclick={() => (legacy = !legacy)}>{legacy ? t("hide") : plural(s.rows.length, "show {n} setting", "show {n} settings")}</button>
           {/if}
         </div>
         {#if s.n === 4 && g4}
@@ -317,9 +317,9 @@
             {#each s.rows.map(rowOf) as r}
               <div class="tr" class:ch={r.changed && !r.err} class:er={!!r.err} class:auto={r.isMore && mirror}>
                 <div class="col gap2">
-                  <span class="b">{t(r.label)}</span>
+                  <span class="sg-name b">{t(r.label)}</span>
                   <span>{r.help}</span>
-                  <span class="small meta"><span class="mono">{r.keys.join(" · ")}</span> · {t(P[r.keys[0]][7])}{#if r.changed} · <span class="chg">{t("changed")}</span> · <button class="lnk small" onclick={r.reset}>{t("back to {value}", { value: r.defText })}</button>{/if}</span>
+                  <span class="small meta"><span class="code">{r.keys.join(" · ")}</span> · {t(P[r.keys[0]][7])}{#if r.changed} · <span class="chg">{t("changed")}</span> · <button class="lnk small" onclick={r.reset}>{t("back to {value}", { value: r.defText })}</button>{/if}</span>
                   {#if r.err}<span class="small err" role="alert">{r.err}</span>{/if}
                 </div>
                 <div class="col gap5">
@@ -333,17 +333,17 @@
                         {/each}
                       </div>
                       <div class="sl-ctl">
-                        <button class="stp" class:off={f.atLo} aria-label={t("lower {key}", { key: f.k })} aria-disabled={f.atLo} onclick={f.dec}>−</button>
-                        <span class="sl-v mono" role="status">{f.text}</span>
-                        <button class="stp" class:off={f.atHi} aria-label={t("raise {key}", { key: f.k })} aria-disabled={f.atHi} onclick={f.inc}>+</button>
+                        <button class="sg-ico sg-ico-s stp" class:off={f.atLo} aria-label={t("lower {key}", { key: f.k })} aria-disabled={f.atLo} onclick={f.dec}>−</button>
+                        <span class="sl-v" role="status">{f.text}</span>
+                        <button class="sg-ico sg-ico-s stp" class:off={f.atHi} aria-label={t("raise {key}", { key: f.k })} aria-disabled={f.atHi} onclick={f.inc}>+</button>
                       </div>
-                      <div class="sl-ends mono" aria-hidden="true"><span>{f.loText}</span><span>{f.hiText}</span></div>
+                      <div class="sl-ends" aria-hidden="true"><span>{f.loText}</span><span>{f.hiText}</span></div>
                     </div>
                   {/each}
                   {#if r.isMore}
                     <button role="checkbox" aria-checked={mirror} class="mir" class:mir-on={mirror}
                       onclick={() => put({ more_often: mirror ? round(1 / vals!.less_often, 2) : 0 })}>
-                      <span class="chk" aria-hidden="true">✓</span>{t("exact opposite of “less often”")}</button>
+                      <span class="chk" aria-hidden="true"><Icon name="check" size={14} /></span>{t("exact opposite of “less often”")}</button>
                   {/if}
                 </div>
               </div>
@@ -391,7 +391,7 @@
                 <span class="small meta">{t("at comfort")}</span>
                 <div class="cells">
                   {#each COMFORT as word, n}
-                    <button class="cz mono" class:fill={n <= leapComfort} class:cur={n === leapComfort} class:first={n === 0} class:last={n === 5}
+                    <button class="cz" class:fill={n <= leapComfort} class:cur={n === leapComfort} class:first={n === 0} class:last={n === 5}
                       aria-label={t("diagram at comfort {n}, {word}", { n, word: t(word) })} aria-pressed={n === leapComfort} onclick={() => (leapComfort = n)}>
                       <span class="bar" aria-hidden="true"></span><span class="n">{n}</span>
                     </button>
@@ -426,117 +426,116 @@
         {:else}<span class="meta">{t("the numbers on this page are those in force")}</span>{/if}
         {#if failed}<span class="err" role="alert"> · {t(failed)}</span>{/if}
       </span>
-      <button class="btn apply" class:off={!pending || !sane || applying} aria-disabled={!pending || !sane || applying} onclick={apply}>{t("apply")}</button>
+      <button class="sg-btn sg-btn-main apply" aria-busy={applying} class:off={!pending || !sane || applying} aria-disabled={!pending || !sane || applying} onclick={apply}>{t("apply")}</button>
     </div>
   </main>
 {/if}
 
 <style>
-  .pad { padding: var(--space-9); }
-  main { display: flex; flex-direction: column; }
-  .intro { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-6) var(--space-9); padding: var(--space-9); }
-  .intro > .col { flex: 1 1 520px; gap: var(--space-5); }
-  h1 { margin: 0; font-family: var(--font-mono); font-size: var(--text-2xl); line-height: var(--leading-tight); color: var(--text-bright); font-weight: normal; }
-  p { margin: 0; max-width: 72ch; }
+  .pad { padding: 24px 48px; margin: 0; }
+  main { display: flex; flex-direction: column; gap: 20px; padding: 0 48px 48px; }
+  .intro { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px 24px; padding: 8px 0 8px; }
+  .intro > .col { flex: 1 1 520px; gap: 12px; }
+  p { margin: 0; max-width: 72ch; color: var(--ink); }
+  .code { font-family: var(--font-mono); font-size: .9em; color: var(--ink); }
   .col { display: flex; flex-direction: column; min-width: 0; }
   .right { align-items: flex-end; }
-  .gap2 { gap: var(--space-2); }
-  .gap5 { gap: var(--space-5); }
-  .line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-5) var(--space-6); }
+  .gap2 { gap: 4px; }
+  .gap5 { gap: 12px; }
+  .line { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
   .between { justify-content: space-between; }
   .grow { flex-grow: 1; }
-  .b { color: var(--text-bright); font-weight: 700; }
-  .chg { color: var(--role-edit); font-weight: 700; }
-  .err { color: var(--role-danger); font-weight: 700; }
-  .applybar { position: sticky; bottom: 0; display: flex; align-items: center; gap: var(--space-6); padding: var(--space-5) var(--space-9); background: var(--surface-panel); border-top: var(--border-panel); }
+  .meta { color: var(--ink-quiet); }
+  .b { color: var(--ink); }
+  .chg { color: var(--role-yours); font-weight: 600; }
+  .err { color: var(--role-danger); font-weight: 600; }
+  /* apply: a glass bar held at the bottom */
+  .applybar { position: sticky; bottom: 16px; display: flex; align-items: center; gap: 16px; padding: 14px 22px; border-radius: var(--radius-l);
+    background: rgba(15, 18, 32, .88); border: 1px solid var(--line-strong); box-shadow: 0 20px 50px rgba(0, 0, 0, .5); backdrop-filter: blur(12px); }
   .applybar .grow { flex: 1; }
-  .apply { border-color: var(--role-edit); font-weight: 700; }
-  .off, .off:hover { opacity: .35; cursor: not-allowed; }
-  .lnk { color: var(--text-bright); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--text-dim); }
-  .lnk:hover { opacity: .5; }
-  .sbtn { min-height: 32px; }
+  .off, .off:hover { opacity: .4; cursor: not-allowed; }
+  .lnk { color: var(--role-catalog); text-decoration: underline; text-underline-offset: 3px; }
+  .lnk:hover { color: var(--ink); }
 
-  .sec { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-6) var(--space-10); align-items: start;
-    padding: var(--space-9); border-top: var(--border-panel); }
-  .sec:nth-of-type(even) { background: var(--surface-panel); }
-  .sec-h { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-3) var(--space-6); }
-  h2 { margin: 0; font-size: var(--text-lg); color: var(--text-bright); font-weight: 700; }
-  .vec h2, .vec .sec-h .mono { color: var(--role-vector); }
-  .old { opacity: .75; }
-  .mixbar { grid-column: 1 / -1; display: flex; flex-direction: column; gap: var(--space-5); padding: var(--space-6) var(--space-8);
-    border: 1px solid var(--rule-color); border-radius: 8px; }
+  /* a section: a glass panel, its settings as rows */
+  .panel { padding: 28px; border-radius: var(--radius-l); background: var(--veil-1); border: 1px solid var(--line); }
+  .sec { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-items: start; }
+  .sec-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; }
+  .sec-h > .meta { font-size: var(--size-label); }
+  h2 { margin: 0; }
+  .num { color: var(--ink-quiet); }
+  .vec .num, .vec h2 { color: var(--role-comfort); }
+  .old { opacity: .8; }
+  .mixbar { display: flex; flex-direction: column; gap: 12px; padding: 16px 20px; border-radius: var(--radius); background: var(--veil-1); border: 1px solid var(--line); }
 
-  .tr { display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: var(--space-3) var(--space-8); align-items: start;
-    padding: var(--space-6) 0; border-bottom: 1px solid var(--rule-color); }
-  .rows .tr:last-child { border-bottom: 0; }
-  .sl { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px var(--space-5); align-items: center; }
-  .sl-tag { grid-column: 1 / -1; font-size: 12px; color: var(--text-meta); }
-  .sl-bar { display: flex; gap: 2px; height: 26px; }
-  .sl-s { flex: 1 1 0; min-width: 0; height: 100%; border-radius: 2px; background: var(--text-dim); opacity: .5;
-    border-bottom: 3px solid transparent; box-sizing: border-box; }
-  .sl-s:hover { opacity: 1; background: var(--text-primary); }
-  .sl-s.on { background: var(--text-bright); opacity: 1; }
-  .sl-s.def { border-bottom-color: var(--role-playing); }
-  .ch .sl-s.on { background: var(--role-edit); }
-  .er .sl-s.on { background: var(--role-danger); }
-  .vec .sl-s.on { background: var(--role-vector); }
-  .auto .sl-s.on { background: var(--text-meta); }
+  .tr { display: grid; grid-template-columns: minmax(0, 1fr) 440px; gap: 8px 40px; align-items: start; padding: 18px 0; }
+  .tr + .tr { border-top: 1px solid var(--line); }
+  .sl { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; align-items: center; }
+  .sl-tag { grid-column: 1 / -1; font-size: var(--size-label); color: var(--ink-quiet); }
+  /* the bar: small rounded segments, the set ones violet, a dot under the default */
+  .sl-bar { display: flex; gap: 3px; height: 22px; }
+  .sl-s { position: relative; flex: 1 1 0; min-width: 0; height: 100%; padding: 0; border-radius: 3px;
+    background: linear-gradient(var(--veil-3), var(--veil-3)) center / 100% 10px no-repeat; }
+  .sl-s:hover { background-image: linear-gradient(var(--ink-quiet), var(--ink-quiet)); }
+  .sl-s.on { background-image: linear-gradient(var(--role-branch), var(--role-branch)); }
+  .sl-s.def::after { content: ""; position: absolute; left: calc(50% - 2px); bottom: -4px; width: 4px; height: 4px; border-radius: 50%; background: var(--ink-quiet); }
+  .ch .sl-s.on { background-image: linear-gradient(var(--role-yours), var(--role-yours)); }
+  .er .sl-s.on { background-image: linear-gradient(var(--role-danger), var(--role-danger)); }
+  .vec .sl-s.on { background-image: linear-gradient(var(--role-comfort), var(--role-comfort)); }
+  .auto { opacity: .55; }
   .auto .sl-s { cursor: default; }
   .sl-ctl { display: flex; align-items: center; gap: 2px; }
-  .stp { flex: none; width: 28px; height: 28px; border: 1px solid var(--text-dim); border-radius: 6px; font-family: var(--font-mono);
-    font-size: var(--text-cell); line-height: 1; color: var(--text-bright); }
-  .stp:hover { background: var(--surface-raised); }
-  .sl-v { min-width: 86px; text-align: center; font-weight: 700; color: var(--text-bright); white-space: nowrap; }
-  .ch .sl-v { color: var(--role-edit); }
+  .stp { font-size: 18px; color: var(--ink); }
+  .sl-v { min-width: 84px; text-align: center; font-family: var(--font-mono); font-size: var(--size-meta); color: var(--ink); white-space: nowrap; }
+  .ch .sl-v { color: var(--role-yours); }
   .er .sl-v { color: var(--role-danger); }
-  .vec .sl-v { color: var(--role-vector); }
-  .auto .sl-v { color: var(--text-meta); font-weight: 400; }
-  .sl-ends { display: flex; justify-content: space-between; font-size: 11px; color: var(--text-meta); }
-  .mir { display: flex; align-items: center; gap: var(--space-5); min-height: 32px; text-align: left; font-size: var(--text-term); }
-  .chk { flex: none; width: 18px; height: 18px; box-sizing: border-box; border-radius: 4px; border: 1.5px solid var(--text-dim);
-    display: inline-flex; align-items: center; justify-content: center; font-size: 12px; line-height: 1; color: transparent; }
-  .mir-on .chk { background: var(--text-bright); border-color: var(--text-bright); color: var(--text-on-accent); }
+  .vec .sl-v { color: var(--role-comfort); }
+  .sl-ends { display: flex; justify-content: space-between; padding-top: 6px; font-size: 11px; color: var(--ink-faint); }
+  .mir { display: flex; align-items: center; gap: 10px; min-height: 32px; text-align: left; font-size: var(--size-meta); color: var(--ink); }
+  .chk { flex: none; width: 20px; height: 20px; border-radius: 6px; border: 1.5px solid var(--ink-quiet);
+    display: inline-flex; align-items: center; justify-content: center; color: transparent; }
+  .mir-on .chk { background: var(--role-playing); border-color: var(--role-playing); color: var(--ink-on-light); }
 
-  .fig { margin: 0; display: flex; flex-direction: column; max-width: 420px; }
+  /* the drawings: thin axes, the curves in the roles' colours */
+  .fig { margin: 0; display: flex; flex-direction: column; max-width: 440px; padding-top: 8px; }
   .svg { display: block; width: 100%; height: auto; overflow: visible; }
-  .cap { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-8); margin-top: var(--space-3); font-size: var(--text-term); color: var(--text-meta); }
+  .cap { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 8px; font-size: var(--size-label); color: var(--ink-quiet); }
   .mixbar .cap { margin: 0; }
-  .cap.column { flex-direction: column; gap: var(--space-2); }
-  .key { display: inline-flex; align-items: center; gap: var(--space-3); }
-  .sw { flex: none; width: 16px; height: 3px; border-radius: 2px; background: var(--text-dim); }
-  .sw.sq { width: 12px; height: 12px; }
+  .cap.column { flex-direction: column; gap: 4px; }
+  .key { display: inline-flex; align-items: center; gap: 8px; }
+  .sw { flex: none; width: 22px; height: 3px; border-radius: 2px; background: var(--ink-faint); }
+  .sw.sq { width: 12px; height: 12px; border-radius: 4px; }
   .sw-trk, .sw-top { background: var(--role-playing); }
   .sw-art { background: var(--role-catalog); }
-  .sw-liked { background: var(--text-bright); }
-  .sw-tail, .sw-z2 { background: var(--role-vector); }
-  .sw-z0 { background: none; border: 1px dashed var(--text-dim); box-sizing: border-box; }
-  .sw-z1 { background: color-mix(in oklab, var(--role-vector) 35%, var(--surface-terminal)); }
-  .ax { fill: none; stroke: var(--text-dim); stroke-width: 1; }
-  .mk { fill: none; stroke: var(--text-dim); stroke-width: 1; stroke-dasharray: 3 3; }
-  .gl { fill: var(--text-meta); font-family: var(--font-mono); font-size: 11px; }
-  .gl-b { fill: var(--role-vector); font-weight: 700; }
-  .c { fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .sw-liked { background: var(--ink); }
+  .sw-tail, .sw-z2 { background: var(--role-branch); }
+  .sw-z0 { background: none; border: 1px dashed var(--ink-faint); }
+  .sw-z1 { background: var(--role-branch-tint); }
+  .ax { fill: none; stroke: var(--line-strong); stroke-width: 1; }
+  .mk { fill: none; stroke: var(--line-strong); stroke-width: 1; stroke-dasharray: 3 3; }
+  .gl { fill: var(--ink-quiet); font-family: var(--font-text); font-size: 11px; }
+  .gl-b { fill: var(--role-branch); font-weight: 700; }
+  .c { fill: none; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
   .c-trk { stroke: var(--role-playing); }
   .c-art { stroke: var(--role-catalog); }
-  .c-less, .c-more { stroke: var(--text-primary); }
-  .c-one { stroke: var(--text-bright); }
-  .c-end { stroke: var(--role-edit); stroke-width: 3; }
+  .c-less, .c-more { stroke: var(--ink-quiet); }
+  .c-one { stroke: var(--ink); }
+  .c-end { stroke: var(--role-yours); stroke-width: 3; }
   .f-top { fill: var(--role-playing); }
-  .f-liked { fill: var(--text-bright); }
-  .f-tail { fill: var(--role-vector); }
-  .z0 { fill: none; stroke: var(--text-dim); stroke-dasharray: 3 3; }
-  .z1 { fill: color-mix(in oklab, var(--role-vector) 35%, var(--surface-terminal)); }
-  .z2 { fill: var(--role-vector); }
+  .f-liked { fill: var(--ink); }
+  .f-tail { fill: var(--role-branch); }
+  .z0 { fill: none; stroke: var(--ink-faint); stroke-dasharray: 3 3; }
+  .z1 { fill: var(--role-branch-tint); }
+  .z2 { fill: var(--role-branch); }
 
-  .cells { display: flex; gap: 2px; }
-  .cz { display: flex; flex-direction: column; width: 24px; font-size: var(--text-term); line-height: 18px; color: var(--text-meta); }
-  .cz:hover { opacity: .5; }
-  .bar { display: block; height: 6px; margin: 6px 0; background: var(--text-dim); }
-  .fill .bar { background: var(--role-comfort); }
-  .first .bar { border-radius: 3px 0 0 3px; }
-  .last .bar { border-radius: 0 3px 3px 0; }
-  .n { text-align: center; }
-  .cur .n { color: var(--role-comfort); font-weight: 700; }
+  /* the comfort for the leap drawing: the dial's round stops */
+  .cells { display: flex; gap: 4px; }
+  .cz { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 50%;
+    border: 1px solid var(--line-strong); font-size: 11px; color: var(--ink-quiet); }
+  .cz:hover { color: var(--ink); }
+  .cz.fill { border-color: transparent; background: var(--role-comfort-tint); color: var(--role-comfort); }
+  .cz.cur { background: var(--role-comfort); color: var(--ink-on-light); font-weight: 700; box-shadow: 0 0 0 4px var(--role-comfort-tint); }
+  .bar { display: none; }
 
-  @media (max-width: 820px) { .tr { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 1000px) { main { padding: 0 24px 24px; } .tr { grid-template-columns: minmax(0, 1fr); } }
 </style>
