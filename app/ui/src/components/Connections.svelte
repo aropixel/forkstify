@@ -84,9 +84,20 @@
   let legend = $state(false);
   /** Every link drawn, or only those of the artist under the pointer
    * or picked (the default: a lighter map, Joel 2026-12-19). */
-  let allLinks = $state(false);
+  type Links = "hidden" | "all" | "shared" | "yours" | "patches";
+  let links = $state<Links>("hidden");
+  /** Which group of the filter bar is unrolled sideways, if any. */
+  let unrolled = $state<"links" | "few" | null>(null);
+  const LINKS: { k: Links; label: string; tip: string }[] = [
+    { k: "hidden", label: "hidden", tip: "none drawn until an artist is clicked" },
+    { k: "all", label: "all", tip: "every link drawn" },
+    { k: "shared", label: "shared", tip: "the shared catalog's links" },
+    { k: "yours", label: "yours", tip: "the links you drew or changed" },
+    { k: "patches", label: "patches", tip: "the links of the patches you applied" },
+  ];
+  const kindOf = (e: Edge): Links => (e.mine ? "yours" : e.patch ? "patches" : "shared");
   /** Whether a line is drawn: always, or tied to what the eye is on. */
-  const drawnLine = (e: Edge) => allLinks || same(tie, e) || (!!sel && (e.from === sel || e.to === sel))
+  const drawnLine = (e: Edge) => links === "all" || (links !== "hidden" && kindOf(e) === links) || same(tie, e) || (!!sel && (e.from === sel || e.to === sel))
     || (!!linking && !!sel && (e.from === sel || e.to === sel));
   /** The journey drawn on the map: on by default while something plays. */
   let trail = $state(true);
@@ -291,7 +302,7 @@
     `${t("close in the vectors ({n}%)", { n: Math.round(g.closeness * 100) })}${g.shared.length ? ` · ${t("shares {tags}", { tags: g.shared.join(", ") })}` : ""}`;
 
   // the map's filters are kept on this machine, per profile, as the places
-  const keepFilters = () => localStorage.setItem(`${key}.filters`, JSON.stringify({ steps, least, fewest, standings, trail, allLinks }));
+  const keepFilters = () => localStorage.setItem(`${key}.filters`, JSON.stringify({ steps, least, fewest, standings, trail, links }));
   onMount(() => {
     profileName().then((p) => {
       key = `forkstify.map.${p}`;
@@ -302,7 +313,7 @@
       if (typeof f.least === "number" && f.least >= 0 && f.least <= 5) least = f.least;
       if (typeof f.fewest === "number" && f.fewest >= 0 && f.fewest <= 5) fewest = f.fewest;
       if (typeof f.trail === "boolean") trail = f.trail;
-      if (typeof f.allLinks === "boolean") allLinks = f.allLinks;
+      if (LINKS.some((o) => o.k === f.links)) links = f.links;
       if (f.standings && typeof f.standings === "object")
         for (const k of ["added", "to discover", "excluded"] as const) if (typeof f.standings[k] === "boolean") standings[k] = f.standings[k];
       // the filters saved before the three boxes
@@ -552,48 +563,69 @@
         <button class="sg-btn" onclick={() => document.getElementById("q")?.focus()}><Icon name="plus" size={16} /> {t("add an artist")}</button>
       </div>
     </div>
-    <div class="tools">
-      <div class="group" role="group" aria-label={t("which artists")}><span class="small meta">{t("artists:")}</span>
+    <div class="tools fb">
+      <span class="fb-g" role="group" aria-label={t("which artists")}>
         {#each STANDINGS as o}
-          <button class="sg-chip {o.c}" class:on={standings[o.k]} role="checkbox" aria-checked={standings[o.k]} title={t(o.tip)}
-            onclick={() => { standings = { ...standings, [o.k]: !standings[o.k] }; keepFilters(); }}>{t(o.k)}{#if rows}<span class="sg-count">{counts[o.k]}</span>{/if}</button>
+          <button class="sg-chip fb-c" class:in={standings[o.k]} aria-pressed={standings[o.k]} title={t(o.tip)}
+            onclick={() => { standings = { ...standings, [o.k]: !standings[o.k] }; keepFilters(); }}><i class="fb-m {o.c}" aria-hidden="true"></i>{t(o.k)}{#if rows}<span class="fb-n">{counts[o.k]}</span>{/if}</button>
         {/each}
-      </div>
+      </span>
       <span class="sep" aria-hidden="true"></span>
-      <div class="group" role="group" aria-label={t("around the artist picked")}><span class="small meta">{t("around:")}</span>
+      {#if unrolled === "links"}
+        <span class="fx-open" role="group" aria-label={t("links")}>
+          <span class="fx-l">{t("links")}</span>
+          <span class="fx-opts">
+            {#each LINKS as o}
+              <button class="fx-o" class:on={links === o.k} aria-pressed={links === o.k} title={t(o.tip)} onclick={() => { links = o.k; keepFilters(); }}>
+                {#if o.k !== "hidden" && o.k !== "all"}<svg class="stroke {o.k}" viewBox="0 0 26 10" aria-hidden="true"><path d="M2 5H24" /></svg>{/if}{t(o.label)}</button>
+            {/each}
+          </span>
+          <button class="fx-x" aria-label={t("fold links")} aria-expanded="true" onclick={() => (unrolled = null)}><Icon name="close" size={14} /></button>
+        </span>
+      {:else}
+        <button class="sg-chip fx" class:set={links !== "hidden"} aria-expanded="false" onclick={() => (unrolled = "links")}>{t("links")} <b>{t(LINKS.find((o) => o.k === links)!.label)}</b><Icon name="more" size={14} /></button>
+      {/if}
+      <span class="sep" aria-hidden="true"></span>
+      <span class="fb-g" role="group" aria-label={t("around the artist picked")}><span class="fb-l">{t("around")}</span>
         <span class="stops">
           {#each [1, 2, 3] as n}
             {#if n > 1}<i aria-hidden="true"></i>{/if}
             <button class:on={steps === n} aria-pressed={steps === n} aria-label={plural(n, "{n} step", "{n} steps")} title={plural(n, "{n} step", "{n} steps")} onclick={() => { steps = n; keepFilters(); }}>{n}</button>
           {/each}
         </span>
-      </div>
+      </span>
       <span class="sep" aria-hidden="true"></span>
-      <div class="group" role="group" aria-label={t("familiarity at least")}><span class="small meta">{t("known at least:")}</span>
-        <span class="stops">
-          {#each [0, 1, 2, 3, 4, 5] as n}
-            <button class:on={least === n} aria-pressed={least === n} aria-label={n ? t("familiarity {n} or more", { n }) : t("any familiarity")}
-              title={n ? t("familiarity {n} or more", { n }) : t("any familiarity")}
-              onclick={() => { least = n; keepFilters(); }}>{n || t("any")}</button>
+      <span class="fb-g" role="group" aria-label={t("familiarity at least")}><span class="fb-l">{t("familiarity")}</span>
+        <span class="sg-bar fb-bar">
+          {#each [1, 2, 3, 4, 5] as n}
+            <button class:on={least >= n} aria-pressed={least === n} aria-label={t("familiarity {n} or more", { n })} title={t("familiarity {n} or more", { n })}
+              onclick={() => { least = least === n ? 0 : n; keepFilters(); }}></button>
           {/each}
         </span>
-      </div>
+        <span class="fb-l">{least ? t("{n} and more", { n: least }) : t("all")}</span>
+      </span>
       <span class="sep" aria-hidden="true"></span>
-      <div class="group" role="group" aria-label={t("few links")}><span class="small meta">{t("few links:")}</span>
-        {#each [null, 0, 1, 2, 3, 5] as n}
-          <button class="sg-chip" class:on={fewest === n} aria-pressed={fewest === n}
-            title={n === null ? t("every artist alike") : n === 0 ? t("the artists with no link, brought onto the map") : plural(n, "the artists with {n} link or fewer", "the artists with {n} links or fewer")}
-            onclick={() => { fewest = n; keepFilters(); }}>{n === null ? t("off") : n === 0 ? t("none") : `≤ ${n}`}{n === null ? "" : ` (${countAt(n)})`}</button>
-        {/each}
-      </div>
-      <span class="sep" aria-hidden="true"></span>
-      <button class="sg-chip" class:on={allLinks} role="checkbox" aria-checked={allLinks} title={t("every link drawn; otherwise only those of the artist under the pointer or picked")}
-        onclick={() => { allLinks = !allLinks; keepFilters(); }}>{t("every link")}</button>
+      {#if unrolled === "few"}
+        <span class="fx-open" role="group" aria-label={t("few links")}>
+          <span class="fx-l">{t("few links")}</span>
+          <span class="fx-opts">
+            {#each [null, 0, 1, 2, 3, 5] as n}
+              <button class="fx-o" class:on={fewest === n} aria-pressed={fewest === n}
+                title={n === null ? t("every artist alike") : n === 0 ? t("the artists with no link, brought onto the map") : plural(n, "the artists with {n} link or fewer", "the artists with {n} links or fewer")}
+                onclick={() => { fewest = n; keepFilters(); }}>{n === null ? t("off") : n === 0 ? t("none") : `≤ ${n}`}{n === null ? "" : ` · ${countAt(n)}`}</button>
+            {/each}
+          </span>
+          <button class="fx-x" aria-label={t("fold few links")} aria-expanded="true" onclick={() => (unrolled = null)}><Icon name="close" size={14} /></button>
+        </span>
+      {:else}
+        <button class="sg-chip fx" class:set={fewest !== null} aria-expanded="false" onclick={() => (unrolled = "few")}>{t("few links")} <b>{fewest === null ? t("off") : fewest === 0 ? t("none") : `≤ ${fewest}`}</b><Icon name="more" size={14} /></button>
+      {/if}
       {#if journey && (journey.current || journey.past.length)}
-        <button class="sg-chip trail-chip" class:on={trail} role="checkbox" aria-checked={trail} title={t("the artists played, what is queued and the branches on offer, drawn on the map")}
+        <span class="sep" aria-hidden="true"></span>
+        <button class="sg-chip fb-c" class:in={trail} aria-pressed={trail} title={t("the artists played, what is queued and the branches on offer, drawn on the map")}
           onclick={() => { trail = !trail; keepFilters(); }}><span class="tl" aria-hidden="true"></span>{t("the journey")}</button>
       {/if}
-      <span class="shown small meta">{plural(shown.size, "showing {n} artist", "showing {n} artists")}{" "}{t("of {m}", { m: (rows ?? []).filter((r) => !r.excluded || standings["excluded"]).length })}
+      <span class="shown fb-l">{t("{n} of {m} artists shown", { n: shown.size, m: (rows ?? []).filter((r) => !r.excluded || standings["excluded"]).length })}
         {#if hiding}<button class="link" onclick={everything}>{t("show everything")}</button>{/if}</span>
     </div>
   </section>
@@ -850,10 +882,7 @@
   /* the filters: one glass bar; the bar doubles as a legend */
   .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 12px 16px; border-radius: var(--radius);
     background: rgba(15, 18, 32, .82); border: 1px solid var(--line-strong); box-shadow: 0 14px 34px rgba(0, 0, 0, .45); }
-  .group { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
   .sep { width: 1px; height: 22px; background: var(--line-strong); }
-  .sg-chip .sg-count { margin-right: -6px; }
-  .sg-chip.on .sg-count { background: rgba(8, 10, 18, .15); color: var(--bg); }
   .stops { display: inline-flex; align-items: center; gap: 4px; }
   .stops i { width: 10px; height: 1px; background: var(--line-strong); }
   .stops button { min-width: 28px; height: 28px; padding: 0 8px; border-radius: var(--radius-pill); border: 1px solid var(--line-strong);
@@ -1014,8 +1043,41 @@
   .bnum { position: absolute; z-index: 3; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%;
     border: 2px solid var(--role-branch); background: var(--panel); font-family: var(--font-display); font-weight: 700; font-size: 13px; color: var(--role-branch); transform-origin: center; }
   .bnum:hover { background: var(--role-branch); color: #0B0D18; box-shadow: 0 0 0 6px var(--role-branch-tint); }
-  .trail-chip { gap: 8px; }
   .tl { width: 22px; height: 3px; border-radius: 2px; background: var(--grad-journey); }
   .line.trailk { border: 0; height: 3px; background: var(--grad-journey); }
   .line.branchk { border-top: 2.5px dotted var(--role-branch); }
+  /* the filter bar, lighter (Signal 4): quiet chips, groups unrolled sideways */
+  .fb { flex-wrap: wrap; gap: 10px 12px; padding: 10px 16px; }
+  .fb-g { display: inline-flex; align-items: center; gap: 6px; }
+  .fb-l { font-size: 12px; color: var(--ink-quiet); white-space: nowrap; }
+  .fb .sg-chip { height: 30px; border-color: transparent; background: none; color: var(--ink-faint); }
+  .fb .sg-chip:hover { color: var(--ink); background: var(--veil-1); }
+  .fb .fb-c.in { background: var(--veil-2); color: var(--ink); }
+  .fb-n { font-size: 11px; color: var(--ink-quiet); font-variant-numeric: tabular-nums; margin-left: 2px; }
+  .fb-m { width: 9px; height: 9px; border-radius: 50%; flex: none; box-sizing: border-box; }
+  .fb-m.st-added { background: var(--role-playing); }
+  .fb-m.st-disc { border: 1.5px dashed var(--role-catalog); }
+  .fb-m.st-excl { border: 1.5px solid var(--ink-faint); background: linear-gradient(45deg, transparent 42%, var(--ink-faint) 42%, var(--ink-faint) 58%, transparent 58%); }
+  .fb .fb-c:not(.in) .fb-m { opacity: .45; }
+  .fb-bar { flex: 0 0 84px; }
+  .fb-bar > button { height: 8px; }
+  .fb .fx { border-color: var(--line-strong); color: var(--ink-quiet); gap: 6px; padding-right: 8px; }
+  .fx b { font-weight: 600; color: var(--ink); }
+  .fb .fx.set { border-color: var(--role-branch); color: var(--role-branch); }
+  .fx.set b { color: var(--role-branch); }
+  .fx-open { display: inline-flex; align-items: center; gap: 4px; height: 30px; padding: 0 3px 0 12px; border-radius: var(--radius-pill);
+    border: 1px solid var(--role-branch); background: var(--role-branch-tint); max-width: 100%; }
+  .fx-l { font-size: 12px; color: var(--role-branch); font-weight: 600; padding-right: 6px; white-space: nowrap; }
+  .fx-opts { display: flex; align-items: center; gap: 2px; overflow-x: auto; scrollbar-width: none; }
+  .fx-o { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px; border-radius: var(--radius-pill); font-size: 12px; color: var(--ink); white-space: nowrap; }
+  .fx-o:hover { background: var(--veil-2); }
+  .fx-o.on, .fx-o.on:hover { background: var(--ink); color: var(--bg); font-weight: 600; }
+  .fx-x { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border-radius: 50%; color: var(--role-branch); }
+  .fx-x:hover { background: var(--veil-2); }
+  .stroke { width: 26px; height: 10px; flex: none; }
+  .stroke path { fill: none; stroke-width: 2.5; stroke-linecap: round; }
+  .stroke.shared path { stroke: var(--role-catalog); }
+  .stroke.yours path { stroke: var(--role-yours); }
+  .stroke.patches path { stroke: var(--role-catalog); stroke-dasharray: 6 4; }
+  .fx-o.on .stroke path { stroke: var(--bg); }
 </style>

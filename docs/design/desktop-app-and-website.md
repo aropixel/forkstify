@@ -873,6 +873,15 @@ engine), the top bar with search and history open.
   before. **The links on a click only**: none is drawn until an artist
   is clicked (its ties then, lit), hovering no longer draws nor lights
   anything; "every link" still draws them all.
+- **Done** (2026-12-19, the board redone by Joel): **the map's filter
+  bar, lighter** — one line of quiet chips: the three states with the
+  mark each has on the map (a mint dot, a dashed blue ring, a struck
+  circle), on a soft tint when on; "links" and "few links" folded into
+  one chip showing their value, unrolled sideways on a click, folded by
+  the arrow, violet when set; "links" now hidden / all / shared / yours
+  / patches, each with its stroke (to confirm and suggestions stay off
+  the map); "around" 1–2–3; "familiarity" a five-step bar, "all" or
+  "3 and more"; "the journey"; "*n* of *m* artists shown" at the end.
 
 ### Getting started (2026-12-05)
 
