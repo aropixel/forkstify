@@ -18,6 +18,8 @@
   import { startMaking } from "../lib/making.svelte";
   import { reference, bringIn } from "../lib/reference.svelte";
   import type { InsideLink } from "../lib/bindings/InsideLink";
+  import Cover from "./Cover.svelte";
+  import Icon from "./Icon.svelte";
 
   let page = $state<Patches | null>(null);
   let query = $state(kept.query);
@@ -103,30 +105,94 @@
 <main>
   <section class="top" aria-label={t("patches")}>
     <div class="words">
-      <h1 class="mono">{t("patches")}</h1>
-      <span class="meta">{t("forkstify's own, and any other from its address")}</span>
+      <h1 class="sg-h1">{t("patches")}</h1>
+      <span class="sub">{t("forkstify's own, and any other from its address")}</span>
+      <p class="lead">{t("Patches made and kept up by forkstify itself: labels, scenes, eras, family trees. Nothing is applied until you look inside and choose, and you can take one off whenever you want. Nothing here is sponsored, and none is recommended over another.")}</p>
     </div>
-    <p class="lead">{t("Patches made and kept up by forkstify itself: labels, scenes, eras, family trees. Nothing is applied until you look inside and choose, and you can take one off whenever you want. Nothing here is sponsored, and none is recommended over another.")}</p>
+    <div class="side">
+      <form class="panel address" onsubmit={(e) => { e.preventDefault(); look(); }}>
+        <h3>{t("add a patch from its address")}</h3>
+        <span class="small meta">{t("for a patch that is not in this list: a friend's, a label's. Nothing enters your branches until you apply it.")}</span>
+        <div class="line">
+          <label for="pa" class="hidden">{t("the patch's address")}</label>
+          <input id="pa" class="sg-field wide" type="url" placeholder="https://…/patch.toml" bind:value={address} />
+          <button class="sg-btn" type="submit" disabled={!address.trim()}>{t("see what it would change")}</button>
+        </div>
+      </form>
+
+      <section class="panel mine" aria-label={t("my patches")}>
+        <div class="sub-h"><div class="col"><h3>{t("my patches")}</h3>
+          <span class="small meta">{t("made from your catalog, in its patches/ folder — for others to apply, or to propose to the shared catalog")}</span></div>
+          <button class="sg-btn sg-btn-s" onclick={makeNew}><Icon name="plus" size={14} /> {t("make a patch")}</button></div>
+        {#if page?.made.length}
+          <ul class="made">
+            {#each page.made as p (p.slug)}
+              <li class="mrow">
+                <div class="who">
+                  <button class="sg-name name" onclick={() => open(p)}>{p.name}</button>
+                  <span class="small meta">{patchKind(p.kind)} · v{p.version} · {counts(p)}</span>
+                </div>
+                <div class="marks">
+                  {#if p.moved}<button class="sg-chip sg-chip-yours" aria-expanded={opened === p.slug} onclick={() => showMoved(p)}>{plural(p.moved, "your catalog has moved: {n} link", "your catalog has moved: {n} links")} <Icon name={opened === p.slug ? "up" : "down"} size={12} /></button>
+                  {:else}<button class="sg-chip" aria-expanded={opened === p.slug} onclick={() => showMoved(p)}>{t("up to date with your catalog")}</button>{/if}
+                  <button class="sg-btn sg-btn-s" onclick={() => remake(p, "review")}>{t("write v{n}", { n: p.version + 1 })}</button>
+                  <button class="sg-btn sg-btn-s" onclick={() => remake(p, "catalog")}>{t("change its artists")}</button>
+                  <button class="sg-btn sg-btn-s" class:on={proposing === p.slug} aria-expanded={proposing === p.slug} onclick={() => (proposing = proposing === p.slug ? null : p.slug)}>{t("propose")}</button>
+                </div>
+                {#if p.share}
+                  <div class="share small"><span class="meta">{t("its address, for others to add:")}</span> <span class="mono">{p.share}</span>
+                    <button class="small link" onclick={() => copy(p.share ?? "")}>{t("copy")}</button>
+                    <span class="meta">{t("— online once your catalog has synced")}</span></div>
+                {/if}
+                {#if proposing === p.slug}
+                  <form class="line" onsubmit={(e) => { e.preventDefault(); propose(p); }}>
+                    <input class="sg-field wide" type="text" placeholder={t("a word for whoever reviews it (optional)")} bind:value={word} />
+                    <button class="sg-btn sg-btn-s sg-btn-main" type="submit">{t("propose to the shared catalog")}</button>
+                    <span class="small meta">{t("one pull request: the patch, and the cards only here it needs")}</span>
+                  </form>
+                {/if}
+                {#if opened === p.slug}
+                  <div class="moved">
+                    {#if moved === null}<span class="small meta">{t("comparing…")}</span>
+                    {:else if !moved.length}<span class="small meta">{t("Your catalog carries these artists as the patch says: nothing to write.")}</span>
+                    {:else}
+                      <span class="small meta">{t("what v{n} would carry, compared with v{m}", { n: p.version + 1, m: p.version })}</span>
+                      <ul>
+                        {#each moved as l (l.from + "→" + l.to)}
+                          <li class="small"><b>{l.from_name} → {l.to_name}</b> · {movedWord(l)}{#if typeof l.change === "object"} · {l.change.Strength.was} → {l.strength}{/if}</li>
+                        {/each}
+                      </ul>
+                    {/if}
+                  </div>
+                {/if}
+              </li>
+            {/each}
+          </ul>
+        {:else if page}
+          <p class="small meta">{t("None yet. In my catalog, tick the artists of a scene or a label you know: the links between them, as you have them, make the patch.")}</p>
+        {/if}
+      </section>
+    </div>
   </section>
 
   {#if page?.applied.length}
-    <section class="band" aria-label={t("applied, in order")}>
-      <div class="sub"><h2>{t("applied, in order")}</h2>
-        <span class="small meta">{t("each one is laid over the ones before it; your own edits win over all of them")}</span></div>
+    <section class="panel band" aria-label={t("applied, in order")}>
+      <div class="sub-h"><div class="col"><h2 class="sg-title">{t("applied, in order")}</h2>
+        <span class="small meta">{t("each one is laid over the ones before it; your own edits win over all of them")}</span></div></div>
       <ol class="applied">
         {#each page.applied as p, i (p.slug)}
-          <li class="arow">
-            <span class="mono small meta n">{i + 1}</span>
+          <li class="arow sg-lr">
+            <span class="n">{i + 1}</span>
             <div class="who">
-              <button class="mono name" onclick={() => open(p)}>{p.name}</button>
+              <button class="sg-name name" onclick={() => open(p)}>{p.name}</button>
               <span class="small meta">{patchKind(p.kind)} · v{p.version} · {mode(p)}{#if p.applied?.address} · {t("from its address")}{/if}</span>
             </div>
             <div class="marks">
-              {#if p.newer}<span class="small new">{t("v{n} is out", { n: p.newer })}</span>{/if}
-              {#if p.gone}<span class="small meta" title={t("the reference no longer carries it: kept as you have it")}>{t("frozen")}</span>{/if}
-              <button class="ico" disabled={i === 0} aria-label={t("lay {name} earlier", { name: p.name })} title={t("earlier: the ones after it win")} onclick={() => move(p, -1)}>↑</button>
-              <button class="ico" disabled={i === page.applied.length - 1} aria-label={t("lay {name} later", { name: p.name })} title={t("later: it wins over the ones before it")} onclick={() => move(p, 1)}>↓</button>
-              <button class="btn s" onclick={() => open(p)}>{t("open")}</button>
+              {#if p.newer}<span class="sg-chip sg-chip-yours">{t("v{n} is out", { n: p.newer })}</span>{/if}
+              {#if p.gone}<span class="sg-chip" title={t("the reference no longer carries it: kept as you have it")}>{t("frozen")}</span>{/if}
+              <button class="sg-ico sg-ico-s" disabled={i === 0} aria-label={t("lay {name} earlier", { name: p.name })} title={t("earlier: the ones after it win")} onclick={() => move(p, -1)}><Icon name="up" size={16} /></button>
+              <button class="sg-ico sg-ico-s" disabled={i === page.applied.length - 1} aria-label={t("lay {name} later", { name: p.name })} title={t("later: it wins over the ones before it")} onclick={() => move(p, 1)}><Icon name="down" size={16} /></button>
+              <button class="sg-btn sg-btn-s" onclick={() => open(p)}>{t("open")}</button>
             </div>
           </li>
         {/each}
@@ -134,74 +200,22 @@
     </section>
   {/if}
 
-  <section class="band" aria-label={t("my patches")}>
-    <div class="sub"><h2>{t("my patches")}</h2>
-      <span class="small meta">{t("made from your catalog, in its patches/ folder — for others to apply, or to propose to the shared catalog")}</span>
-      <button class="btn s push" onclick={makeNew}>{t("make a patch")}</button></div>
-    {#if page?.made.length}
-      <ul class="applied">
-        {#each page.made as p (p.slug)}
-          <li class="mrow">
-            <div class="arow">
-              <div class="who">
-                <button class="mono name" onclick={() => open(p)}>{p.name}</button>
-                <span class="small meta">{patchKind(p.kind)} · v{p.version} · {counts(p)}</span>
-              </div>
-              <div class="marks">
-                {#if p.moved}<button class="small new" aria-expanded={opened === p.slug} onclick={() => showMoved(p)}>{plural(p.moved, "your catalog has moved: {n} link", "your catalog has moved: {n} links")} {opened === p.slug ? "▴" : "▾"}</button>
-                {:else}<button class="small meta" aria-expanded={opened === p.slug} onclick={() => showMoved(p)}>{t("up to date with your catalog")}</button>{/if}
-                <button class="btn s" onclick={() => remake(p, "review")}>{t("write v{n}", { n: p.version + 1 })}</button>
-                <button class="btn s" onclick={() => remake(p, "catalog")}>{t("change its artists")}</button>
-                <button class="btn s" aria-expanded={proposing === p.slug} onclick={() => (proposing = proposing === p.slug ? null : p.slug)}>{t("propose")}</button>
-              </div>
-            </div>
-            {#if p.share}
-              <div class="share small"><span class="meta">{t("its address, for others to add:")}</span> <span class="mono">{p.share}</span>
-                <button class="small link" onclick={() => copy(p.share ?? "")}>{t("copy")}</button>
-                <span class="meta">{t("— online once your catalog has synced")}</span></div>
-            {/if}
-            {#if proposing === p.slug}
-              <form class="line" onsubmit={(e) => { e.preventDefault(); propose(p); }}>
-                <input class="in wide" type="text" placeholder={t("a word for whoever reviews it (optional)")} bind:value={word} />
-                <button class="btn s primary" type="submit">{t("propose to the shared catalog")}</button>
-                <span class="small meta">{t("one pull request: the patch, and the cards only here it needs")}</span>
-              </form>
-            {/if}
-            {#if opened === p.slug}
-              <div class="moved">
-                {#if moved === null}<span class="small meta">{t("comparing…")}</span>
-                {:else if !moved.length}<span class="small meta">{t("Your catalog carries these artists as the patch says: nothing to write.")}</span>
-                {:else}
-                  <span class="small meta">{t("what v{n} would carry, compared with v{m}", { n: p.version + 1, m: p.version })}</span>
-                  <ul>
-                    {#each moved as l (l.from + "→" + l.to)}
-                      <li class="small"><span class="mono">{l.from_name} → {l.to_name}</span> · {movedWord(l)}{#if typeof l.change === "object"} · {l.change.Strength.was} → {l.strength}{/if}</li>
-                    {/each}
-                  </ul>
-                {/if}
-              </div>
-            {/if}
-          </li>
-        {/each}
-      </ul>
-    {:else if page}
-      <p class="small meta">{t("None yet. In my catalog, tick the artists of a scene or a label you know: the links between them, as you have them, make the patch.")}</p>
-    {/if}
-  </section>
-
   <section class="list" aria-label={t("forkstify's patches")}>
     <div class="tools">
-      <label for="pq" class="hidden">{t("search forkstify's patches")}</label>
-      <input id="pq" class="in" type="search" placeholder={t("search forkstify's patches")} bind:value={query} />
+      <div class="sg-field sg-field-pill find">
+        <Icon name="search" size={18} stroke={1.8} />
+        <label for="pq" class="hidden">{t("search forkstify's patches")}</label>
+        <input id="pq" type="search" placeholder={t("search forkstify's patches")} bind:value={query} />
+      </div>
       <div class="group" role="group" aria-label={t("only")}><span class="small meta">{t("only:")}</span>
-        <button class="btn s" class:on={!kind} aria-pressed={!kind} onclick={() => (kind = "")}>{t("all")}</button>
+        <button class="sg-chip" class:on={!kind} aria-pressed={!kind} onclick={() => (kind = "")}>{t("all")}</button>
         {#each kinds as k}
-          <button class="btn s" class:on={kind === k} aria-pressed={kind === k} onclick={() => (kind = kind === k ? "" : k)}>{patchKind(k)}</button>
+          <button class="sg-chip" class:on={kind === k} aria-pressed={kind === k} onclick={() => (kind = kind === k ? "" : k)}>{patchKind(k)}</button>
         {/each}
       </div>
-      <div class="group right" role="group" aria-label={t("show as")}>
-        <button class="btn s" class:on={!grid} aria-pressed={!grid} onclick={() => (grid = false)}>{t("list")}</button>
-        <button class="btn s" class:on={grid} aria-pressed={grid} onclick={() => (grid = true)}>{t("grid")}</button>
+      <div class="sg-seg right" role="group" aria-label={t("show as")}>
+        <button class:on={!grid} aria-pressed={!grid} onclick={() => (grid = false)}>{t("list")}</button>
+        <button class:on={grid} aria-pressed={grid} onclick={() => (grid = true)}>{t("grid")}</button>
       </div>
     </div>
     {#if page}
@@ -211,105 +225,104 @@
     {#if !page}
       <p class="meta">{t("reading the patches…")}</p>
     {:else if !page.official.length}
-      <div class="empty">
+      <div class="panel empty">
         <p class="meta">{t("Your catalog holds no patch yet: they come with the shared catalog's changes.")}
           {#if reference.behind}{plural(reference.behind, "It has {n} change waiting.", "It has {n} changes waiting.")}{/if}</p>
-        <button class="btn s" disabled={reference.updating} onclick={bringIn}>{reference.updating ? t("bringing them in…") : t("bring in the shared catalog's changes")}</button>
+        <button class="sg-btn sg-btn-s" aria-busy={reference.updating} disabled={reference.updating} onclick={bringIn}>{reference.updating ? t("bringing them in…") : t("bring in the shared catalog's changes")}</button>
       </div>
     {:else if !shown.length}
       <p class="meta">{t("No patch of this kind yet.")}</p>
     {:else}
-      <div class:grid class:rows={!grid}>
+      <div class:grid class:rows={!grid} class:sg-list={!grid}>
         {#each shown as p (p.slug)}
-          <article class="patch" class:on={p.applied}>
-            <div class="head">
-              <button class="mono name" onclick={() => open(p)}>{p.name}</button>
-              <span class="small kind">{patchKind(p.kind)}</span>
+          <article class="patch" class:sg-lr={!grid} class:on={p.applied}>
+            <button class="pic" tabindex="-1" aria-hidden="true" onclick={() => open(p)}><Cover url={null} name={p.name} size={grid ? 64 : 72} /></button>
+            <div class="body">
+              <div class="head">
+                <button class="name big" onclick={() => open(p)}>{p.name}</button>
+                <span class="sg-chip sg-chip-catalog kind">{patchKind(p.kind)}</span>
+              </div>
+              <p class="desc">{p.description}</p>
+              <span class="small meta">{counts(p)} · v{p.version}</span>
             </div>
-            <p class="desc">{p.description}</p>
-            <span class="small meta">{counts(p)} · v{p.version}</span>
             <div class="foot">
-              {#if p.applied}<span class="small done">✓ {t("applied")} · {mode(p)}</span>{/if}
-              {#if p.newer}<span class="small new">{t("v{n} is out", { n: p.newer })}</span>{/if}
-              <button class="btn s" onclick={() => open(p)}>{p.applied ? t("open") : t("look inside")}</button>
+              {#if p.applied}<span class="sg-chip sg-chip-playing"><Icon name="check" size={12} /> {t("applied")} · {mode(p)}</span>{/if}
+              {#if p.newer}<span class="sg-chip sg-chip-yours">{t("v{n} is out", { n: p.newer })}</span>{/if}
+              <button class="sg-btn sg-btn-s" onclick={() => open(p)}>{p.applied ? t("open") : t("look inside")}</button>
             </div>
           </article>
         {/each}
       </div>
     {/if}
-
-    <form class="address" onsubmit={(e) => { e.preventDefault(); look(); }}>
-      <div class="sub"><h2>{t("add a patch from its address")}</h2>
-        <span class="small meta">{t("for a patch that is not in this list: a friend's, a label's. Nothing enters your branches until you apply it.")}</span></div>
-      <div class="line">
-        <label for="pa" class="hidden">{t("the patch's address")}</label>
-        <input id="pa" class="in wide" type="url" placeholder="https://…/patch.toml" bind:value={address} />
-        <button class="btn" type="submit" disabled={!address.trim()}>{t("see what it would change")}</button>
-      </div>
-    </form>
   </section>
 </main>
 
 <style>
-  main { flex-grow: 1; display: flex; flex-direction: column; }
-  .top { display: flex; flex-direction: column; gap: var(--space-6); padding: var(--space-9); }
-  .words { display: flex; flex-direction: column; gap: var(--space-3); }
-  h1 { margin: 0; font-size: var(--text-2xl); line-height: var(--leading-tight); color: var(--text-bright); }
-  h2 { margin: 0; font-size: var(--text-lg); color: var(--text-bright); }
-  .lead { margin: 0; max-width: 72ch; line-height: 1.5; }
-  .sub { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-3) var(--space-6); }
-  .band { padding: var(--space-8) var(--space-9); border-top: var(--border-panel); display: flex; flex-direction: column; gap: var(--space-6); }
-  .applied { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
-  .arow { display: flex; align-items: center; gap: var(--space-8); padding: var(--space-3) 0; border-bottom: 1px solid var(--rule-color); }
-  .n { width: 2ch; text-align: right; }
-  .who { display: flex; flex-direction: column; flex-grow: 1; min-width: 0; }
-  .name { font-weight: 700; color: var(--text-bright); text-align: left; }
-  .name:hover { opacity: .5; }
-  .marks { display: flex; align-items: center; gap: var(--space-3); }
-  .ico { width: 36px; height: 36px; border-radius: 6px; font-size: var(--text-lg); }
-  .ico:hover:not(:disabled) { background: var(--surface-raised); }
-  .ico:disabled { opacity: .3; cursor: default; }
-  .list { flex-grow: 1; padding: var(--space-9); border-top: var(--border-panel); background: var(--surface-panel);
-    display: flex; flex-direction: column; gap: var(--space-8); }
-  .tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-6) var(--space-9); }
-  .group { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
-  .right { margin-left: auto; }
+  main { flex-grow: 1; display: flex; flex-direction: column; gap: 24px; padding: 0 48px 48px; }
+  .top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; padding-top: 8px; }
+  .words { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .sub { color: var(--ink-quiet); }
+  .lead { margin: 0; padding-top: 10px; max-width: 68ch; line-height: 1.5; color: var(--ink); }
+  .side { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+  .panel { padding: 20px; border-radius: var(--radius-l); background: var(--veil-1); border: 1px solid var(--line); min-width: 0; }
+  .address { display: flex; flex-direction: column; gap: 8px; }
+  h2 { margin: 0; }
+  h3 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: var(--size-text); color: var(--ink); }
+  .meta { color: var(--ink-quiet); }
   .hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .in { width: 260px; height: 32px; padding: 0 var(--space-5); background: var(--surface-terminal); color: var(--text-bright);
-    border: 1px solid var(--text-dim); border-radius: 6px; font: inherit; }
-  .in.wide { flex: 1 1 360px; max-width: 640px; }
-  .btn.s { min-height: 32px; padding: 0 var(--space-5); font-size: var(--text-term); }
-  .btn.on { border-color: var(--role-catalog); background: var(--surface-raised); font-weight: 700; }
-  .btn:disabled { opacity: .4; cursor: default; }
-  .rows { display: flex; flex-direction: column; }
-  .rows .patch { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--space-9); padding: var(--space-6) 0;
-    border-bottom: 1px solid var(--rule-color); }
-  .rows .patch > :not(.foot) { grid-column: 1; }
-  .rows .foot { grid-column: 2; grid-row: 1 / span 3; align-self: center; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: var(--space-8); }
-  .grid .patch { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-8);
-    border: 1px solid var(--text-dim); border-radius: 8px; background: var(--surface-terminal); }
-  .grid .foot { margin-top: auto; padding-top: var(--space-5); }
-  .patch.on { box-shadow: inset 3px 0 0 var(--role-playing); }
-  .rows .patch.on { padding-left: var(--space-6); }
-  .head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-3) var(--space-6); }
-  .kind { color: var(--role-catalog); }
-  .desc { margin: 0; line-height: 1.5; color: var(--text-primary); }
-  .foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-6); }
-  .done { color: var(--role-playing); font-weight: 700; }
-  .new { color: var(--role-edit); font-weight: 700; }
-  .empty { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-5); }
+  .line { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding-top: 6px; }
+  .wide { flex: 1 1 240px; height: 42px; }
+  .sub-h { display: flex; align-items: flex-start; gap: 14px; }
+  .col { display: flex; flex-direction: column; gap: 2px; flex: 1 1 0; min-width: 0; }
+  .made, .applied { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+  .made { padding-top: 10px; }
+  .mrow { display: flex; flex-direction: column; gap: 8px; padding: 12px 0; }
+  .mrow + .mrow { border-top: 1px solid var(--line); }
+  .who { display: flex; flex-direction: column; min-width: 0; }
+  .name { color: var(--ink); text-align: left; }
+  .name:hover { color: var(--role-catalog); }
+  .marks { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .sg-btn.on { border-color: var(--role-branch); color: var(--role-branch); }
+  .share { display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; }
+  .share .mono { overflow-wrap: anywhere; color: var(--ink); }
+  .link { color: var(--role-catalog); text-decoration: underline; text-underline-offset: 3px; }
+  .moved { padding: 12px 16px; border-radius: 12px; background: var(--veil-2); }
+  .moved ul { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+  .moved b { font-weight: 600; color: var(--ink); }
+  /* applied, in order: the order is the point, so the number leads */
+  .band { padding: 24px 28px; display: flex; flex-direction: column; gap: 12px; }
+  .arow { grid-template-columns: 30px minmax(0, 1fr) auto; }
+  .n { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%;
+    border: 2px solid var(--role-branch); font-family: var(--font-display); font-weight: 700; font-size: var(--size-label); color: var(--role-branch); }
+  .sg-ico:disabled { opacity: .3; cursor: default; }
+  /* forkstify's patches */
+  .list { display: flex; flex-direction: column; gap: 12px; }
+  .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+  .find { width: 300px; height: 40px; color: var(--ink-quiet); }
+  .find input { color: var(--ink); }
+  .group { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .right { margin-left: auto; }
+  .rows { padding: 12px 18px; }
+  .rows .patch { grid-template-columns: 72px minmax(0, 1fr) auto; gap: 0 22px; padding: 14px 12px; }
+  .pic { display: flex; align-self: start; }
+  .pic:hover { opacity: .8; }
+  .body { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+  .big { font-family: var(--font-display); font-weight: 700; font-size: 20px; letter-spacing: -.02em; }
+  .kind { height: 24px; padding: 0 10px; font-size: 11px; }
+  .desc { margin: 0; line-height: 1.5; color: var(--ink); }
+  .foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+  .rows .patch.on { box-shadow: inset 3px 0 0 var(--role-playing); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 18px; }
+  .grid .patch { display: flex; flex-direction: column; gap: 12px; padding: 20px; border-radius: var(--radius);
+    background: var(--veil-1); border: 1px solid var(--line); transition: transform var(--dur) ease, box-shadow var(--dur) ease, background var(--dur) ease; }
+  .grid .patch:hover { background: var(--veil-2); border-color: var(--line-strong); transform: translateY(-2px); box-shadow: 0 16px 40px rgba(0, 0, 0, .45); }
+  .grid .patch.on { border-color: rgba(61, 242, 176, .4); }
+  .grid .foot { margin-top: auto; justify-content: flex-start; }
+  .empty { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
   .empty p { margin: 0; }
-  .mrow { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-3) 0; border-bottom: 1px solid var(--rule-color); }
-  .mrow .arow { border-bottom: 0; padding: 0; }
-  .marks { flex-wrap: wrap; justify-content: flex-end; }
-  .push { margin-left: auto; }
-  .share { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: baseline; }
-  .share .mono { overflow-wrap: anywhere; }
-  .link { color: var(--role-catalog); text-decoration: underline; }
-  .moved { padding: var(--space-3) var(--space-6); background: var(--surface-panel); border-radius: 6px; }
-  .moved ul { list-style: none; margin: var(--space-3) 0 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
-  .primary { background: var(--role-edit); border-color: var(--role-edit); color: var(--text-on-accent); font-weight: 700; }
-  .address { display: flex; flex-direction: column; gap: var(--space-5); padding-top: var(--space-8); border-top: 1px solid var(--rule-color); }
-  .line { display: flex; flex-wrap: wrap; gap: var(--space-6); align-items: center; }
+  @media (max-width: 1100px) {
+    main { padding: 0 24px 24px; }
+    .top { grid-template-columns: minmax(0, 1fr); }
+  }
 </style>

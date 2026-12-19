@@ -10,6 +10,7 @@
   import { making, stopMaking } from "../lib/making.svelte";
   import type { Draft } from "../lib/bindings/Draft";
   import type { DraftLink } from "../lib/bindings/DraftLink";
+  import Gauge from "./Gauge.svelte";
   import { t, plural } from "../lib/i18n/index.svelte";
 
   const KINDS = ["label", "scene", "era", "family-tree", "style"];
@@ -47,7 +48,6 @@
   const onlyHere = $derived((draft?.artists ?? []).filter((a) => a.only_here && !a.no_mbid));
   const noMbid = $derived((draft?.artists ?? []).filter((a) => a.no_mbid));
   const ready = $derived(!!name.trim() && !!description.trim() && !!by.trim() && inside.size >= 2 && !writing);
-  const bar = (n: number | null) => (n === null ? "" : "█".repeat(n) + "░".repeat(5 - n));
 
   async function write() {
     writing = true;
@@ -72,55 +72,60 @@
 
 <main>
   <section class="top" aria-label={t("the new patch")}>
-    <span class="small meta">{making.slug ? t("a new version of a patch made here") : t("a patch made from my catalog")}</span>
-    <h1 class="mono">{name.trim() || t("the new patch")}</h1>
-    <p class="lead">{t("What it carries is your view of these artists: the links between them as you have them. Nobody receives it: people apply it if they choose to. Your plays, your likes and what came from Spotify never go in.")}</p>
-    <form class="form" onsubmit={(e) => { e.preventDefault(); if (ready) write(); }}>
-      <label class="field"><span class="small meta">{t("name")}</span>
-        <input class="in" type="text" bind:value={name} placeholder={t("Bordeaux, the nineties")} /></label>
-      <label class="field"><span class="small meta">{t("kind")}</span>
-        <select class="in" bind:value={kind}>{#each KINDS as k}<option value={k}>{patchKind(k)}</option>{/each}</select></label>
-      <label class="field"><span class="small meta">{t("by")}</span><input class="in" type="text" bind:value={by} /></label>
-      <label class="field wide"><span class="small meta">{t("one or two sentences, in your own words")}</span>
-        <textarea class="in" rows="2" bind:value={description}></textarea></label>
-      <div class="go">
-        <button class="btn primary" type="submit" disabled={!ready}>{writing ? t("writing…") : making.slug ? t("write the new version") : t("write the patch")}</button>
-        <button class="btn" type="button" onclick={() => go({ name: "catalog" })}>{t("back to the artists")}</button>
-        <span class="small meta">{draft ? `${plural(inside.size, "{n} artist", "{n} artists")} · ${plural(kept.length, "{n} link", "{n} links")} · ${t("in the catalog's patches/ folder")}` : t("reading your catalog…")}</span>
+    <div class="words">
+      <span class="sg-kick">{making.slug ? t("a new version of a patch made here") : t("a patch made from my catalog")}</span>
+      <h1 class="sg-h1">{name.trim() || t("the new patch")}</h1>
+      <p class="lead">{t("What it carries is your view of these artists: the links between them as you have them. Nobody receives it: people apply it if they choose to. Your plays, your likes and what came from Spotify never go in.")}</p>
+    </div>
+    <form class="panel form" onsubmit={(e) => { e.preventDefault(); if (ready) write(); }}>
+      <label class="field"><span class="lbl">{t("name")}</span>
+        <input class="sg-field" type="text" bind:value={name} placeholder={t("Bordeaux, the nineties")} /></label>
+      <div class="two">
+        <label class="field"><span class="lbl">{t("kind")}</span>
+          <select class="sg-field" bind:value={kind}>{#each KINDS as k}<option value={k}>{patchKind(k)}</option>{/each}</select></label>
+        <label class="field"><span class="lbl">{t("by")}</span><input class="sg-field" type="text" bind:value={by} /></label>
       </div>
+      <label class="field"><span class="lbl">{t("one or two sentences, in your own words")}</span>
+        <textarea class="sg-field area" rows="2" bind:value={description}></textarea></label>
+      <div class="go">
+        <button class="sg-btn sg-btn-main" type="submit" aria-busy={writing} disabled={!ready}>{writing ? t("writing…") : making.slug ? t("write the new version") : t("write the patch")}</button>
+        <button class="sg-btn sg-btn-quiet" type="button" onclick={() => go({ name: "catalog" })}>{t("back to the artists")}</button>
+      </div>
+      <span class="small meta">{draft ? `${plural(inside.size, "{n} artist", "{n} artists")} · ${plural(kept.length, "{n} link", "{n} links")} · ${t("in the catalog's patches/ folder")}` : t("reading your catalog…")}</span>
     </form>
   </section>
 
   {#if draft}
     <div class="body">
       <section class="panel" aria-label={t("the artists")}>
-        <h2>{t("the artists")}</h2>
+        <h2 class="sg-title">{t("the artists")}</h2>
         {#if onlyHere.length}
-          <p class="small flag">{t("Their card is only here — the patch is written all the same, and they go with it when you propose it to the shared catalog. Elsewhere, it is refused until they have one: {names}.", { names: onlyHere.map((a) => a.name).join(", ") })}</p>
+          <p class="note flag">{t("Their card is only here — the patch is written all the same, and they go with it when you propose it to the shared catalog. Elsewhere, it is refused until they have one: {names}.", { names: onlyHere.map((a) => a.name).join(", ") })}</p>
         {/if}
         {#if noMbid.length}
-          <p class="small bad">{t("No MusicBrainz id on their card: they stay out — {names}.", { names: noMbid.map((a) => a.name).join(", ") })}</p>
+          <p class="note bad">{t("No MusicBrainz id on their card: they stay out — {names}.", { names: noMbid.map((a) => a.name).join(", ") })}</p>
         {/if}
         <ul>
           {#each draft.artists as a (a.slug)}
-            <li class="art" class:out={a.no_mbid}>
-              <span class="mono aname">{a.name}</span>
-              {#if a.no_mbid}<span class="small bad">{t("no MusicBrainz id")}</span>{:else if a.only_here}<span class="small flag">{t("its card is only here")}</span>{/if}
+            <li class="art sg-lr" class:out={a.no_mbid}>
+              <span class="sg-name aname">{a.name}</span>
+              {#if a.no_mbid}<span class="mark bad">{t("no MusicBrainz id")}</span>{:else if a.only_here}<span class="mark flag">{t("its card is only here")}</span>{/if}
             </li>
           {/each}
         </ul>
       </section>
       <section class="panel links" aria-label={t("the links")}>
-        <h2>{t("the links")} <span class="small meta">{t("untick what should not go")}</span></h2>
+        <div class="sub"><h2 class="sg-title">{t("the links")}</h2><span class="small meta">{t("untick what should not go")}</span></div>
         {#each groups as g (g.key)}
-          <h3 class="small">{g.title} — {g.links.length}</h3>
+          <h3>{g.title} — {g.links.length}</h3>
           <ul>
             {#each g.links as l (pair(l))}
               <li class="link" class:off={out.includes(pair(l))}>
-                <input type="checkbox" class="box" checked={!out.includes(pair(l))} onchange={() => toggle(l)}
+                <input type="checkbox" class="sg-box" checked={!out.includes(pair(l))} onchange={() => toggle(l)}
                   aria-label={t("put {from} → {to} in the patch", { from: l.from_name, to: l.to_name })} />
                 <span class="what">
-                  <span>{l.removed ? t("removed") : l.how ? label(l.how) : t("linked")} · <span class="mono">{l.from_name} → {l.to_name}</span>{#if l.strength !== null} <span class="mono bar">{bar(l.strength)}</span>{/if}</span>
+                  <span><span class="meta">{l.removed ? t("removed") : l.how ? label(l.how) : t("linked")}</span> · <b>{l.from_name} → {l.to_name}</b></span>
+                  {#if l.strength !== null}<Gauge value={l.strength} kind="mine" />{/if}
                   {#if l.why.length}<span class="small meta">{l.why.join(" · ")}</span>{/if}
                 </span>
               </li>
@@ -134,41 +139,44 @@
 </main>
 
 <style>
-  main { flex-grow: 1; display: flex; flex-direction: column; }
-  .top { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-9); }
-  h1 { margin: 0; font-size: var(--text-2xl); line-height: var(--leading-tight); color: var(--text-bright); }
-  h2 { margin: 0 0 var(--space-5); font-size: var(--text-lg); color: var(--text-bright); }
-  h3 { margin: var(--space-6) 0 var(--space-3); font-weight: 700; color: var(--text-meta); }
-  .lead { margin: 0; max-width: 72ch; line-height: 1.5; }
-  .form { margin-top: var(--space-6); display: flex; flex-wrap: wrap; gap: var(--space-6) var(--space-8); align-items: flex-end; }
-  .field { display: flex; flex-direction: column; gap: var(--space-2); }
-  .field.wide { flex-basis: 100%; max-width: 72ch; }
-  .in { min-width: 220px; min-height: 32px; box-sizing: border-box; padding: var(--space-2) var(--space-5); background: var(--surface-panel);
-    color: var(--text-bright); border: 1px solid var(--text-dim); border-radius: 6px; font: inherit; }
-  textarea.in { resize: vertical; }
-  .in:disabled { opacity: .6; }
-  .go { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-6); }
-  .primary { background: var(--role-edit); border-color: var(--role-edit); color: var(--text-on-accent); font-weight: 700; }
-  .primary:disabled { opacity: .4; cursor: default; }
-  .body { flex-grow: 1; display: grid; grid-template-columns: minmax(240px, 1fr) minmax(0, 2fr); border-top: var(--border-panel); background: var(--surface-panel); }
-  .panel { padding: var(--space-9); min-width: 0; }
-  .panel:first-child { border-right: var(--border-panel); }
+  main { flex-grow: 1; display: flex; flex-direction: column; gap: 24px; padding: 0 48px 48px; }
+  .top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; padding-top: 8px; }
+  .words { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  .lead { margin: 0; max-width: 68ch; line-height: 1.5; color: var(--ink); }
+  .panel { padding: 24px; border-radius: var(--radius-l); background: var(--veil-1); border: 1px solid var(--line); min-width: 0; }
+  .form { display: flex; flex-direction: column; gap: 14px; }
+  .two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
+  .field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .lbl { font-size: var(--size-label); font-weight: 600; color: var(--ink-quiet); }
+  .area { height: auto; min-height: 72px; padding: 10px 16px; resize: vertical; font: inherit; }
+  select.sg-field { appearance: auto; }
+  .go { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding-top: 4px; }
+  .meta { color: var(--ink-quiet); }
+  h2 { margin: 0; }
+  h3 { margin: 18px 0 6px; font-family: var(--font-display); font-weight: 600; font-size: var(--size-meta); color: var(--ink-quiet); }
+  .body { display: grid; grid-template-columns: 400px minmax(0, 1fr); gap: 20px; align-items: start; }
+  .body .panel { padding: 24px 28px; }
+  .body .panel > h2 { padding-bottom: 14px; }
+  .sub { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; padding-bottom: 8px; }
   ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
-  .art { display: flex; flex-direction: column; padding: var(--space-3) 0; border-bottom: 1px solid var(--rule-color); }
+  .art { grid-template-columns: minmax(0, 1fr); gap: 2px; padding: 10px 12px; }
   .art.out { opacity: .5; }
-  .aname { font-weight: 700; color: var(--text-bright); }
-  .flag { color: var(--role-edit); }
+  .aname { color: var(--ink); }
+  .mark { font-size: var(--size-label); font-weight: 600; }
+  .flag { color: var(--role-yours); }
   .bad { color: var(--role-danger); }
-  p.flag, p.bad { margin: 0 0 var(--space-5); max-width: 60ch; line-height: 1.5; }
-  .link { display: flex; align-items: flex-start; gap: var(--space-5); padding: var(--space-3) 0; border-bottom: 1px solid var(--rule-color); }
+  .note { margin: 0 0 14px; padding: 12px 16px; border-radius: 12px; font-size: var(--size-meta); line-height: 1.5; }
+  .note.flag { background: var(--role-yours-tint); }
+  .note.bad { background: var(--role-danger-tint); }
+  .link { display: flex; align-items: flex-start; gap: 14px; padding: 10px 12px; border-radius: 12px; }
+  .link + .link { border-top: 1px solid var(--line); }
+  .link:hover { background: var(--veil-2); }
+  .link .sg-box { margin-top: 1px; }
   .link.off .what { opacity: .4; text-decoration: line-through; }
-  .what { display: flex; flex-direction: column; min-width: 0; }
-  .bar { color: var(--role-catalog); letter-spacing: 1px; }
-  .box { appearance: none; -webkit-appearance: none; margin: 3px 0 0; flex: none; width: 18px; height: 18px; box-sizing: border-box;
-    border: 2px solid var(--text-dim); border-radius: 4px; display: grid; place-content: center; cursor: pointer; }
-  .box::before { content: ""; width: 9px; height: 5px; box-sizing: border-box; border: solid var(--text-on-accent);
-    border-width: 0 0 2px 2px; transform: translateY(-1px) rotate(-45deg); visibility: hidden; }
-  .box:checked { background: var(--role-edit); border-color: var(--role-edit); }
-  .box:checked::before { visibility: visible; }
-  @media (max-width: 900px) { .body { grid-template-columns: 1fr; } .panel:first-child { border-right: 0; border-bottom: var(--border-panel); } }
+  .what { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .what b { font-weight: 600; color: var(--ink); }
+  @media (max-width: 1100px) {
+    main { padding: 0 24px 24px; }
+    .top, .body { grid-template-columns: minmax(0, 1fr); }
+  }
 </style>

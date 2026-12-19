@@ -42,8 +42,9 @@ artist is new on the catalog). Checked at 1440 and 1000 px. **Then the
 album and artist cards**, with the artist's small map, the preview of
 an artist not kept, release tiles and the three dialogs they open.
 Checked at 1440 px: both cards, a link picked, the list view, the link
-dialog. **Next**: patches (the list, a patch inside, making one), then
-settings.
+dialog. **Then the patches**: the list, a patch inside (the comparison as
+chips, its map on the map's rules), making one. Checked at 1440 px.
+**Next**: the settings (profile, setup, engine), the last screens.
 
 ## The app brings the shared catalog's changes in (2026-12-18)
 

@@ -83,7 +83,7 @@
   const present = $derived(new Set(links.map(kindOf)));
 </script>
 
-<div class="map" style="--disc: {size}px">
+<div class="map" class:picking={!!picked} style="--disc: {size}px">
   <svg viewBox="0 0 {W} {H}" aria-hidden="true" preserveAspectRatio="none">
     {#each links as l (l.from + "→" + l.to)}
       {@const a = layout.get(l.from)}
@@ -101,8 +101,8 @@
         style="left: {(at.x / W) * 100}%; top: {(at.y / H) * 100}%"
         aria-pressed={picked === a.slug} aria-label="{a.name}, {t(standingWord[a.standing])}"
         onclick={() => onpick(picked === a.slug ? null : a.slug)}>
-        <span class="pic">{#if a.cover}<img src={a.cover} alt="" />{:else}<span class="mono ini">{initials(a.name)}</span>{/if}</span>
-        <span class="l mono" aria-hidden="true">{a.name}</span>
+        <span class="pic">{#if a.cover}<img src={a.cover} alt="" />{:else}<span class="ini">{initials(a.name)}</span>{/if}</span>
+        <span class="l" aria-hidden="true">{a.name}</span>
       </button>
     {/if}
   {/each}
@@ -119,41 +119,52 @@
 </div>
 
 <style>
-  .map { position: relative; width: 100%; aspect-ratio: 800 / 520; }
+  /* the patch's links on the map's rules (Signal): the stroke says what
+     the patch would do — added mint, a proximity changed yellow, removed
+     red in dashes, yours staying yellow in dots, already there faint */
+  .map { position: relative; width: 100%; aspect-ratio: 800 / 520; border-radius: var(--radius-l); border: 1px solid var(--line);
+    background: radial-gradient(circle, rgba(255, 255, 255, .07) 1px, transparent 1.5px) 0 0 / 28px 28px,
+      radial-gradient(600px 320px at 50% 50%, rgba(61, 242, 176, .07), transparent 70%), rgba(8, 10, 18, .6); }
   svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-  .e { vector-effect: non-scaling-stroke; stroke: var(--role-catalog); opacity: .9; transition: opacity var(--dur-fast) linear; }
+  .e { vector-effect: non-scaling-stroke; stroke: var(--role-catalog); stroke-linecap: round; opacity: .85; transition: opacity var(--dur) ease; }
   .e.Added { stroke: var(--role-playing); }
-  .e.Strength { stroke: var(--role-edit); }
-  .e.Removed { stroke: var(--role-danger); stroke-dasharray: 5 5; }
-  .e.YoursStays { stroke: var(--role-branch); stroke-dasharray: 2 4; }
-  .e.Same { stroke: var(--text-dim); }
-  .e.Aside { stroke: var(--text-dim); stroke-dasharray: 2 4; opacity: .5; }
-  .e.on { stroke-width: 4px !important; opacity: 1; }
+  .e.Strength { stroke: var(--role-yours); }
+  .e.Removed { stroke: var(--role-danger); stroke-dasharray: 4 5; }
+  .e.YoursStays { stroke: var(--role-yours); stroke-dasharray: 1 6; }
+  .e.Same { stroke: var(--ink-faint); opacity: .55; }
+  .e.Aside { stroke: var(--ink-faint); stroke-dasharray: 2 5; opacity: .4; }
+  .e.on { opacity: 1; filter: drop-shadow(0 0 6px currentColor); }
   .e.dim { opacity: .15; }
-  .n { position: absolute; width: var(--disc); height: var(--disc); transform: translate(-50%, -50%); border-radius: 50%; }
+  .n { position: absolute; width: var(--disc); height: var(--disc); transform: translate(-50%, -50%); border-radius: 50%; padding: 0; transition: opacity var(--dur) ease; }
   .pic { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; border-radius: 50%; overflow: hidden;
-    border: 2px solid var(--role-catalog); box-shadow: 0 0 0 3px var(--surface-panel); background: var(--surface-raised); }
+    border: 2.5px solid var(--role-catalog); box-shadow: 0 0 0 4px var(--bg); background: linear-gradient(135deg, #232846, #3B2F74);
+    transition: transform var(--dur) ease, box-shadow var(--dur) ease; }
   .pic img { display: block; width: 100%; height: 100%; object-fit: cover; }
-  .ini { font-size: 12px; font-weight: 700; color: var(--text-meta); }
-  .ToDiscover .pic { border-color: var(--role-playing); }
-  .Added .pic img { opacity: .6; }
-  .Excluded .pic { border-color: var(--text-dim); opacity: .5; }
-  .NoCard .pic { border-color: var(--role-danger); border-style: dashed; }
-  .l { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: 4px; padding: 0 4px; border-radius: 3px;
-    background: var(--surface-panel); white-space: nowrap; font-size: 12px; line-height: 1.3; }
-  .n:hover .pic, .n.sel .pic { box-shadow: 0 0 0 3px var(--surface-panel), 0 0 0 6px var(--text-bright); }
+  .ini { font-family: var(--font-display); font-size: 12px; font-weight: 700; color: var(--ink-quiet); }
+  /* new for you: a double ring */
+  .ToDiscover .pic { outline: 1.5px solid var(--role-catalog); outline-offset: 3px; }
+  .Excluded .pic { border-color: var(--ink-faint); border-style: dashed; opacity: .5; }
+  .NoCard .pic { border-color: var(--role-danger); border-style: dashed; background: none; }
+  .l { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: 8px; white-space: nowrap;
+    font-family: var(--font-display); font-weight: 600; font-size: 13px; line-height: 1.3; color: var(--ink);
+    text-shadow: 0 1px 6px var(--bg), 0 0 2px var(--bg), 0 0 2px var(--bg); }
+  .ToDiscover .l { margin-top: 12px; }
+  .n:hover .pic { transform: scale(1.1); box-shadow: 0 0 0 4px var(--bg), 0 0 0 9px var(--veil-3); }
+  .n.sel .pic { box-shadow: 0 0 0 4px var(--bg), 0 0 0 6.5px var(--ink), 0 8px 26px rgba(238, 241, 255, .25); outline-color: transparent; }
   .n:hover, .n.sel { z-index: 2; }
-  .n.sel .l { font-weight: 700; color: var(--text-bright); }
-  .n.dim { opacity: .3; }
-  .legend { display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-8); margin-top: var(--space-6); }
-  .legend span { display: inline-flex; align-items: center; gap: var(--space-3); }
-  .sw { display: inline-block; width: 22px; height: 0; border-top: 2px solid var(--role-catalog); }
+  .n.sel .l { font-weight: 700; }
+  .n.dim { opacity: .28; }
+  .n:focus-visible { outline: none; box-shadow: none; }
+  .n:focus-visible .pic { box-shadow: 0 0 0 4px var(--bg), 0 0 0 6px var(--role-branch), 0 0 0 10px var(--role-branch-tint); }
+  .legend { display: flex; flex-wrap: wrap; gap: 8px 18px; padding-top: 16px; color: var(--ink-quiet); }
+  .legend span { display: inline-flex; align-items: center; gap: 10px; }
+  .sw { display: inline-block; width: 30px; height: 0; border-top: 2.5px solid var(--role-catalog); }
   .sw.Added { border-color: var(--role-playing); }
-  .sw.Strength { border-color: var(--role-edit); }
+  .sw.Strength { border-color: var(--role-yours); }
   .sw.Removed { border-top-style: dashed; border-color: var(--role-danger); }
-  .sw.YoursStays { border-top-style: dotted; border-color: var(--role-branch); }
-  .sw.Same { border-color: var(--text-dim); }
+  .sw.YoursStays { border-top-style: dotted; border-color: var(--role-yours); }
+  .sw.Same { border-top-width: 1.5px; border-color: var(--ink-faint); }
   .dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--role-catalog); }
-  .dot.ToDiscover { border-color: var(--role-playing); }
+  .dot.ToDiscover { outline: 1.5px solid var(--role-catalog); outline-offset: 2px; }
   .dot.NoCard { border-color: var(--role-danger); border-style: dashed; }
 </style>

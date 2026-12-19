@@ -11,6 +11,8 @@
   import type { InsideLink } from "../lib/bindings/InsideLink";
   import type { InsideArtist } from "../lib/bindings/InsideArtist";
   import type { Standing } from "../lib/bindings/Standing";
+  import Gauge from "./Gauge.svelte";
+  import Icon from "./Icon.svelte";
   import PatchMap from "./PatchMap.svelte";
   import { t, plural } from "../lib/i18n/index.svelte";
 
@@ -103,24 +105,27 @@
   let budget = $derived(allLinks ? Infinity : LINKS_SHOWN);
 
   const count = (k: string) => (patch?.links ?? []).filter((l) => kindOf(l) === k).length;
-  const summary = $derived.by(() => {
+
+  /** The comparison as chips (Signal): the colour of each kind of change. */
+  const chips = $derived.by(() => {
+    if (!patch) return [];
+    return [
+      count("Added") && { cls: "sg-chip-playing", text: plural(count("Added"), "+ {n} link added", "+ {n} links added") },
+      count("Strength") && { cls: "sg-chip-yours", text: plural(count("Strength"), "{n} proximity changed", "{n} proximities changed") },
+      count("Removed") && { cls: "sg-chip-danger", text: plural(count("Removed"), "{n} link removed", "{n} links removed") },
+      count("YoursStays") && { cls: "sg-chip-yours keep", text: plural(count("YoursStays"), "{n} link of yours stays", "{n} links of yours stay") },
+    ].filter(Boolean) as { cls: string; text: string }[];
+  });
+  const standings = $derived.by(() => {
     if (!patch) return "";
-    const parts: string[] = [];
     const fresh = patch.artists.filter((a) => a.standing === "ToDiscover").length;
     const mine = patch.artists.filter((a) => a.standing === "Added").length;
-    if (count("Added")) parts.push(plural(count("Added"), "adds {n} link", "adds {n} links"));
-    if (count("Strength")) parts.push(plural(count("Strength"), "changes {n} proximity", "changes {n} proximities"));
-    if (count("Removed")) parts.push(plural(count("Removed"), "removes {n} link", "removes {n} links"));
-    if (count("YoursStays")) parts.push(plural(count("YoursStays"), "leaves {n} link of yours as you wrote it", "leaves {n} links of yours as you wrote them"));
-    if (!parts.length) parts.push(t("changes nothing in your catalog"));
-    let line = `${t(isApplied ? "Compared with your catalog without it, it" : "Compared with your catalog, it")} ${parts.join(", ")}.`;
-    if (fresh) line += ` ${plural(fresh, "{n} of its artists is still to discover for you.", "{n} of its artists are still to discover for you.")}`;
-    if (mine) line += ` ${plural(mine, "{n} is already yours.", "{n} are already yours.")}`;
-    if (missing.length) line += ` ${plural(missing.length, "{n} has no card here.", "{n} have no card here.")}`;
-    return line;
+    return [
+      fresh && plural(fresh, "{n} of its artists is still to discover for you.", "{n} of its artists are still to discover for you."),
+      mine && plural(mine, "{n} is already yours.", "{n} are already yours."),
+      missing.length && plural(missing.length, "{n} has no card here.", "{n} have no card here."),
+    ].filter(Boolean).join(" ");
   });
-
-  const bar = (n: number | null) => (n === null ? "" : "█".repeat(n) + "░".repeat(5 - n));
   const how = (l: InsideLink) => (l.how ? label(l.how) : t("linked"));
   function openArtist(a: InsideArtist) {
     if (a.standing === "NoCard") return;
@@ -139,65 +144,73 @@
     </section>
   {:else}
     <section class="top" aria-label={patch.name}>
-      <span class="small meta">{t("patch")} · {patchKind(patch.kind)} · {t("by {by}", { by: patch.by })}</span>
-      <h1 class="mono">{patch.name}</h1>
-      <span class="small meta">v{patch.version}{#if patch.address} · <span class="mono">{patch.address}</span>{/if}</span>
-      {#if patch.description}<p class="desc">{patch.description}</p>{/if}
-      <p class="summary">{summary}</p>
-
-      <div class="actions">
-        {#if !isApplied}
-          <button class="btn go" disabled={busy || blocked} onclick={apply}>{t("apply this patch")}</button>
-          <span class="small meta">{blocked
-            ? t("Not applicable yet: a patch from an address brings no cards, and {names} have none here.", { names: missing.map((a) => a.name).join(", ") })
-            : t("It will follow its updates; you can pin a version afterwards.")}</span>
-        {:else}
-          <span class="done">✓ {t("applied")} · v{patch.version} · {patch.applied ? t("followed") : t("pinned")}</span>
-          <div class="group" role="group" aria-label={t("its updates")}>
-            <button class="btn s" class:on={patch.applied} aria-pressed={patch.applied === true} disabled={busy} onclick={() => follow(true)}>{t("follow its updates")}</button>
-            <button class="btn s" class:on={!patch.applied} aria-pressed={patch.applied === false} disabled={busy} onclick={() => follow(false)}>{t("pin v{n}", { n: patch.version })}</button>
-          </div>
-          {#if patch.newer}
-            <button class="btn s new" disabled={busy} onclick={update}>{t("move to v{n}", { n: patch.newer })}</button>
-          {:else if patch.address}
-            <button class="btn s" disabled={busy} onclick={update}>{t("look for a newer version")}</button>
-          {/if}
-          <button class="btn s quiet" disabled={busy} onclick={remove}>{t("take it off")}</button>
-        {/if}
+      <div class="words">
+        <span class="sg-kick">{t("patch")} · {patchKind(patch.kind)} · {t("by {by}", { by: patch.by })} · v{patch.version}</span>
+        <h1 class="sg-h1">{patch.name}</h1>
+        {#if patch.address}<span class="small meta mono addr">{patch.address}</span>{/if}
+        {#if patch.description}<p class="desc">{patch.description}</p>{/if}
       </div>
-      <p class="small meta guard">{isApplied
-        ? t("Its layer sits after the patches you applied before it. Your own edits win over all of them, and taking it off never touches your plays.")
-        : t("Nothing enters your branches until you apply it. You can take it off whenever you want: your plays are never touched.")}</p>
+
+      <div class="panel verdict">
+        <h3>{t(isApplied ? "compared with your catalog without it" : "compared with your catalog")}</h3>
+        <div class="chips">
+          {#each chips as c}<span class="sg-chip {c.cls}">{c.text}</span>{:else}<span class="sg-chip">{t("changes nothing in your catalog")}</span>{/each}
+        </div>
+        {#if standings}<p class="small meta">{standings}</p>{/if}
+        <div class="actions">
+          {#if !isApplied}
+            <button class="sg-btn sg-btn-main" aria-busy={busy} disabled={busy || blocked} onclick={apply}>{t("apply this patch")}</button>
+            <span class="small meta grow">{blocked
+              ? t("Not applicable yet: a patch from an address brings no cards, and {names} have none here.", { names: missing.map((a) => a.name).join(", ") })
+              : t("It will follow its updates; you can pin a version afterwards.")}</span>
+          {:else}
+            <span class="sg-chip sg-chip-playing"><Icon name="check" size={12} /> {t("applied")} · v{patch.version} · {patch.applied ? t("followed") : t("pinned")}</span>
+            <div class="sg-seg" role="group" aria-label={t("its updates")}>
+              <button class:on={patch.applied} aria-pressed={patch.applied === true} disabled={busy} onclick={() => follow(true)}>{t("follow its updates")}</button>
+              <button class:on={!patch.applied} aria-pressed={patch.applied === false} disabled={busy} onclick={() => follow(false)}>{t("pin v{n}", { n: patch.version })}</button>
+            </div>
+            {#if patch.newer}
+              <button class="sg-btn sg-btn-s new" disabled={busy} onclick={update}>{t("move to v{n}", { n: patch.newer })}</button>
+            {:else if patch.address}
+              <button class="sg-btn sg-btn-s" disabled={busy} onclick={update}>{t("look for a newer version")}</button>
+            {/if}
+            <button class="sg-btn sg-btn-s sg-btn-danger" disabled={busy} onclick={remove}>{t("take it off")}</button>
+          {/if}
+        </div>
+        <p class="small meta guard">{isApplied
+          ? t("Its layer sits after the patches you applied before it. Your own edits win over all of them, and taking it off never touches your plays.")
+          : t("Nothing enters your branches until you apply it. You can take it off whenever you want: your plays are never touched.")}</p>
+      </div>
     </section>
 
     <div class="body">
       <section class="panel artists" aria-label={t("the artists")}>
-        <div class="sub"><h2>{t("the artists")}</h2>
+        <div class="sub"><h2 class="sg-title">{t("the artists")}</h2>
           <span class="small meta">{t("new ones first, then a to z · pick one to see its links")}</span></div>
         <ul>
           {#each artists.slice(0, allArtists ? undefined : ARTISTS_SHOWN) as a (a.slug)}
-            <li class="art {a.standing}" class:on={picked === a.slug}>
+            <li class="art sg-lr {a.standing}" class:on={picked === a.slug}>
               <button class="pickable" aria-pressed={picked === a.slug} onclick={() => (picked = picked === a.slug ? null : a.slug)}>
-                <span class="mono aname">{a.name}</span>
-                <span class="small mark">{t(standingWord[a.standing])}</span>
+                <span class="sg-name aname">{a.name}</span>
+                <span class="mark">{t(standingWord[a.standing])}</span>
               </button>
               {#if a.standing !== "NoCard"}
-                <button class="small card-l" aria-label={t("open {name}'s card", { name: a.name })} onclick={() => openArtist(a)}>{t("card")}</button>
+                <button class="card-l" aria-label={t("open {name}'s card", { name: a.name })} onclick={() => openArtist(a)}>{t("card")}</button>
               {/if}
             </li>
           {/each}
         </ul>
         {#if artists.length > ARTISTS_SHOWN}
-          <button class="small more" onclick={() => (allArtists = !allArtists)}>{allArtists ? t("show fewer") : t("show all {n} artists", { n: artists.length })}</button>
+          <button class="more" onclick={() => (allArtists = !allArtists)}>{allArtists ? t("show fewer") : t("show all {n} artists", { n: artists.length })}</button>
         {/if}
       </section>
 
       <section class="panel links" aria-label={t("the links")}>
-        <div class="sub"><h2>{t("the links")}</h2>
+        <div class="sub"><h2 class="sg-title">{t("the links")}</h2>
           <span class="small meta">{picked
             ? t("those of {name}", { name: patch.artists.find((a) => a.slug === picked)?.name ?? picked })
             : plural(patch.links.length, "{n} link", "{n} links")}</span>
-          {#if picked}<button class="small more" onclick={() => (picked = null)}>{t("all of them")}</button>{/if}
+          {#if picked}<button class="more" onclick={() => (picked = null)}>{t("all of them")}</button>{/if}
         </div>
         {#if patch.links.length}
           <PatchMap artists={patch.artists} links={patch.links} {picked} onpick={(s) => (picked = s)} />
@@ -205,15 +218,15 @@
         {#each groups as g (g.key)}
           {@const before = groups.slice(0, groups.indexOf(g)).reduce((n, x) => n + x.links.length, 0)}
           {#if before < budget}
-            <h3 class="small {g.cls}">{g.title}</h3>
+            <h3 class="gh {g.cls}">{g.title}</h3>
             <ul>
               {#each g.links.slice(0, Math.max(0, budget - before)) as l (l.from + "→" + l.to)}
                 <li class="link {g.cls}">
-                  <span class="mono sign" aria-hidden="true">{g.sign}</span>
+                  <span class="sign" aria-hidden="true">{g.sign}</span>
                   <span class="what">
-                    <span>{how(l)} · <span class="mono">{l.from_name} → {l.to_name}</span></span>
+                    <span><span class="meta">{how(l)}</span> · <b>{l.from_name} → {l.to_name}</b></span>
                     {#if l.strength !== null && kindOf(l) !== "Removed"}
-                      <span class="mono bar" aria-label={t("proximity {n} of 5", { n: l.strength })}>{#if typeof l.change === "object"}{bar(l.change.Strength.was)} {t("to")} {/if}{bar(l.strength)}</span>
+                      <span class="gauges" aria-label={t("proximity {n} of 5", { n: l.strength })}>{#if typeof l.change === "object"}<Gauge value={l.change.Strength.was} kind="cat" /> <span class="meta">{t("to")}</span> {/if}<Gauge value={l.strength} kind={typeof l.change === "object" ? "mine" : "cat"} /></span>
                     {/if}
                     {#if kindOf(l) === "YoursStays"}<span class="small meta">{t("you wrote this link yourself: the patch cannot change it")}</span>{/if}
                     {#if l.why.length}<span class="small meta">{l.why.join(" · ")}</span>{/if}
@@ -225,7 +238,7 @@
         {/each}
         {#if !groups.length}<p class="meta">{t("No link here.")}</p>{/if}
         {#if linksTotal > LINKS_SHOWN}
-          <button class="small more" onclick={() => (allLinks = !allLinks)}>{allLinks ? t("show fewer links") : plural(linksTotal - LINKS_SHOWN, "and {n} more link", "and {n} more links")}</button>
+          <button class="more" onclick={() => (allLinks = !allLinks)}>{allLinks ? t("show fewer links") : plural(linksTotal - LINKS_SHOWN, "and {n} more link", "and {n} more links")}</button>
         {/if}
       </section>
     </div>
@@ -233,49 +246,56 @@
 </main>
 
 <style>
-  main { flex-grow: 1; display: flex; flex-direction: column; }
-  .top { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-9); }
-  h1 { margin: 0; font-size: var(--text-2xl); line-height: var(--leading-tight); color: var(--text-bright); }
-  h2 { margin: 0; font-size: var(--text-lg); color: var(--text-bright); }
-  h3 { margin: var(--space-6) 0 var(--space-3); font-weight: 700; }
-  .desc { margin: var(--space-3) 0 0; max-width: 72ch; line-height: 1.5; color: var(--text-bright); }
-  .summary { margin: var(--space-3) 0 0; max-width: 72ch; line-height: 1.5; }
+  main { flex-grow: 1; display: flex; flex-direction: column; gap: 24px; padding: 0 48px 48px; }
+  .top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: end; padding-top: 8px; }
+  .words { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  .addr { overflow-wrap: anywhere; }
+  h2 { margin: 0; }
+  h3 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: var(--size-text); color: var(--ink); }
+  .meta { color: var(--ink-quiet); }
+  .desc { margin: 0; max-width: 68ch; line-height: 1.5; color: var(--ink); }
   .bad { color: var(--role-danger); }
-  .actions { margin-top: var(--space-6); display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-6); }
-  .guard { margin: var(--space-3) 0 0; max-width: 72ch; }
-  .btn.go { border: 2px solid var(--role-playing); font-weight: 700; color: var(--text-bright); }
-  .btn.s { min-height: 32px; padding: 0 var(--space-5); font-size: var(--text-term); }
-  .btn.on { border-color: var(--role-catalog); background: var(--surface-raised); font-weight: 700; }
-  .btn.new { border-color: var(--role-edit); color: var(--role-edit); }
-  .btn.quiet { color: var(--text-meta); }
-  .btn:disabled { opacity: .4; cursor: default; }
-  .group { display: flex; gap: var(--space-3); }
-  .done { color: var(--role-playing); font-weight: 700; }
-  .body { flex-grow: 1; display: grid; grid-template-columns: minmax(260px, 1fr) minmax(0, 2fr); border-top: var(--border-panel);
-    background: var(--surface-panel); }
-  .panel { padding: var(--space-9); display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
-  .artists { border-right: var(--border-panel); }
-  .sub { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-3) var(--space-6); margin-bottom: var(--space-5); }
+  .panel { padding: 22px; border-radius: var(--radius-l); background: var(--veil-1); border: 1px solid var(--line); min-width: 0; }
+  .verdict { display: flex; flex-direction: column; gap: 12px; }
+  .verdict p { margin: 0; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .keep { border: 1px dashed var(--role-yours); }
+  .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding-top: 4px; }
+  .grow { flex: 1 1 200px; }
+  .sg-btn.new { border-color: var(--role-yours); color: var(--role-yours); }
+  .sg-btn:disabled, .sg-seg button:disabled { opacity: .45; cursor: default; }
+  .guard { padding-top: 2px; }
+  /* the artists beside the links, as on the board */
+  .body { display: grid; grid-template-columns: 400px minmax(0, 1fr); gap: 20px; align-items: start; }
+  .artists { padding: 20px; display: flex; flex-direction: column; }
+  .links { padding: 28px; display: flex; flex-direction: column; gap: 6px; }
+  .sub { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; padding-bottom: 14px; }
   ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
-  .art { display: flex; align-items: center; gap: var(--space-5); border-bottom: 1px solid var(--rule-color); }
-  .art.on { box-shadow: inset 3px 0 0 var(--role-branch); padding-left: var(--space-5); }
-  .pickable { flex-grow: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; padding: var(--space-3) 0; text-align: left; }
-  .pickable:hover { opacity: .6; }
-  .aname { color: var(--text-bright); font-weight: 700; }
-  .ToDiscover .mark { color: var(--role-playing); }
+  .art { grid-template-columns: minmax(0, 1fr) auto; padding: 10px 12px; }
+  .art.on { background: var(--role-branch-tint); box-shadow: inset 0 0 0 1px rgba(167, 139, 255, .4); }
+  .pickable { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; text-align: left; }
+  .aname { color: var(--ink); }
+  .mark { font-size: var(--size-label); color: var(--ink-faint); }
+  .ToDiscover .mark { color: var(--role-playing); font-weight: 600; }
   .NoCard .mark { color: var(--role-danger); }
-  .Excluded .mark, .Added .mark { color: var(--text-meta); }
-  .card-l { color: var(--role-catalog); text-decoration: underline; }
-  .card-l:hover, .more:hover { opacity: .5; }
-  .more { align-self: flex-start; margin-top: var(--space-5); color: var(--role-catalog); text-decoration: underline; }
-  .link { display: flex; gap: var(--space-5); padding: var(--space-3) 0; border-bottom: 1px solid var(--rule-color); }
-  .sign { flex: none; width: 2ch; font-weight: 700; }
-  .what { display: flex; flex-direction: column; min-width: 0; }
-  .bar { color: var(--role-catalog); letter-spacing: 1px; }
-  .add .sign, h3.add { color: var(--role-playing); }
-  .chg .sign, h3.chg { color: var(--role-edit); }
-  .del .sign, h3.del { color: var(--role-danger); }
-  .mine .sign, h3.mine { color: var(--role-branch); }
-  .same, .aside, h3.same, h3.aside { color: var(--text-meta); }
-  @media (max-width: 900px) { .body { grid-template-columns: 1fr; } .artists { border-right: 0; border-bottom: var(--border-panel); } }
+  .card-l, .more { font-size: var(--size-meta); color: var(--role-catalog); text-decoration: underline; text-underline-offset: 3px; }
+  .card-l:hover, .more:hover { color: var(--ink); }
+  .more { align-self: flex-start; margin-top: 12px; }
+  .gh { margin: 18px 0 6px; font-size: var(--size-meta); }
+  .link { display: flex; gap: 12px; padding: 8px 12px; border-radius: 12px; }
+  .link + .link { border-top: 1px solid var(--line); }
+  .link:hover { background: var(--veil-2); }
+  .sign { flex: none; width: 2ch; font-family: var(--font-display); font-weight: 700; }
+  .what { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .what b { font-weight: 600; color: var(--ink); }
+  .gauges { display: inline-flex; align-items: center; gap: 6px; font-size: var(--size-label); }
+  .add .sign, .gh.add { color: var(--role-playing); }
+  .chg .sign, .gh.chg { color: var(--role-yours); }
+  .del .sign, .gh.del { color: var(--role-danger); }
+  .mine .sign, .gh.mine { color: var(--role-yours); }
+  .same .sign, .aside .sign, .gh.same, .gh.aside { color: var(--ink-quiet); }
+  @media (max-width: 1100px) {
+    main { padding: 0 24px 24px; }
+    .top, .body { grid-template-columns: minmax(0, 1fr); }
+  }
 </style>

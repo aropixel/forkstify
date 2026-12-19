@@ -743,6 +743,22 @@ engine), the top bar with search and history open.
   the reasons as yellow chips). Kept, where the boards say less: the ♪
   to make a track a top, "never again" on each track, the guessed and
   proposed links in the list view.
+- **Done** (2026-12-19): **the patches** in Signal, as the boards
+  "Patches" and "Patch" — the page's words on the left, "add a patch
+  from its address" and "my patches" on glass on the right; the applied
+  ones in order on a glass band, the order a violet numbered ring;
+  forkstify's patches as rows in a glass list (name in Sora 20, its kind
+  a blue chip) or as cards in the grid. A patch inside: its words on the
+  left, the comparison on glass on the right as coloured chips (links
+  added mint, proximities changed yellow, removed red, yours staying
+  yellow in dashes), "apply this patch" the violet action; the artists
+  beside the links, the map on the map's rules — new artists ringed
+  twice, as the board's "double ring = new for you"; the proximities as
+  gauges. Making a patch: its words left, the form on glass right, the
+  links to tick as rows. Departures: no row of covers in the list (a
+  patch row carries no covers: its initials on a tint stand in); a link
+  of yours that stays is yellow dotted, not the board's red, red being
+  what the patch removes.
 
 ### Getting started (2026-12-05)
 
