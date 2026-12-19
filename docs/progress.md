@@ -12,9 +12,16 @@ screen", pages "New look" and "App · Signal"): three directions, then
 redrawn in it. Its tokens, rules and what it replaces (the tokyo-night
 palette and the Roboto / mono type of 2026-12-17) are in
 [the design note](design/desktop-app-and-website.md#a-new-look-signal-2026-12-19).
-Nothing coded yet. **Waiting on Joel**: the fonts to ship (Sora, Inter,
-JetBrains Mono) and the order — the tokens and shared pieces first,
-then screen by screen, listening first, is the proposal.
+Joel's calls the same day: the three fonts, no light version, the
+tokens first. **Done**: `tokens.css` on Signal — Sora, Inter and
+JetBrains Mono shipped (`app/ui/src/styles/fonts/`, variable 400–700,
+Latin and Latin Extended, their OFL beside them), Roboto removed, the
+ground with its two halos, the roles and their tints, the gradients,
+the radii; the old names kept on Signal's values so every screen
+already wears the colours, until it is redrawn. `npm run check` and
+the page build pass; not looked at in the app yet. **Next**: the
+shared pieces (buttons, chips, the play button, the comfort stops, the
+top bar), then listening.
 
 ## The app brings the shared catalog's changes in (2026-12-18)
 

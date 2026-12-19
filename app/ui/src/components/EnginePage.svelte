@@ -495,7 +495,7 @@
   .mir { display: flex; align-items: center; gap: var(--space-5); min-height: 32px; text-align: left; font-size: var(--text-term); }
   .chk { flex: none; width: 18px; height: 18px; box-sizing: border-box; border-radius: 4px; border: 1.5px solid var(--text-dim);
     display: inline-flex; align-items: center; justify-content: center; font-size: 12px; line-height: 1; color: transparent; }
-  .mir-on .chk { background: var(--text-bright); border-color: var(--text-bright); color: var(--term-bg); }
+  .mir-on .chk { background: var(--text-bright); border-color: var(--text-bright); color: var(--text-on-accent); }
 
   .fig { margin: 0; display: flex; flex-direction: column; max-width: 420px; }
   .svg { display: block; width: 100%; height: auto; overflow: visible; }

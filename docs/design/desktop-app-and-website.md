@@ -632,10 +632,18 @@ engine), the top bar with search and history open.
   song titles and the right column) — mono is now the logo's and the
   keys' alone; the tokyo-night palette of the app. The boards draw
   the app only: the terminal and the bar widget are not touched.
-- **To settle**: shipping Sora, Inter and JetBrains Mono with the app
-  (all SIL OFL, offline, as Roboto is today) and dropping Roboto; a
-  light version (none drawn); the order of integration — the tokens
-  and shared pieces first, then screen by screen, listening first.
+- **Decided** (Joel, 2026-12-19): **Sora, Inter and JetBrains Mono
+  ship with the app** (SIL OFL, offline), Roboto goes; **no light
+  version**; the tokens first, then the shared pieces, then screen by
+  screen, listening first.
+- **Done** (2026-12-19): the tokens (`app/ui/src/styles/tokens.css`):
+  Signal's names (`--bg`, `--veil-*`, `--ink-*`, `--role-*` and their
+  `-tint`, `--grad-journey`, `--grad-action`, `--radius-*`,
+  `--font-display` / `--font-text` / `--font-mono`, `--size-*`), and the
+  names the screens still use pointed at Signal's values
+  (`--text-bright` the ink, `--role-edit` the yellow of *yours*,
+  `--role-vector` the comfort's cyan…), to go as each screen is
+  redrawn.
 
 ### Getting started (2026-12-05)
 

@@ -91,6 +91,11 @@ the version it cuts, so this file cannot fall behind.
 
 ### Changed
 
+- **A new look for the app, Signal**: a deep blue-black ground, one
+  colour per meaning — mint for what plays, violet for branches, blue
+  for the shared catalog, yellow for what is yours — and new type,
+  Sora for titles and names, Inter for the text, all shipped with the
+  app. The screens are redrawn one by one; the terminal is unchanged.
 - A notice about an artist — no Spotify id found for it, say — opens
   its card in one click, from the corner or from the history.
 - **An artist's links as a small map.** On an artist's card, the
