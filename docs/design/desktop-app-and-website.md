@@ -868,6 +868,20 @@ engine), the top bar with search and history open.
   and what keeping it does under them ("Your version is not sent to the
   shared catalog."). The chips: "to confirm" dashed, "shared link" in
   the catalog's blue.
+- **Done** (2026-12-19, board "Listening, nothing playing"): **the
+  listening screen with nothing on air** — a play button at rest,
+  "nothing is playing *yet*", what a journey is in one sentence, three
+  ways in (a door on the home, "let forkstify choose" — one artist
+  drawn by the home map's weights —, "or type a name /" which focuses
+  the search); the journey to pick up as on the home; "start again
+  from", the last three artists a journey started from, with when and
+  how many tracks it played through; "what will appear here", a seed,
+  a branch and a fork drawn as ghosts. The starts are a local list,
+  `starts.json` in the profile's state directory (ten kept, one per
+  artist, an excluded artist or one without a card left out), given
+  with the home's reply (`Home.recent`): what a computer did is not
+  catalog material. A command the binary cannot take (a dev binary
+  older than its page) now says so as a failure instead of nothing.
 - **Dropped** (Joel, 2026-12-19, after use): **the counted bubbles** —
   they brought nothing; the map draws every artist its filters keep, as
   before. **The links on a click only**: none is drawn until an artist

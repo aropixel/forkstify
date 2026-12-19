@@ -55,7 +55,13 @@ comfort — `patch_outside_*` in `[tuning]`), `Command::ListenToPatch` /
 memory for the journey (`Learned::weave_with`), resumed with its frame,
 its artists warmed up first; in the app, "listen to it", the frame chip
 and the "outside the patch" marks. Core tested; the app builds; not
-heard yet. **Next**: Joel's pass in the real app (`app/dev`), listening
+heard yet. **The listening screen with nothing on air** (board
+"Listening, nothing playing"): the ways in, the journey to pick up, the
+last three starts (`starts.json`, `Home.recent`) and the ghosts of a
+seed, a branch and a fork; checked in a headless browser, English and
+French. The patch's play buttons did nothing because the `app/dev`
+binary predated `ListenToPatch`: rebuilt, and a command a binary cannot
+take now shows as a failure. **Next**: Joel's pass in the real app (`app/dev`), listening
 to a patch first, then the fixes it brings; `:listen-patch` in the
 terminal later.
 

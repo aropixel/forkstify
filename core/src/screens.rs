@@ -201,6 +201,24 @@ pub struct Home {
     /// in a draw at this comfort (`Comfort::favours`): what the home's map
     /// fades by and "let forkstify pick" draws from (0061, 0054).
     pub pool: Vec<Weighed>,
+    /// The last journeys started here, the most recent first: the empty
+    /// listening screen's "start again from" (2026-12-19).
+    pub recent: Vec<RecentStart>,
+}
+
+/// A journey started here, to start again from.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub struct RecentStart {
+    pub slug: String,
+    pub name: String,
+    pub tags: Vec<String>,
+    pub cover: Option<String>,
+    /// Seconds since 1970.
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
+    pub at: i64,
+    /// Tracks it played through.
+    pub tracks: u32,
 }
 
 /// An artist and its weight in a draw.
@@ -873,7 +891,23 @@ impl Session {
         let leave_out = resume.as_ref().and_then(|r| r.stops.first()).map(|stop| stop.slug.clone());
         let doors = doors::five(&self.catalog, &self.learned, self.comfort, self.doors_draw, leave_out.as_deref());
         let pool = self.home_pool();
-        Home { resume, doors, pool }
+        let recent = crate::journey::starts()
+            .into_iter()
+            .filter(|s| !self.learned.is_excluded(&s.slug))
+            .filter_map(|s| {
+                let card = self.catalog.cards.get(&s.slug)?;
+                Some(RecentStart {
+                    name: card.name.clone(),
+                    tags: card.tags.iter().take(2).cloned().collect(),
+                    cover: self.artist_cover(&s.slug),
+                    slug: s.slug,
+                    at: s.at,
+                    tracks: s.tracks,
+                })
+            })
+            .take(3)
+            .collect();
+        Home { resume, doors, pool, recent }
     }
 
     /// The tail of a card, harvested if it is not there yet: the card

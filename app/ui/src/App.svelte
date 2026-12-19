@@ -1,6 +1,7 @@
 <script lang="ts">
   // Listening, as the mockup "Mix 5" (0035, step 3.2): the header with the
   // comfort dial, what plays, the journey as a playlist, the next fork.
+  import NothingPlaying from "./components/NothingPlaying.svelte";
   import { onMount } from "svelte";
   import { send, onState, onNotice, onUndo, onFailure, onCardReady, setupState } from "./lib/frontier";
   import Setup from "./components/Setup.svelte";
@@ -130,10 +131,7 @@
   {:else if route.screen.name === "album"}
     {#key route.screen.slug + route.screen.title + (route.screen.row ?? "")}<AlbumCard slug={route.screen.slug} title={route.screen.title} row={route.screen.row ?? null} track={route.screen.track ?? null} />{/key}
   {:else if !view.current && view.queue.length === 0}
-    <section class="pad start">
-      <p class="sg-title big">{t("nothing plays yet")}</p>
-      <button class="sg-btn sg-btn-main" onclick={() => go({ name: "home" })}>{t("start from the home")}</button>
-    </section>
+    <NothingPlaying />
   {:else}
     <main>
       {#if view.current}<div bind:this={full}><NowPlaying {view} /></div>{/if}
@@ -162,6 +160,4 @@
   .panel { display: flex; }
   .pad { padding: var(--space-9); }
   .failure { padding: var(--space-9); color: var(--role-danger); }
-  .start { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-6); }
-  .big { margin: 0; }
 </style>

@@ -1332,6 +1332,7 @@ impl Session {
             if let Some(stop) = self.timeline.current.clone() {
                 if !stop.slug.is_empty() {
                     self.learned.played(&stop.slug, &stop.title);
+                    crate::journey::heard_one();
                     self.album_track_heard(&stop);
                 }
             }
@@ -2783,6 +2784,7 @@ impl Session {
         self.reset();
         // counted for a door to come (0061): "liked, never a starting point"
         self.learned.started(&seed);
+        crate::journey::begun(&seed);
         self.rounds = vec![Round { artists: vec![seed.clone()], tracks: Vec::new() }];
         let mut opening = crate::engine::encore(
             &self.catalog,
