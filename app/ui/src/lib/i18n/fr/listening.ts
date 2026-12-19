@@ -161,4 +161,10 @@ export const listening: Record<string, string> = {
   "play after": "écouter ensuite",
   "at the end of the playlist": "à la fin de la liste de lecture",
   "in place of the album on air, which stops here": "à la place de l'album en cours, qui s'arrête là",
+  "in {name}": "dans {name}",
+  "open the patch": "ouvrir le patch",
+  "leave the patch": "sortir du patch",
+  "leave the patch: the journey goes on, unframed": "sortir du patch : le voyage continue, sans cadre",
+  "outside the patch": "hors du patch",
+  "outside the patch · tied to {name}": "hors du patch · lié à {name}",
 };

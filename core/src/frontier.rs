@@ -129,6 +129,11 @@ pub enum Command {
     Queue { stops: Vec<Stop>, place: Place },
     /// A new journey from a seed.
     Start { seed: crate::journey::Seed },
+    /// A new journey framed by a patch (0073): an applied one, an official
+    /// one by its slug, or one looked at from its `address`.
+    ListenToPatch { slug: String, address: Option<String> },
+    /// The journey leaves its patch and goes on, unframed (0073).
+    LeaveFrame,
     /// A new journey on a whole album, its tracks in order. With the
     /// album's title, a journey by album (0063): albums follow it.
     StartAlbum {
@@ -318,6 +323,24 @@ pub struct Journey {
     pub comfort: u8,
     /// A journey by album (0063): its branches are albums.
     pub by_album: bool,
+    /// A journey framed by a patch (0073): which, and whether it is
+    /// applied — "apply this patch" is offered when it is not.
+    pub frame: Option<Framed>,
+}
+
+/// The patch a journey is framed by (0073), as an interface shows it.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub struct Framed {
+    pub slug: String,
+    pub name: String,
+    /// Its artists with a card here: a stop outside them is "outside
+    /// the patch".
+    pub artists: Vec<String>,
+    pub applied: bool,
+    /// Where it was looked at from, when it is no official one: what
+    /// "apply this patch" applies.
+    pub address: Option<String>,
 }
 
 /// What an interface draws of the playback: the axis, and the needle.
@@ -525,6 +548,12 @@ impl Session {
                 self.tell(crate::notice::Notice::Queued { title, count, next });
             }
             Command::Start { seed } => self.start(seed).await,
+            Command::ListenToPatch { slug, address } => {
+                if !self.listen_to_patch(&slug, address.as_deref()).await {
+                    return Applied::Refused;
+                }
+            }
+            Command::LeaveFrame => self.leave_frame(),
             Command::StartAlbum { slug, name, tracks, album } => self.start_album(&slug, &name, tracks, album).await,
             Command::LikeAlbum { slug, title, like } => {
                 if like {
@@ -620,6 +649,13 @@ impl Session {
                 artists: crate::session::state_of(&self.rounds).2.len(),
                 comfort: self.comfort.value(),
                 by_album: self.by_album,
+                frame: self.frame.as_ref().map(|f| Framed {
+                    slug: f.slug.clone(),
+                    name: f.name.clone(),
+                    artists: f.artists.clone(),
+                    applied: self.learned.patches().iter().any(|a| a.slug == f.slug),
+                    address: f.address.clone(),
+                }),
             },
             size: self.size,
         }
@@ -662,7 +698,7 @@ mod tests {
             wandering: false,
             rows: vec![],
             branch_rows: vec![],
-            journey: Journey { seed: None, forks: 0, artists: 0, comfort: 3, by_album: false },
+            journey: Journey { seed: None, forks: 0, artists: 0, comfort: 3, by_album: false, frame: None },
             size: 3,
         };
         assert!(!state.playing());

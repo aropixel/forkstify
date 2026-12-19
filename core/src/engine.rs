@@ -403,6 +403,15 @@ impl Comfort {
         let t = tuning();
         t.discover_weight_cocoon + (t.discover_weight_open - t.discover_weight_cocoon) * self.openness()
     }
+
+    /// In a journey framed by a patch (0073), the chance that an artist's
+    /// place in a branch goes to one from outside it: `patch_outside_open`
+    /// at comfort 0, sliding to `patch_outside_cocoon` at 5, never above
+    /// one half — the patch keeps at least half the places.
+    fn outside(self) -> f32 {
+        let t = tuning();
+        (t.patch_outside_cocoon + (t.patch_outside_open - t.patch_outside_cocoon) * self.openness()).clamp(0.0, 0.5)
+    }
 }
 
 /// 1 for an artist added to my forkstify, the dial's multiplier for one
@@ -607,6 +616,116 @@ fn draw_weighted(pool: &mut Vec<(String, f32)>, rng: &mut impl Rng) -> Option<St
     Some(pool.swap_remove(dist.sample(rng)).0)
 }
 
+/// The artists around `from`, outside the patch, up to `tuning().patch_outside_hops`
+/// links away (0073): each weighed by the first link's strength, halved
+/// at every further step, and by the dial as any next artist. Sorted, so
+/// a seeded draw stays the same.
+fn outside_of(
+    catalog: &Catalog,
+    from: &str,
+    excluded: &HashSet<String>,
+    frame: &HashSet<String>,
+    learned: &Learned,
+    comfort: Comfort,
+) -> Vec<(String, f32)> {
+    let hops = tuning().patch_outside_hops.max(1.0) as usize;
+    let mut seen: HashSet<String> = HashSet::from([from.to_string()]);
+    let mut found: HashMap<String, f32> = HashMap::new();
+    let mut ring: Vec<(String, f32)> = vec![(from.to_string(), 1.0)];
+    for depth in 0..hops {
+        let mut next = Vec::new();
+        for (slug, carried) in &ring {
+            for (to, proximity, _) in graph_neighbors(catalog, slug, excluded) {
+                if !seen.insert(to.clone()) {
+                    continue;
+                }
+                let weight = if depth == 0 { (proximity as f32).powi(2) } else { carried * 0.5 };
+                if !frame.contains(&to) {
+                    found.insert(to.clone(), weight * discovery(catalog, learned, comfort, &to));
+                }
+                next.push((to, weight));
+            }
+        }
+        ring = next;
+    }
+    let mut pool: Vec<(String, f32)> = found.into_iter().collect();
+    pool.sort_by(|a, b| a.0.cmp(&b.0));
+    pool
+}
+
+/// The next artist of a walk framed by a patch (0073): after a patch
+/// artist, by the dial's chance, one from outside tied to it; otherwise —
+/// and always after one from outside — a patch artist, tied to the last
+/// one if any is, else any free one of the patch. When the patch has no
+/// free artist left, one from outside takes the place: a small patch
+/// never loops.
+fn framed_next(
+    catalog: &Catalog,
+    last: &str,
+    excluded: &HashSet<String>,
+    frame: &HashSet<String>,
+    learned: &Learned,
+    comfort: Comfort,
+    rng: &mut impl Rng,
+) -> Option<String> {
+    if frame.contains(last) && rng.gen::<f32>() < comfort.outside() {
+        if let Some(slug) = draw_weighted(&mut outside_of(catalog, last, excluded, frame, learned, comfort), rng) {
+            return Some(slug);
+        }
+    }
+    let mut inside: Vec<(String, f32)> = graph_neighbors(catalog, last, excluded)
+        .into_iter()
+        .filter(|(slug, ..)| frame.contains(slug))
+        .map(|(slug, proximity, _)| {
+            let weight = (proximity as f32).powi(2) * discovery(catalog, learned, comfort, &slug);
+            (slug, weight)
+        })
+        .collect();
+    if inside.is_empty() {
+        inside = free_in(catalog, frame, last, excluded, learned, comfort);
+    }
+    draw_weighted(&mut inside, rng)
+        .or_else(|| draw_weighted(&mut outside_of(catalog, last, excluded, frame, learned, comfort), rng))
+}
+
+/// The first artist of a journey framed by a patch (0073): drawn among
+/// its artists as the home draws its doors — by the dial, the freshness,
+/// and the multiplier of the artists to discover.
+pub fn draw_in(catalog: &Catalog, learned: &Learned, comfort: Comfort, artists: &[String], rng: &mut impl Rng) -> Option<String> {
+    let mut pool: Vec<(String, f32)> = artists
+        .iter()
+        .filter(|slug| !learned.is_excluded(slug))
+        .filter_map(|slug| {
+            let card = catalog.cards.get(slug)?;
+            let weight = comfort.favours(learned.familiarity01(slug, &card.name))
+                * learned.artist_freshness(slug)
+                * discovery(catalog, learned, comfort, slug);
+            Some((slug.clone(), weight))
+        })
+        .collect();
+    pool.sort_by(|a, b| a.0.cmp(&b.0));
+    draw_weighted(&mut pool, rng)
+}
+
+/// The patch's artists still free — a card, not excluded nor visited —,
+/// weighed as a link at 2 would be and by the dial.
+fn free_in(
+    catalog: &Catalog,
+    frame: &HashSet<String>,
+    current: &str,
+    excluded: &HashSet<String>,
+    learned: &Learned,
+    comfort: Comfort,
+) -> Vec<(String, f32)> {
+    let mut pool: Vec<(String, f32)> = frame
+        .iter()
+        .filter(|slug| slug.as_str() != current && !excluded.contains(*slug) && catalog.cards.contains_key(*slug))
+        .map(|slug| (slug.clone(), 4.0 * discovery(catalog, learned, comfort, slug)))
+        .collect();
+    pool.sort_by(|a, b| a.0.cmp(&b.0));
+    pool
+}
+
 /// `:encore` (keybind `e`, "poncer" in the French slang of the project):
 /// n more tracks from one artist, inserted right after the current track.
 /// Not a branch — branches propose futures, encore reacts to the moment.
@@ -657,6 +776,7 @@ fn walk(
     visited: &HashSet<String>,
     played: &HashSet<String>,
     size: usize,
+    within: Option<&HashSet<String>>,
     rng: &mut impl Rng,
 ) -> Branch {
     // the direction this branch heads towards: what a door has to match
@@ -686,6 +806,16 @@ fn walk(
         let mut excluded: HashSet<String> = visited.clone();
         excluded.insert(current.to_string());
         excluded.extend(artists.iter().cloned());
+        // framed by a patch (0073): its artists, a few from outside mixed in
+        if let Some(frame) = within {
+            match framed_next(catalog, &last, &excluded, frame, learned, comfort, rng) {
+                Some(slug) => {
+                    artists.push(slug);
+                    continue;
+                }
+                None => break,
+            }
+        }
         // draw the next hop among every link, weighted as the heads are:
         // a cut to the closest few broke its ties by name, so the same
         // artists led every walk (Joel, 06/10/2026)
@@ -765,6 +895,7 @@ fn stay(
     comfort: Comfort,
     played: &HashSet<String>,
     size: usize,
+    within: Option<&HashSet<String>>,
     rng: &mut impl Rng,
 ) -> Option<Branch> {
     if universe.len() < 2 {
@@ -780,6 +911,11 @@ fn stay(
             .chain(graph_neighbors(catalog, slug, &nobody).into_iter().map(|(s, ..)| s));
         for candidate in around {
             if candidate == current || !seen.insert(candidate.clone()) {
+                continue;
+            }
+            // framed by a patch (0073): its artists only; the outside ones
+            // come in place by place, below
+            if within.is_some_and(|frame| !frame.contains(&candidate)) {
                 continue;
             }
             let card = &catalog.cards[&candidate];
@@ -804,10 +940,20 @@ fn stay(
         })
         .collect();
 
-    let mut artists = Vec::new();
+    let mut artists: Vec<String> = Vec::new();
     let mut stops = Vec::new();
     while stops.len() < size {
-        let Some(slug) = draw_weighted(&mut weighted, rng) else { break };
+        // framed: after a patch artist, by the dial's chance, one from
+        // outside tied to it (0073)
+        let aside = match (within, artists.last()) {
+            (Some(frame), Some(last)) if frame.contains(last) && rng.gen::<f32>() < comfort.outside() => {
+                let mut excluded: HashSet<String> = artists.iter().cloned().collect();
+                excluded.insert(current.to_string());
+                draw_weighted(&mut outside_of(catalog, last, &excluded, frame, learned, comfort), rng)
+            }
+            _ => None,
+        };
+        let Some(slug) = aside.or_else(|| draw_weighted(&mut weighted, rng)) else { break };
         let card = &catalog.cards[&slug];
         if let Some((title, source)) = fresh_track(card, slug.as_str(), learned, tail, comfort, played, &[], rng) {
             stops.push(Stop {
@@ -858,6 +1004,25 @@ pub fn propose(
     size: usize,
     rng: &mut impl Rng,
 ) -> Vec<Branch> {
+    propose_within(catalog, context, universe, learned, tail, comfort, visited, played, size, None, rng)
+}
+
+/// The same, framed by a patch's artists when `within` holds them
+/// (0073): the heads among them — tied to the branch when any is, else
+/// any free one —, the walks mixing in a few from outside.
+pub fn propose_within(
+    catalog: &Catalog,
+    context: &[String],
+    universe: &[String],
+    learned: &Learned,
+    tail: &Tail,
+    comfort: Comfort,
+    visited: &HashSet<String>,
+    played: &HashSet<String>,
+    size: usize,
+    within: Option<&HashSet<String>>,
+    rng: &mut impl Rng,
+) -> Vec<Branch> {
     // nothing playing yet — the home with no session: no direction to
     // propose from. It was an unwrap, and an edit made at the home that
     // recomputed the branches brought the whole player down (Joel,
@@ -865,12 +1030,24 @@ pub fn propose(
     let Some(current) = context.last().map(String::as_str) else { return Vec::new() };
     let card = &catalog.cards[current];
     let mut branches = Vec::new();
-    if let Some(branch) = stay(catalog, universe, current, learned, tail, comfort, played, size, rng) {
+    if let Some(branch) = stay(catalog, universe, current, learned, tail, comfort, played, size, within, rng) {
         branches.push(branch);
     }
     let slots = 3 - branches.len();
 
-    let graph = graph_neighbors_of(catalog, context, visited);
+    let mut graph = graph_neighbors_of(catalog, context, visited);
+    if let Some(frame) = within {
+        graph.retain(|(slug, ..)| frame.contains(slug));
+        // nothing of the patch tied to the branch: any free one of it
+        if graph.len() < slots {
+            let have: HashSet<String> = graph.iter().map(|(slug, ..)| slug.clone()).collect();
+            for (slug, _) in free_in(catalog, frame, current, visited, learned, comfort) {
+                if !have.contains(&slug) && !context.contains(&slug) {
+                    graph.push((slug, 2.0, Reason::InPatch));
+                }
+            }
+        }
+    }
     let in_graph: HashSet<String> = graph.iter().map(|(slug, ..)| slug.clone()).collect();
     // adventurous candidates: outside the graph, close enough in absolute
     // terms, and sharing a genre tag with the branch unless very close
@@ -882,6 +1059,7 @@ pub fn propose(
         .into_iter()
         .filter(|(slug, score)| {
             !in_graph.contains(slug)
+                && within.is_none_or(|frame| frame.contains(slug))
                 && *score >= comfort.floor()
                 && (*score >= comfort.trust()
                     || genre_tags(&catalog.cards[slug]).any(|t| context_genres.contains(t)))
@@ -934,7 +1112,7 @@ pub fn propose(
     for (slug, why, weight) in heads {
         branches.push(walk(
             catalog, current, slug, why, weight, learned, tail, comfort, visited, played, size,
-            rng,
+            within, rng,
         ));
     }
     branches
@@ -966,7 +1144,7 @@ pub fn branch_from(
     // starting point
     let current = context.last().map(String::as_str).unwrap_or(head);
     let branch =
-        walk(catalog, current, head.to_string(), reason, weight, learned, tail, comfort, visited, played, size, rng);
+        walk(catalog, current, head.to_string(), reason, weight, learned, tail, comfort, visited, played, size, None, rng);
     (!branch.stops.is_empty()).then_some(branch)
 }
 
@@ -1042,7 +1220,7 @@ pub fn wander(
     heads
         .into_iter()
         .map(|(head, reason, weight)| {
-            walk(catalog, current, head, reason, weight, learned, tail, comfort, visited, played, size, rng)
+            walk(catalog, current, head, reason, weight, learned, tail, comfort, visited, played, size, None, rng)
         })
         .filter(|branch| !branch.stops.is_empty())
         .collect()
@@ -1359,6 +1537,57 @@ mod tests {
         assert!(heads.contains("yusuf-cat-stevens"), "the end of the alphabet never leads: {heads:?}");
         assert!(hops.contains("arthur-satan"), "the connection is never a hop: {hops:?}");
         assert!(hops.contains("yusuf-cat-stevens"), "the end of the alphabet is never a hop: {hops:?}");
+    }
+
+    /// A journey framed by a patch (0073): the heads are the patch's, a
+    /// few artists from outside come in along the walks — one step away,
+    /// never two in a row —, and nothing further.
+    #[test]
+    fn a_framed_journey_mixes_a_few_from_outside() {
+        let named = |name: &str| {
+            let mut card = the_cure();
+            card.name = name.into();
+            card.tops = vec![format!("{name} — one"), format!("{name} — two")];
+            card.doors = Vec::new();
+            card
+        };
+        let link = |to: &str| Link { to: to.into(), kind: "similar".into(), note: None, proximity: None, mine: false, patch: None };
+        let inside: Vec<String> = (1..=6).map(|i| format!("p{i}")).collect();
+        let mut cards = HashMap::new();
+        for i in 1..=6 {
+            let mut card = named(&format!("p{i}"));
+            card.links = vec![link(&format!("p{}", i % 6 + 1)), link(&format!("p{}", (i + 1) % 6 + 1)), link(&format!("o{i}"))];
+            cards.insert(format!("p{i}"), card);
+            let mut outside = named(&format!("o{i}"));
+            outside.links = vec![link("far")];
+            cards.insert(format!("o{i}"), outside);
+        }
+        cards.insert("far".to_string(), named("far"));
+        let catalog = Catalog {
+            cards,
+            proximities: HashMap::from([("similar".to_string(), 4)]),
+            vectors: HashMap::new(),
+            replaced: Default::default(),
+        };
+        let frame: HashSet<String> = inside.iter().cloned().collect();
+        let learned = Learned::blank();
+        let context = vec!["p1".to_string()];
+        let visited: HashSet<String> = context.iter().cloned().collect();
+        let mut rng = rand::rngs::StdRng::seed_from_u64(7);
+        let (mut places, mut outside) = (0, 0);
+        for _ in 0..200 {
+            for branch in propose_within(&catalog, &context, &context, &learned, &no_tail(), Comfort::new(0), &visited, &HashSet::new(), 4, Some(&frame), &mut rng) {
+                assert!(frame.contains(&branch.artists[0]), "a head outside the patch: {:?}", branch.artists);
+                assert!(!branch.artists.contains(&"far".to_string()), "two steps away: {:?}", branch.artists);
+                for pair in branch.artists.windows(2) {
+                    assert!(frame.contains(&pair[0]) || frame.contains(&pair[1]), "two from outside in a row: {:?}", branch.artists);
+                }
+                places += branch.artists.len();
+                outside += branch.artists.iter().filter(|a| !frame.contains(*a)).count();
+            }
+        }
+        let share = outside as f32 / places as f32;
+        assert!(share > 0.05 && share < 0.5, "outside the patch: {share}");
     }
 
     /// An artist already visited does not come back as a card to generate.

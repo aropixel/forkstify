@@ -96,6 +96,21 @@ pub fn next_attempt(
     }
 }
 
+/// A journey framed by a patch (0073): the patch, by slug and name, its
+/// artists that have a card here, and — when it is not applied — its
+/// text, laid over the catalog in memory for the journey.
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Frame {
+    pub slug: String,
+    pub name: String,
+    pub artists: Vec<String>,
+    #[serde(default)]
+    pub text: Option<String>,
+    /// Where it was looked at from, when it is no official one.
+    #[serde(default)]
+    pub address: Option<String>,
+}
+
 /// An album of a journey by album (0063): its tracks, how many played to
 /// their end, and whether it was counted listened to whole.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -421,6 +436,8 @@ pub struct Session {
     /// albums it queued, in order.
     pub(crate) by_album: bool,
     pub(crate) albums: Vec<AlbumHeard>,
+    /// A journey framed by a patch (0073).
+    pub(crate) frame: Option<Frame>,
     /// Branches auto-chosen in a row without a single track reaching the
     /// speakers. A track that is region-locked ends the instant it starts,
     /// so a run of unplayable tracks would cycle branches forever without a
@@ -710,6 +727,7 @@ impl Session {
             progress: None,
             doors_draw: rand::random(),
             by_album: false,
+            frame: None,
             albums: Vec::new(),
             dry_advances: 0,
             dry_tracks: 0,
@@ -986,7 +1004,8 @@ impl Session {
 
     /// The artists the warm-up prepares, in its order (Joel, 2026-10-21):
     /// what is about to play — the current artist, the queue, the branches
-    /// on show —, then the artists listened to, the most familiar first.
+    /// on show —, then a framed patch's artists (0073), then the artists
+    /// listened to, the most familiar first.
     /// Banned artists, cards without a Spotify id or a `discography/`
     /// file, and matches still fresh are left out.
     pub fn warm_order(&self) -> Vec<String> {
@@ -995,6 +1014,13 @@ impl Session {
         for stop in stops {
             if !stop.slug.is_empty() && !soon.contains(&stop.slug) {
                 soon.push(stop.slug.clone());
+            }
+        }
+        // a journey framed by a patch: its artists next, the ones to
+        // discover among them seldom matched yet (0073)
+        for slug in self.frame.iter().flat_map(|f| f.artists.iter()) {
+            if !soon.contains(slug) {
+                soon.push(slug.clone());
             }
         }
         let mut listened: Vec<(f32, String)> = self
@@ -1470,9 +1496,10 @@ impl Session {
                 self.missing.clear();
             }
             None => {
-                self.branches = crate::engine::propose(
+                let frame: Option<HashSet<String>> = self.frame.as_ref().map(|f| f.artists.iter().cloned().collect());
+                self.branches = crate::engine::propose_within(
                     &self.catalog, &context, &universe, &self.learned, &self.tail, self.comfort,
-                    &visited, &played, self.size, &mut self.rng,
+                    &visited, &played, self.size, frame.as_ref(), &mut self.rng,
                 );
                 // the links that lead nowhere: no longer thrown away, they
                 // are proposed (0016 — on-the-fly generation)
@@ -2667,6 +2694,83 @@ impl Session {
         // a new journey is by track unless it says otherwise (0063)
         self.by_album = false;
         self.albums.clear();
+        // and unframed (0073): a patch heard and not applied leaves the
+        // catalog
+        if self.frame.take().is_some_and(|f| f.text.is_some()) {
+            self.reweave();
+        }
+    }
+
+    /// The catalog woven as it stands: the applied patches, the framed
+    /// one if it is not applied (0073), then mine.
+    pub fn weave(&self, catalog: &mut Catalog) {
+        let extra = self
+            .frame
+            .as_ref()
+            .filter(|f| !self.learned.patches().iter().any(|a| a.slug == f.slug))
+            .and_then(|f| f.text.as_deref())
+            .and_then(|text| crate::patch::parse(text).ok());
+        self.learned.weave_with(catalog, extra.as_ref());
+    }
+
+    /// Read the catalog again and weave it, the branches left as they are.
+    fn reweave(&mut self) {
+        match Catalog::load(&self.catalog_dir) {
+            Ok(mut catalog) => {
+                self.weave(&mut catalog);
+                self.catalog = catalog;
+            }
+            Err(why) => self.tell(Notice::CatalogNotReloaded { why: why.to_string() }),
+        }
+    }
+
+    /// `Command::ListenToPatch` (0073): a journey framed by a patch — an
+    /// applied one, an official one, or one looked at from its address.
+    /// The first artist is drawn among its own; a patch not applied is
+    /// laid over in memory for the journey.
+    pub async fn listen_to_patch(&mut self, slug: &str, address: Option<&str>) -> bool {
+        let found = if let Some(applied) = self.learned.patches().iter().find(|a| a.slug == slug) {
+            Some((applied.patch.clone(), None, (!applied.official()).then(|| applied.source.clone())))
+        } else if let Some((_, patch, text)) = crate::patch::official(&self.catalog_dir).into_iter().find(|(s, ..)| s == slug) {
+            Some((patch, Some(text), None))
+        } else {
+            address
+                .and_then(|a| self.patches_fetched.get(a).cloned())
+                .and_then(|r| r.ok())
+                .and_then(|text| crate::patch::parse(&text).ok().map(|p| (p, Some(text), address.map(str::to_string))))
+        };
+        let Some((patch, text, address)) = found else {
+            self.tell(Notice::Failed { why: format!("no patch {slug} here") });
+            return false;
+        };
+        let artists: Vec<String> = patch
+            .artists
+            .keys()
+            .filter(|s| self.catalog.cards.contains_key(*s) && !self.learned.is_excluded(s))
+            .cloned()
+            .collect();
+        let Some(seed) = crate::engine::draw_in(&self.catalog, &self.learned, self.comfort, &artists, &mut self.rng) else {
+            self.tell(Notice::Failed { why: format!("none of {}'s artists has a card here", patch.name) });
+            return false;
+        };
+        self.start(crate::journey::Seed::Artist(seed)).await;
+        let woven = text.is_some();
+        self.frame = Some(Frame { slug: slug.to_string(), name: patch.name.clone(), artists, text, address });
+        if woven {
+            self.reweave();
+        }
+        self.recompute();
+        self.save_journey();
+        true
+    }
+
+    /// `Command::LeaveFrame`: the journey goes on, unframed, from here.
+    pub fn leave_frame(&mut self) {
+        if self.frame.take().is_some_and(|f| f.text.is_some()) {
+            self.reweave();
+        }
+        self.recompute();
+        self.save_journey();
     }
 
     /// Start a journey from a seed: the chosen track first if the seed was
@@ -2749,6 +2853,11 @@ impl Session {
         self.rounds = saved.rounds;
         self.by_album = saved.by_album;
         self.albums = saved.albums;
+        // framed by a patch, it stays so (0073)
+        self.frame = saved.frame;
+        if self.frame.as_ref().is_some_and(|f| f.text.is_some()) {
+            self.reweave();
+        }
         let _ = self.load_stop(current).await;
         self.recompute();
     }
@@ -2767,6 +2876,7 @@ impl Session {
             rounds: self.rounds.clone(),
             by_album: self.by_album,
             albums: self.albums.clone(),
+            frame: self.frame.clone(),
         });
     }
 
@@ -3159,7 +3269,7 @@ impl Session {
                                     crate::fork::note_arrivals(
                                         catalog.cards.keys().filter(|s| !self.catalog.cards.contains_key(*s)).cloned().collect(),
                                     );
-                                    self.learned.weave_into(&mut catalog);
+                                    self.weave(&mut catalog);
                                     self.catalog = catalog;
                                     self.recompute();
                                 }
@@ -3616,7 +3726,7 @@ impl Session {
     /// woven in, the branches following.
     pub fn reload_catalog(&mut self) -> Result<(), String> {
         let mut catalog = crate::catalog::Catalog::load(&self.catalog_dir).map_err(|e| e.to_string())?;
-        self.learned.weave_into(&mut catalog);
+        self.weave(&mut catalog);
         self.catalog = catalog;
         self.recompute();
         Ok(())

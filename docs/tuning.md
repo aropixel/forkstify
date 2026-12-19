@@ -167,6 +167,22 @@ is never weighed.
 | `discover_weight_cocoon` | `0.5` | At comfort 5: what an artist to discover's chances are multiplied by, when a branch head or a next artist is drawn. | Raise it to meet new artists in the cocoon more often; `0` = never there. |
 | `discover_weight_open` | `1.0` | The same at comfort 0, where never-played artists are already favoured. | Raise it above 1 to lean further towards them; lower it to keep the exploration among your own. |
 
+## Listening to a patch
+
+"Listen to it", on a patch, starts a journey framed by it
+([0073](decisions/0073-listening-to-a-patch.md)): its branches are built
+from the patch's artists, along its links. So that one never feels shut
+in, each artist's place in a branch may go to an artist from outside the
+patch, tied to the patch artist just before it — never two in a row,
+the branch steps aside and comes back. Where no patch artist is free,
+one from outside takes the place.
+
+| Setting | Default | What it does | Raise / lower |
+|---|---|---|---|
+| `patch_outside_cocoon` | `0.10` | At comfort 5: the chance that a place in a branch goes to an artist from outside the patch. | Raise it for more air around the patch; `0` keeps it closed — save when it runs out. Never above `0.5`. |
+| `patch_outside_open` | `0.35` | The same at comfort 0. | Lower it to hear the patch alone wide open; never above `0.5`, the patch keeping at least half the places. |
+| `patch_outside_hops` | `1.0` | In **links**: how far from the patch artist before it an artist from outside may be. | `2` reaches the neighbours' neighbours — around a large patch, much of the catalog. |
+
 ## The adventurous leap
 
 Every round proposes a branch "through the graph" (the cards' links) and an

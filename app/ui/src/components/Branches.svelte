@@ -18,6 +18,8 @@
   const gaps = $derived(view.gaps.length);
   /** A journey by album (0063): each branch is a whole album. */
   const byAlbum = $derived(view.journey.by_album);
+  /** Framed by a patch (0073): an artist outside it is marked. */
+  const frame = $derived(view.journey.frame);
   // an album's two ways in, on its row (Joel, 2026-12-13): now, in place
   // of the album on air and what was queued after it — or after, at the
   // end of the playlist, as a click on the branch does
@@ -61,7 +63,8 @@
             <span class="row">
               <span class="n"></span>
               <Cover url={info?.cover ?? null} size={44} />
-              <span class="what"><span class="sg-name t one">{info?.title ?? stop.title}</span><span class="one">{stop.artist}</span></span>
+              <span class="what"><span class="sg-name t one">{info?.title ?? stop.title}</span><span class="one">{stop.artist}{#if frame && !frame.artists.includes(stop.slug)}
+                <span class="out" title={j > 0 ? t("outside the patch · tied to {name}", { name: branch.stops[j - 1].artist }) : t("outside the patch")}>{t("outside the patch")}</span>{/if}</span></span>
               <span class="tn small meta src {stop.source}" aria-hidden="true">{mark(stop.source)}</span>
             </span>
           {/each}
@@ -187,4 +190,5 @@
     .opt .note { border-left: 0; padding: 0 0 12px 12px; }
     .node { position: static; align-self: flex-start; }
   }
+  .out { margin-left: 8px; font-size: 11px; color: var(--ink-quiet); border: 1px dashed var(--line-strong); border-radius: var(--radius-pill); padding: 1px 8px; }
 </style>

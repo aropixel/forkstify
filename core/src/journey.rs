@@ -48,6 +48,9 @@ pub struct Saved {
     pub by_album: bool,
     #[serde(default)]
     pub albums: Vec<crate::session::AlbumHeard>,
+    /// A journey framed by a patch stays so, resumed (0073).
+    #[serde(default)]
+    pub frame: Option<crate::session::Frame>,
 }
 
 /// The active profile's journey (0034).

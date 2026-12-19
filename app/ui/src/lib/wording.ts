@@ -45,6 +45,7 @@ const note = (n: string | null) => (n ? ` — ${n}` : "");
 export function reason(r: Reason): string {
   if (r === "Universe") return t("stay within the journey's universe");
   if (r === "Inserted") return t("inserted by you");
+  if (r === "InPatch") return t("in the patch");
   if ("Link" in r && r.Link.kind === "patch" && r.Link.patch)
     return `${t("via the patch {name}", { name: r.Link.patch })}${note(r.Link.note)}${tags(r.Link.shared_tags)}`;
   if ("Link" in r) {

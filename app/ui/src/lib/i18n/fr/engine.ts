@@ -215,4 +215,11 @@ export const engine: Record<string, string> = {
   "the numbers on this page are those in force": "les nombres de cette page sont ceux en vigueur",
   "apply": "appliquer",
   "not applied: the file refused it": "non appliqué : le fichier l'a refusé",
+  "listening to a patch": "écouter un patch",
+  "a journey through a patch's artists, a few others mixed in": "un voyage parmi les artistes d'un patch, quelques autres mêlés",
+  "How often an artist from outside the patch comes in": "À quelle fréquence un artiste hors du patch entre",
+  "In every branch of a journey framed by a patch, each artist's place goes to one from outside it with this chance: 0.1 is one place in ten. Never more than half. Two values: comfort 5 (cocoon) and comfort 0 (exploration).": "Dans chaque branche d'un voyage cadré par un patch, chaque place d'artiste revient à un artiste hors du patch avec cette chance : 0.1, c'est une place sur dix. Jamais plus de la moitié. Deux valeurs : confort 5 (cocon) et confort 0 (exploration).",
+  "How far from the patch it may be": "À quelle distance du patch il peut être",
+  "An artist from outside is at most this many links from the patch artist just before it. 1 keeps only the ones tied straight to it.": "Un artiste hors du patch est au plus à ce nombre de liens de l'artiste du patch juste avant lui. 1 ne garde que ceux qui lui sont liés directement.",
+  "0 to 0.5": "de 0 à 0.5",
 };

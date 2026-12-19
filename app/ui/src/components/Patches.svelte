@@ -49,6 +49,10 @@
   });
 
   const open = (p: PatchRow) => go({ name: "patch", slug: p.slug, title: p.name });
+  /** "Listen to it" (0073): a journey framed by the patch. */
+  async function listen(slug: string) {
+    if ((await send({ ListenToPatch: { slug, address: null } })) !== "Refused") go({ name: "listening" });
+  }
   const counts = (p: PatchRow) =>
     `${plural(p.artists, "{n} artist", "{n} artists")} · ${plural(p.links, "{n} link", "{n} links")}` +
     (p.new_artists ? ` · ${plural(p.new_artists, "{n} new to you", "{n} new to you")}` : "");
@@ -193,6 +197,7 @@
               <button class="sg-ico sg-ico-s" disabled={i === 0} aria-label={t("lay {name} earlier", { name: p.name })} title={t("earlier: the ones after it win")} onclick={() => move(p, -1)}><Icon name="up" size={16} /></button>
               <button class="sg-ico sg-ico-s" disabled={i === page.applied.length - 1} aria-label={t("lay {name} later", { name: p.name })} title={t("later: it wins over the ones before it")} onclick={() => move(p, 1)}><Icon name="down" size={16} /></button>
               <button class="sg-btn sg-btn-s" onclick={() => open(p)}>{t("open")}</button>
+              <button class="sg-play sg-play-s" aria-label={t("listen to {name}", { name: p.name })} title={t("listen to it")} onclick={() => listen(p.slug)}><Icon name="play" size={14} /></button>
             </div>
           </li>
         {/each}
@@ -249,6 +254,7 @@
               {#if p.applied}<span class="sg-chip sg-chip-playing"><Icon name="check" size={12} /> {t("applied")} · {mode(p)}</span>{/if}
               {#if p.newer}<span class="sg-chip sg-chip-yours">{t("v{n} is out", { n: p.newer })}</span>{/if}
               <button class="sg-btn sg-btn-s" onclick={() => open(p)}>{p.applied ? t("open") : t("look inside")}</button>
+              <button class="sg-play sg-play-s" aria-label={t("listen to {name}", { name: p.name })} title={t("listen to it")} onclick={() => listen(p.slug)}><Icon name="play" size={14} /></button>
             </div>
           </article>
         {/each}

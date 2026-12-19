@@ -58,6 +58,9 @@
     });
     return out;
   });
+  /** Framed by a patch (0073): a stop of an artist outside it is marked. */
+  const frame = $derived(view.journey.frame);
+  const outside = (slug: string) => !!frame && !frame.artists.includes(slug);
   const range = (g: Group) => Array.from({ length: g.end - g.start + 1 }, (_, k) => g.start + k);
 </script>
 
@@ -66,6 +69,18 @@
     <h2 class="sg-title">{t("the journey")}</h2>
     <span class="small meta">{plural(rows.length - from, "{n} track", "{n} tracks")} · {t("you are at {n}", { n: at - from + 1 })} · {t("{n} still to play", { n: view.queue.length })} ·
       {plural(view.journey.forks, "{n} fork so far", "{n} forks so far")}, {plural(view.journey.artists, "{n} artist traversed", "{n} artists traversed")}</span>
+    {#if frame}
+      <!-- framed by a patch (0073): which, a way out, and "apply" when it is heard before -->
+      <span class="frame">
+        <span class="sg-chip sg-chip-patch">
+          <button class="fname" title={t("open the patch")} onclick={() => go({ name: "patch", slug: frame.slug, title: frame.name })}>{t("in {name}", { name: frame.name })}</button>
+          <button class="leave" aria-label={t("leave the patch: the journey goes on, unframed")} title={t("leave the patch")} onclick={() => send("LeaveFrame")}><Icon name="close" size={12} stroke={2} /></button>
+        </span>
+        {#if !frame.applied}
+          <button class="sg-btn sg-btn-s" onclick={() => send(frame.address ? { ApplyPatchAt: { address: frame.address } } : { ApplyPatch: { slug: frame.slug } })}>{t("apply this patch")}</button>
+        {/if}
+      </span>
+    {/if}
   </div>
   {#each groups as group}
     <div class="grp" class:done={group.end < at} class:now={group.start <= at && at <= group.end && !!view.current} class:bare={!group.label}>
@@ -85,7 +100,8 @@
                 <button class="sg-name t" aria-label={t("play {title} now", { title: info?.title ?? stop.title })}
                   onclick={() => i !== at && send({ JumpTo: { row: i } })}>{info?.title ?? stop.title}</button>
                 <span><button class="artist link" title={t("{name}'s card →", { name: stop.artist })}
-                  onclick={() => go({ name: "artist", slug: stop.slug, hint: stop.artist })}>{stop.artist}</button></span>
+                  onclick={() => go({ name: "artist", slug: stop.slug, hint: stop.artist })}>{stop.artist}</button>{#if outside(stop.slug)}
+                  <span class="out" title={i > 0 ? t("outside the patch · tied to {name}", { name: rows[i - 1].artist }) : t("outside the patch")}>{t("outside the patch")}</span>{/if}</span>
                 <!-- the right column's words, when the window is too
                      narrow for the column -->
                 {#if why(stop, i)}<span class="small meta inline-why">{why(stop, i)}</span>{/if}
@@ -201,4 +217,12 @@
     .note { display: none; }
     .inline-why { display: block; }
   }
+  /* framed by a patch (0073) */
+  .frame { display: inline-flex; align-items: center; gap: 10px; margin-left: auto; }
+  .frame .sg-chip { gap: 6px; padding-right: 6px; }
+  .fname, .leave { color: inherit; }
+  .fname:hover { text-decoration: underline; }
+  .leave { display: inline-flex; padding: 3px; border-radius: 50%; }
+  .leave:hover { background: var(--role-catalog-tint); }
+  .out { margin-left: 8px; font-size: 11px; color: var(--ink-quiet); border: 1px dashed var(--line-strong); border-radius: var(--radius-pill); padding: 1px 8px; }
 </style>

@@ -777,6 +777,15 @@ engine), the top bar with search and history open.
   other actions beside "save it": the shared catalog's link again,
   remove, or dismiss for a suggestion. The list view's edit opens the
   same dialog.
+- **Done** (2026-12-19): **listening to a patch** (0073) — "listen to it"
+  beside "apply this patch" inside a patch, a play button on each row of
+  the patches page (the applied ones and forkstify's); the listening
+  screen's head carries the frame as a dashed patch chip ("in *name*",
+  its cross leaving the frame) and "apply this patch" while it is heard
+  before; a track by an artist outside the patch is marked "outside the
+  patch" in the journey and in the branches, its tooltip naming the
+  artist it is tied to (the one before it). The three numbers on the
+  engine page, a section "listening to a patch".
 
 ### Getting started (2026-12-05)
 

@@ -191,4 +191,8 @@ export const patches: Record<string, string> = {
   "It has {n} change waiting.": "Il a {n} changement en attente.",
   "It has {n} changes waiting.": "Il a {n} changements en attente.",
   "bring in the shared catalog's changes": "ramener les changements du catalogue partagé",
+  "listen to it": "l'écouter",
+  "listen to {name}": "écouter {name}",
+  "a journey through its artists, a few others mixed in": "un voyage parmi ses artistes, quelques autres mêlés",
+  "a journey through its artists, its links heard before you apply it": "un voyage parmi ses artistes : ses liens s'entendent avant que tu l'appliques",
 };

@@ -134,6 +134,20 @@ discover_weight_cocoon: number,
  */
 discover_weight_open: number, 
 /**
+ * The chance that an artist's place in a branch goes to one from
+ * outside the patch — at comfort 5…
+ */
+patch_outside_cocoon: number, 
+/**
+ * …and at comfort 0; never above 0.5, whatever is written.
+ */
+patch_outside_open: number, 
+/**
+ * In links: how far from the patch artist before it one from outside
+ * may be.
+ */
+patch_outside_hops: number, 
+/**
  * Under this closeness, no leap outside the graph — at comfort 5…
  */
 leap_floor_cocoon: number, 

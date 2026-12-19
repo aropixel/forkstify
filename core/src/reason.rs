@@ -26,6 +26,9 @@ pub enum Reason {
     Close { score: f32, shared_tags: Vec<String> },
     /// Nothing nearer: a walk within the journey's universe.
     Universe,
+    /// A journey framed by a patch (0073): an artist of the patch tied by
+    /// nothing to the branch.
+    InPatch,
     /// `fw <artist>`: a wander aimed at an artist, as asked.
     WanderTo { artist: String },
     /// `fw`: far from the journey, at this cosine.

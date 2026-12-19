@@ -763,8 +763,21 @@ impl Learned {
     /// The same, one applied patch left out: my catalog as it is without
     /// it, to show what it changes.
     pub fn weave_except(&self, catalog: &mut crate::catalog::Catalog, patch: Option<&str>) {
+        self.weave_all(catalog, patch, None);
+    }
+
+    /// The same, a patch not applied laid after the applied ones, under
+    /// mine: a journey framed by it hears it before it is applied (0073).
+    pub fn weave_with(&self, catalog: &mut crate::catalog::Catalog, extra: Option<&crate::patch::Patch>) {
+        self.weave_all(catalog, None, extra);
+    }
+
+    fn weave_all(&self, catalog: &mut crate::catalog::Catalog, patch: Option<&str>, extra: Option<&crate::patch::Patch>) {
         for applied in self.patches.iter().filter(|a| Some(a.slug.as_str()) != patch) {
             crate::patch::weave(catalog, &applied.patch);
+        }
+        if let Some(extra) = extra {
+            crate::patch::weave(catalog, extra);
         }
         for (from, to, link) in self.all_links() {
             weave_pair(catalog, from, to, Some(link));

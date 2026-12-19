@@ -46,8 +46,18 @@ dialog. **Then the patches**: the list, a patch inside (the comparison as
 chips, its map on the map's rules), making one. Checked at 1440 px.
 **Then the settings**: profile, setup, the engine, and the assistant a
 step reopens. Checked at 1440 px. Every screen of the boards is now in
-Signal. **Next**: Joel's pass in the real app (`app/dev`), then the
-fixes it brings.
+Signal. On the artist card, a click on the map opens the link's dialog
+with the block's actions. **Listening to a patch** (0073): the engine
+frames a journey by a patch's artists (`propose_within`, `framed_next`,
+artists from outside one step away, never two in a row, a chance by the
+comfort — `patch_outside_*` in `[tuning]`), `Command::ListenToPatch` /
+`LeaveFrame`, `State.journey.frame`, a patch not applied laid over in
+memory for the journey (`Learned::weave_with`), resumed with its frame,
+its artists warmed up first; in the app, "listen to it", the frame chip
+and the "outside the patch" marks. Core tested; the app builds; not
+heard yet. **Next**: Joel's pass in the real app (`app/dev`), listening
+to a patch first, then the fixes it brings; `:listen-patch` in the
+terminal later.
 
 ## The app brings the shared catalog's changes in (2026-12-18)
 

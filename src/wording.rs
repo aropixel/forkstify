@@ -109,6 +109,7 @@ pub fn reason(reason: &Reason) -> String {
         }
         Reason::Close { score, shared_tags } => format!("close to the branch's center ({score:.2}){}", tags(shared_tags)),
         Reason::Universe => "stay within the journey's universe".to_string(),
+        Reason::InPatch => "in the patch".to_string(),
         Reason::WanderTo { artist } => format!("wander — to {artist}, as asked"),
         Reason::WanderFar { score } => format!("wander — far from the journey ({score:.2})"),
         Reason::Gap { kind, note: n, around } => format!("{}{} · around {around}", label(kind), note(n)),

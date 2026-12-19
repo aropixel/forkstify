@@ -148,6 +148,16 @@ pub struct Tuning {
     /// …and at comfort 0.
     pub discover_weight_open: f32,
 
+    // --- a journey framed by a patch (0073) ---
+    /// The chance that an artist's place in a branch goes to one from
+    /// outside the patch — at comfort 5…
+    pub patch_outside_cocoon: f32,
+    /// …and at comfort 0; never above 0.5, whatever is written.
+    pub patch_outside_open: f32,
+    /// In links: how far from the patch artist before it one from outside
+    /// may be.
+    pub patch_outside_hops: f32,
+
     // --- the adventurous leap (cosine in the vector space) ---
     /// Under this closeness, no leap outside the graph — at comfort 5…
     pub leap_floor_cocoon: f32,
@@ -199,6 +209,9 @@ impl Default for Tuning {
             album_liked_weight: 2.0,
             discover_weight_cocoon: 0.5,
             discover_weight_open: 1.0,
+            patch_outside_cocoon: 0.10,
+            patch_outside_open: 0.35,
+            patch_outside_hops: 1.0,
             leap_floor_cocoon: 0.80,
             leap_floor_open: 0.60,
             leap_trust_cocoon: 0.86,
@@ -273,6 +286,9 @@ impl Tuning {
         check!(album_liked_weight, |v: f32| v.is_finite() && v >= 1.0, "1 and above");
         check!(discover_weight_cocoon, |v: f32| v.is_finite() && v >= 0.0, "0 and above");
         check!(discover_weight_open, |v: f32| v.is_finite() && v >= 0.0, "0 and above");
+        check!(patch_outside_cocoon, |v: f32| v.is_finite() && (0.0..=0.5).contains(&v), "0 to 0.5");
+        check!(patch_outside_open, |v: f32| v.is_finite() && (0.0..=0.5).contains(&v), "0 to 0.5");
+        check!(patch_outside_hops, |v: f32| v.is_finite() && v >= 1.0, "links, 1 and above");
         check!(leap_floor_cocoon, cosine, "-1 to 1");
         check!(leap_floor_open, cosine, "-1 to 1");
         check!(leap_trust_cocoon, cosine, "-1 to 1");
@@ -453,6 +469,15 @@ regulars_pool = 12.0
 # lean towards the unknown that comfort already gives.
 discover_weight_cocoon = 0.5
 discover_weight_open = 1.0
+
+# Listening to a patch (0073): in every branch, each artist's place may
+# go to an artist from outside the patch, tied to the patch artist just
+# before it, so that one never feels shut in. The chance slides from its
+# cocoon value (comfort 5) to its open value (comfort 0), never above
+# 0.5; patch_outside_hops says how many links away one may be.
+patch_outside_cocoon = 0.10
+patch_outside_open = 0.35
+patch_outside_hops = 1.0
 
 # The adventurous leap, in closeness (cosine) in the vector space. Under
 # the floor, no leap outside the graph; above the trust, a leap needs no

@@ -69,6 +69,13 @@
   const remove = () => act({ RemovePatch: { slug: appliedSlug } });
   const follow = (on: boolean) => act({ FollowPatch: { slug: appliedSlug, follow: on } });
   const update = () => act({ UpdatePatch: { slug: appliedSlug } });
+  /** "Listen to it" (0073): a journey framed by the patch. */
+  async function listen() {
+    busy = true;
+    const done = await send({ ListenToPatch: { slug: appliedSlug, address: isApplied ? null : address } });
+    busy = false;
+    if (done !== "Refused") go({ name: "listening" });
+  }
 
   const isApplied = $derived(patch?.applied !== null && patch?.applied !== undefined);
   const missing = $derived(patch?.artists.filter((a) => a.standing === "NoCard") ?? []);
@@ -157,6 +164,12 @@
           {#each chips as c}<span class="sg-chip {c.cls}">{c.text}</span>{:else}<span class="sg-chip">{t("changes nothing in your catalog")}</span>{/each}
         </div>
         {#if standings}<p class="small meta">{standings}</p>{/if}
+        <div class="actions">
+          <button class="sg-btn sg-btn-go" disabled={busy} onclick={listen}><Icon name="play" size={14} /> {t("listen to it")}</button>
+          <span class="small meta grow">{isApplied
+            ? t("a journey through its artists, a few others mixed in")
+            : t("a journey through its artists, its links heard before you apply it")}</span>
+        </div>
         <div class="actions">
           {#if !isApplied}
             <button class="sg-btn sg-btn-main" aria-busy={busy} disabled={busy || blocked} onclick={apply}>{t("apply this patch")}</button>

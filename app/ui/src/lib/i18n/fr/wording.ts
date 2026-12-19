@@ -25,6 +25,7 @@ export const wording: Record<string, string> = {
   "shared tags: {tags}": "tags en commun : {tags}",
   "stay within the journey's universe": "rester dans l'univers du parcours",
   "inserted by you": "ajouté par toi",
+  "in the patch": "dans le patch",
   "via {artist}: {reason}": "via {artist} : {reason}",
   "via the patch {name}": "via le patch {name}",
   "linked to {n} artists of the branch": "lié à {n} artistes de la branche",
