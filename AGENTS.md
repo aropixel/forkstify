@@ -279,7 +279,14 @@ The detail is in `docs/decisions/`. In summary:
   ([0071](docs/decisions/0071-making-a-patch-from-my-catalog.md)), in the
   catalog tree's `patches/` with the service store too, uncommitted and
   unsynced
-  ([0072](docs/decisions/0072-a-patch-made-here-in-the-catalog-tree-for-both-stores.md)).
+  ([0072](docs/decisions/0072-a-patch-made-here-in-the-catalog-tree-for-both-stores.md));
+  "listen to it" starts a journey framed by the patch — its artists
+  along its links, an applied one or not (laid over in memory) —, with
+  artists from outside mixed into every branch, one step away, never
+  two in a row, by a chance the comfort slides (`patch_outside_cocoon`
+  0.10, `patch_outside_open` 0.35, capped at 0.5); a chip leaves the
+  frame; the app first
+  ([0073](docs/decisions/0073-listening-to-a-patch.md)).
 - **Proposing a selection, from "my catalog"**: *changed by me* is the way
   in, across every state; a box per artist, the change in plain words,
   one pull request with the chosen paths only; git store only for now
