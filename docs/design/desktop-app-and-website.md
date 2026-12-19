@@ -770,6 +770,13 @@ engine), the top bar with search and history open.
   bottom. The assistant a step reopens (`Setup.svelte`) restyled too:
   the glass rail of steps, the current one violet. Kept beyond the
   boards: the profiles and the folders panels on the profile page.
+- **Decided** (Joel, 2026-12-19): on the artist card's small map, an
+  artist clicked opens its link's dialog at once — no block under the
+  map any more. The dialog says what the link is (its type, towards
+  whom — a click opens that card —, its note) and carries the block's
+  other actions beside "save it": the shared catalog's link again,
+  remove, or dismiss for a suggestion. The list view's edit opens the
+  same dialog.
 
 ### Getting started (2026-12-05)
 

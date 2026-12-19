@@ -123,6 +123,21 @@
   const why = (g: Guess) =>
     t("close in the vectors ({n}%)", { n: Math.round(g.closeness * 100) }) + (g.shared.length ? ` · ${t("shares {tags}", { tags: g.shared.join(", ") })}` : "");
   const kindOf = (l: LinkRow) => (l.mine ? "mine" : l.kind === "audience" ? "aud" : "cat");
+  /** What the dialog says of a link before its form: its type, towards
+   * whom, and why it is there — what the block under the map said. */
+  function aboutOf(o: Open) {
+    if (o.what === "link") {
+      const l = o.link;
+      const mark = l.mine ? "mine" : l.kind === "audience" ? "maybe" : "link";
+      const note = l.note ?? (l.kind === "audience" ? t("people who play one often play the other: not confirmed by anyone yet") : l.why.length ? "" : t("no note yet"));
+      return { mark, type: l.mine && l.kind === "mine" ? t("your link") : label(l.kind), slug: l.to, name: l.name, carded: l.carded, mine: l.mine, note };
+    }
+    if (o.what === "proposed") return { mark: "sug", type: `claude · ${label(o.p.kind)}`, slug: o.p.slug, name: o.p.name, carded: true, mine: false, note: o.p.reason };
+    if (o.what === "guess") return { mark: "sug", type: t("guessed"), slug: o.guess.slug, name: o.guess.name, carded: true, mine: false, note: why(o.guess) };
+    return null;
+  }
+  /** An action from the dialog closes it. */
+  const closing = (f: () => unknown) => () => { open = null; f(); };
   function counts(c: ArtistCard) {
     const mine = c.links.filter((l) => l.mine).length;
     const sug = c.guessed.length + c.proposed.length;
@@ -213,8 +228,8 @@
         {/if}
 
         {#if view === "map"}
-          <LinkMap {card} onedit={(link) => (open = { what: "link", link })} onremove={removeLink} onreset={resetLink}
-            onkeepguess={(guess) => (open = { what: "guess", guess })} onkeepproposed={(p) => (open = { what: "proposed", p })} ondismiss={dismiss} />
+          <LinkMap {card} current={open ? aboutOf(open)?.slug ?? null : null} onedit={(link) => (open = { what: "link", link })}
+            onkeepguess={(guess) => (open = { what: "guess", guess })} onkeepproposed={(p) => (open = { what: "proposed", p })} />
         {:else}
         <div class="head"><h3>{t("links")}</h3><span class="small meta">{t("the shared catalog's, and")} <span class="sg-chip sg-chip-yours mark">{t("yours")}</span> {t("— what you draw or change stays yours, never proposed")}</span></div>
         {#each card.links as link}
@@ -270,19 +285,44 @@
         {/if}
         {#if open}
           {@const o = open}
+          {@const ab = aboutOf(o)}
+          {#snippet about()}
+            {#if ab}
+              <div class="about {ab.mark}">
+                <span class="line">
+                  <span class="about-type">{ab.type}</span>
+                  <span class="accent">→</span>
+                  <button class="to" class:dim-name={!ab.carded} title={ab.carded ? t("open its card") : t("no card yet: look at it before keeping it")}
+                    onclick={closing(() => go({ name: "artist", slug: ab.slug }))}>{ab.name}</button>
+                  {#if ab.mine}<span class="sg-chip sg-chip-yours mark" title={t("drawn or changed by you — never proposed")}>{t("yours")}</span>{/if}
+                </span>
+                {#if ab.note}<span class="small note">{ab.note}</span>{/if}
+              </div>
+            {/if}
+          {/snippet}
+          {#snippet extra()}
+            {#if o.what === "link"}
+              {#if o.link.replaced}<button class="sg-btn" title={t("forget your change: the shared catalog's link again")} onclick={closing(() => resetLink(o.link))}>{t("shared catalog's")}</button>{/if}
+              <button class="sg-btn sg-btn-danger" title={t("remove, for you")} onclick={closing(() => removeLink(o.link))}>{t("remove")}</button>
+            {:else if o.what === "proposed"}
+              <button class="sg-btn" title={t("it will not be proposed again")} onclick={closing(() => dismiss(o.p.slug))}>{t("dismiss")}</button>
+            {:else if o.what === "guess"}
+              <button class="sg-btn" title={t("it will not be guessed again")} onclick={closing(() => dismiss(o.guess.slug))}>{t("dismiss")}</button>
+            {/if}
+          {/snippet}
           {#if o.what === "add"}
             <LinkEditor from={slug} fromName={card.name} kinds={card.kinds} onsubmit={written} oncancel={() => (open = null)} />
           {:else if o.what === "link"}
             <LinkEditor from={slug} fromName={card.name} kinds={card.kinds} target={{ slug: o.link.to, name: o.link.name }}
               title={o.link.kind === "audience" ? t("confirm {from} → {to}", { from: card.name, to: o.link.name }) : null}
-              initial={{ strength: o.link.proximity, how: howOf(o.link), why: o.link.why }}
+              initial={{ strength: o.link.proximity, how: howOf(o.link), why: o.link.why }} {about} {extra}
               onsubmit={written} oncancel={() => (open = null)} />
           {:else if o.what === "proposed"}
             <LinkEditor from={slug} fromName={card.name} kinds={card.kinds} target={{ slug: o.p.slug, name: o.p.name }}
-              initial={{ strength: o.p.proximity, how: o.p.kind, why: o.p.reason ? [o.p.reason] : [] }}
+              initial={{ strength: o.p.proximity, how: o.p.kind, why: o.p.reason ? [o.p.reason] : [] }} {about} {extra}
               onsubmit={written} oncancel={() => (open = null)} />
           {:else if o.what === "guess"}
-            <LinkEditor from={slug} fromName={card.name} kinds={card.kinds} target={{ slug: o.guess.slug, name: o.guess.name }}
+            <LinkEditor from={slug} fromName={card.name} kinds={card.kinds} target={{ slug: o.guess.slug, name: o.guess.name }} {about} {extra}
               onsubmit={written} oncancel={() => (open = null)} />
           {/if}
         {/if}
@@ -390,4 +430,14 @@
     main { padding: 0 24px 24px; }
     .card, .rest { grid-template-columns: minmax(0, 1fr); }
   }
+  /* in the link's dialog: what the link is, edged by where it comes from */
+  .about { display: flex; flex-direction: column; gap: 6px; padding: 12px 16px; border-radius: var(--radius); background: var(--veil-1);
+    border: 1px solid var(--line); border-left: 3px solid var(--role-catalog); }
+  .about.mine { border-left-color: var(--role-yours); }
+  .about.maybe { border-left: 3px dashed var(--ink-quiet); }
+  .about.sug { border-left: 3px dashed var(--role-branch); }
+  .about-type { font-size: var(--size-label); font-weight: 600; color: var(--role-catalog); }
+  .about.mine .about-type { color: var(--role-yours); }
+  .about.maybe .about-type { color: var(--ink-quiet); }
+  .about.sug .about-type { color: var(--role-branch); }
 </style>

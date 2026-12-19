@@ -4,25 +4,23 @@
   // in the centre, everyone it is tied to around it — closer the stronger
   // the link —, drawn by where the link comes from: the shared catalog,
   // mine, the same listeners to confirm, or guessed and not linked yet.
-  // One picked shows why it is there, and what can be done with it. The
+  // One picked opens its link's dialog, with why it is there and what
+  // can be done with it (Joel, 2026-12-19: no block under the map). The
   // artists have no portrait: a cover of theirs stands in (artist_cover).
-  import { go } from "../lib/route.svelte";
   import { label } from "../lib/wording";
   import type { ArtistCard } from "../lib/bindings/ArtistCard";
   import type { LinkRow } from "../lib/bindings/LinkRow";
   import type { Guess } from "../lib/bindings/Guess";
   import type { Proposed } from "../lib/bindings/Proposed";
-  import Gauge from "./Gauge.svelte";
   import { t } from "../lib/i18n/index.svelte";
 
-  let { card, onedit, onremove, onreset, onkeepguess, onkeepproposed, ondismiss }: {
+  let { card, current = null, onedit, onkeepguess, onkeepproposed }: {
     card: ArtistCard;
+    /** The artist whose link's dialog is open: ringed on the map. */
+    current?: string | null;
     onedit: (l: LinkRow) => void;
-    onremove: (l: LinkRow) => void;
-    onreset: (l: LinkRow) => void;
     onkeepguess: (g: Guess) => void;
     onkeepproposed: (p: Proposed) => void;
-    ondismiss: (slug: string) => void;
   } = $props();
 
   type Mark = "link" | "mine" | "maybe" | "sug";
@@ -61,43 +59,30 @@
     });
   });
 
-  let picked = $state<string | null>(null);
   let hover = $state<string | null>(null);
-  // another card: nothing picked
-  $effect(() => { card.slug; picked = null; });
-  let sel = $derived(nodes.find((n) => n.slug === picked) ?? null);
 
-  const count = (m: Mark) => nodes.filter((n) => n.mark === m).length;
   // smaller discs when the ring is crowded
   let size = $derived(nodes.length > 24 ? 40 : nodes.length > 16 ? 46 : 52);
   const centre = $derived(card.tops.find((t) => t.cover)?.cover ?? null);
   const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
-  const gaugeOf = (m: Mark) => (m === "mine" ? "mine" : m === "maybe" ? "aud" : m === "sug" ? "vec" : "cat");
 
   function typeOf(n: Node) {
     if (n.link) return n.link.mine && n.link.kind === "mine" ? t("your link") : label(n.link.kind);
     if (n.proposed) return `claude · ${label(n.proposed.kind)}`;
     return t("guessed");
   }
-  function noteOf(n: Node) {
-    if (n.link) {
-      if (n.link.note) return n.link.note;
-      if (n.mark === "maybe") return t("people who play one often play the other: not confirmed by anyone yet");
-      return n.link.why.length ? "" : t("no note yet");
-    }
-    if (n.proposed) return n.proposed.reason;
-    const g = n.guess!;
-    return t("close in the vectors ({n}%)", { n: Math.round(g.closeness * 100) }) + (g.shared.length ? ` · ${t("shares {tags}", { tags: g.shared.join(", ") })}` : "");
+  function pick(n: Node) {
+    if (n.link) onedit(n.link);
+    else if (n.proposed) onkeepproposed(n.proposed);
+    else if (n.guess) onkeepguess(n.guess);
   }
-  const pick = (slug: string) => (picked = picked === slug ? null : slug);
 </script>
 
-<svelte:window onkeydown={(e) => e.key === "Escape" && picked && (picked = null)} />
 
-<div class="map" class:picking={!!picked} style="--node:{size}px">
+<div class="map" class:picking={!!current} style="--node:{size}px">
   <svg viewBox="0 0 {W} {H}" aria-hidden="true">
     {#each nodes as n (n.slug)}
-      <line class="edge {n.mark} w{Math.max(1, Math.min(5, n.strength))}" class:on={n.slug === picked || n.slug === hover} x1={CX} y1={CY} x2={n.x} y2={n.y} />
+      <line class="edge {n.mark} w{Math.max(1, Math.min(5, n.strength))}" class:on={n.slug === current || n.slug === hover} x1={CX} y1={CY} x2={n.x} y2={n.y} />
     {/each}
   </svg>
   <span class="node centre" style="left:{(CX / W) * 100}%;top:{(CY / H) * 100}%">
@@ -105,9 +90,9 @@
     <span class="name">{card.name}</span>
   </span>
   {#each nodes as n (n.slug)}
-    <button class="node {n.mark} side-{n.side}" class:sel={n.slug === picked} class:dim={!!picked && n.slug !== picked} style="left:{(n.x / W) * 100}%;top:{(n.y / H) * 100}%"
-      aria-pressed={n.slug === picked} aria-label="{n.name}, {typeOf(n)}" title={n.name}
-      onclick={() => pick(n.slug)} onmouseenter={() => (hover = n.slug)} onmouseleave={() => (hover = null)}>
+    <button class="node {n.mark} side-{n.side}" class:sel={n.slug === current} class:dim={!!current && n.slug !== current} style="left:{(n.x / W) * 100}%;top:{(n.y / H) * 100}%"
+      aria-haspopup="dialog" aria-label="{n.name}, {typeOf(n)}" title={n.name}
+      onclick={() => pick(n)} onmouseenter={() => (hover = n.slug)} onmouseleave={() => (hover = null)}>
       <span class="pic">{#if n.cover}<img src={n.cover} alt="" loading="lazy" />{:else}<span class="ini">{initials(n.name)}</span>{/if}</span>
       <span class="name" aria-hidden="true">{n.name}</span>
     </button>
@@ -121,43 +106,9 @@
   <span><span class="lg sug"></span>{t("suggested, not linked yet")}</span>
 </div>
 
-{#if sel}
-  {@const n = sel}
-  <div class="detail {n.mark}" role="status">
-    <div class="what">
-      <span class="line">
-        <span class="type">{typeOf(n)}</span>
-        <span class="accent">→</span>
-        <button class="to" class:dim-name={n.link && !n.link.carded} title={n.link && !n.link.carded ? t("no card yet: look at it before keeping it") : null}
-          onclick={() => go({ name: "artist", slug: n.slug })}>{n.name}</button>
-        {#if n.link?.mine}<span class="sg-chip sg-chip-yours mark" title={t("drawn or changed by you — never proposed")}>{t("yours")}</span>{/if}
-      </span>
-      {#if n.link?.why.length}<div class="whys">{#each n.link.why as w}<span class="sg-chip sg-chip-yours">{w}</span>{/each}</div>{/if}
-      {#if noteOf(n)}<span class="note">{noteOf(n)}</span>{/if}
-    </div>
-    <Gauge value={n.strength} kind={gaugeOf(n.mark)} />
-    <div class="acts">
-      {#if n.link}
-        {@const l = n.link}
-        <button class="sg-btn sg-btn-s go-b" onclick={() => onedit(l)}>{n.mark === "maybe" ? t("confirm") : t("edit")}</button>
-        {#if l.replaced}<button class="sg-btn sg-btn-s" title={t("forget your change: the shared catalog's link again")} onclick={() => onreset(l)}>{t("shared catalog's")}</button>{/if}
-        <button class="sg-btn sg-btn-s" title={t("remove, for you")} onclick={() => onremove(l)}>{t("remove")}</button>
-      {:else if n.proposed}
-        {@const p = n.proposed}
-        <button class="sg-btn sg-btn-s go-b" onclick={() => onkeepproposed(p)}>{t("keep")}</button>
-        <button class="sg-btn sg-btn-s" title={t("it will not be proposed again")} onclick={() => ondismiss(p.slug)}>{t("dismiss")}</button>
-      {:else if n.guess}
-        {@const g = n.guess}
-        <button class="sg-btn sg-btn-s go-b" onclick={() => onkeepguess(g)}>{t("keep")}</button>
-        <button class="sg-btn sg-btn-s" title={t("it will not be guessed again")} onclick={() => ondismiss(g.slug)}>{t("dismiss")}</button>
-      {/if}
-    </div>
-  </div>
-{:else}
-  <p class="detail none meta">{nodes.length
-    ? t("Pick an artist around {name} to see why it is there, and to edit, confirm, keep or dismiss it.", { name: card.name })
-    : t("no link yet")}</p>
-{/if}
+<p class="hint meta">{nodes.length
+  ? t("Pick an artist around {name} to see why it is there, and to edit, confirm, keep or dismiss it.", { name: card.name })
+  : t("no link yet")}</p>
 
 <style>
   /* the artist's links as a small map, on the big map's rules (Signal):
@@ -214,27 +165,5 @@
   .lg.maybe { border-top: 2px dashed var(--ink-quiet); }
   .lg.sug { border-top: 2.5px dotted var(--role-branch); }
 
-  /* the one picked: what ties it, and what can be done, on a soft card */
-  .detail { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; min-height: 76px; margin: 0;
-    padding: 14px 18px; border-radius: var(--radius); background: var(--veil-2); border-left: 3px solid var(--role-catalog); }
-  .detail.none { background: none; border-left-color: transparent; padding-left: 0; font-size: var(--size-meta); }
-  .detail.mine { border-left-color: var(--role-yours); }
-  .detail.maybe { border-left: 3px dashed var(--ink-quiet); }
-  .detail.sug { border-left: 3px dashed var(--role-branch); }
-  .meta { color: var(--ink-quiet); }
-  .what { flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
-  .line { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; }
-  .type { font-size: var(--size-label); font-weight: 600; color: var(--role-catalog); }
-  .mine .type { color: var(--role-yours); }
-  .maybe .type { color: var(--ink-quiet); }
-  .sug .type { color: var(--role-branch); }
-  .accent { color: var(--role-branch); }
-  .to { font-family: var(--font-display); font-weight: 600; color: var(--ink); }
-  .to:hover { color: var(--role-catalog); }
-  .dim-name { color: var(--ink-quiet); font-weight: 400; }
-  .mark { height: 22px; padding: 0 8px; font-size: 11px; }
-  .whys { display: flex; flex-wrap: wrap; gap: 6px; }
-  .note { font-size: var(--size-meta); color: var(--ink-quiet); }
-  .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-  .go-b { border-color: var(--role-yours); color: var(--role-yours); }
+  .hint { margin: 0; font-size: var(--size-meta); }
 </style>

@@ -8,7 +8,7 @@
   // the one thing always set —, then, if you like, how they are linked
   // (a type of the catalog) and why (a few words, as tokens). It stays
   // yours: never in a card, never proposed.
-  import { onMount } from "svelte";
+  import { onMount, type Snippet } from "svelte";
   import { ask } from "../lib/frontier";
   import { label } from "../lib/wording";
   import { t } from "../lib/i18n/index.svelte";
@@ -18,7 +18,7 @@
 
   type Target = { slug: string; name: string };
 
-  let { from, fromName, kinds, target = null, initial = null, title = null, onsubmit, oncancel }: {
+  let { from, fromName, kinds, target = null, initial = null, title = null, about, extra, onsubmit, oncancel }: {
     from: string;
     fromName: string;
     kinds: Kind[];
@@ -26,6 +26,10 @@
     target?: Target | null;
     initial?: { strength: number; how: string | null; why: string[] } | null;
     title?: string | null;
+    /** What the link is and why it is there, under the heading. */
+    about?: Snippet;
+    /** More actions beside "save it": remove, dismiss… */
+    extra?: Snippet;
     onsubmit: (w: Written) => void;
     oncancel: () => void;
   } = $props();
@@ -101,6 +105,7 @@
       </div>
       <button class="ico" aria-label={t("close")} title={t("close")} onclick={oncancel}><Icon name="close" /></button>
     </div>
+    {@render about?.()}
 
     {#if !target}
       <div class="col field">
@@ -164,6 +169,7 @@
     <div class="row">
       <button class="btn primary" disabled={!to} onclick={submit}>{target ? t("save it") : t("add it")}</button>
       <button class="btn" onclick={oncancel}>{t("cancel")}</button>
+      {@render extra?.()}
       <span class="small meta">{t("it stays in your forkstify")}</span>
     </div>
   </div>
