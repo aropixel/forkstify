@@ -882,6 +882,9 @@ engine), the top bar with search and history open.
   / patches, each with its stroke (to confirm and suggestions stay off
   the map); "around" 1–2–3; "familiarity" a five-step bar, "all" or
   "3 and more"; "the journey"; "*n* of *m* artists shown" at the end.
+  Then (Joel, the same day): a folded group unrolls on a line of its
+  own under the bar, not sideways — the chip stays in place, violet
+  while open, a second click or the cross folds it.
 
 ### Getting started (2026-12-05)
 

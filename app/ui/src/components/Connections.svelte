@@ -571,20 +571,8 @@
         {/each}
       </span>
       <span class="sep" aria-hidden="true"></span>
-      {#if unrolled === "links"}
-        <span class="fx-open" role="group" aria-label={t("links")}>
-          <span class="fx-l">{t("links")}</span>
-          <span class="fx-opts">
-            {#each LINKS as o}
-              <button class="fx-o" class:on={links === o.k} aria-pressed={links === o.k} title={t(o.tip)} onclick={() => { links = o.k; keepFilters(); }}>
-                {#if o.k !== "hidden" && o.k !== "all"}<svg class="stroke {o.k}" viewBox="0 0 26 10" aria-hidden="true"><path d="M2 5H24" /></svg>{/if}{t(o.label)}</button>
-            {/each}
-          </span>
-          <button class="fx-x" aria-label={t("fold links")} aria-expanded="true" onclick={() => (unrolled = null)}><Icon name="close" size={14} /></button>
-        </span>
-      {:else}
-        <button class="sg-chip fx" class:set={links !== "hidden"} aria-expanded="false" onclick={() => (unrolled = "links")}>{t("links")} <b>{t(LINKS.find((o) => o.k === links)!.label)}</b><Icon name="more" size={14} /></button>
-      {/if}
+      <button class="sg-chip fx" class:set={links !== "hidden"} class:open={unrolled === "links"} aria-expanded={unrolled === "links"} aria-controls="fx-row"
+        onclick={() => (unrolled = unrolled === "links" ? null : "links")}>{t("links")} <b>{t(LINKS.find((o) => o.k === links)!.label)}</b><Icon name="down" size={14} /></button>
       <span class="sep" aria-hidden="true"></span>
       <span class="fb-g" role="group" aria-label={t("around the artist picked")}><span class="fb-l">{t("around")}</span>
         <span class="stops">
@@ -605,21 +593,8 @@
         <span class="fb-l">{least ? t("{n} and more", { n: least }) : t("all")}</span>
       </span>
       <span class="sep" aria-hidden="true"></span>
-      {#if unrolled === "few"}
-        <span class="fx-open" role="group" aria-label={t("few links")}>
-          <span class="fx-l">{t("few links")}</span>
-          <span class="fx-opts">
-            {#each [null, 0, 1, 2, 3, 5] as n}
-              <button class="fx-o" class:on={fewest === n} aria-pressed={fewest === n}
-                title={n === null ? t("every artist alike") : n === 0 ? t("the artists with no link, brought onto the map") : plural(n, "the artists with {n} link or fewer", "the artists with {n} links or fewer")}
-                onclick={() => { fewest = n; keepFilters(); }}>{n === null ? t("off") : n === 0 ? t("none") : `≤ ${n}`}{n === null ? "" : ` · ${countAt(n)}`}</button>
-            {/each}
-          </span>
-          <button class="fx-x" aria-label={t("fold few links")} aria-expanded="true" onclick={() => (unrolled = null)}><Icon name="close" size={14} /></button>
-        </span>
-      {:else}
-        <button class="sg-chip fx" class:set={fewest !== null} aria-expanded="false" onclick={() => (unrolled = "few")}>{t("few links")} <b>{fewest === null ? t("off") : fewest === 0 ? t("none") : `≤ ${fewest}`}</b><Icon name="more" size={14} /></button>
-      {/if}
+      <button class="sg-chip fx" class:set={fewest !== null} class:open={unrolled === "few"} aria-expanded={unrolled === "few"} aria-controls="fx-row"
+        onclick={() => (unrolled = unrolled === "few" ? null : "few")}>{t("few links")} <b>{fewest === null ? t("off") : fewest === 0 ? t("none") : `≤ ${fewest}`}</b><Icon name="down" size={14} /></button>
       {#if journey && (journey.current || journey.past.length)}
         <span class="sep" aria-hidden="true"></span>
         <button class="sg-chip fb-c" class:in={trail} aria-pressed={trail} title={t("the artists played, what is queued and the branches on offer, drawn on the map")}
@@ -627,6 +602,27 @@
       {/if}
       <span class="shown fb-l">{t("{n} of {m} artists shown", { n: shown.size, m: (rows ?? []).filter((r) => !r.excluded || standings["excluded"]).length })}
         {#if hiding}<button class="link" onclick={everything}>{t("show everything")}</button>{/if}</span>
+      <!-- a folded group unrolls on a line of its own, under the bar -->
+      {#if unrolled}
+        <div class="fx-row" id="fx-row" role="group" aria-label={unrolled === "links" ? t("links") : t("few links")}>
+          <span class="fx-l">{unrolled === "links" ? t("links") : t("few links")}</span>
+          <span class="fx-opts">
+            {#if unrolled === "links"}
+              {#each LINKS as o}
+                <button class="fx-o" class:on={links === o.k} aria-pressed={links === o.k} title={t(o.tip)} onclick={() => { links = o.k; keepFilters(); }}>
+                  {#if o.k !== "hidden" && o.k !== "all"}<svg class="stroke {o.k}" viewBox="0 0 26 10" aria-hidden="true"><path d="M2 5H24" /></svg>{/if}{t(o.label)}</button>
+              {/each}
+            {:else}
+              {#each [null, 0, 1, 2, 3, 5] as n}
+                <button class="fx-o" class:on={fewest === n} aria-pressed={fewest === n}
+                  title={n === null ? t("every artist alike") : n === 0 ? t("the artists with no link, brought onto the map") : plural(n, "the artists with {n} link or fewer", "the artists with {n} links or fewer")}
+                  onclick={() => { fewest = n; keepFilters(); }}>{n === null ? t("off") : n === 0 ? t("none") : `≤ ${n}`}{n === null ? "" : ` · ${countAt(n)}`}</button>
+              {/each}
+            {/if}
+          </span>
+          <button class="fx-x" aria-label={unrolled === "links" ? t("fold links") : t("fold few links")} onclick={() => (unrolled = null)}><Icon name="close" size={14} /></button>
+        </div>
+      {/if}
     </div>
   </section>
   {/if}
@@ -1065,14 +1061,16 @@
   .fx b { font-weight: 600; color: var(--ink); }
   .fb .fx.set { border-color: var(--role-branch); color: var(--role-branch); }
   .fx.set b { color: var(--role-branch); }
-  .fx-open { display: inline-flex; align-items: center; gap: 4px; height: 30px; padding: 0 3px 0 12px; border-radius: var(--radius-pill);
-    border: 1px solid var(--role-branch); background: var(--role-branch-tint); max-width: 100%; }
-  .fx-l { font-size: 12px; color: var(--role-branch); font-weight: 600; padding-right: 6px; white-space: nowrap; }
-  .fx-opts { display: flex; align-items: center; gap: 2px; overflow-x: auto; scrollbar-width: none; }
-  .fx-o { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px; border-radius: var(--radius-pill); font-size: 12px; color: var(--ink); white-space: nowrap; }
+  .fx :global(svg) { transition: transform var(--dur) ease; }
+  .fb .fx.open { border-color: var(--role-branch); background: var(--role-branch-tint); color: var(--role-branch); }
+  .fx.open :global(svg) { transform: rotate(180deg); }
+  .fx-row { flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-top: 10px; border-top: 1px solid var(--line); }
+  .fx-l { font-size: 12px; color: var(--role-branch); font-weight: 600; padding-right: 8px; white-space: nowrap; }
+  .fx-opts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; flex: 1 1 auto; }
+  .fx-o { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: var(--radius-pill); font-size: 12px; color: var(--ink); white-space: nowrap; }
   .fx-o:hover { background: var(--veil-2); }
-  .fx-o.on, .fx-o.on:hover { background: var(--ink); color: var(--bg); font-weight: 600; }
-  .fx-x { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border-radius: 50%; color: var(--role-branch); }
+  .fx-o.on, .fx-o.on:hover { background: var(--ink); border-color: var(--ink); color: var(--bg); font-weight: 600; }
+  .fx-x { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border-radius: 50%; color: var(--role-branch); }
   .fx-x:hover { background: var(--veil-2); }
   .stroke { width: 26px; height: 10px; flex: none; }
   .stroke path { fill: none; stroke-width: 2.5; stroke-linecap: round; }
