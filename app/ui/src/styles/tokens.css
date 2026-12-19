@@ -159,11 +159,16 @@ body {
   font-size: var(--size-text);
   line-height: var(--leading-cell);
   -webkit-font-smoothing: antialiased;
+  background: var(--bg);
+}
+/* the halos stay put while the page scrolls: on a fixed layer of their
+   own, painted once — a `background-attachment: fixed` repainted the
+   whole window on every frame of a scroll (measured 2026-12-19) */
+body::before {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
   background:
     radial-gradient(1200px 600px at 80% -200px, var(--halo-violet) 0, transparent 60%),
-    radial-gradient(900px 500px at -10% 400px, var(--halo-green) 0, transparent 55%),
-    var(--bg);
-  background-attachment: fixed;
+    radial-gradient(900px 500px at -10% 400px, var(--halo-green) 0, transparent 55%);
 }
 .mono { font-family: var(--font-mono); }
 .display { font-family: var(--font-display); }

@@ -152,7 +152,9 @@
   .back button:hover { color: var(--ink); }
   .app { min-height: 100vh; display: flex; flex-direction: column; }
   /* the header and the bar, always in sight */
-  .top { position: sticky; top: 0; z-index: 10; background: rgba(8, 10, 18, .94); backdrop-filter: blur(14px); }
+  /* no backdrop blur: it cost a frame in two while scrolling, and at
+     this opacity it barely showed (measured 2026-12-19) */
+  .top { position: sticky; top: 0; z-index: 10; background: rgba(8, 10, 18, .97); }
   /* on listening the bar lies over the page rather than in its flow: its
      coming and going must not move what it is measured against */
   .over { position: absolute; top: 100%; left: 0; right: 0; }

@@ -61,7 +61,7 @@ last three starts (`starts.json`, `Home.recent`) and the ghosts of a
 seed, a branch and a fork; checked in a headless browser, English and
 French. The patch's play buttons did nothing because the `app/dev`
 binary predated `ListenToPatch`: rebuilt, and a command a binary cannot
-take now shows as a failure. **Next**: Joel's pass in the real app (`app/dev`), listening
+take now shows as a failure. **Scrolling was slow** (Joel, the home): measured in headless Chromium with 517 artists and 1800 links, the body's `background-attachment: fixed` repainted the whole window on every frame of a scroll (7.6 s of raster for 3 s of scrolling), and the header's backdrop blur dropped one frame in two. The halos moved to a fixed layer of their own, the blur went: 0.16 s of raster, no frame dropped. Idle, hover, zoom and a pick cost little. Not checked in the app's WebKitGTK yet. **Next**: Joel's pass in the real app (`app/dev`), listening
 to a patch first, then the fixes it brings; `:listen-patch` in the
 terminal later.
 
