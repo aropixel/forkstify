@@ -545,7 +545,9 @@
     if (rows && width && height && !fitted) {
       fitted = true;
       // the map opens on what plays, when something does (Signal 4)
-      requestAnimationFrame(() => { fit(); if (!home && playing && onMap.has(playing)) centre(playing); });
+      // the home's map opens closer: three steps of the zoom past the
+      // whole map (Joel, 2026-12-19); "whole map" still shows it all
+      requestAnimationFrame(() => { fit(); if (home) zoomAt(width / 2, height / 2, 1.4 ** 3); else if (playing && onMap.has(playing)) centre(playing); });
     }
   });
 
