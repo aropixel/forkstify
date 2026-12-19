@@ -19,9 +19,14 @@ Latin and Latin Extended, their OFL beside them), Roboto removed, the
 ground with its two halos, the roles and their tints, the gradients,
 the radii; the old names kept on Signal's values so every screen
 already wears the colours, until it is redrawn. `npm run check` and
-the page build pass; not looked at in the app yet. **Next**: the
-shared pieces (buttons, chips, the play button, the comfort stops, the
-top bar), then listening.
+the page build pass. **Then the shared pieces** (`styles/pieces.css`,
+classes `sg-*`): buttons, icon buttons, the play button, chips, keys,
+fields, segments, toggle, tabs, pop-overs, dialog — worn by the top
+bar, the search, the history, the one-line player (a floating glass
+bar), the notices (now bottom centre), the shortcuts, the settings'
+tabs, the gauge and the covers. The top bar checked in a headless
+browser at 1440 px (one line, as the mockup) and 1100 px (wraps);
+the rest not looked at in the app yet. **Next**: listening.
 
 ## The app brings the shared catalog's changes in (2026-12-18)
 

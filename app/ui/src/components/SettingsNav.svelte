@@ -7,16 +7,17 @@
 </script>
 
 <nav aria-label="settings">
-  <span class="meta">{t("settings")}</span>
-  {#each pages as p}
-    <button class="btn small" class:on={route.screen.name === p.name} aria-current={route.screen.name === p.name ? "page" : undefined}
-      onclick={() => go({ name: p.name }, true)}>{t(p.label)}</button>
-  {/each}
+  <span class="sg-kick">{t("settings")}</span>
+  <span class="sg-tabs tabs">
+    {#each pages as p}
+      <button class:on={route.screen.name === p.name} aria-current={route.screen.name === p.name ? "page" : undefined}
+        onclick={() => go({ name: p.name }, true)}>{t(p.label)}</button>
+    {/each}
+  </span>
 </nav>
 
 <style>
-  nav { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-5) var(--space-9); border-bottom: var(--border-panel); }
-  .meta { margin-right: var(--space-6); }
-  .btn { min-height: 32px; padding: 0 var(--space-5); }
-  .on { border-color: var(--text-bright); background: var(--surface-raised); color: var(--text-bright); font-weight: 700; }
+  nav { display: flex; align-items: flex-end; gap: var(--space-9); padding: var(--space-6) 48px 0; }
+  .sg-kick { padding-bottom: 12px; }
+  .tabs { flex-grow: 1; }
 </style>

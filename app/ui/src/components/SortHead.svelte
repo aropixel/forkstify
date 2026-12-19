@@ -12,7 +12,7 @@
 <style>
   .head { display: inline-flex; min-width: 0; }
   button { display: inline-flex; align-items: center; gap: 4px; color: inherit; white-space: nowrap; }
-  button:hover { color: var(--text-bright); }
-  button.on { color: var(--text-bright); font-weight: 700; }
+  button:hover { color: var(--ink); }
+  button.on { color: var(--ink); font-weight: 600; }
   .arrow { display: inline-block; min-width: 1ch; font-size: 9px; color: var(--role-branch); }
 </style>

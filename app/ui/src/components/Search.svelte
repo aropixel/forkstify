@@ -10,6 +10,7 @@
   import type { Seed } from "../lib/bindings/Seed";
   import { go } from "../lib/route.svelte";
   import { t } from "../lib/i18n/index.svelte";
+  import Icon from "./Icon.svelte";
 
   let filter = $state("");
   let found = $state<Artist[]>([]);
@@ -76,21 +77,24 @@
 <svelte:window onpointerdown={outside} />
 <div class="search" bind:this={box}>
   <label for="q" class="hidden">{t("start from an artist or a track")}</label>
-  <input id="q" class="mono" type="search" placeholder={t("start from an artist or a track")} bind:value={filter}
-    onfocus={() => (open = true)} oninput={() => (open = true)}
-    onkeydown={(e) => { if (e.key === "Escape") { done(); (e.target as HTMLInputElement).blur(); } }} />
-  <kbd class="mono" aria-hidden="true">/</kbd>
+  <span class="sg-field sg-field-pill box">
+    <Icon name="search" size={18} stroke={1.8} />
+    <input id="q" type="search" placeholder={t("start from an artist or a track")} bind:value={filter}
+      onfocus={() => (open = true)} oninput={() => (open = true)}
+      onkeydown={(e) => { if (e.key === "Escape") { done(); (e.target as HTMLInputElement).blur(); } }} />
+    <span class="sg-key" aria-hidden="true">/</span>
+  </span>
   {#if open && filter.trim()}
-    <div class="results" role="region" aria-label={t("search results")}>
+    <div class="results sg-pop" role="region" aria-label={t("search results")}>
       {#if found.length}
         <div class="found">
           {#each found as artist}
             <div class="line">
               {#if artist.slug}
-                <button class="mono name" onclick={() => card(artist.slug!)}>{artist.name}</button>
-                <button class="go" title={t("start a journey from {name}", { name: artist.name })} onclick={() => start({ Artist: artist.slug! })}>→</button>
+                <button class="sg-name name" onclick={() => card(artist.slug!)}>{artist.name}</button>
+                <button class="sg-ico sg-ico-s go" aria-label={t("start a journey from {name}", { name: artist.name })} title={t("start a journey from {name}", { name: artist.name })} onclick={() => start({ Artist: artist.slug! })}><Icon name="go" size={18} stroke={1.8} /></button>
               {:else}
-                <button class="mono name dim" title={t("no card yet: look at it before keeping it")}
+                <button class="sg-name name dim" title={t("no card yet: look at it before keeping it")}
                   onclick={() => card(artist.key, artist.name)}>{artist.name}</button>
                 <span class="small meta">{t("no card yet")}</span>
               {/if}
@@ -98,19 +102,21 @@
           {/each}
         </div>
       {:else}
-        <span class="small meta">{t("nothing in the catalog by that name")}</span>
+        <span class="small meta note">{t("nothing in the catalog by that name")}</span>
       {/if}
       {#if filter.trim().length >= 3}
         <div class="found">
-          <span class="small meta">{spotify ? (spotify.why ? `Spotify: ${spotify.why}` : t(spotify.found.length ? "on Spotify" : "nothing on Spotify")) : t("asking Spotify…")}</span>
+          <span class="sg-kick note">{spotify ? (spotify.why ? `Spotify: ${spotify.why}` : t(spotify.found.length ? "on Spotify" : "nothing on Spotify")) : t("asking Spotify…")}</span>
           {#each spotify?.found ?? [] as f}
             {#if "Track" in f.hit}
               {@const tr = f.hit.Track}
               <div class="line">
-                <span class="mono what"><span class="t">{tr.title}</span> <span class="meta">— {tr.artist}</span>
-                  <span class="small meta">{spotifyNote(f)}</span></span>
-                <button class="go" disabled={making === tr.artist} title={t(tr.slug ? "start a journey from this track" : "make the artist's card, then start from this track")}
-                  onclick={() => playFound(f)}>{making === tr.artist ? "…" : "→"}</button>
+                <span class="what"><span class="sg-name t">{tr.title}</span>
+                  <span class="small meta">{tr.artist} · {spotifyNote(f)}</span></span>
+                <button class="sg-ico sg-ico-s go" disabled={making === tr.artist} aria-busy={making === tr.artist}
+                  aria-label={t(tr.slug ? "start a journey from this track" : "make the artist's card, then start from this track")}
+                  title={t(tr.slug ? "start a journey from this track" : "make the artist's card, then start from this track")}
+                  onclick={() => playFound(f)}>{#if making === tr.artist}<span class="sg-spin"></span>{:else}<Icon name="go" size={18} stroke={1.8} />{/if}</button>
               </div>
             {/if}
           {/each}
@@ -121,24 +127,22 @@
 </div>
 
 <style>
-  .search { position: relative; display: flex; align-items: center; gap: var(--space-3); }
+  .search { position: relative; }
   .hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  input { width: 280px; max-width: 100%; height: 32px; box-sizing: border-box; padding: 0 var(--space-6); border: 1px solid var(--text-dim);
-    border-radius: 6px; background: var(--surface-panel); color: var(--text-bright); font: inherit; }
-  kbd { padding: 0 var(--space-3); border: 1px solid var(--text-dim); border-radius: 4px; color: var(--text-meta); font-size: var(--text-term); }
-  .results { position: absolute; z-index: 20; top: calc(100% + 6px); left: 0; width: 460px; max-width: calc(100vw - 2 * var(--space-9));
-    max-height: 70vh; overflow-y: auto; box-sizing: border-box; padding: var(--space-6) var(--space-8); display: flex; flex-direction: column; gap: var(--space-6);
-    background: var(--surface-panel); border: 1px solid var(--text-dim); border-radius: 8px;
-    box-shadow: 0 12px 32px color-mix(in oklab, var(--surface-terminal) 70%, transparent); }
+  .box { width: 100%; height: 40px; color: var(--ink-quiet); }
+  .box input { color: var(--ink); }
+  .box input::-webkit-search-cancel-button { display: none; }
+  .results { position: absolute; z-index: 20; top: calc(100% + 6px); left: 0; width: 470px; max-width: calc(100vw - 96px);
+    max-height: 70vh; overflow-y: auto; }
   .found { display: flex; flex-direction: column; }
-  .line { display: flex; align-items: center; justify-content: space-between; gap: var(--space-6); min-height: 32px; }
-  .name { color: var(--role-catalog); text-align: left; }
-  .name:hover { opacity: .5; }
-  .t { color: var(--text-bright); font-weight: 700; }
-  .meta { color: var(--text-meta); }
-  .dim { color: var(--text-dim); }
+  .note { padding: 8px 10px 4px; }
+  .line { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 12px; min-height: 40px; padding: 4px 10px; border-radius: 10px; }
+  .line:hover { background: var(--veil-2); }
+  .name { text-align: left; color: var(--ink); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .name:hover { color: var(--role-catalog); }
+  .dim { color: var(--ink-quiet); font-weight: 400; }
   .what { display: flex; flex-direction: column; min-width: 0; }
-  .go { width: 32px; height: 32px; border-radius: 6px; color: var(--role-branch); font-weight: 700; }
-  .go:hover { background: var(--surface-raised); }
-  button:disabled { opacity: .5; cursor: default; }
+  .what > * { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .meta { color: var(--ink-quiet); }
+  .go { color: var(--role-branch); }
 </style>

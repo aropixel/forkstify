@@ -9,10 +9,10 @@
 </span>
 
 <style>
-  .gauge { flex: none; display: inline-flex; gap: 2px; }
-  .s { display: block; width: 5px; height: 10px; border-radius: 1px; background: var(--text-dim); }
+  .gauge { flex: none; display: inline-flex; gap: 2px; vertical-align: -1px; }
+  .s { display: block; width: 5px; height: 12px; border-radius: 2px; background: var(--veil-3); }
   .cat .on { background: var(--role-catalog); }
-  .vec .on { background: var(--role-vector); }
-  .aud .on { background: var(--text-meta); }
-  .mine .on { background: var(--role-edit); }
+  .vec .on { background: var(--role-comfort); }
+  .aud .on { background: var(--ink-quiet); }
+  .mine .on { background: var(--role-yours); }
 </style>

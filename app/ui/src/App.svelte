@@ -131,8 +131,8 @@
     {#key route.screen.slug + route.screen.title + (route.screen.row ?? "")}<AlbumCard slug={route.screen.slug} title={route.screen.title} row={route.screen.row ?? null} track={route.screen.track ?? null} />{/key}
   {:else if !view.current && view.queue.length === 0}
     <section class="pad start">
-      <p class="mono big">{t("nothing plays yet")}</p>
-      <button class="btn" onclick={() => go({ name: "home" })}>{t("start from the home")}</button>
+      <p class="sg-title big">{t("nothing plays yet")}</p>
+      <button class="sg-btn sg-btn-main" onclick={() => go({ name: "home" })}>{t("start from the home")}</button>
     </section>
   {:else}
     <main>
@@ -149,19 +149,19 @@
 
 <style>
   /* the way back, quiet: a word, not a button (Joel, 2026-12-04) */
-  .back { padding: var(--space-5) var(--space-9) 0; line-height: 1; }
-  .back button { color: var(--text-meta); }
-  .back button:hover { color: var(--text-bright); }
+  .back { padding: 10px 48px 0; line-height: 1; }
+  .back button { font-size: var(--size-meta); color: var(--ink-quiet); }
+  .back button:hover { color: var(--ink); }
   .app { min-height: 100vh; display: flex; flex-direction: column; }
   /* the header and the bar, always in sight */
-  .top { position: sticky; top: 0; z-index: 10; background: var(--surface-terminal); }
+  .top { position: sticky; top: 0; z-index: 10; background: rgba(8, 10, 18, .78); backdrop-filter: blur(14px); }
   /* on listening the bar lies over the page rather than in its flow: its
      coming and going must not move what it is measured against */
   .over { position: absolute; top: 100%; left: 0; right: 0; }
   main { flex-grow: 1; display: flex; flex-direction: column; }
-  .panel { flex-grow: 1; display: flex; border-top: var(--border-panel); background: var(--surface-panel); }
+  .panel { flex-grow: 1; display: flex; border-top: 1px solid var(--line); }
   .pad { padding: var(--space-9); }
   .failure { padding: var(--space-9); color: var(--role-danger); }
   .start { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-6); }
-  .big { font-size: var(--text-xl); color: var(--text-bright); margin: 0; }
+  .big { margin: 0; }
 </style>

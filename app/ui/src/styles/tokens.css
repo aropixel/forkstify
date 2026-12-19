@@ -176,9 +176,3 @@ button:focus-visible, a:focus-visible { outline: none; box-shadow: var(--focus-r
 button { transition: background-color var(--dur-fast) linear, opacity var(--dur-fast) linear, box-shadow var(--dur) ease; }
 a { color: var(--role-catalog); }
 a:hover { opacity: .7; }
-.btn {
-  min-height: 40px; padding: 0 18px; border: 1px solid var(--line-strong);
-  border-radius: var(--radius-pill); display: inline-flex; align-items: center; gap: var(--gap-cell); white-space: nowrap;
-}
-.btn:hover { background: var(--veil-2); }
-.btn:active { opacity: .7; }

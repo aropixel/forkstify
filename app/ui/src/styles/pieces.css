@@ -1,0 +1,168 @@
+/* Signal's shared pieces (board "Signal · 1 · foundations & controls" and
+   "2 · music pieces"): every state drawn there, so a screen never has to
+   invent one. Global classes, prefixed `sg-` so they never meet a
+   component's own; `.btn` is the old name of `.sg-btn`. */
+
+/* — buttons: one main action per screen; mint for whatever starts the
+   music (`-go`), violet to blue for everything else that moves you on
+   (`-main`) — */
+.btn, .sg-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 42px; padding: 0 22px; border-radius: var(--radius-pill);
+  border: 1px solid var(--line-strong); background: var(--veil-1); color: var(--ink);
+  font-weight: 600; white-space: nowrap;
+  transition: box-shadow var(--dur) ease, transform 120ms ease, background var(--dur) ease, filter var(--dur) ease;
+}
+.btn:hover, .sg-btn:hover { background: var(--veil-3); border-color: rgba(255, 255, 255, .3); }
+.btn:active, .sg-btn:active { transform: scale(.97); background: var(--veil-2); }
+.btn:disabled, .sg-btn:disabled { color: var(--ink-faint); border-color: var(--line); background: none; cursor: not-allowed; transform: none; }
+.sg-btn-main { background: var(--grad-action); border-color: transparent; color: var(--ink-on-light);
+  box-shadow: 0 8px 28px rgba(167, 139, 255, .35); }
+.sg-btn-main:hover { background: var(--grad-action); border-color: transparent; filter: brightness(1.1);
+  box-shadow: 0 10px 36px rgba(167, 139, 255, .55); }
+.sg-btn-main:active { background: var(--grad-action); box-shadow: 0 4px 14px rgba(167, 139, 255, .3); }
+.sg-btn-go { background: var(--role-playing); border-color: transparent; color: var(--ink-on-light);
+  box-shadow: 0 8px 28px rgba(61, 242, 176, .3); }
+.sg-btn-go:hover { background: var(--role-playing); border-color: transparent; filter: brightness(1.08);
+  box-shadow: 0 10px 36px rgba(61, 242, 176, .5); }
+.sg-btn-go:active { background: var(--role-playing); box-shadow: 0 4px 14px rgba(61, 242, 176, .25); }
+.sg-btn-main:disabled, .sg-btn-go:disabled { background: var(--veil-2); color: var(--ink-faint); box-shadow: none; filter: none; }
+.sg-btn-quiet { border-color: transparent; background: none; color: var(--ink-quiet); }
+.sg-btn-quiet:hover { border-color: transparent; background: var(--veil-2); color: var(--ink); }
+.sg-btn-quiet:disabled { border-color: transparent; }
+/* removal: outlined, never filled */
+.sg-btn-danger { border-color: rgba(255, 92, 122, .5); background: none; color: var(--role-danger); }
+.sg-btn-danger:hover { background: var(--role-danger-tint); border-color: var(--role-danger); }
+.sg-btn-danger:active { background: var(--role-danger-tint); }
+.sg-btn-danger:disabled { border-color: var(--line); color: var(--ink-faint); }
+/* small, in rows */
+.sg-btn-s { min-height: 32px; padding: 0 14px; font-size: var(--size-meta); }
+.sg-btn[aria-busy="true"], .btn[aria-busy="true"] { color: var(--ink-quiet); }
+.sg-btn[aria-busy="true"]::before, .btn[aria-busy="true"]::before, .sg-spin {
+  content: ""; display: inline-block; flex: none; width: 14px; height: 14px; border-radius: 50%;
+  border: 2px solid var(--line-strong); border-top-color: currentColor; animation: sg-spin 1s linear infinite;
+}
+
+/* — icon buttons: round; 44, or 32 in rows and headers — */
+.sg-ico {
+  position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center;
+  width: 44px; height: 44px; border-radius: 50%; color: var(--ink); transition: background var(--dur) ease, transform 120ms ease;
+}
+.sg-ico:hover { background: var(--veil-2); }
+.sg-ico:active { background: var(--veil-3); transform: scale(.94); }
+.sg-ico.on, .sg-ico[aria-pressed="true"] { color: var(--role-playing); }
+.sg-ico:disabled { color: var(--ink-faint); cursor: not-allowed; background: none; transform: none; }
+.sg-ico-s { width: 32px; height: 32px; }
+
+/* — the play button: hollow with a mint halo at rest, filled with the
+   journey's gradient and breathing once the music runs. 56 in the player,
+   40 in bands (`-m`), 32 in rows (`-s`); the halo reserves its own room — */
+.sg-play {
+  position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center;
+  width: 56px; height: 56px; margin: 14px; border-radius: 50%; color: var(--ink);
+  box-shadow: 0 0 0 8px rgba(61, 242, 176, .12), 0 10px 30px rgba(61, 242, 176, .35);
+  transition: box-shadow var(--dur) ease, transform 120ms ease;
+}
+.sg-play:hover { box-shadow: 0 0 0 12px rgba(61, 242, 176, .18), 0 12px 38px rgba(61, 242, 176, .55); }
+.sg-play:active { transform: scale(.92); box-shadow: 0 0 0 4px rgba(61, 242, 176, .24), 0 4px 14px rgba(61, 242, 176, .3); }
+.sg-play.on { background: linear-gradient(135deg, var(--role-playing), var(--role-branch)); color: var(--ink-on-light);
+  animation: sg-breathe 2.4s ease-in-out infinite; }
+.sg-play.on:hover, .sg-play.on:active { animation: none; }
+.sg-play[aria-busy="true"] { color: var(--ink-quiet); box-shadow: 0 0 0 8px rgba(61, 242, 176, .08); animation: none; }
+.sg-play[aria-busy="true"]::after { content: ""; position: absolute; inset: -8px; border-radius: 50%; border: 3px solid transparent;
+  border-top-color: var(--role-playing); border-right-color: var(--role-branch); animation: sg-spin 1s linear infinite; }
+.sg-play:disabled { color: var(--ink-faint); cursor: not-allowed; background: none; animation: none;
+  box-shadow: 0 0 0 8px rgba(255, 255, 255, .05); transform: none; }
+.sg-play:focus-visible { box-shadow: var(--focus-ring); }
+.sg-play-m { width: 40px; height: 40px; margin: 9px; box-shadow: 0 0 0 5px rgba(61, 242, 176, .12), 0 6px 18px rgba(61, 242, 176, .3); }
+.sg-play-s { width: 32px; height: 32px; margin: 6px; box-shadow: 0 0 0 4px rgba(61, 242, 176, .12); }
+.sg-play-m.on, .sg-play-s.on { animation: none; }
+
+/* — chips: a role chip is tinted, never outlined; outlines are for
+   neutral tags and filters; what comes from a patch is dashed blue — */
+.sg-chip {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 12px; border-radius: var(--radius-pill);
+  border: 1px solid var(--line-strong); font-size: var(--size-label); color: var(--ink-quiet); white-space: nowrap;
+}
+button.sg-chip:hover { background: var(--veil-2); color: var(--ink); }
+.sg-chip.on, .sg-chip[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); font-weight: 600; }
+.sg-chip-branch { background: var(--role-branch-tint); border-color: transparent; color: var(--role-branch); font-weight: 600; }
+.sg-chip-playing { background: var(--role-playing-tint); border-color: transparent; color: var(--role-playing); font-weight: 600; }
+.sg-chip-catalog { background: var(--role-catalog-tint); border-color: transparent; color: var(--role-catalog); font-weight: 600; }
+.sg-chip-yours { background: var(--role-yours-tint); border-color: transparent; color: var(--role-yours); font-weight: 600; }
+.sg-chip-danger { background: var(--role-danger-tint); border-color: transparent; color: var(--role-danger); font-weight: 600; }
+.sg-chip-comfort { background: var(--role-comfort-tint); border-color: transparent; color: var(--role-comfort); font-weight: 600; }
+.sg-chip-patch { background: none; border: 1px dashed var(--role-catalog); color: var(--role-catalog); }
+.sg-dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.sg-count {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 6px;
+  border-radius: var(--radius-pill); background: var(--veil-3); font-size: 11px; font-weight: 600; color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+/* keys: the only other place for the mono */
+.sg-key {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 22px; padding: 0 6px;
+  border-radius: 6px; border: 1px solid var(--line-strong); border-bottom-width: 2px;
+  font-family: var(--font-mono); font-size: 11px; color: var(--ink-quiet); white-space: nowrap;
+}
+
+/* — fields: focus a violet ring with a soft tint around it — */
+.sg-field {
+  display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 16px; border-radius: 12px;
+  border: 1px solid var(--line-strong); background: var(--veil-1); color: var(--ink); font: inherit;
+  transition: border-color var(--dur) ease, box-shadow var(--dur) ease;
+}
+.sg-field::placeholder, .sg-field input::placeholder { color: var(--ink-faint); }
+.sg-field:focus, .sg-field:focus-within { outline: none; border-color: var(--role-branch); box-shadow: 0 0 0 4px var(--role-branch-tint); }
+.sg-field[aria-invalid="true"] { border-color: var(--role-danger); box-shadow: 0 0 0 4px var(--role-danger-tint); }
+.sg-field:disabled, .sg-field[aria-disabled="true"] { border-color: var(--line); background: none; color: var(--ink-faint); }
+.sg-field input { flex: 1 1 0; min-width: 0; height: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; outline: none; }
+.sg-field-pill { border-radius: var(--radius-pill); }
+
+/* — a choice among a few: segments; on / off: a toggle — */
+.sg-seg { display: inline-flex; padding: 3px; border-radius: var(--radius-pill); background: var(--veil-2); border: 1px solid var(--line); }
+.sg-seg button { min-height: 30px; padding: 0 14px; border-radius: var(--radius-pill); font-size: var(--size-meta); color: var(--ink-quiet); }
+.sg-seg button:hover { color: var(--ink); }
+.sg-seg button.on, .sg-seg button[aria-pressed="true"], .sg-seg button[aria-checked="true"] { background: var(--ink); color: var(--bg); font-weight: 600; }
+.sg-toggle { flex: none; display: inline-flex; align-items: center; width: 44px; height: 26px; padding: 3px; border-radius: var(--radius-pill);
+  background: var(--veil-3); transition: background var(--dur) ease; }
+.sg-toggle::before { content: ""; width: 20px; height: 20px; border-radius: 50%; background: var(--ink-quiet); transition: transform var(--dur) ease; }
+.sg-toggle[aria-checked="true"], .sg-toggle[aria-pressed="true"] { background: var(--role-playing); box-shadow: 0 0 16px rgba(61, 242, 176, .35); }
+.sg-toggle[aria-checked="true"]::before, .sg-toggle[aria-pressed="true"]::before { transform: translateX(18px); background: var(--ink-on-light); }
+
+/* — tabs: the active one underlined with the journey's gradient — */
+.sg-tabs { display: flex; flex-wrap: wrap; gap: 24px; border-bottom: 1px solid var(--line); }
+.sg-tabs > * { position: relative; padding: 10px 0; color: var(--ink-quiet); }
+.sg-tabs > *:hover { color: var(--ink); }
+.sg-tabs > .on, .sg-tabs > [aria-current="page"] { color: var(--ink); font-weight: 600; }
+.sg-tabs > .on::after, .sg-tabs > [aria-current="page"]::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px;
+  height: 2px; border-radius: 2px; background: var(--grad-journey); }
+
+/* — progress: the journey's gradient on a veil — */
+.sg-prog { flex: 1 1 0; min-width: 0; height: 6px; border-radius: 3px; background: var(--veil-3); overflow: hidden; }
+.sg-prog > * { display: block; height: 100%; border-radius: 3px; background: var(--grad-journey); }
+
+/* — words — */
+.sg-kick { font-size: var(--size-label); letter-spacing: var(--track-label); text-transform: uppercase; color: var(--ink-quiet); }
+.sg-name { font-family: var(--font-display); font-weight: 600; }
+.sg-title { font-family: var(--font-display); font-weight: 700; font-size: var(--size-title); letter-spacing: var(--track-tight); line-height: 1.15; }
+.sg-display { font-family: var(--font-display); font-weight: 700; font-size: var(--size-display); letter-spacing: var(--track-tight); line-height: 1.05; }
+
+/* — over the page: pop-overs and menus (opaque, lifted), dialogs on a
+   dark veil with the largest radius — */
+.sg-pop { display: flex; flex-direction: column; gap: 4px; padding: 10px; border-radius: var(--radius);
+  background: #141830; border: 1px solid var(--line-strong); box-shadow: 0 24px 60px rgba(0, 0, 0, .6); }
+.sg-tip { max-width: 280px; padding: 10px 14px; border-radius: 12px; background: var(--float); border: 1px solid var(--line-strong);
+  font-size: var(--size-meta); box-shadow: var(--shadow-lifted); }
+.sg-scrim { position: fixed; inset: 0; background: var(--veil-dialog); }
+.sg-dialog { display: flex; flex-direction: column; gap: 18px; padding: 26px; border-radius: var(--radius-l);
+  background: #12162A; border: 1px solid var(--line-strong); box-shadow: 0 30px 80px rgba(0, 0, 0, .6); }
+
+@keyframes sg-spin { to { transform: rotate(360deg); } }
+@keyframes sg-breathe {
+  0%, 100% { box-shadow: 0 0 0 8px rgba(61, 242, 176, .16), 0 10px 34px rgba(61, 242, 176, .45); }
+  50% { box-shadow: 0 0 0 14px rgba(61, 242, 176, .08), 0 10px 44px rgba(61, 242, 176, .3); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sg-play.on, .sg-spin, .sg-btn[aria-busy="true"]::before, .btn[aria-busy="true"]::before, .sg-play[aria-busy="true"]::after { animation: none; }
+}

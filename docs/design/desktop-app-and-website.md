@@ -644,6 +644,23 @@ engine), the top bar with search and history open.
   (`--text-bright` the ink, `--role-edit` the yellow of *yours*,
   `--role-vector` the comfort's cyan…), to go as each screen is
   redrawn.
+- **Done** (2026-12-19): the shared pieces, `app/ui/src/styles/pieces.css`
+  — global classes prefixed `sg-` so they never meet a component's own:
+  buttons (`sg-btn`, `-main` violet to blue, `-go` mint for what starts
+  the music, `-quiet`, `-danger` outlined, `-s`; `aria-busy` spins;
+  `.btn` the old name), round icon buttons (`sg-ico`, `-s`), the play
+  button (`sg-play`, `-m`, `-s`, `.on` filled and breathing), chips
+  (`sg-chip` and one per role, `-patch` dashed), `sg-count`, `sg-key`,
+  fields (`sg-field`, `-pill`), segments, a toggle, tabs, progress, the
+  words (`sg-kick`, `sg-name`, `sg-title`, `sg-display`), pop-overs, a
+  tip, a scrim and a dialog. Worn by the top bar (pill tabs underlined
+  by the journey's gradient, the search a pill field, round tools, the
+  comfort zone's six stops), the search's and the history's pop-overs,
+  the one-line player (a floating glass bar, the small play button),
+  the notices, the shortcuts' dialog, the settings' tabs, the gauge and
+  the covers. **One departure**: the notices move from the bottom-right
+  corner to the bottom centre, as Signal's short messages, still
+  several at a time.
 
 ### Getting started (2026-12-05)
 
