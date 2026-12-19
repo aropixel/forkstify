@@ -908,6 +908,11 @@ engine), the top bar with search and history open.
   map opens on the artists it names, centred on them, three zoom steps
   closer than the whole map (Joel, the same
   day); "whole map" shows it all.
+- **Decided** (Joel, 2026-12-19): **a new journey brings the listening
+  screen to the front**, from wherever it began — a door, the map, the
+  search, a card, an album, a patch, "resume", a preview kept to be
+  played. Done in one place, where the page sends its commands
+  (`frontier.ts`), so a new way in cannot forget it.
 - **Direction** (proposed 2026-12-19 by the design agent, Joel's call
   to come): background work as a state, not as events — the history
   icon turning while something is fetched, one aggregated line in its

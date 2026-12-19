@@ -2,6 +2,7 @@
 // state and notices received. The types are generated from the core's
 // Rust (`bindings/`, ts-rs): they cannot drift from it.
 import { hear } from "./notices.svelte";
+import { go } from "./route.svelte";
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type { Applied } from "./bindings/Applied";
@@ -26,7 +27,11 @@ import type { Covered } from "./bindings/Covered";
  * rather than doing nothing in silence, and counts as refused. */
 export async function send(command: Command): Promise<Applied> {
   try {
-    return await invoke<Applied>("send", { command });
+    const done = await invoke<Applied>("send", { command });
+    // a new journey begun, from wherever: the listening screen comes to
+    // the front (Joel, 2026-12-19)
+    if (done !== "Refused" && begins(command)) go({ name: "listening" });
+    return done;
   } catch (e) {
     hear({ Failed: { why: String(e) } });
     return "Refused";
@@ -205,4 +210,13 @@ export function setupDone(): Promise<void> {
 
 export function onSetupProgress(handler: (p: SetupProgress) => void): Promise<UnlistenFn> {
   return listen<SetupProgress>("setup-progress", (event) => handler(event.payload));
+}
+
+/** The commands that begin a journey — a new list of what plays. */
+function begins(command: Command): boolean {
+  if (command === "Resume") return true;
+  if (typeof command !== "object") return false;
+  if ("Start" in command || "StartAlbum" in command || "ListenToPatch" in command) return true;
+  if ("KeepPreview" in command) return command.KeepPreview.start;
+  return false;
 }
