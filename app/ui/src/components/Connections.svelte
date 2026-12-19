@@ -932,9 +932,10 @@
 
   {#if editing}
     {@const from = bySlug.get(editing.from)!}
-    {@const to = bySlug.get(editing.to) ?? { slug: editing.to, name: editing.name ?? editing.to }}
+    {@const to = bySlug.get(editing.to) ?? { slug: editing.to, name: editing.name ?? editing.to, cover: null }}
     {@const was = between(editing.from, editing.to)}
-    <LinkEditor from={from.slug} fromName={from.name} {kinds} target={{ slug: to.slug, name: to.name }}
+    <LinkEditor from={from.slug} fromName={from.name} {kinds} target={{ slug: to.slug, name: to.name, cover: to.cover }}
+      origin={was ? (was.mine ? "yours" : was.patch ? "patch" : "shared") : null}
       initial={editing.initial ?? (was ? { strength: was.proximity, how: howOf(was), why: was.why } : null)}
       onsubmit={written} oncancel={() => (editing = null)} />
   {/if}

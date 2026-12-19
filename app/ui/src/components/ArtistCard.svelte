@@ -289,14 +289,8 @@
           {#snippet about()}
             {#if ab}
               <div class="about {ab.mark}">
-                <span class="line">
-                  <span class="about-type">{ab.type}</span>
-                  <span class="accent">→</span>
-                  <button class="to" class:dim-name={!ab.carded} title={ab.carded ? t("open its card") : t("no card yet: look at it before keeping it")}
-                    onclick={closing(() => go({ name: "artist", slug: ab.slug }))}>{ab.name}</button>
-                  {#if ab.mine}<span class="sg-chip sg-chip-yours mark" title={t("drawn or changed by you — never proposed")}>{t("yours")}</span>{/if}
-                </span>
                 {#if ab.note}<span class="small note">{ab.note}</span>{/if}
+                <button class="link small to-card" onclick={closing(() => go({ name: "artist", slug: ab.slug }))}>{ab.carded ? t("open its card") : t("no card yet: look at it before keeping it")}</button>
               </div>
             {/if}
           {/snippet}
@@ -305,24 +299,24 @@
               {#if o.link.replaced}<button class="sg-btn" title={t("forget your change: the shared catalog's link again")} onclick={closing(() => resetLink(o.link))}>{t("shared catalog's")}</button>{/if}
               <button class="sg-btn sg-btn-danger" title={t("remove, for you")} onclick={closing(() => removeLink(o.link))}>{t("remove")}</button>
             {:else if o.what === "proposed"}
-              <button class="sg-btn" title={t("it will not be proposed again")} onclick={closing(() => dismiss(o.p.slug))}>{t("dismiss")}</button>
+              <button class="sg-btn sg-btn-danger" title={t("it will not be proposed again")} onclick={closing(() => dismiss(o.p.slug))}>{t("dismiss")}</button>
             {:else if o.what === "guess"}
-              <button class="sg-btn" title={t("it will not be guessed again")} onclick={closing(() => dismiss(o.guess.slug))}>{t("dismiss")}</button>
+              <button class="sg-btn sg-btn-danger" title={t("it will not be guessed again")} onclick={closing(() => dismiss(o.guess.slug))}>{t("dismiss")}</button>
             {/if}
           {/snippet}
           {#if o.what === "add"}
             <LinkEditor from={slug} fromName={card.name} kinds={card.kinds} onsubmit={written} oncancel={() => (open = null)} />
           {:else if o.what === "link"}
-            <LinkEditor from={slug} fromName={card.name} kinds={card.kinds} target={{ slug: o.link.to, name: o.link.name }}
-              title={o.link.kind === "audience" ? t("confirm {from} → {to}", { from: card.name, to: o.link.name }) : null}
+            <LinkEditor from={slug} fromName={card.name} kinds={card.kinds} target={{ slug: o.link.to, name: o.link.name, cover: o.link.cover }}
+              origin={o.link.mine ? "yours" : o.link.kind === "audience" ? "to confirm" : "shared"}
               initial={{ strength: o.link.proximity, how: howOf(o.link), why: o.link.why }} {about} {extra}
               onsubmit={written} oncancel={() => (open = null)} />
           {:else if o.what === "proposed"}
-            <LinkEditor from={slug} fromName={card.name} kinds={card.kinds} target={{ slug: o.p.slug, name: o.p.name }}
+            <LinkEditor from={slug} fromName={card.name} kinds={card.kinds} target={{ slug: o.p.slug, name: o.p.name, cover: o.p.cover }} origin="suggestion"
               initial={{ strength: o.p.proximity, how: o.p.kind, why: o.p.reason ? [o.p.reason] : [] }} {about} {extra}
               onsubmit={written} oncancel={() => (open = null)} />
           {:else if o.what === "guess"}
-            <LinkEditor from={slug} fromName={card.name} kinds={card.kinds} target={{ slug: o.guess.slug, name: o.guess.name }} {about} {extra}
+            <LinkEditor from={slug} fromName={card.name} kinds={card.kinds} target={{ slug: o.guess.slug, name: o.guess.name, cover: o.guess.cover }} origin="guessed" {about} {extra}
               onsubmit={written} oncancel={() => (open = null)} />
           {/if}
         {/if}
@@ -363,6 +357,7 @@
   .tags { display: flex; flex-wrap: wrap; gap: 8px; }
   p { margin: 0; max-width: 68ch; color: var(--ink); }
   .ids { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; font-size: var(--size-meta); }
+  .to-card { align-self: flex-start; }
   .idl, .link { font-size: var(--size-meta); color: var(--role-catalog); text-decoration: underline; text-underline-offset: 3px; }
   .idl:hover, .link:hover { color: var(--ink); }
   .warn { color: var(--role-yours); }
@@ -436,8 +431,4 @@
   .about.mine { border-left-color: var(--role-yours); }
   .about.maybe { border-left: 3px dashed var(--ink-quiet); }
   .about.sug { border-left: 3px dashed var(--role-branch); }
-  .about-type { font-size: var(--size-label); font-weight: 600; color: var(--role-catalog); }
-  .about.mine .about-type { color: var(--role-yours); }
-  .about.maybe .about-type { color: var(--ink-quiet); }
-  .about.sug .about-type { color: var(--role-branch); }
 </style>

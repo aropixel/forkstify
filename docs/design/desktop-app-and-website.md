@@ -844,6 +844,19 @@ engine), the top bar with search and history open.
   shimmer (none under reduced motion), what is read said below and to a
   screen reader, a count and a bar when one is known; on my catalog,
   my albums and the patches.
+- **Done** (2026-12-19): **"a dialog"** (Signal 3) — a shared `Dialog`:
+  the dark veil, the largest radius, a head (a cover when there is one,
+  the title and what it is to, a chip saying where the thing comes
+  from, a quiet close), the fields under small labels (`sg-fld`,
+  `sg-label`, `sg-in`, a select with its chevron), the foot with the
+  main action on the left, "cancel" quiet beside it and a removal alone
+  on the right, a hint under it; Escape and the veil close it. The link
+  dialog takes it whole: the other artist's cover and name, "linked to
+  …", the chip (yours, shared catalog, suggestion, guessed, to confirm,
+  from a patch), the kind as a select, "how close" as five steps with
+  "3 / 5", "keep this link", dismiss and remove in red on the right;
+  the note and "open its card" under the head. The ids and the Spotify
+  album dialogs take it too.
 
 ### Getting started (2026-12-05)
 

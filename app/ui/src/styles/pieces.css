@@ -49,6 +49,7 @@
   width: 44px; height: 44px; border-radius: 50%; color: var(--ink); transition: background var(--dur) ease, transform 120ms ease;
 }
 .sg-ico:hover { background: var(--veil-2); }
+.sg-ico-s { width: 36px; height: 36px; color: var(--ink-quiet); }
 .sg-ico:active { background: var(--veil-3); transform: scale(.94); }
 .sg-ico.on, .sg-ico[aria-pressed="true"] { color: var(--role-playing); }
 .sg-ico:disabled { color: var(--ink-faint); cursor: not-allowed; background: none; transform: none; }
@@ -196,3 +197,26 @@ button.sg-chip:hover { background: var(--veil-2); color: var(--ink); }
 .sg-sk-round { border-radius: 50%; }
 @keyframes sg-sk { to { background-position: -200% 0; } }
 @media (prefers-reduced-motion: reduce) { .sg-sk { animation: none; } }
+
+/* a dialog's parts (Signal 3): the head, the fields, the foot */
+.sg-dlg-h { display: flex; align-items: flex-start; gap: 14px; }
+.sg-dlg-f { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding-top: 4px; }
+.sg-sp { flex: 1 1 0; }
+.sg-fld { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.sg-label { font-size: 12px; font-weight: 600; color: var(--ink-quiet); }
+.sg-label .opt { font-weight: 400; color: var(--ink-faint); margin-left: 6px; }
+.sg-in { display: flex; align-items: center; gap: 10px; width: 100%; height: 44px; padding: 0 16px; border-radius: 12px; border: 1px solid var(--line-strong);
+  background: var(--veil-1); color: var(--ink); font: inherit; }
+.sg-in:focus, .sg-in:focus-within { outline: none; border-color: var(--role-branch); box-shadow: 0 0 0 4px var(--role-branch-tint); }
+.sg-in.mono { font-family: var(--font-mono); font-size: var(--size-meta); }
+select.sg-in { appearance: none; padding-right: 40px; cursor: pointer;
+  background: var(--veil-1) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' width='16' height='16' fill='none' stroke='%23A3A8C3' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 14px center; }
+select.sg-in option { background: #12162A; color: var(--ink); }
+/* how close: five steps, the value beside them */
+.sg-bar { display: flex; gap: 3px; flex: 1 1 0; min-width: 0; }
+.sg-bar > * { position: relative; flex: 1 1 0; height: 10px; padding: 0; border: 0; border-radius: 3px; background: var(--veil-3); cursor: pointer; }
+.sg-bar > *::before { content: ""; position: absolute; inset: -10px 0; }
+.sg-bar > .on { background: var(--role-branch); }
+.sg-bar > *:hover { box-shadow: 0 0 0 2px var(--role-branch-tint); }
+.sg-bar > *:focus-visible { outline: 2px solid var(--role-branch); outline-offset: 3px; }
+.sg-val { min-width: 44px; text-align: right; font-family: var(--font-mono); font-size: 13px; color: var(--ink); }
