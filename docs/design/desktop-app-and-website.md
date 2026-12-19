@@ -577,6 +577,66 @@ settle**: whether a card with many links (thirty and more) needs the
 ring cut — only the strongest, the rest in the list —, once seen on a
 real catalog.
 
+### A new look: Signal (2026-12-19)
+
+Joel redrew the app (canvas pages "New look" and "App · Signal").
+"New look" tried three directions on the listening screen — A
+*Sleeve*, B *Signal*, C *Poster*, only the logo kept — then pushed
+**Signal** into a component library in four boards (foundations and
+controls; music pieces; surfaces and messages; the connections map).
+"App · Signal" redraws every screen as the app is used today: home,
+listening, catalog, albums, album, artist card, map (and an artist
+selected), patches, a patch looked inside, settings (profile, setup,
+engine), the top bar with search and history open.
+
+- **Decided** (Joel, 2026-12-19): **the app takes Signal.** It leaves
+  the terminal's palette: the app no longer borrows tokyo-night, it has
+  colours of its own. The rule "a role, never a hex in a component"
+  stays — the roles change.
+- **The tokens**, the same in every board:
+  - ground `#080A12`, panel `#0F1220`, two soft halos behind (violet
+    `#1B1550` top right, green `#06302A` left); surfaces are white
+    veils over the ground (3.5 %, 7 %, 11 %), never a new grey; lines
+    white 9 % and 18 %;
+  - ink `#EEF1FF`, quiet `#8C93B8`, faint `#5C6388` (disabled only);
+  - roles, one colour one meaning, each with a 14 % tint for chips and
+    selected rows: **playing** mint `#3DF2B0`, **branch** violet
+    `#A78BFF`, **catalog** blue `#5AA9FF`, **yours** yellow `#FFC857`,
+    **comfort** cyan `#5CE1E6`, **danger** `#FF5C7A`;
+  - two gradients: mint → violet is **the journey** (progress, the
+    play button, the active tab); violet → blue `#6C8CFF` the **main
+    action** that is not music;
+  - radii 8 (covers, small pieces), 16 (cards), 28 (big panels,
+    dialogs), pill for everything pressed; coloured light is a state,
+    never decoration;
+  - type: **Sora** for titles, artists and tracks (700 · 44 display,
+    700 · 24 title, 600 · 16 name), **Inter** for text (400 · 15, meta
+    13, label 12 caps), tabular figures; **JetBrains Mono** only for
+    the logo and keys.
+- **Rules carried by the boards** (to keep at integration): one main
+  action per screen, mint for what starts the music; the play button
+  hollow with a mint halo at rest, filled with the journey's gradient
+  and breathing while it plays (56 player, 40 bands, 32 rows); a role
+  chip is tinted, an outline is for neutral tags and filters; what
+  comes from a patch is dashed blue everywhere; the comfort zone is
+  six round stops; the journey line is mint behind, violet ahead,
+  dashed where nothing is chosen; a link's stroke says who says so
+  (shared solid blue, yours solid yellow, to confirm grey dashes,
+  suggestion violet dots, patch long blue dashes), its thickness the
+  closeness; artists round, albums square; dialogs on a dark veil,
+  main action left, removal alone on the right and outlined; short
+  messages bottom centre, one at a time, with a way back; notices
+  blue informs, yellow asks, red is broken; the player a floating
+  glass bar.
+- **It replaces**: the type of 2026-12-17 (Roboto for prose, mono for
+  song titles and the right column) — mono is now the logo's and the
+  keys' alone; the tokyo-night palette of the app. The boards draw
+  the app only: the terminal and the bar widget are not touched.
+- **To settle**: shipping Sora, Inter and JetBrains Mono with the app
+  (all SIL OFL, offline, as Roboto is today) and dropping Roboto; a
+  light version (none drawn); the order of integration — the tokens
+  and shared pieces first, then screen by screen, listening first.
+
 ### Getting started (2026-12-05)
 
 Mockups "Getting started" (page `setup` of the canvas, 2026-12-04/05),

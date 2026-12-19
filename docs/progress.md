@@ -1,8 +1,20 @@
 # Progress
 
-Updated on **2026-12-18**. This file is the entry point for picking the work
+Updated on **2026-12-19**. This file is the entry point for picking the work
 back up: what is done, what is waiting on Joel, what comes next.
 
+
+## A new look: Signal (2026-12-19)
+
+Joel redrew the app in Claude Design (artifact "forkstify — listening
+screen", pages "New look" and "App · Signal"): three directions, then
+**Signal** pushed into a component library and every screen of the app
+redrawn in it. Its tokens, rules and what it replaces (the tokyo-night
+palette and the Roboto / mono type of 2026-12-17) are in
+[the design note](design/desktop-app-and-website.md#a-new-look-signal-2026-12-19).
+Nothing coded yet. **Waiting on Joel**: the fonts to ship (Sora, Inter,
+JetBrains Mono) and the order — the tokens and shared pieces first,
+then screen by screen, listening first, is the proposal.
 
 ## The app brings the shared catalog's changes in (2026-12-18)
 
