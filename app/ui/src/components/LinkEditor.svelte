@@ -106,13 +106,13 @@
       <div class="col field">
         <label for="link-q">{t("which artist?")}</label>
         {#if to}
-          <div class="picked mono"><b>{to.name}</b> <span class="small cat">{t("in the catalog")}</span>
+          <div class="picked"><b>{to.name}</b> <span class="small cat">{t("in the catalog")}</span>
             <button class="link small" onclick={() => { to = null; query = ""; }}>{t("change")}</button></div>
         {:else}
           <input id="link-q" class="in mono" type="search" placeholder={t("an artist in your catalog")} bind:value={query} bind:this={search} />
           {#each found as artist}
             <button class="res" onclick={() => { to = artist; query = ""; }}>
-              <span class="mono bright">{artist.name}</span><span class="small cat">{t("in the catalog")}</span></button>
+              <span class="sg-name bright">{artist.name}</span><span class="small cat">{t("in the catalog")}</span></button>
           {/each}
         {/if}
       </div>
@@ -123,7 +123,7 @@
       <div class="row">
         <div class="px" role="group" aria-labelledby="link-strength">
           {#each [1, 2, 3, 4, 5] as n}
-            <button class="mono" class:on={n === strength} aria-pressed={n === strength} onclick={() => (strength = n)}>{n}</button>
+            <button class:on={n === strength} aria-pressed={n === strength} onclick={() => (strength = n)}>{n}</button>
           {/each}
         </div>
         <!-- "close" alone is the button's "fermer": an empty hole keys the strength's "proche" apart -->
@@ -153,7 +153,7 @@
     <div class="preview">
       <span class="small meta">{t("how it will read at a fork")}</span>
       <div class="row between">
-        <div class="col mono">
+        <div class="col">
           <span class="bright"><b>{fromName}</b> <span class="accent" aria-hidden="true">→</span> <b>{to?.name ?? "…"}</b></span>
           <span class="small">{preview}</span>
         </div>
@@ -170,54 +170,49 @@
 </div>
 
 <style>
-  .scrim { position: fixed; inset: 0; z-index: 50; box-sizing: border-box; padding: var(--space-9);
+  .scrim { position: fixed; inset: 0; z-index: 50; box-sizing: border-box; padding: 36px;
     display: flex; align-items: flex-start; justify-content: center; overflow-y: auto; }
-  .away { position: fixed; inset: 0; width: 100%; height: 100%; cursor: default;
-    background: color-mix(in oklab, var(--surface-terminal) 75%, transparent); }
-  .dialog { position: relative; margin-top: 120px; width: 100%; max-width: 680px; box-sizing: border-box; padding: var(--space-9);
-    background: var(--surface-panel); border: 1px solid var(--text-dim); border-radius: 8px;
-    display: flex; flex-direction: column; gap: var(--space-9); }
+  .away { position: fixed; inset: 0; width: 100%; height: 100%; cursor: default; background: var(--veil-dialog); }
+  .dialog { position: relative; margin-top: 120px; width: 100%; max-width: 680px; padding: 26px; border-radius: var(--radius-l);
+    background: #12162A; border: 1px solid var(--line-strong); box-shadow: 0 30px 80px rgba(0, 0, 0, .6);
+    display: flex; flex-direction: column; gap: 22px; }
   .top { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-9); }
-  h2 { margin: 0; font-size: var(--text-xl); line-height: var(--leading-tight); color: var(--text-bright); }
+  h2 { margin: 0; font-family: var(--font-display); font-weight: 700; font-size: var(--size-title); letter-spacing: var(--track-tight); line-height: 1.15; color: var(--ink); }
   .col { display: flex; flex-direction: column; min-width: 0; }
   .field { gap: var(--space-5); }
-  .field > label, .field > span:first-child { font-weight: 700; color: var(--text-bright); }
+  .field > label, .field > span:first-child { font-weight: 600; color: var(--ink); }
   .row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-6); }
   .between { justify-content: space-between; flex-wrap: nowrap; }
-  .meta { color: var(--text-meta); }
-  .bright { color: var(--text-bright); }
+  .meta { color: var(--ink-quiet); }
+  .bright { color: var(--ink); }
   .cat { color: var(--role-catalog); }
+  #link-q { font-family: var(--font-text); font-size: var(--size-text); border-radius: var(--radius-pill); }
   .accent { color: var(--role-branch); }
-  .in { width: 100%; height: 44px; box-sizing: border-box; padding: 0 var(--space-6); background: var(--surface-terminal);
-    color: var(--text-bright); border: 1px solid var(--text-dim); border-radius: 6px; }
-  .res { width: 100%; box-sizing: border-box; min-height: 44px; padding: var(--space-2) var(--space-6); border: 1px solid var(--text-dim);
-    border-radius: 6px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--space-6); text-align: left; }
-  .res:hover, .px button:hover, .chip:hover { background: var(--surface-raised); }
+  .in { width: 100%; height: 44px; padding: 0 16px; background: var(--veil-1); color: var(--ink); border: 1px solid var(--line-strong); border-radius: 12px; font-family: var(--font-mono); font-size: var(--size-meta); }
+  .in:focus { outline: none; border-color: var(--role-branch); box-shadow: 0 0 0 4px var(--role-branch-tint); }
+  .res { width: 100%; min-height: 44px; padding: 8px 16px; border-radius: 12px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 16px; text-align: left; }
+  .res:hover, .px button:hover, .chip:hover { background: var(--veil-2); color: var(--ink); }
   .picked { display: flex; align-items: baseline; gap: var(--space-6); }
-  .chip { min-height: 36px; padding: 0 var(--space-6); border: 1px solid var(--text-dim); border-radius: 6px; color: var(--text-primary); }
-  .chip.on, .chip.on:hover { border-color: var(--role-edit); background: var(--role-edit); color: var(--text-on-accent); font-weight: 700; }
-  .px { display: flex; }
-  .px button { width: 44px; height: 44px; border: 1px solid var(--text-dim); border-right-width: 0; }
-  .px button:first-child { border-radius: 6px 0 0 6px; }
-  .px button:last-child { border-radius: 0 6px 6px 0; border-right-width: 1px; }
-  .px button.on, .px button.on:hover { background: var(--role-edit); border-color: var(--role-edit); color: var(--text-on-accent); font-weight: 700; }
-  .preview { padding: var(--space-6); background: var(--surface-terminal); border-radius: 6px; display: flex; flex-direction: column; gap: var(--space-3); }
-  .ico { width: 44px; height: 44px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; color: var(--text-bright); flex: none; }
-  .ico:hover { background: var(--surface-raised); }
-  .primary { background: var(--role-branch); border-color: var(--role-branch); color: var(--text-on-accent); font-weight: 700; }
-  .primary:hover { background: var(--role-branch); opacity: .7; }
-  .link { color: var(--role-edit); text-decoration: underline; }
+  .chip { height: 32px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: var(--radius-pill); font-size: var(--size-meta); color: var(--ink-quiet); }
+  .chip.on, .chip.on:hover { border-color: transparent; background: var(--role-yours-tint); color: var(--role-yours); font-weight: 600; }
+  .px { display: flex; gap: 6px; }
+  .px button { width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line-strong); font-family: var(--font-display); font-weight: 600; color: var(--ink-quiet); }
+  .px button.on, .px button.on:hover { background: var(--role-yours); border-color: var(--role-yours); color: var(--ink-on-light); font-weight: 700; box-shadow: 0 0 0 5px var(--role-yours-tint); }
+  .preview { padding: 16px 18px; background: var(--veil-1); border: 1px solid var(--line); border-left: 3px solid var(--role-yours); border-radius: var(--radius); display: flex; flex-direction: column; gap: 8px; }
+  .ico { width: 36px; height: 36px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; color: var(--ink-quiet); flex: none; }
+  .ico:hover { background: var(--veil-2); color: var(--ink); }
+  .primary { background: var(--grad-action); border-color: transparent; color: #0B0D18; box-shadow: 0 8px 28px rgba(167, 139, 255, .35); }
+  .primary:hover { background: var(--grad-action); filter: brightness(1.1); }
+  .link { color: var(--role-catalog); text-decoration: underline; text-underline-offset: 3px; }
   button:disabled { opacity: .4; cursor: default; }
-  .opt { font-weight: 400; font-size: var(--text-term); color: var(--text-meta); margin-left: var(--space-3); }
-  .tokens { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); min-height: 44px; box-sizing: border-box;
-    padding: var(--space-2) var(--space-5); background: var(--surface-terminal); border: 1px solid var(--text-dim); border-radius: 6px; }
-  .tokens:focus-within { outline: var(--border-focus); outline-offset: 2px; }
-  .token { display: inline-flex; align-items: center; gap: var(--space-2); padding: 2px var(--space-2) 2px var(--space-5); border-radius: 999px;
-    background: color-mix(in oklab, var(--role-edit) 18%, transparent); color: var(--text-bright); }
+  .opt { font-weight: 400; font-size: var(--size-label); color: var(--ink-quiet); margin-left: var(--space-3); }
+  .tokens { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 44px; padding: 6px 12px; background: var(--veil-1); border: 1px solid var(--line-strong); border-radius: 12px; }
+  .tokens:focus-within { border-color: var(--role-branch); box-shadow: 0 0 0 4px var(--role-branch-tint); }
+  .token { display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 6px 0 12px; border-radius: var(--radius-pill); background: var(--role-yours-tint); color: var(--role-yours); font-size: var(--size-label); font-weight: 600; }
   .token .word { padding: 0; border-radius: 0; color: inherit; text-align: left; cursor: text; }
   .token .word:hover { text-decoration: underline; }
-  .token button:not(.word) { display: inline-flex; padding: 2px; border-radius: 50%; color: var(--text-meta); }
-  .token button:not(.word):hover { color: var(--text-bright); }
-  .bare { flex: 1 1 120px; min-width: 80px; height: 32px; border: 0; background: none; color: var(--text-bright); font: inherit; outline: none; }
+  .token button:not(.word) { display: inline-flex; padding: 2px; border-radius: 50%; color: var(--role-yours); opacity: .7; }
+  .token button:not(.word):hover { opacity: 1; }
+  .bare { flex: 1 1 120px; min-width: 80px; height: 30px; border: 0; background: none; color: var(--ink); font: inherit; outline: none; }
   .bare.long { flex-basis: 100%; }
 </style>

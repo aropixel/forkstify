@@ -38,8 +38,12 @@ says so and thick by closeness, the glass panel beside. Checked the
 same way at 1440 px, with and without an artist picked. **Then my catalog and
 my albums**: the list in a glass panel with rounded rows, shared now
 as `sg-list`/`sg-lr`; a play button on each row (a journey from the
-artist is new on the catalog). Checked at 1440 and 1000 px. **Next**:
-the album card and the artist card, then patches, settings.
+artist is new on the catalog). Checked at 1440 and 1000 px. **Then the
+album and artist cards**, with the artist's small map, the preview of
+an artist not kept, release tiles and the three dialogs they open.
+Checked at 1440 px: both cards, a link picked, the list view, the link
+dialog. **Next**: patches (the list, a patch inside, making one), then
+settings.
 
 ## The app brings the shared catalog's changes in (2026-12-18)
 

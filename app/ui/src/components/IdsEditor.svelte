@@ -67,27 +67,26 @@
 </div>
 
 <style>
-  .scrim { position: fixed; inset: 0; z-index: 50; box-sizing: border-box; padding: var(--space-9);
+  .scrim { position: fixed; inset: 0; z-index: 50; box-sizing: border-box; padding: 36px;
     display: flex; align-items: flex-start; justify-content: center; overflow-y: auto; }
-  .away { position: fixed; inset: 0; width: 100%; height: 100%; cursor: default;
-    background: color-mix(in oklab, var(--surface-terminal) 75%, transparent); }
-  .dialog { position: relative; margin-top: 120px; width: 100%; max-width: 600px; box-sizing: border-box; padding: var(--space-9);
-    background: var(--surface-panel); border: 1px solid var(--text-dim); border-radius: 8px;
-    display: flex; flex-direction: column; gap: var(--space-8); }
+  .away { position: fixed; inset: 0; width: 100%; height: 100%; cursor: default; background: var(--veil-dialog); }
+  .dialog { position: relative; margin-top: 120px; width: 100%; max-width: 600px; padding: 26px; border-radius: var(--radius-l);
+    background: #12162A; border: 1px solid var(--line-strong); box-shadow: 0 30px 80px rgba(0, 0, 0, .6);
+    display: flex; flex-direction: column; gap: 22px; }
   .inner { display: contents; }
   .top { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-9); }
-  h2 { margin: 0; font-size: var(--text-xl); line-height: var(--leading-tight); color: var(--text-bright); }
+  h2 { margin: 0; font-family: var(--font-display); font-weight: 700; font-size: var(--size-title); letter-spacing: var(--track-tight); line-height: 1.15; color: var(--ink); }
   .col { display: flex; flex-direction: column; min-width: 0; }
   .field { gap: var(--space-3); }
-  .field > label { font-weight: 700; color: var(--text-bright); }
-  .meta { color: var(--text-meta); }
+  .field > label { font-weight: 600; color: var(--ink); }
+  .meta { color: var(--ink-quiet); }
   .row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-6); }
-  .in { width: 100%; height: 44px; box-sizing: border-box; padding: 0 var(--space-6); background: var(--surface-terminal);
-    color: var(--text-bright); border: 1px solid var(--text-dim); border-radius: 6px; }
-  .ico { width: 44px; height: 44px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; color: var(--text-bright); flex: none; }
-  .ico:hover { background: var(--surface-raised); }
-  .primary { background: var(--role-branch); border-color: var(--role-branch); color: var(--text-on-accent); font-weight: 700; }
-  .primary:hover { background: var(--role-branch); opacity: .7; }
-  .link { color: var(--role-edit); text-decoration: underline; }
+  .in { width: 100%; height: 44px; padding: 0 16px; background: var(--veil-1); color: var(--ink); border: 1px solid var(--line-strong); border-radius: 12px; font-family: var(--font-mono); font-size: var(--size-meta); }
+  .in:focus { outline: none; border-color: var(--role-branch); box-shadow: 0 0 0 4px var(--role-branch-tint); }
+  .ico { width: 36px; height: 36px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; color: var(--ink-quiet); flex: none; }
+  .ico:hover { background: var(--veil-2); color: var(--ink); }
+  .primary { background: var(--grad-action); border-color: transparent; color: #0B0D18; box-shadow: 0 8px 28px rgba(167, 139, 255, .35); }
+  .primary:hover { background: var(--grad-action); filter: brightness(1.1); }
+  .link { color: var(--role-catalog); text-decoration: underline; text-underline-offset: 3px; }
   button:disabled { opacity: .4; cursor: default; }
 </style>

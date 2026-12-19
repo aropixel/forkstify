@@ -94,35 +94,35 @@
   const nTail = $derived(album ? album.tracks.filter((t) => !t.card_top && !t.liked && !t.banned).length : 0);
 </script>
 
+{#snippet acts(tk: { title: string; uri: string | null }, who: { slug: string; artist: string }, start: (() => void) | null)}
+  <button class="sg-ico sg-ico-s" title={t("play it next")} aria-label={t("play {title} next", { title: tk.title })}
+    onclick={() => queueTrack({ slug: who.slug, artist: who.artist, title: tk.title, uri: tk.uri }, true)}><Icon name="next_up" size={18} /></button>
+  <button class="sg-ico sg-ico-s" title={t("add it to the queue")} aria-label={t("add {title} to the queue", { title: tk.title })}
+    onclick={() => queueTrack({ slug: who.slug, artist: who.artist, title: tk.title, uri: tk.uri }, false)}><Icon name="queue" size={18} /></button>
+  {#if start}<button class="sg-ico sg-ico-s go" title={t("start a journey from this track")} onclick={start}><Icon name="go" size={18} /></button>{/if}
+{/snippet}
+
 {#if missing && lone && head}
   <main>
-    {#if lone.carded && !fromCard(lone.slug)}<nav class="back"><button class="small" onclick={() => go({ name: "artist", slug: lone!.slug })}>{t("{name}'s card →", { name: lone.artist })}</button></nav>{/if}
-    <section class="album">
-      <div class="who">
-        <Cover url={head.cover ?? null} size={212} alt={t("cover of {title}", { title: head.album })} />
-        <div class="titles">
-          <span class="meta">{t(head.single ? "single / EP" : "album")} · {head.released.slice(0, 4) || "—"} · {t("as Spotify has it, not in the discography")}</span>
-          <h1 class="mono">{head.album}</h1>
-          {#if lone.carded}<button class="mono artist" onclick={() => go({ name: "artist", slug: lone!.slug })}>{lone.artist}</button>
-          {:else}<span class="mono artist plain">{lone.artist}</span>{/if}
-        </div>
+    {#if lone.carded && !fromCard(lone.slug)}<nav class="back"><button onclick={() => go({ name: "artist", slug: lone!.slug })}>{t("{name}'s card →", { name: lone.artist })}</button></nav>{/if}
+    <section class="hero">
+      <Cover url={head.cover ?? null} name={head.album} size={220} alt={t("cover of {title}", { title: head.album })} />
+      <div class="titles">
+        <span class="sg-kick">{t(head.single ? "single / EP" : "album")} · {head.released.slice(0, 4) || "—"} · {t("as Spotify has it, not in the discography")}</span>
+        <h1 class="sg-h1">{head.album}</h1>
+        {#if lone.carded}<button class="artist" onclick={() => go({ name: "artist", slug: lone!.slug })}>{lone.artist}</button>
+        {:else}<span class="artist plain">{lone.artist}</span>{/if}
       </div>
     </section>
     <section class="rest">
-      <div class="tracks">
-        <div class="head"><h2>{t("tracks")}</h2><span class="small meta">{plural(lone.tracks.length, "{n} track, in album order", "{n} tracks, in album order")}{lone.carded ? "" : ` · ${t("its artist has no card: these can be queued, not started from")}`}</span></div>
+      <div class="panel tracks">
+        <div class="head"><h2 class="sg-title">{t("tracks")}</h2><span class="small meta">{plural(lone.tracks.length, "{n} track, in album order", "{n} tracks, in album order")}{lone.carded ? "" : ` · ${t("its artist has no card: these can be queued, not started from")}`}</span></div>
         {#each lone.tracks as tk}
-          <div class="row" class:asked={tk.uri === lone.uri}>
-            <span class="mono n">{tk.number || ""}</span>
-            <div class="mono what"><span class="t">{tk.title}</span>
+          <div class="row sg-lr" class:asked={tk.uri === lone.uri}>
+            <span class="n tn">{tk.number || ""}</span>
+            <div class="what"><span class="sg-name t">{tk.title}</span>
               <span class="small meta">{tk.uri === lone.uri ? `${t("the track you opened it from")} · ` : ""}{time(tk.duration_ms)}</span></div>
-            <div class="acts">
-              <button class="ico" title={t("play it next")} aria-label={t("play {title} next", { title: tk.title })}
-                onclick={() => queueTrack({ slug: lone!.slug, artist: lone!.artist, title: tk.title, uri: tk.uri }, true)}><Icon name="next_up" size={20} /></button>
-              <button class="ico" title={t("add it to the queue")} aria-label={t("add {title} to the queue", { title: tk.title })}
-                onclick={() => queueTrack({ slug: lone!.slug, artist: lone!.artist, title: tk.title, uri: tk.uri }, false)}><Icon name="queue" size={20} /></button>
-              {#if lone.carded}<button class="ico go" title={t("start a journey from this track")} onclick={() => startLone(tk)}>→</button>{/if}
-            </div>
+            <div class="acts">{@render acts(tk, { slug: lone.slug, artist: lone.artist }, lone.carded ? () => startLone(tk) : null)}</div>
           </div>
         {/each}
       </div>
@@ -134,56 +134,49 @@
   <main>
     <!-- the artist's name below is a link too, but not one you think of
          clicking (Joel, 2026-12-02): the way back says so -->
-    {#if !fromCard(slug)}<nav class="back"><button class="small" onclick={() => go({ name: "artist", slug })}>{t("{name}'s card →", { name: album.artist })}</button></nav>{/if}
-    <section class="album">
-      <div class="who">
-        <Cover url={album.release.cover} size={212} alt={t("cover of {title}", { title: album.release.title })} />
-        <div class="titles">
-          <span class="meta">{t(album.release.single ? "single / EP" : "album")} · {album.release.year ?? "—"}</span>
-          <h1 class="mono">{album.release.title}</h1>
-          <button class="mono artist" onclick={() => go({ name: "artist", slug })}>{album.artist}</button>
-          <div class="row-acts">
-            <button class="btn go" onclick={() => startAlbum(true)}><span aria-hidden="true">▶</span> {t("listen to the album, then more albums")}</button>
-            <button class="btn" onclick={() => startAlbum(false)}><span class="accent" aria-hidden="true">→</span> {t("a journey by track from it")}</button>
-            <button class="ico heart" class:liked={album.liked} aria-pressed={album.liked}
-              aria-label={t(album.liked ? "album liked: remove the like" : "like this album")} title={t(album.liked ? "album liked" : "like this album")}
-              onclick={likeAlbum}><Icon name="heart" size={22} /></button>
-          </div>
+    {#if !fromCard(slug)}<nav class="back"><button onclick={() => go({ name: "artist", slug })}>{t("{name}'s card →", { name: album.artist })}</button></nav>{/if}
+    <section class="hero">
+      <Cover url={album.release.cover} name={album.release.title} size={220} alt={t("cover of {title}", { title: album.release.title })} />
+      <div class="titles">
+        <span class="sg-kick">{t(album.release.single ? "single / EP" : "album")} · {album.release.year ?? "—"}</span>
+        <h1 class="sg-h1">{album.release.title}</h1>
+        <button class="artist" onclick={() => go({ name: "artist", slug })}>{album.artist}</button>
+        <div class="row-acts">
+          <button class="sg-btn sg-btn-go" onclick={() => startAlbum(true)}><Icon name="play" size={16} /> {t("listen to the album, then more albums")}</button>
+          <button class="sg-btn" onclick={() => startAlbum(false)}><Icon name="go" size={16} /> {t("a journey by track from it")}</button>
+          <button class="sg-ico sg-ico-s heart" class:liked={album.liked} aria-pressed={album.liked}
+            aria-label={t(album.liked ? "album liked: remove the like" : "like this album")} title={t(album.liked ? "album liked" : "like this album")}
+            onclick={likeAlbum}><Icon name="heart" size={20} /></button>
         </div>
       </div>
       <div class="draws">
-        <h2>{t("what the engine draws from it")}</h2>
-        <span class="mono"><span class="top">♪</span> {plural(nTop, "{n} top track", "{n} top tracks")} <span class="meta">{t("play first")}</span></span>
-        <span class="mono"><span class="top">♥︎</span> {plural(nLiked, "{n} liked", "{n} liked|many")} <span class="meta">{t("come back more often")}</span></span>
-        <span class="mono"><span class="tail">·</span> {t("{n} in the long tail", { n: nTail })} <span class="meta">{t("only when the comfort zone is wide")}</span></span>
+        <h3>{t("what the engine draws from it")}</h3>
+        <span><i class="on"></i><span><b>{plural(nTop, "{n} top track", "{n} top tracks")}</b> {t("play first")}</span></span>
+        <span><i class="on"></i><span><b>{plural(nLiked, "{n} liked", "{n} liked|many")}</b> {t("come back more often")}</span></span>
+        <span><i></i><span><b>{t("{n} in the long tail", { n: nTail })}</b>, {t("only when the comfort zone is wide")}</span></span>
       </div>
     </section>
     <section class="rest">
-      <div class="tracks">
-        <div class="head"><h2>{t("tracks")}</h2><span class="small meta">{plural(album.tracks.length, "{n} track, in album order", "{n} tracks, in album order")}</span></div>
+      <div class="panel tracks">
+        <div class="head"><h2 class="sg-title">{t("tracks")}</h2><span class="small meta">{plural(album.tracks.length, "{n} track, in album order", "{n} tracks, in album order")}</span></div>
         {#each album.tracks as tk}
-          <div class="row" class:banned={tk.banned}>
-            <span class="mono n">{tk.number || ""}</span>
-            <div class="mono what">
-              <span class="t">{tk.title}</span>
-              <span class="small meta"><span class:top={tk.card_top || tk.liked} class:tail={!tk.card_top && !tk.liked}>{tk.liked ? "♥︎" : tk.card_top ? "♪" : "·"}</span>
-                {t(tk.banned ? "never again" : tk.card_top ? "top" : tk.liked ? "liked" : "long tail")} · {plays(tk.plays)}{tk.duration_ms ? ` · ${time(tk.duration_ms)}` : ""}</span>
+          <div class="row sg-lr" class:banned={tk.banned}>
+            <span class="n tn">{tk.number || ""}</span>
+            <div class="what">
+              <span class="sg-name t">{tk.title}</span>
+              <span class="small meta"><span class:top={tk.card_top || tk.liked}>{t(tk.banned ? "never again" : tk.card_top ? "top" : tk.liked ? "liked" : "long tail")}</span> · {plays(tk.plays)}{tk.duration_ms ? ` · ${time(tk.duration_ms)}` : ""}</span>
             </div>
             <div class="acts">
-              <button class="ico mono" class:on={tk.card_top} aria-pressed={!!tk.card_top} title={t(tk.card_top ? "a top track — click to remove" : "make it a top track")} onclick={() => toggleTop(tk)}>♪</button>
-              <button class="ico heart" class:liked={tk.liked} aria-pressed={tk.liked} title={t(tk.liked ? "liked — click to remove" : "more often")} onclick={() => track(tk, "Like")}><Icon name="heart" size={20} /></button>
-              <button class="ico danger" title={t("never again")} aria-label={t("never again: never play this track")} onclick={() => track(tk, "Ban")}><Icon name="never" size={20} /></button>
-              <button class="ico" title={t("play it next")} aria-label={t("play {title} next", { title: tk.title })}
-                onclick={() => queueTrack({ slug, artist: album!.artist, title: tk.title, uri: tk.uri }, true)}><Icon name="next_up" size={20} /></button>
-              <button class="ico" title={t("add it to the queue")} aria-label={t("add {title} to the queue", { title: tk.title })}
-                onclick={() => queueTrack({ slug, artist: album!.artist, title: tk.title, uri: tk.uri }, false)}><Icon name="queue" size={20} /></button>
-              <button class="ico go" title={t("start a journey from this track")} onclick={() => startTrack(tk)}>→</button>
+              <button class="sg-ico sg-ico-s note" class:on={tk.card_top} aria-pressed={!!tk.card_top} title={t(tk.card_top ? "a top track — click to remove" : "make it a top track")} onclick={() => toggleTop(tk)}>♪</button>
+              <button class="sg-ico sg-ico-s heart" class:liked={tk.liked} aria-pressed={tk.liked} title={t(tk.liked ? "liked — click to remove" : "more often")} onclick={() => track(tk, "Like")}><Icon name="heart" size={18} /></button>
+              <button class="sg-ico sg-ico-s danger" title={t("never again")} aria-label={t("never again: never play this track")} onclick={() => track(tk, "Ban")}><Icon name="never" size={18} /></button>
+              {@render acts(tk, { slug, artist: album.artist }, () => startTrack(tk))}
             </div>
           </div>
         {/each}
       </div>
-      <div class="others">
-        <div class="head"><h2>{t("more from {name}", { name: album.artist })}</h2><span class="small meta">{plural(album.others.length, "{n} release, newest first", "{n} releases, newest first")}</span></div>
+      <div class="panel others">
+        <div class="head"><h2 class="sg-title">{t("more from {name}", { name: album.artist })}</h2><span class="small meta">{plural(album.others.length, "{n} release, newest first", "{n} releases, newest first")}</span></div>
         <div class="tiles">{#each album.others as release}<ReleaseTile {slug} {release} />{/each}</div>
         <UnmatchedReleases {slug} unmatched={album.unmatched} onchange={load} />
       </div>
@@ -194,40 +187,52 @@
 {/if}
 
 <style>
-  .pad { padding: var(--space-9); }
-  .back { padding: var(--space-5) var(--space-9) 0; line-height: 1; }
-  .back button { color: var(--text-meta); }
-  .back button:hover { color: var(--text-bright); }
-  .album { display: flex; flex-wrap: wrap; gap: var(--space-9) 48px; padding: var(--space-9); align-items: flex-end; }
-  .who { flex: 2 1 520px; display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-9); }
-  .titles { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
-  h1 { margin: 0; font-size: var(--text-2xl); line-height: var(--leading-tight); color: var(--text-bright); }
-  .artist { font-size: var(--text-lg); text-align: left; color: var(--role-catalog); }
-  .artist:hover { opacity: .5; }
-  .accent { color: var(--role-branch); font-weight: 700; }
-  .draws { flex: 1 1 300px; display: flex; flex-direction: column; gap: var(--space-2); }
-  h2 { margin: 0 0 var(--space-3); font-size: var(--text-cell); color: var(--text-bright); }
-  .top { color: var(--role-playing); }
-  .tail { color: var(--role-vector); }
-  .rest { display: flex; flex-wrap: wrap; gap: var(--space-9) 48px; padding: var(--space-9); border-top: var(--border-panel); background: var(--surface-panel); }
-  .tracks { flex: 1 1 520px; min-width: 0; }
-  .head { display: flex; flex-direction: column; margin-bottom: var(--space-5); }
-  .row { display: flex; align-items: center; gap: var(--space-6); padding: var(--space-2) 0; border-bottom: 1px solid var(--rule-color); }
-  .row.banned .t { text-decoration: line-through; color: var(--text-meta); }
+  main { display: flex; flex-direction: column; padding: 0 48px 48px; }
+  .pad { padding: 24px 48px; margin: 0; }
+  .meta { color: var(--ink-quiet); }
+  .back { padding: 0 0 10px; line-height: 1; }
+  .back button { font-size: var(--size-meta); color: var(--ink-quiet); }
+  .back button:hover { color: var(--ink); }
+  /* the record, big, its title beside, what the engine draws on glass */
+  .hero { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 24px 32px; padding: 8px 0 36px; }
+  .titles { flex: 1 1 380px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .artist { align-self: flex-start; font-family: var(--font-display); font-weight: 600; font-size: 20px; text-align: left; color: var(--role-catalog); }
+  .artist:hover { text-decoration: underline; text-underline-offset: 4px; }
+  .plain { color: var(--ink); }
+  .row-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding-top: 8px; }
+  .draws { flex: 0 1 400px; display: flex; flex-direction: column; gap: 10px; padding: 22px; border-radius: var(--radius-l);
+    background: var(--veil-1); border: 1px solid var(--line); font-size: 14px; color: var(--ink-quiet); }
+  .draws h3 { margin: 0 0 2px; font-family: var(--font-display); font-weight: 600; font-size: var(--size-text); color: var(--ink); }
+  .draws > span { display: flex; align-items: baseline; gap: 10px; }
+  .draws i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--ink-faint); }
+  .draws i.on { background: var(--role-playing); }
+  .draws b { font-weight: 600; color: var(--ink); }
+  /* the tracks and the artist's other records, side by side on glass */
+  .rest { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+  .panel { padding: 28px; border-radius: var(--radius-l); background: var(--veil-1); border: 1px solid var(--line); min-width: 0; }
+  .head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; padding-bottom: 14px; }
+  h2 { margin: 0; }
+  .row { grid-template-columns: 28px minmax(0, 1fr) auto; }
+  .row.banned .t { text-decoration: line-through; color: var(--ink-faint); }
+  .row.asked { background: var(--role-playing-tint); }
   .row.asked .t { color: var(--role-playing); }
-  .plain { color: var(--text-bright); }
-  .n { width: 3ch; text-align: right; color: var(--text-meta); }
-  .what { flex-grow: 1; min-width: 0; display: flex; flex-direction: column; }
-  .t { color: var(--text-bright); font-weight: 700; }
-  .acts { display: flex; gap: 2px; }
-  .ico { width: 36px; height: 36px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; color: var(--text-meta); }
-  .ico:hover { background: var(--surface-raised); }
-  .ico.on { color: var(--role-playing); font-weight: 700; }
-  .heart { color: var(--role-playing); }
+  .n { text-align: right; font-size: var(--size-label); color: var(--ink-quiet); }
+  .what { display: flex; flex-direction: column; min-width: 0; }
+  .what > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .t { color: var(--ink); }
+  .top { color: var(--role-playing); font-weight: 600; }
+  .acts { display: flex; align-items: center; gap: 2px; }
+  .acts :global(.sg-ico) { color: var(--ink-quiet); }
+  .acts :global(.sg-ico:hover) { color: var(--ink); }
+  .acts :global(.go), .acts :global(.go:hover) { color: var(--role-branch); }
+  .note { font-size: 16px; }
+  .note.on, .acts .note.on { color: var(--role-playing); }
+  .heart.liked, .acts .heart.liked { color: var(--role-playing); }
   .heart.liked :global(svg path) { fill: currentColor; }
-  .danger { color: var(--role-danger); }
-  .row-acts { display: flex; align-items: center; gap: var(--space-5); }
-  .go { color: var(--role-branch); font-weight: 700; }
-  .others { flex: 1 1 420px; min-width: 0; }
-  .tiles { display: flex; flex-wrap: wrap; gap: var(--space-9) var(--space-8); }
+  .acts .danger:hover { color: var(--role-danger); background: var(--role-danger-tint); }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 22px 18px; }
+  @media (max-width: 1100px) {
+    main { padding: 0 24px 24px; }
+    .rest { grid-template-columns: minmax(0, 1fr); }
+  }
 </style>

@@ -94,22 +94,22 @@
 
 <svelte:window onkeydown={(e) => e.key === "Escape" && picked && (picked = null)} />
 
-<div class="map" style="--node:{size}px">
+<div class="map" class:picking={!!picked} style="--node:{size}px">
   <svg viewBox="0 0 {W} {H}" aria-hidden="true">
     {#each nodes as n (n.slug)}
-      <line class="edge {n.mark}" class:on={n.slug === picked || n.slug === hover} x1={CX} y1={CY} x2={n.x} y2={n.y} />
+      <line class="edge {n.mark} w{Math.max(1, Math.min(5, n.strength))}" class:on={n.slug === picked || n.slug === hover} x1={CX} y1={CY} x2={n.x} y2={n.y} />
     {/each}
   </svg>
   <span class="node centre" style="left:{(CX / W) * 100}%;top:{(CY / H) * 100}%">
     <span class="pic">{#if centre}<img src={centre} alt="" />{:else}<span class="ini">{initials(card.name)}</span>{/if}</span>
-    <span class="name mono">{card.name}</span>
+    <span class="name">{card.name}</span>
   </span>
   {#each nodes as n (n.slug)}
-    <button class="node {n.mark} side-{n.side}" class:sel={n.slug === picked} style="left:{(n.x / W) * 100}%;top:{(n.y / H) * 100}%"
+    <button class="node {n.mark} side-{n.side}" class:sel={n.slug === picked} class:dim={!!picked && n.slug !== picked} style="left:{(n.x / W) * 100}%;top:{(n.y / H) * 100}%"
       aria-pressed={n.slug === picked} aria-label="{n.name}, {typeOf(n)}" title={n.name}
       onclick={() => pick(n.slug)} onmouseenter={() => (hover = n.slug)} onmouseleave={() => (hover = null)}>
       <span class="pic">{#if n.cover}<img src={n.cover} alt="" loading="lazy" />{:else}<span class="ini">{initials(n.name)}</span>{/if}</span>
-      <span class="name mono" aria-hidden="true">{n.name}</span>
+      <span class="name" aria-hidden="true">{n.name}</span>
     </button>
   {/each}
 </div>
@@ -125,31 +125,31 @@
   {@const n = sel}
   <div class="detail {n.mark}" role="status">
     <div class="what">
-      <span class="mono line">
+      <span class="line">
         <span class="type">{typeOf(n)}</span>
         <span class="accent">→</span>
         <button class="to" class:dim-name={n.link && !n.link.carded} title={n.link && !n.link.carded ? t("no card yet: look at it before keeping it") : null}
           onclick={() => go({ name: "artist", slug: n.slug })}>{n.name}</button>
-        {#if n.link?.mine}<span class="mark small" title={t("drawn or changed by you — never proposed")}>{t("yours")}</span>{/if}
+        {#if n.link?.mine}<span class="sg-chip sg-chip-yours mark" title={t("drawn or changed by you — never proposed")}>{t("yours")}</span>{/if}
       </span>
-      {#if n.link?.why.length}<div class="whys">{#each n.link.why as w}<span class="why small">{w}</span>{/each}</div>{/if}
+      {#if n.link?.why.length}<div class="whys">{#each n.link.why as w}<span class="sg-chip sg-chip-yours">{w}</span>{/each}</div>{/if}
       {#if noteOf(n)}<span class="note">{noteOf(n)}</span>{/if}
     </div>
     <Gauge value={n.strength} kind={gaugeOf(n.mark)} />
     <div class="acts">
       {#if n.link}
         {@const l = n.link}
-        <button class="btn b go-b" onclick={() => onedit(l)}>{n.mark === "maybe" ? t("confirm") : t("edit")}</button>
-        {#if l.replaced}<button class="btn b" title={t("forget your change: the shared catalog's link again")} onclick={() => onreset(l)}>{t("shared catalog's")}</button>{/if}
-        <button class="btn b" title={t("remove, for you")} onclick={() => onremove(l)}>{t("remove")}</button>
+        <button class="sg-btn sg-btn-s go-b" onclick={() => onedit(l)}>{n.mark === "maybe" ? t("confirm") : t("edit")}</button>
+        {#if l.replaced}<button class="sg-btn sg-btn-s" title={t("forget your change: the shared catalog's link again")} onclick={() => onreset(l)}>{t("shared catalog's")}</button>{/if}
+        <button class="sg-btn sg-btn-s" title={t("remove, for you")} onclick={() => onremove(l)}>{t("remove")}</button>
       {:else if n.proposed}
         {@const p = n.proposed}
-        <button class="btn b go-b" onclick={() => onkeepproposed(p)}>{t("keep")}</button>
-        <button class="btn b" title={t("it will not be proposed again")} onclick={() => ondismiss(p.slug)}>{t("dismiss")}</button>
+        <button class="sg-btn sg-btn-s go-b" onclick={() => onkeepproposed(p)}>{t("keep")}</button>
+        <button class="sg-btn sg-btn-s" title={t("it will not be proposed again")} onclick={() => ondismiss(p.slug)}>{t("dismiss")}</button>
       {:else if n.guess}
         {@const g = n.guess}
-        <button class="btn b go-b" onclick={() => onkeepguess(g)}>{t("keep")}</button>
-        <button class="btn b" title={t("it will not be guessed again")} onclick={() => ondismiss(g.slug)}>{t("dismiss")}</button>
+        <button class="sg-btn sg-btn-s go-b" onclick={() => onkeepguess(g)}>{t("keep")}</button>
+        <button class="sg-btn sg-btn-s" title={t("it will not be guessed again")} onclick={() => ondismiss(g.slug)}>{t("dismiss")}</button>
       {/if}
     </div>
   </div>
@@ -160,70 +160,81 @@
 {/if}
 
 <style>
-  .map { position: relative; width: 100%; aspect-ratio: 800 / 520; }
+  /* the artist's links as a small map, on the big map's rules (Signal):
+     a dotted ground, round artists ringed by who says so, the stroke
+     too, its thickness the strength */
+  .map { position: relative; width: 100%; aspect-ratio: 800 / 520; border-radius: var(--radius-l); border: 1px solid var(--line);
+    background: radial-gradient(circle, rgba(255, 255, 255, .07) 1px, transparent 1.5px) 0 0 / 28px 28px,
+      radial-gradient(600px 320px at 50% 50%, rgba(61, 242, 176, .07), transparent 70%), rgba(8, 10, 18, .6); }
   svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-  .edge { stroke: var(--role-catalog); stroke-width: 1.5; opacity: .6; vector-effect: non-scaling-stroke; }
-  .edge.mine { stroke: var(--role-edit); }
-  .edge.maybe { stroke: var(--text-meta); stroke-dasharray: 5 4; }
-  .edge.sug { stroke: var(--role-vector); stroke-dasharray: 2 5; opacity: .5; }
-  .edge.on { opacity: 1; stroke-width: 3; }
+  .edge { stroke: var(--role-catalog); stroke-linecap: round; opacity: .7; vector-effect: non-scaling-stroke; transition: opacity var(--dur) ease; }
+  .edge.w1 { stroke-width: 1; } .edge.w2 { stroke-width: 1.75; } .edge.w3 { stroke-width: 2.5; } .edge.w4 { stroke-width: 3.5; } .edge.w5 { stroke-width: 5; }
+  .edge.mine { stroke: var(--role-yours); }
+  .edge.maybe { stroke: var(--ink-quiet); stroke-dasharray: 5 5; }
+  .edge.sug { stroke: var(--role-branch); stroke-dasharray: 1 6; }
+  .map.picking .edge { opacity: .18; }
+  .edge.on, .map.picking .edge.on { opacity: 1; filter: drop-shadow(0 0 6px currentColor); }
 
   .node { position: absolute; width: var(--node); height: var(--node); transform: translate(-50%, -50%); padding: 0;
-    border-radius: 50%; color: var(--text-primary); }
-  .node.sug { width: calc(var(--node) - 8px); height: calc(var(--node) - 8px); }
-  .pic { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; box-sizing: border-box;
-    border-radius: 50%; overflow: hidden; border: 2px solid var(--role-catalog); background: var(--surface-raised);
-    box-shadow: 0 0 0 3px var(--surface-panel); }
+    border-radius: 50%; color: var(--ink); transition: opacity var(--dur) ease; }
+  .pic { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%;
+    border-radius: 50%; overflow: hidden; border: 2.5px solid var(--role-catalog); background: linear-gradient(135deg, #232846, #3B2F74);
+    box-shadow: 0 0 0 4px var(--bg); transition: transform var(--dur) ease, box-shadow var(--dur) ease; }
   .pic img { display: block; width: 100%; height: 100%; object-fit: cover; }
-  .ini { font-size: 13px; font-weight: 700; color: var(--text-meta); }
-  .mine .pic { border-color: var(--role-edit); }
-  .maybe .pic { border-color: var(--text-meta); border-style: dashed; }
-  .sug .pic { border-color: var(--role-vector); border-style: dashed; }
-  .sug .pic img, .sug .ini { opacity: .55; }
-  .name { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: 6px; padding: 0 4px;
-    max-width: 150px; overflow: hidden; text-overflow: ellipsis; border-radius: 3px; background: var(--surface-panel);
-    white-space: nowrap; font-size: 12px; line-height: 1.3; }
-  .side-r .name, .side-l .name { top: 50%; max-width: 150px; margin-top: 0; transform: translateY(-50%); }
-  .side-r .name { left: 100%; margin-left: 8px; }
-  .side-l .name { left: auto; right: 100%; margin-right: 8px; }
-  button.node:hover .pic, .node.sel .pic { box-shadow: 0 0 0 3px var(--surface-panel), 0 0 0 6px var(--text-bright); }
+  .ini { font-family: var(--font-display); font-size: 12px; font-weight: 700; color: var(--ink-quiet); }
+  .mine .pic { border-color: var(--role-yours); }
+  .maybe .pic { border-color: var(--ink-quiet); border-style: dashed; }
+  .sug .pic { border-color: var(--role-branch); border-style: dotted; }
+  .sug .pic img, .sug .ini { opacity: .6; }
+  .name { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: 8px; max-width: 150px;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-display); font-weight: 600; font-size: 13px;
+    line-height: 1.3; color: var(--ink); text-shadow: 0 1px 6px var(--bg), 0 0 2px var(--bg), 0 0 2px var(--bg); }
+  .side-r .name, .side-l .name { top: 50%; margin-top: 0; transform: translateY(-50%); }
+  .side-r .name { left: 100%; margin-left: 10px; }
+  .side-l .name { left: auto; right: 100%; margin-right: 10px; }
+  button.node:hover .pic { transform: scale(1.1); box-shadow: 0 0 0 4px var(--bg), 0 0 0 9px var(--veil-3); }
+  .node.sel .pic { box-shadow: 0 0 0 4px var(--bg), 0 0 0 6.5px var(--ink), 0 8px 26px rgba(238, 241, 255, .25); }
+  .node.dim { opacity: .4; }
+  .node.dim:hover { opacity: 1; }
   button.node:hover { z-index: 3; }
   .node.sel { z-index: 2; }
-  .node.sel .name { font-weight: 700; color: var(--text-bright); }
-  button.node:focus-visible { outline: 2px solid var(--text-bright); outline-offset: 6px; }
-  .centre { width: 88px; height: 88px; z-index: 1; }
-  .centre .pic { border: 3px solid var(--text-bright); }
-  .centre .ini { font-size: 22px; }
-  .centre .name { font-size: var(--text-cell); font-weight: 700; color: var(--text-bright); max-width: 220px; }
+  .node.sel .name { font-weight: 700; }
+  button.node:focus-visible { outline: none; box-shadow: none; }
+  button.node:focus-visible .pic { box-shadow: 0 0 0 4px var(--bg), 0 0 0 6px var(--role-branch), 0 0 0 10px var(--role-branch-tint); }
+  /* the artist of the card, at the centre, in the playing colour's halo */
+  .centre { width: 64px; height: 64px; z-index: 1; }
+  .centre .pic { border-color: var(--role-playing); box-shadow: 0 0 0 4px var(--bg), 0 0 0 12px rgba(61, 242, 176, .16), 0 10px 34px rgba(61, 242, 176, .45); }
+  .centre .ini { font-size: 18px; }
+  .centre .name { margin-top: 18px; font-size: var(--size-text); font-weight: 700; max-width: 220px; }
 
-  .legend { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-8); }
-  .legend > span { display: inline-flex; align-items: center; gap: var(--space-3); }
-  .lg { flex: none; width: 22px; border-top: 2px solid var(--role-catalog); }
-  .lg.mine { border-top-color: var(--role-edit); }
-  .lg.maybe { border-top: 2px dashed var(--text-meta); }
-  .lg.sug { border-top: 2px dotted var(--role-vector); }
+  .legend { display: flex; flex-wrap: wrap; gap: 8px 18px; padding: 16px 0 10px; color: var(--ink-quiet); }
+  .legend > span { display: inline-flex; align-items: center; gap: 10px; }
+  .lg { flex: none; width: 30px; height: 0; border-top: 2.5px solid var(--role-catalog); }
+  .lg.mine { border-top-color: var(--role-yours); }
+  .lg.maybe { border-top: 2px dashed var(--ink-quiet); }
+  .lg.sug { border-top: 2.5px dotted var(--role-branch); }
 
-  .detail { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-5) var(--space-8); min-height: 76px;
-    box-sizing: border-box; margin: 0; padding: var(--space-5) 0 var(--space-5) var(--space-6); border-left: 2px solid var(--role-catalog); }
-  .detail.none { border-left-color: transparent; padding-left: 0; }
-  .detail.mine { border-left-color: var(--role-edit); }
-  .detail.maybe { border-left-color: var(--text-meta); }
-  .detail.sug { border-left-color: var(--role-vector); }
-  .what { flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: var(--space-2); }
-  .line { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-5); }
-  .type { color: var(--role-catalog); }
-  .mine .type { color: var(--role-edit); }
-  .maybe .type { color: var(--text-meta); }
-  .sug .type { color: var(--role-vector); }
-  .accent { color: var(--role-branch); font-weight: 700; }
-  .to { color: var(--text-bright); font-weight: 700; }
-  .to:hover { opacity: .5; }
-  .dim-name { color: var(--text-meta); font-weight: 400; }
-  .mark { padding: 0 var(--space-2); border: 1px solid var(--role-edit); border-radius: 4px; color: var(--role-edit); }
-  .whys { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-  .why { padding: 0 var(--space-4); border-radius: 999px; background: color-mix(in oklab, var(--role-edit) 16%, transparent); }
-  .note { font-size: var(--text-term); }
-  .acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
-  .b { min-height: 32px; padding: 0 var(--space-5); font-size: var(--text-term); }
-  .go-b { border-color: var(--role-edit); color: var(--role-edit); font-weight: 700; }
+  /* the one picked: what ties it, and what can be done, on a soft card */
+  .detail { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; min-height: 76px; margin: 0;
+    padding: 14px 18px; border-radius: var(--radius); background: var(--veil-2); border-left: 3px solid var(--role-catalog); }
+  .detail.none { background: none; border-left-color: transparent; padding-left: 0; font-size: var(--size-meta); }
+  .detail.mine { border-left-color: var(--role-yours); }
+  .detail.maybe { border-left: 3px dashed var(--ink-quiet); }
+  .detail.sug { border-left: 3px dashed var(--role-branch); }
+  .meta { color: var(--ink-quiet); }
+  .what { flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+  .line { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; }
+  .type { font-size: var(--size-label); font-weight: 600; color: var(--role-catalog); }
+  .mine .type { color: var(--role-yours); }
+  .maybe .type { color: var(--ink-quiet); }
+  .sug .type { color: var(--role-branch); }
+  .accent { color: var(--role-branch); }
+  .to { font-family: var(--font-display); font-weight: 600; color: var(--ink); }
+  .to:hover { color: var(--role-catalog); }
+  .dim-name { color: var(--ink-quiet); font-weight: 400; }
+  .mark { height: 22px; padding: 0 8px; font-size: 11px; }
+  .whys { display: flex; flex-wrap: wrap; gap: 6px; }
+  .note { font-size: var(--size-meta); color: var(--ink-quiet); }
+  .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .go-b { border-color: var(--role-yours); color: var(--role-yours); }
 </style>

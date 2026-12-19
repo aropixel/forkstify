@@ -722,6 +722,27 @@ engine), the top bar with search and history open.
   column, the catalog's heart a mark (an artist has no like to give), the
   making-a-patch and proposing bars, now a glass bar held at the
   bottom.
+- **Done** (2026-12-19): **the album card** and **the artist card** in
+  Signal, as the boards "Album" and "Artist" — the album's cover at 220,
+  its kind and year as a kicker, the title 48, the artist in blue, "listen
+  to the album, then more albums" the mint action; what the engine draws
+  from it on a glass card with mint and faint dots; the tracks and the
+  artist's other records side by side on glass, the tracks as rows, the
+  gestures as small round icons (the journey's arrow violet). The
+  artist's name lit by the journey's gradient, its tags as chips, its
+  MusicBrainz and Spotify links blue, "start a journey from here" the
+  violet action, the top tracks on glass beside; the links' small map on
+  the big map's rules (dotted ground, rings and strokes by who says so,
+  the thickness the strength, the artist at the centre in the playing
+  halo, the others faded when one is picked), the link picked on a soft
+  card edged in its colour; the list view's rows edged the same way.
+  Release tiles fill their column. Done with them: the artist not kept
+  yet (its preview, "not in your catalog yet" a dashed yellow pill), and
+  the three dialogs they open — a link, who the artist is, a release's
+  Spotify album — as Signal dialogs (the strength as five round stops,
+  the reasons as yellow chips). Kept, where the boards say less: the ♪
+  to make a track a top, "never again" on each track, the guessed and
+  proposed links in the list view.
 
 ### Getting started (2026-12-05)
 

@@ -14,18 +14,22 @@
 </script>
 
 <button class="tile" class:here onclick={() => go({ name: "album", slug, title: release.title })}>
-  <Cover url={release.cover} size={120} alt="" />
-  <span class="mono t">{release.title}</span>
+  <Cover url={release.cover} name={release.title} size={120} alt="" />
+  <span class="sg-name t">{release.title}</span>
   <span class="small meta">{release.year ?? "—"} · {t(release.single ? "single / EP" : "album")}</span>
-  {#if !here}<span class="mono small" class:top={release.tops || release.liked}>{draws}</span>{/if}
+  {#if !here}<span class="tag" class:top={release.tops || release.liked}>{draws}</span>{/if}
 </button>
 
 <style>
-  .tile { width: 120px; display: flex; flex-direction: column; gap: 2px; text-align: left; }
-  .tile:hover { opacity: .7; }
-  .here :global(.cover) { outline: 2px solid var(--role-playing); outline-offset: 2px; }
-  .t { font-weight: 700; color: var(--text-bright); margin-top: var(--space-3); overflow-wrap: anywhere; }
-  .meta { color: var(--text-meta); }
-  .top { color: var(--role-playing); }
-  .small:not(.top):not(.meta) { color: var(--role-vector); }
+  /* the tile fills its column: the cover square, soft corners */
+  .tile { display: flex; flex-direction: column; gap: 4px; min-width: 0; text-align: left; }
+  .tile :global(.cover) { width: 100% !important; height: auto !important; aspect-ratio: 1; border-radius: 12px !important; margin-bottom: 6px;
+    transition: transform var(--dur) ease, box-shadow var(--dur) ease; }
+  .tile:hover :global(.cover) { transform: translateY(-2px); box-shadow: 0 16px 40px rgba(0, 0, 0, .45), 0 0 0 2px var(--line-strong); }
+  .tile:hover .t { color: var(--role-catalog); }
+  .here :global(.cover) { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--role-playing); }
+  .t { color: var(--ink); overflow-wrap: anywhere; line-height: 1.3; }
+  .meta { color: var(--ink-quiet); }
+  .tag { font-size: var(--size-label); color: var(--ink-faint); }
+  .tag.top { color: var(--role-playing); font-weight: 600; }
 </style>

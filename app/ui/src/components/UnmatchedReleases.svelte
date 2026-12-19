@@ -24,10 +24,10 @@
   <div class="tiles">
     {#each unmatched as release}
       <div class="tile">
-        <span class="dim"><Cover url={null} size={120} alt="" /></span>
-        <span class="mono t">{release.title}</span>
+        <span class="dim"><Cover url={null} name={release.title} size={120} alt="" /></span>
+        <span class="sg-name t">{release.title}</span>
         <span class="small meta">{release.year ?? "—"} · {t(release.single ? "single / EP" : "album")}</span>
-        <button class="btn paste" title={t("paste its Spotify album link")} onclick={() => (open = release)}>{t("paste its Spotify link")}</button>
+        <button class="sg-btn sg-btn-s paste" title={t("paste its Spotify album link")} onclick={() => (open = release)}>{t("paste its Spotify link")}</button>
       </div>
     {/each}
   </div>
@@ -38,12 +38,13 @@
 {/if}
 
 <style>
-  .head { display: flex; flex-direction: column; margin: var(--space-8) 0 var(--space-5); }
-  h3 { margin: 0; font-size: var(--text-lg); color: var(--text-meta); }
-  .tiles { display: flex; flex-wrap: wrap; gap: var(--space-9) var(--space-8); }
-  .tile { width: 120px; display: flex; flex-direction: column; gap: 2px; }
-  .dim { opacity: .5; }
-  .t { font-weight: 700; color: var(--text-meta); margin-top: var(--space-3); overflow-wrap: anywhere; }
-  .meta { color: var(--text-meta); }
-  .paste { margin-top: var(--space-3); font-size: var(--text-term); }
+  .head { display: flex; flex-direction: column; gap: 2px; margin: 28px 0 14px; padding-top: 20px; border-top: 1px solid var(--line); }
+  h3 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: var(--size-text); color: var(--ink-quiet); }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 22px 18px; }
+  .tile { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .dim { display: block; opacity: .45; filter: grayscale(.6); }
+  .dim :global(.cover) { width: 100% !important; height: auto !important; aspect-ratio: 1; border-radius: 12px !important; margin-bottom: 6px; }
+  .t { color: var(--ink-quiet); overflow-wrap: anywhere; line-height: 1.3; }
+  .meta { color: var(--ink-quiet); }
+  .paste { align-self: flex-start; margin-top: 6px; }
 </style>

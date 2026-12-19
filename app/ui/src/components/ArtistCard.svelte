@@ -137,73 +137,74 @@
   <main>
     <section class="card">
       <div class="who">
-        <span class="meta">{card.excluded ? `${t("excluded")} · ` : card.added ? "" : `${t("to discover")} · `}{t("artist card")}{card.origin ? ` · ${card.origin}` : ""}{card.begin ? ` · ${t("since {year}", { year: card.begin.slice(0, 4) })}` : ""}</span>
-        <h1 class="mono">{card.name}</h1>
-        {#if card.tags.length}<div class="tags mono">{#each card.tags as tag}<span class="tag">{tag}</span>{/each}</div>{/if}
+        <span class="sg-kick">{card.excluded ? `${t("excluded")} · ` : card.added ? "" : `${t("to discover")} · `}{t("artist card")}{card.origin ? ` · ${card.origin}` : ""}{card.begin ? ` · ${t("since {year}", { year: card.begin.slice(0, 4) })}` : ""}</span>
+        <h1 class="sg-h1"><span class="lit">{card.name}</span></h1>
+        {#if card.tags.length}<div class="tags">{#each card.tags as tag}<span class="sg-chip">{tag}</span>{/each}</div>{/if}
         {#if card.description}<p>{card.description}</p>{/if}
-        <span class="small meta ids">
-          {#if card.mbid}<button class="idl" title={t("its MusicBrainz page")} onclick={() => openArtist("musicbrainz", card!.mbid!)}>MusicBrainz ↗</button>{:else}{t("no MusicBrainz id")}{/if}
-          ·
+        <span class="ids">
+          {#if card.mbid}<button class="idl" title={t("its MusicBrainz page")} onclick={() => openArtist("musicbrainz", card!.mbid!)}>MusicBrainz ↗</button>{:else}<span class="meta">{t("no MusicBrainz id")}</span>{/if}
           {#if card.spotify}<button class="idl" title={t("its Spotify page")} onclick={() => openArtist("spotify", card!.spotify!)}>Spotify ↗</button>
-          {:else if card.seeking_spotify}{t("looking for its Spotify id…")}
+          {:else if card.seeking_spotify}<span class="meta">{t("looking for its Spotify id…")}</span>
           {:else}<span class="warn">{t("no Spotify id: its albums cannot be matched")}</span>{/if}
-          · <button class="idl" title={t("paste its MusicBrainz or Spotify link")} onclick={() => (identity = true)}>{t("who is it?")}</button>
+          <button class="idl" title={t("paste its MusicBrainz or Spotify link")} onclick={() => (identity = true)}>{t("who is it?")}</button>
         </span>
         <div class="acts">
-          <button class="btn" onclick={startHere}><span class="accent">→</span> {t("start a journey from here")}</button>
+          <button class="sg-btn sg-btn-main" onclick={startHere}><Icon name="go" size={16} /> {t("start a journey from here")}</button>
           {#if !card.added && !card.excluded}
-            <button class="btn" title={t("to discover: neither added nor excluded yet — add it to your forkstify")} onclick={() => gesture("Add")}><Icon name="plus" size={16} /> {t("add to my forkstify")}</button>
+            <button class="sg-btn add" title={t("to discover: neither added nor excluded yet — add it to your forkstify")} onclick={() => gesture("Add")}><Icon name="plus" size={16} /> {t("add to my forkstify")}</button>
           {/if}
           <div class="group">
-            <button class="ico heart" class:liked={card.liked} aria-pressed={card.liked}
+            <button class="sg-ico sg-ico-s heart" class:liked={card.liked} aria-pressed={card.liked}
               title={card.liked ? t("liked — click to remove") : t("more often")} aria-label={card.liked ? t("remove from the liked") : t("more often")}
-              onclick={() => gesture(card!.liked ? "Unlike" : "Like")}><Icon name="heart" /></button>
-            <button class="ico" title={t("less often")} aria-label={t("less often: play this artist less")} onclick={() => gesture("Skip")}><Icon name="less" /></button>
-            <button class="ico web" title={t("search them on the web")} aria-label={t("search {name} on the web", { name: card.name })} onclick={() => searchWeb(card!.name)}>{t("web")}</button>
-            <button class="ico danger" class:on={card.excluded} aria-pressed={card.excluded}
+              onclick={() => gesture(card!.liked ? "Unlike" : "Like")}><Icon name="heart" size={20} /></button>
+            <button class="sg-ico sg-ico-s" title={t("less often")} aria-label={t("less often: play this artist less")} onclick={() => gesture("Skip")}><Icon name="less" size={20} /></button>
+            <button class="sg-btn sg-btn-s sg-btn-quiet" title={t("search them on the web")} aria-label={t("search {name} on the web", { name: card.name })} onclick={() => searchWeb(card!.name)}>{t("web")}</button>
+            <button class="sg-ico sg-ico-s danger" class:on={card.excluded} aria-pressed={card.excluded}
               title={card.excluded ? t("excluded — click to include again") : t("exclude: out of your forkstify — branches, map, catalog, search")}
               aria-label={card.excluded ? t("include this artist again") : t("exclude this artist from your forkstify")}
-              onclick={() => gesture(card!.excluded ? "Include" : "Exclude")}><Icon name="never" /></button>
+              onclick={() => gesture(card!.excluded ? "Include" : "Exclude")}><Icon name="never" size={20} /></button>
           </div>
         </div>
       </div>
-      <div class="tops">
-        <div class="head"><h2>{t("top tracks")}</h2><span class="small meta">{t("what plays first")}{card.tops_changed ? ` · ${t("as you changed them, never proposed")}` : ""}</span>
-          {#if card.tops_changed}<div><button class="link small" title={t("forget your changes to the top tracks")} onclick={resetTops}>{t("back to the shared catalog's|tops")}</button></div>{/if}</div>
+      <div class="tops panel">
+        <div class="head"><h2 class="sg-title">{t("top tracks")}</h2><span class="small meta">{t("what plays first")}{card.tops_changed ? ` · ${t("as you changed them, never proposed")}` : ""}</span>
+          {#if card.tops_changed}<div><button class="link" title={t("forget your changes to the top tracks")} onclick={resetTops}>{t("back to the shared catalog's|tops")}</button></div>{/if}</div>
         {#each card.tops as top}
-          <div class="top-row">
-            <Cover url={top.cover} size={36} alt="" />
-            <span class="mono what"><span class="t">{top.title}</span>
+          <div class="top-row sg-lr">
+            <Cover url={top.cover} name={top.album ?? top.title} size={44} alt="" />
+            <span class="what"><span class="sg-name t">{top.title}</span>
               {#if top.album}<button class="small meta album" onclick={() => go({ name: "album", slug, title: top.album!, track: top.uri ? { title: top.title, uri: top.uri } : undefined })}>{top.album}</button>{/if}</span>
-            <button class="like" class:liked={top.liked} aria-pressed={top.liked}
+            <span class="acts">
+            <button class="sg-ico sg-ico-s heart" class:liked={top.liked} aria-pressed={top.liked}
               aria-label={top.liked ? t("liked: remove the like on {title}", { title: top.title }) : t("like {title}: more often", { title: top.title })}
               title={top.liked ? t("liked — click to remove") : t("more often")}
               onclick={() => likeTop(top.title, top.album)}><Icon name="heart" size={18} /></button>
-            <button class="like q" title={t("play it next")} aria-label={t("play {title} next", { title: top.title })}
+            <button class="sg-ico sg-ico-s" title={t("play it next")} aria-label={t("play {title} next", { title: top.title })}
               onclick={() => queueTrack({ slug, artist: card!.name, title: top.title, uri: top.uri }, true)}><Icon name="next_up" size={18} /></button>
-            <button class="like q" title={t("add it to the queue")} aria-label={t("add {title} to the queue", { title: top.title })}
+            <button class="sg-ico sg-ico-s" title={t("add it to the queue")} aria-label={t("add {title} to the queue", { title: top.title })}
               onclick={() => queueTrack({ slug, artist: card!.name, title: top.title, uri: top.uri }, false)}><Icon name="queue" size={18} /></button>
-            <button class="go" title={t("start a journey from this track")} onclick={() => startTop(top.title, top.uri)}>→</button>
+            <button class="sg-ico sg-ico-s go" title={t("start a journey from this track")} onclick={() => startTop(top.title, top.uri)}><Icon name="go" size={18} /></button>
+            </span>
           </div>
         {/each}
       </div>
     </section>
 
     <section class="rest">
-      <div class="links">
+      <div class="links panel">
         <div class="lhead">
           <div class="titles">
-            <h2 class="big">{t("where a branch can go from here")}</h2>
+            <h2 class="sg-title">{t("where a branch can go from here")}</h2>
             <span class="small meta">{counts(card)}{view === "map" ? ` · ${t("closer to the centre means a stronger link")}` : ""}</span>
           </div>
           <div class="tools">
-            <div class="views" role="group" aria-label={t("view")}>
-              <button class="btn vw" class:on={view === "map"} aria-pressed={view === "map"} onclick={() => show("map")}>{t("map")}</button>
-              <button class="btn vw" class:on={view === "list"} aria-pressed={view === "list"} onclick={() => show("list")}>{t("list")}</button>
+            <div class="sg-seg" role="group" aria-label={t("view")}>
+              <button class:on={view === "map"} aria-pressed={view === "map"} onclick={() => show("map")}>{t("map")}</button>
+              <button class:on={view === "list"} aria-pressed={view === "list"} onclick={() => show("list")}>{t("list")}</button>
             </div>
-            <button class="btn" aria-haspopup="dialog" onclick={() => (open = { what: "add" })}><span class="accent">+</span> {t("add an artist")}</button>
+            <button class="sg-btn sg-btn-s" aria-haspopup="dialog" onclick={() => (open = { what: "add" })}><Icon name="plus" size={14} /> {t("add an artist")}</button>
             {#if card.asking}<span class="small meta asking">{t("Claude is looking for links — playback goes on")}</span>
-            {:else if card.agent}<button class="btn guess-b" title={t("Claude Code reads your liked artists and proposes links — it uses your Claude account")} onclick={askClaude}>{card.proposed.length ? t("ask Claude again") : t("ask Claude")}</button>{/if}
+            {:else if card.agent}<button class="sg-btn sg-btn-s guess-b" title={t("Claude Code reads your liked artists and proposes links — it uses your Claude account")} onclick={askClaude}>{card.proposed.length ? t("ask Claude again") : t("ask Claude")}</button>{/if}
           </div>
         </div>
         {#if undo}
@@ -215,33 +216,33 @@
           <LinkMap {card} onedit={(link) => (open = { what: "link", link })} onremove={removeLink} onreset={resetLink}
             onkeepguess={(guess) => (open = { what: "guess", guess })} onkeepproposed={(p) => (open = { what: "proposed", p })} ondismiss={dismiss} />
         {:else}
-        <div class="head"><h2>{t("links")}</h2><span class="small meta">{t("the shared catalog's, and")} <span class="mark">{t("yours")}</span> {t("— what you draw or change stays yours, never proposed")}</span></div>
+        <div class="head"><h3>{t("links")}</h3><span class="small meta">{t("the shared catalog's, and")} <span class="sg-chip sg-chip-yours mark">{t("yours")}</span> {t("— what you draw or change stays yours, never proposed")}</span></div>
         {#each card.links as link}
           <article class:mine-row={link.mine}>
-            <div class="mono line">
+            <div class="line">
               <span class="kind {kindOf(link)}">{link.mine && link.kind === "mine" ? t("your link") : label(link.kind)}</span>
               <span class="accent">→</span>
               {#if link.carded}<button class="to" onclick={() => go({ name: "artist", slug: link.to })}>{link.name}</button>
               {:else}<button class="to dim-name" title={t("no card yet: look at it before keeping it")} onclick={() => go({ name: "artist", slug: link.to })}>{link.name}</button>{/if}
-              {#if link.mine}<span class="mark small" title={t("drawn or changed by you — never proposed")}>{t("yours")}</span>{/if}
+              {#if link.mine}<span class="sg-chip sg-chip-yours mark" title={t("drawn or changed by you — never proposed")}>{t("yours")}</span>{/if}
               <span class="grow"></span>
               <Gauge value={link.proximity} kind={kindOf(link)} />
               <button class="link small" onclick={() => (open = { what: "link", link })}>{link.kind === "audience" ? t("confirm") : t("edit")}</button>
               {#if link.replaced}<button class="link small" title={t("forget your change: the shared catalog's link again")} onclick={() => resetLink(link)}>{t("shared catalog's")}</button>{/if}
-              <button class="x" aria-label={t("remove the link to {name}", { name: link.name })} title={t("remove, for you")} onclick={() => removeLink(link)}>×</button>
+              <button class="sg-ico sg-ico-s x" aria-label={t("remove the link to {name}", { name: link.name })} title={t("remove, for you")} onclick={() => removeLink(link)}><Icon name="close" size={16} /></button>
             </div>
-            {#if link.why.length}<div class="whys">{#each link.why as w}<span class="why small">{w}</span>{/each}</div>
-            {:else if link.note}<span class="mono small note">{link.note}</span>{/if}
+            {#if link.why.length}<div class="whys">{#each link.why as w}<span class="sg-chip sg-chip-yours">{w}</span>{/each}</div>
+            {:else if link.note}<span class="small note">{link.note}</span>{/if}
           </article>
         {:else}
           <span class="small meta">{t("no link yet")}</span>
         {/each}
 
-        <div class="head"><h2>{t("guessed for you")}</h2><span class="small meta">{card.agent ? t("near in the vectors, or proposed by Claude, linked by nothing yet: keep or dismiss") : t("near in the vectors, linked by nothing yet: keep or dismiss")}</span>
+        <div class="head"><h3>{t("guessed for you")}</h3><span class="small meta">{card.agent ? t("near in the vectors, or proposed by Claude, linked by nothing yet: keep or dismiss") : t("near in the vectors, linked by nothing yet: keep or dismiss")}</span>
         </div>
         {#each card.proposed as p}
           <article class="proposed">
-            <div class="mono line">
+            <div class="line">
               <span class="kind ai">claude</span><span class="accent">→</span>
               <button class="to" onclick={() => go({ name: "artist", slug: p.slug })}>{p.name}</button>
               <span class="grow"></span>
@@ -249,19 +250,19 @@
               <button class="link small" onclick={() => (open = { what: "proposed", p })}>{t("keep")}</button>
               <button class="link small" title={t("it will not be proposed again")} onclick={() => dismiss(p.slug)}>{t("dismiss")}</button>
             </div>
-            <span class="mono small note">{label(p.kind)} — {p.reason}</span>
+            <span class="small note">{label(p.kind)} — {p.reason}</span>
           </article>
         {/each}
         {#each card.guessed as guess}
           <article class="guess">
-            <div class="mono line">
+            <div class="line">
               <span class="kind vec">{t("guessed")}</span><span class="accent">→</span>
               <button class="to" onclick={() => go({ name: "artist", slug: guess.slug })}>{guess.name}</button>
               <span class="grow"></span>
               <button class="link small" onclick={() => (open = { what: "guess", guess })}>{t("keep")}</button>
               <button class="link small" title={t("it will not be guessed again")} onclick={() => dismiss(guess.slug)}>{t("dismiss")}</button>
             </div>
-            <span class="mono small note">{why(guess)}</span>
+            <span class="small note">{why(guess)}</span>
           </article>
         {:else}
           {#if !card.proposed.length}<span class="small meta">{t("nothing near that is not linked already")}</span>{/if}
@@ -286,17 +287,17 @@
           {/if}
         {/if}
       </div>
-      <div class="disco">
-        <div class="head"><h2>{t("discography")}</h2>
+      <div class="disco panel">
+        <div class="head"><h2 class="sg-title">{t("discography")}</h2>
           <span class="small meta">{card.loading ? t("being fetched from MusicBrainz and Spotify…") : plural(card.releases.length, "{n} release, newest first · what the engine draws from", "{n} releases, newest first · what the engine draws from")}</span>
-          {#if card.mbid && !card.loading}<div><button class="link small" title={t("a release added on MusicBrainz since shows; the Spotify albums you pasted stay")} onclick={rediscover}>{t("ask MusicBrainz again")}</button></div>{/if}</div>
+          {#if card.mbid && !card.loading}<div><button class="link" title={t("a release added on MusicBrainz since shows; the Spotify albums you pasted stay")} onclick={rediscover}>{t("ask MusicBrainz again")}</button></div>{/if}</div>
         <div class="tiles">
           {#each card.releases as release}<ReleaseTile {slug} {release} />{/each}
         </div>
         <!-- MusicBrainz or Spotify did not answer: reading the card again
              asks them again (a card with no discography harvests it) -->
         {#if !card.loading && !card.releases.length}
-          <button class="btn again" onclick={load}>{t("fetch it again")}</button>
+          <button class="sg-btn sg-btn-s again" onclick={load}>{t("fetch it again")}</button>
         {/if}
         <UnmatchedReleases {slug} unmatched={card.unmatched} onchange={load} />
       </div>
@@ -311,81 +312,82 @@
 {/if}
 
 <style>
-  .again { align-self: flex-start; min-height: 32px; font-size: var(--text-term); }
-  .pad { padding: var(--space-9); }
-  .card { display: flex; flex-wrap: wrap; gap: var(--space-9) 48px; padding: var(--space-9); }
-  .who { flex: 1 1 420px; min-width: 0; display: flex; flex-direction: column; gap: var(--space-5); }
-  h1 { margin: 0; font-size: var(--text-2xl); line-height: var(--leading-tight); color: var(--text-bright); }
-  .tags { display: flex; flex-wrap: wrap; gap: var(--space-3); }
-  .tag { padding: 0 var(--space-3); border: 1px solid var(--text-dim); border-radius: 4px; font-size: var(--text-term); color: var(--text-meta); }
-  p { margin: 0; max-width: 70ch; }
-  .acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-6) var(--space-9); }
-  .accent { color: var(--role-branch); font-weight: 700; }
-  .group { display: flex; gap: var(--space-3); }
-  .ico { width: 44px; height: 44px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; color: var(--text-bright); }
-  .ico:hover { background: var(--surface-raised); }
-  .heart { color: var(--role-playing); }
+  main { display: flex; flex-direction: column; gap: 28px; padding: 0 48px 48px; }
+  .pad { padding: 24px 48px; margin: 0; }
+  .meta { color: var(--ink-quiet); }
+  .again { align-self: flex-start; margin-top: 14px; }
+  /* who: the name lit by the journey's gradient, the top tracks on glass beside */
+  .card { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; padding-top: 8px; }
+  .who { min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+  .lit { background: var(--grad-journey); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .tags { display: flex; flex-wrap: wrap; gap: 8px; }
+  p { margin: 0; max-width: 68ch; color: var(--ink); }
+  .ids { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; font-size: var(--size-meta); }
+  .idl, .link { font-size: var(--size-meta); color: var(--role-catalog); text-decoration: underline; text-underline-offset: 3px; }
+  .idl:hover, .link:hover { color: var(--ink); }
+  .warn { color: var(--role-yours); }
+  .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding-top: 8px; }
+  .group { display: flex; align-items: center; gap: 4px; }
+  .sg-btn.add { border-color: var(--role-comfort); color: var(--role-comfort); }
+  .heart { color: var(--ink-quiet); }
+  .heart:hover, .heart.liked { color: var(--role-playing); }
   .heart.liked :global(svg path) { fill: currentColor; }
-  .danger { color: var(--role-danger); }
-  .web { width: auto; padding: 0 var(--space-5); color: var(--text-meta); font-size: var(--text-term); }
-  .danger.on { background: var(--role-danger); color: var(--text-on-accent); }
-  .tops { flex: 1 1 360px; min-width: 0; display: flex; flex-direction: column; }
-  .head { display: flex; flex-direction: column; margin: var(--space-6) 0 var(--space-5); }
-  h2 { margin: 0; font-size: var(--text-cell); color: var(--text-bright); }
-  .top-row { display: flex; align-items: center; gap: var(--space-6); padding: var(--space-2) 0; border-bottom: 1px solid var(--rule-color); }
-  .what { flex-grow: 1; min-width: 0; display: flex; flex-direction: column; }
-  .t { color: var(--text-bright); font-weight: 700; }
-  .like { width: 32px; height: 32px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center;
-    color: var(--role-playing); flex: none; }
-  .like:hover { background: var(--surface-raised); }
-  .like:not(.liked) { opacity: .45; }
-  .like:not(.liked):hover { opacity: 1; }
-  .like.liked :global(svg path) { fill: currentColor; }
-  .like.q { color: var(--text-meta); opacity: 1; }
-  .like.q:hover { color: var(--text-bright); }
-  .album { text-align: left; }
-  .album:hover { opacity: .5; }
-  .go { width: 32px; height: 32px; border-radius: 6px; color: var(--role-branch); font-weight: 700; }
-  .go:hover { background: var(--surface-raised); }
-  .rest { display: flex; flex-wrap: wrap; gap: var(--space-9) 48px; padding: var(--space-9); border-top: var(--border-panel); background: var(--surface-panel); }
-  .links { flex: 1 1 480px; min-width: 0; display: flex; flex-direction: column; gap: var(--space-3); }
-  .lhead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-5) var(--space-6); margin-bottom: var(--space-5); }
-  .titles { display: flex; flex-direction: column; }
-  h2.big { font-size: var(--text-lg); }
-  .tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-5); }
-  .views { display: flex; gap: var(--space-2); }
-  .vw { min-height: 32px; padding: 0 var(--space-5); font-size: var(--text-term); }
-  .vw.on { border-color: var(--text-bright); background: var(--surface-raised); color: var(--text-bright); font-weight: 700; }
-  .guess-b { border-color: var(--role-vector); }
-  article { display: flex; flex-direction: column; padding: var(--space-3) 0 var(--space-3) var(--space-6); border-left: 2px solid var(--role-catalog); }
-  .line { display: flex; align-items: center; gap: var(--gap-cell); }
-  .grow { flex-grow: 1; }
-  .kind { color: var(--role-catalog); }
-  .kind.aud { color: var(--text-meta); }
-  .kind.mine { color: var(--role-edit); }
-  .kind.vec { color: var(--role-vector); }
-  article.guess, article.proposed { border-left-color: var(--role-vector); }
-  .kind.ai { color: var(--role-vector); font-style: italic; }
+  .danger:hover { color: var(--role-danger); background: var(--role-danger-tint); }
+  .danger.on { background: var(--role-danger); color: var(--ink-on-light); }
+  .panel { padding: 28px; border-radius: var(--radius-l); background: var(--veil-1); border: 1px solid var(--line); min-width: 0; }
+  .tops { padding: 20px; display: flex; flex-direction: column; }
+  .head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; padding-bottom: 14px; }
+  .head > div { flex-basis: 100%; }
+  h2 { margin: 0; }
+  h3 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: var(--size-name); color: var(--ink); }
+  .top-row { grid-template-columns: 44px minmax(0, 1fr) auto; }
+  .what { min-width: 0; display: flex; flex-direction: column; }
+  .what > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; text-align: left; }
+  .t { color: var(--ink); }
+  .album { font-size: var(--size-meta); }
+  .album:hover { color: var(--role-catalog); }
+  .top-row .acts { gap: 2px; padding: 0; flex-wrap: nowrap; }
+  .top-row .acts > :not(.heart) { color: var(--ink-quiet); }
+  .top-row .acts > :not(.heart):hover { color: var(--ink); }
+  .top-row .acts > .go, .top-row .acts > .go:hover { color: var(--role-branch); }
+  /* where a branch can go, and the records */
+  .rest { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+  .links { display: flex; flex-direction: column; gap: 10px; }
+  .lhead { display: flex; flex-direction: column; gap: 14px; padding-bottom: 6px; }
+  .titles { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; }
+  .titles .small { color: var(--ink-quiet); }
+  .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .guess-b { border-color: var(--role-branch); color: var(--role-branch); }
   .asking { font-style: italic; }
-  article.mine-row { border-left-color: var(--role-edit); }
-  .whys { display: flex; flex-wrap: wrap; gap: var(--space-2); padding-left: var(--space-2); }
-  .why { padding: 0 var(--space-4); border-radius: 999px; background: color-mix(in oklab, var(--role-edit) 16%, transparent); color: var(--text-primary); }
-  .mark { padding: 0 var(--space-2); border: 1px solid var(--role-edit); border-radius: 4px; color: var(--role-edit); }
-  .link { color: var(--role-edit); text-decoration: underline; }
-  .link:hover { opacity: .5; }
-  .x { width: 28px; height: 28px; border-radius: 6px; color: var(--text-meta); font-size: var(--text-lg); line-height: 1; }
-  .x:hover { background: var(--surface-raised); color: var(--text-bright); }
-  .undo { display: flex; gap: var(--space-6); align-items: baseline; padding: var(--space-3) var(--space-6);
-    border-radius: 6px; background: var(--surface-raised); }
-  .to { color: var(--text-bright); font-weight: 700; }
-  .to:hover { opacity: .5; }
-  .dim-name { color: var(--text-meta); font-weight: 400; }
-  .ids { display: flex; flex-wrap: wrap; gap: 0 var(--space-3); }
-  .idl { color: var(--text-meta); text-decoration: underline; }
-  .idl:hover { color: var(--text-bright); }
-  .warn { color: var(--role-edit); }
-  .dim-name:hover { opacity: .5; }
-  .note { color: var(--text-primary); }
-  .disco { flex: 1 1 520px; min-width: 0; }
-  .tiles { display: flex; flex-wrap: wrap; gap: var(--space-9) var(--space-8); }
+  .links .head { padding: 18px 0 4px; }
+  .mark { height: 22px; padding: 0 8px; font-size: 11px; }
+  /* the list view: one row per link, a coloured edge for who says so */
+  article { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px 10px 16px; border-radius: 12px;
+    border-left: 3px solid var(--role-catalog); background: var(--veil-1); }
+  article + article { margin-top: 2px; }
+  article:hover { background: var(--veil-2); }
+  article.mine-row { border-left-color: var(--role-yours); }
+  article.guess, article.proposed { border-left: 3px dashed var(--role-branch); }
+  .line { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .grow { flex-grow: 1; }
+  .kind { font-size: var(--size-label); font-weight: 600; color: var(--role-catalog); }
+  .kind.aud { color: var(--ink-quiet); }
+  .kind.mine { color: var(--role-yours); }
+  .kind.vec, .kind.ai { color: var(--role-branch); }
+  .kind.ai { font-style: italic; }
+  .accent { color: var(--role-branch); }
+  .to { font-family: var(--font-display); font-weight: 600; color: var(--ink); }
+  .to:hover { color: var(--role-catalog); }
+  .dim-name { color: var(--ink-quiet); font-weight: 400; }
+  .whys { display: flex; flex-wrap: wrap; gap: 6px; }
+  .note { color: var(--ink-quiet); }
+  .x { color: var(--ink-quiet); }
+  .undo { display: flex; gap: 14px; align-items: baseline; padding: 8px 16px; border-radius: var(--radius-pill);
+    background: var(--role-yours-tint); color: var(--ink); }
+  .undo .link { color: var(--role-yours); }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 22px 18px; padding-top: 16px; }
+  @media (max-width: 1100px) {
+    main { padding: 0 24px 24px; }
+    .card, .rest { grid-template-columns: minmax(0, 1fr); }
+  }
 </style>
