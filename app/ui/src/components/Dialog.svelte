@@ -16,7 +16,7 @@
     sub?: string | null;
     cover?: { url: string | null; name: string; round?: boolean } | null;
     /** Where the thing comes from: "suggestion", "yours"… */
-    chip?: { text: string; tone: "branch" | "yours" | "catalog" | "comfort" | "patch"; title?: string } | null;
+    chip?: { text: string; tone: "branch" | "yours" | "catalog" | "confirm" | "patch"; title?: string } | null;
     width?: number;
     /** What the action does, a small line under the buttons. */
     hint?: string | null;
@@ -63,8 +63,9 @@
   .dlg { position: relative; margin-top: 110px; width: 100%; }
   .inner { display: contents; }
   .tt { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 2px; align-self: center; }
-  .t { margin: 0; font-family: var(--font-display); font-weight: 700; font-size: 24px; letter-spacing: -.03em; line-height: 1.15; color: var(--ink); overflow-wrap: anywhere; }
+  .t { margin: 0; font-family: var(--font-display); font-weight: 700; font-size: 22px; letter-spacing: -.03em; line-height: 1.15; color: var(--ink); overflow-wrap: anywhere; }
   .sub { font-size: 13px; color: var(--ink-quiet); }
   .chip { flex: none; align-self: center; }
+  :global(.sg-chip-confirm) { background: var(--veil-2); border: 1px dashed var(--ink-quiet); color: var(--ink); }
   .hint { margin: -6px 0 0; color: var(--ink-quiet); }
 </style>

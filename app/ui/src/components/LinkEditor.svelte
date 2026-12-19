@@ -16,7 +16,6 @@
   import { t } from "../lib/i18n/index.svelte";
   import type { Kind } from "../lib/bindings/Kind";
   import Dialog from "./Dialog.svelte";
-  import Gauge from "./Gauge.svelte";
   import Icon from "./Icon.svelte";
 
   type Target = { slug: string; name: string; cover?: string | null };
@@ -52,12 +51,12 @@
   let why = $state<string[]>([...(initial?.why ?? [])]);
   let typed = $state("");
   let search = $state<HTMLInputElement | null>(null);
-  const CHIPS: Record<Origin, { text: string; tone: "branch" | "yours" | "catalog" | "comfort" | "patch"; title: string }> = {
+  const CHIPS: Record<Origin, { text: string; tone: "branch" | "yours" | "catalog" | "confirm" | "patch"; title: string }> = {
     yours: { text: t("yours"), tone: "yours", title: t("drawn or changed by you — never proposed") },
-    shared: { text: t("shared catalog"), tone: "catalog", title: t("a link of the shared catalog: what you change here stays yours") },
+    shared: { text: t("shared link"), tone: "catalog", title: t("a link of the shared catalog: what you change here stays yours") },
     suggestion: { text: t("suggestion"), tone: "branch", title: t("proposed for this card: nothing is kept until you keep it") },
     guessed: { text: t("guessed"), tone: "branch", title: t("guessed from the cards: nothing is kept until you keep it") },
-    "to confirm": { text: t("to confirm"), tone: "comfort", title: t("people who play one often play the other: not confirmed by anyone yet") },
+    "to confirm": { text: t("to confirm"), tone: "confirm", title: t("people who play one often play the other: not confirmed by anyone yet") },
     patch: { text: t("from a patch"), tone: "patch", title: t("laid by a patch you applied") },
   };
   let field = $state<HTMLInputElement | null>(null);
@@ -73,6 +72,19 @@
   });
 
   onMount(() => search?.focus());
+  /** Where the link comes from, said in a sentence under the head. */
+  const FROM: Record<Origin, string> = {
+    yours: t("Yours: drawn or changed by you, never proposed."),
+    shared: t("From the shared catalog. What you change here stays yours and always wins."),
+    suggestion: t("Proposed for this card. Nothing is kept until you keep it."),
+    guessed: t("Guessed from the cards. Nothing is kept until you keep it."),
+    "to confirm": t("Who listens to one often listens to the other. Nobody has confirmed it yet."),
+    patch: t("Laid by a patch you applied. What you change here stays yours and always wins."),
+  };
+  /** What keeping it does, under the buttons. */
+  const after = $derived(!origin ? t("it stays in your forkstify") : origin === "yours" ? t("it stays in your forkstify")
+    : origin === "shared" || origin === "patch" ? t("Your version is not sent to the shared catalog.") : t("Kept, it becomes yours and stays in your forkstify only."));
+  const keepWord = $derived(!target ? t("add it") : origin === "shared" || origin === "patch" || origin === "yours" ? t("save my version") : t("keep this link"));
 
   // a token compares folded, as the core does: "Late night" is "late night"
   const fold = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
@@ -96,16 +108,20 @@
     else if (e.key === "Backspace" && !typed && why.length) { e.preventDefault(); edit(why.length - 1); }
   }
   const heading = $derived(title ?? (target ? target.name : t("add an artist next to {name}", { name: fromName })));
-  const preview = $derived(why.length ? why.join(" · ") : how ? label(how) : t("your link, strength {n}", { n: strength }));
   const submit = () => {
     const all = typed.trim() ? [...why, typed.trim()] : why;
     if (to) onsubmit({ to: to.slug, name: to.name, strength, how, why: all });
   };
 </script>
 
-<Dialog id="link-title" title={heading} sub={target ? t("linked to {name}", { name: fromName }) : t("a branch can then go from one to the other — your link, never proposed")}
-  cover={target ? { url: target.cover ?? null, name: target.name, round: true } : null} chip={origin ? CHIPS[origin] : null} hint={t("it stays in your forkstify")} {oncancel}>
-  {@render about?.()}
+<Dialog id="link-title" title={heading} sub={target ? t("tied to {name}", { name: fromName }) : t("a branch can then go from one to the other — your link, never proposed")}
+  cover={target ? { url: target.cover ?? null, name: target.name, round: true } : null} chip={origin ? CHIPS[origin] : null} hint={after} {oncancel}>
+  {#if origin || about}
+    <div class="from">
+      {#if origin}<span>{FROM[origin]}</span>{/if}
+      {@render about?.()}
+    </div>
+  {/if}
 
   {#if !target}
     <div class="sg-fld">
@@ -124,11 +140,13 @@
   {/if}
 
   <div class="sg-fld">
-    <label class="sg-label" for="link-kind">{t("kind of link")} <span class="opt">{t("optional")}</span></label>
-    <select id="link-kind" class="sg-in" value={how ?? ""} onchange={(e) => (how = (e.currentTarget as HTMLSelectElement).value || null)}>
-      <option value="">{t("no kind — just linked")}</option>
-      {#each kinds as k}<option value={k.kind}>{label(k.kind)}</option>{/each}
-    </select>
+    <span class="sg-label" id="link-kind">{t("kind of link")} <span class="opt">{t("optional")}</span></span>
+    <div class="kinds" role="radiogroup" aria-labelledby="link-kind">
+      <button class="sg-chip kind" role="radio" aria-checked={how === null} class:on={how === null} onclick={() => (how = null)}>{t("just tied")}</button>
+      {#each kinds as k}
+        <button class="sg-chip kind" role="radio" aria-checked={k.kind === how} class:on={k.kind === how} onclick={() => (how = k.kind)}>{label(k.kind)}</button>
+      {/each}
+    </div>
   </div>
 
   <div class="sg-fld">
@@ -139,10 +157,9 @@
           <button role="radio" class:on={n <= strength} aria-checked={n === strength} aria-label={`${n} / 5`} onclick={() => (strength = n)}></button>
         {/each}
       </div>
-      <span class="sg-val">{strength} / 5</span>
+      <!-- "close" alone is the button's "fermer": an empty hole keys the strength's "proche" apart -->
+      <span class="word"><b>{strength} / 5</b> {["", t("far"), t("a little"), t("quite close"), t("close|strength"), t("inseparable")][strength]}</span>
     </div>
-    <!-- "close" alone is the button's "fermer": an empty hole keys the strength's "proche" apart -->
-    <span class="small meta">{["", t("far"), t("a little"), t("quite close"), t("close|strength"), t("inseparable")][strength]}</span>
   </div>
 
   <div class="sg-fld">
@@ -155,19 +172,8 @@
     </div>
   </div>
 
-  <div class="preview">
-    <span class="small meta">{t("how it will read at a fork")}</span>
-    <div class="between">
-      <div class="col">
-        <span class="bright"><b>{fromName}</b> <span class="accent" aria-hidden="true">→</span> <b>{to?.name ?? "…"}</b></span>
-        <span class="small">{preview}</span>
-      </div>
-      <Gauge value={strength} kind="mine" />
-    </div>
-  </div>
-
   {#snippet footer()}
-    <button class="sg-btn sg-btn-main" disabled={!to} onclick={submit}>{target ? t("keep this link") : t("add it")}</button>
+    <button class="sg-btn sg-btn-main" disabled={!to} onclick={submit}>{keepWord}</button>
     <button class="sg-btn sg-btn-quiet" onclick={oncancel}>{t("cancel")}</button>
     <span class="sg-sp"></span>
     {@render extra?.()}
@@ -175,17 +181,20 @@
 </Dialog>
 
 <style>
-  .col { display: flex; flex-direction: column; min-width: 0; }
-  .between { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-  .meta { color: var(--ink-quiet); }
   .bright { color: var(--ink); }
   .cat { color: var(--role-catalog); }
-  .accent { color: var(--role-branch); }
   .close { display: flex; align-items: center; gap: 12px; }
   .res { width: 100%; min-height: 44px; padding: 8px 16px; border-radius: 12px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 16px; text-align: left; }
   .res:hover { background: var(--veil-2); color: var(--ink); }
   .picked { display: flex; align-items: baseline; gap: 12px; }
-  .preview { padding: 14px 16px; background: var(--veil-1); border: 1px solid var(--line); border-left: 3px solid var(--role-yours); border-radius: var(--radius); display: flex; flex-direction: column; gap: 8px; }
+  .from { display: flex; flex-direction: column; gap: 4px; padding: 2px 0 2px 16px; border-left: 2px dashed var(--ink-quiet); font-size: 13px; color: var(--ink-quiet); }
+  .kinds { display: flex; flex-wrap: wrap; gap: 8px; }
+  .kind { height: 32px; padding: 0 14px; font-size: 13px; }
+  .kind.on, .kind.on:hover { background: var(--ink); border-color: var(--ink); color: var(--bg); font-weight: 600; }
+  .close :global(.sg-bar > *) { height: 12px; border-radius: 4px; }
+  .close { gap: 16px; }
+  .word { flex: none; font-size: 13px; color: var(--ink-quiet); }
+  .word b { font-family: var(--font-display); font-weight: 600; color: var(--ink); padding-right: 6px; }
   .link { color: var(--role-catalog); text-decoration: underline; text-underline-offset: 3px; }
   .tokens { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 44px; padding: 6px 12px; background: var(--veil-1); border: 1px solid var(--line-strong); border-radius: 12px; }
   .tokens:focus-within { border-color: var(--role-branch); box-shadow: 0 0 0 4px var(--role-branch-tint); }

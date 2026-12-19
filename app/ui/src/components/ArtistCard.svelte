@@ -129,7 +129,7 @@
     if (o.what === "link") {
       const l = o.link;
       const mark = l.mine ? "mine" : l.kind === "audience" ? "maybe" : "link";
-      const note = l.note ?? (l.kind === "audience" ? t("people who play one often play the other: not confirmed by anyone yet") : l.why.length ? "" : t("no note yet"));
+      const note = l.note ?? "";
       return { mark, type: l.mine && l.kind === "mine" ? t("your link") : label(l.kind), slug: l.to, name: l.name, carded: l.carded, mine: l.mine, note };
     }
     if (o.what === "proposed") return { mark: "sug", type: `claude · ${label(o.p.kind)}`, slug: o.p.slug, name: o.p.name, carded: true, mine: false, note: o.p.reason };
@@ -288,16 +288,14 @@
           {@const ab = aboutOf(o)}
           {#snippet about()}
             {#if ab}
-              <div class="about {ab.mark}">
-                {#if ab.note}<span class="small note">{ab.note}</span>{/if}
-                <button class="link small to-card" onclick={closing(() => go({ name: "artist", slug: ab.slug }))}>{ab.carded ? t("open its card") : t("no card yet: look at it before keeping it")}</button>
-              </div>
+              {#if ab.note}<span class="note-in">{ab.note}</span>{/if}
+              <button class="link small to-card" onclick={closing(() => go({ name: "artist", slug: ab.slug }))}>{ab.carded ? t("open its card") : t("no card yet: look at it before keeping it")}</button>
             {/if}
           {/snippet}
           {#snippet extra()}
             {#if o.what === "link"}
               {#if o.link.replaced}<button class="sg-btn" title={t("forget your change: the shared catalog's link again")} onclick={closing(() => resetLink(o.link))}>{t("shared catalog's")}</button>{/if}
-              <button class="sg-btn sg-btn-danger" title={t("remove, for you")} onclick={closing(() => removeLink(o.link))}>{t("remove")}</button>
+              <button class="sg-btn sg-btn-danger" title={t("remove, for you")} onclick={closing(() => removeLink(o.link))}>{o.link.kind === "audience" ? t("dismiss") : t("remove for me")}</button>
             {:else if o.what === "proposed"}
               <button class="sg-btn sg-btn-danger" title={t("it will not be proposed again")} onclick={closing(() => dismiss(o.p.slug))}>{t("dismiss")}</button>
             {:else if o.what === "guess"}
@@ -425,10 +423,6 @@
     main { padding: 0 24px 24px; }
     .card, .rest { grid-template-columns: minmax(0, 1fr); }
   }
-  /* in the link's dialog: what the link is, edged by where it comes from */
-  .about { display: flex; flex-direction: column; gap: 6px; padding: 12px 16px; border-radius: var(--radius); background: var(--veil-1);
-    border: 1px solid var(--line); border-left: 3px solid var(--role-catalog); }
-  .about.mine { border-left-color: var(--role-yours); }
-  .about.maybe { border-left: 3px dashed var(--ink-quiet); }
-  .about.sug { border-left: 3px dashed var(--role-branch); }
+  /* in the link's dialog: the note, under where the link comes from */
+  .note-in { color: var(--ink); }
 </style>

@@ -857,6 +857,17 @@ engine), the top bar with search and history open.
   "3 / 5", "keep this link", dismiss and remove in red on the right;
   the note and "open its card" under the head. The ids and the Spotify
   album dialogs take it too.
+- **Done** (2026-12-19, the board updated by Joel): **the link dialog
+  as Signal 3 now draws it** — no more "how it will read at a fork";
+  "tied to …" under the name; where the link comes from in one sentence
+  edged by a dashed line, the note and "open its card" with it; the
+  kinds always shown as chips, "just tied" first (none chosen); "how
+  close" a bar with "2 / 5 a little" beside it; the buttons by origin —
+  "keep this link" and "dismiss" for a guess, a suggestion or a link to
+  confirm, "save my version" and "remove for me" for a shared link —,
+  and what keeping it does under them ("Your version is not sent to the
+  shared catalog."). The chips: "to confirm" dashed, "shared link" in
+  the catalog's blue.
 
 ### Getting started (2026-12-05)
 
