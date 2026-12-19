@@ -55,6 +55,8 @@
   let kinds = $state<Kind[]>([]);
   let pos = $state<Record<string, Point>>({});
   let view = $state({ x: 0, y: 0, k: 1 });
+  /** The zoom alone: what every node reads, so a pan (x, y) re-renders none of them. */
+  const zoom = $derived(view.k);
   let box = $state<HTMLDivElement | null>(null);
   let width = $state(0);
   let height = $state(0);
@@ -196,6 +198,14 @@
   // than "around" steps from it, and from the journey's artists, folds
   // into bubbles, one per artist it is reached through, opened on a click
   const centreSlug = $derived(home ? null : sel && onMap.has(sel) ? sel : playing && onMap.has(playing) ? playing : null);
+  /** With no centre, the map folds from the artists known best: the
+   * familiarity 4 and 5 on the map, else the ten most familiar. */
+  const ANCHORS = 10;
+  const anchors = $derived.by(() => {
+    const on = (rows ?? []).filter((r) => onMap.has(r.slug));
+    const best = on.filter((r) => r.familiarity >= 4);
+    return (best.length ? best : [...on].sort((a, b) => b.familiarity - a.familiarity).slice(0, ANCHORS)).map((r) => r.slug);
+  });
   /** The bubbles opened, by the artist they hang from: closed again when the centre moves. */
   let opened = $state<Set<string>>(new Set());
   $effect(() => { centreSlug; untrack(() => (opened = new Set())); });
@@ -204,8 +214,9 @@
    * tied to nothing unfolded. */
   const folds = $derived.by(() => {
     const gate = new Map<string, string>();
-    if (!centreSlug) return gate;
-    const sources = [centreSlug, ...(showTrail ? [...inJourney].filter((s) => onMap.has(s)) : [])];
+    if (home) return gate;
+    const sources = [...(centreSlug ? [centreSlug] : anchors), ...(showTrail ? [...inJourney].filter((s) => onMap.has(s)) : [])];
+    if (!sources.length) return gate;
     const depth = new Map<string, number>();
     const via = new Map<string, string>();
     let ring = [...new Set(sources)];
@@ -261,7 +272,7 @@
   });
   function openBubble(b: { key: string; members: string[] }) {
     opened = new Set([...opened, b.key]);
-    requestAnimationFrame(() => fitTo([...b.members, ...(b.key.startsWith("~") ? [] : [b.key]), ...(centreSlug ? [centreSlug] : [])], Math.max(1, view.k)));
+    requestAnimationFrame(() => fitTo([...b.members, ...(b.key.startsWith("~") ? [] : [b.key]), ...(centreSlug ? [centreSlug] : [])], Math.max(1, zoom)));
   }
   /** Back to the map around what plays. */
   function toPlaying() {
@@ -301,9 +312,9 @@
   const LEAST = 24;
   function look(r: CatalogRow): { w: number; dot: boolean } {
     const w = size(r.familiarity);
-    if (w * view.k >= LEAST) return { w, dot: false };
-    if (r.slug === sel || r.slug === playing || (showTrail && inJourney.has(r.slug)) || dist.has(r.slug) || r.familiarity >= 4 || thin(r.slug)) return { w: LEAST / view.k, dot: false };
-    return { w: Math.min(w, Math.max(w * 0.35, 7 / view.k)), dot: true };
+    if (w * zoom >= LEAST) return { w, dot: false };
+    if (r.slug === sel || r.slug === playing || (showTrail && inJourney.has(r.slug)) || dist.has(r.slug) || r.familiarity >= 4 || thin(r.slug)) return { w: LEAST / zoom, dot: false };
+    return { w: Math.min(w, Math.max(w * 0.35, 7 / zoom)), dot: true };
   }
   const save = () => localStorage.setItem(key, JSON.stringify(Object.fromEntries(Object.entries(pos).map(([s, p]) => [s, [Math.round(p.x), Math.round(p.y)]]))));
 
@@ -388,13 +399,13 @@
 
   // --- the view: zoom about a point, fit, centre on one
   function zoomAt(mx: number, my: number, factor: number) {
-    const k = Math.min(4, Math.max(0.08, view.k * factor));
-    view = { k, x: mx - (mx - view.x) * (k / view.k), y: my - (my - view.y) * (k / view.k) };
+    const k = Math.min(4, Math.max(0.08, zoom * factor));
+    view = { k, x: mx - (mx - view.x) * (k / zoom), y: my - (my - view.y) * (k / zoom) };
   }
-  function fit() { fitTo([...shown], 2); }
+  function fit() { fitTo([...shown], 2, bubbles); }
   /** `most`: how close it may come; opening a bubble stays a step back. */
-  function fitTo(slugs: string[], most = 4) {
-    const ps = slugs.filter((s) => pos[s]).map((s) => pos[s]);
+  function fitTo(slugs: string[], most = 4, more: Point[] = []) {
+    const ps = [...slugs.filter((s) => pos[s]).map((s) => pos[s]), ...more];
     if (!ps.length || !width || !height) return;
     const xs = ps.map((p) => p.x), ys = ps.map((p) => p.y);
     const [x0, x1, y0, y1] = [Math.min(...xs) - 60, Math.max(...xs) + 60, Math.min(...ys) - 60, Math.max(...ys) + 60];
@@ -404,7 +415,7 @@
   function centre(slug: string, close = 1) {
     const p = pos[slug];
     if (!p) return;
-    const k = Math.max(view.k, close);
+    const k = Math.max(zoom, close);
     view = { k, x: width / 2 - p.x * k, y: height / 2 - p.y * k };
   }
   function pick(slug: string | null) {
@@ -415,7 +426,7 @@
   const visible = (slug: string) => {
     const p = pos[slug];
     if (!p) return false;
-    const sx = p.x * view.k + view.x, sy = p.y * view.k + view.y;
+    const sx = p.x * zoom + view.x, sy = p.y * zoom + view.y;
     return sx > 0 && sy > 0 && sx < width && sy < height;
   };
   function onWheel(e: WheelEvent) {
@@ -424,8 +435,16 @@
     if (home) { if (e.ctrlKey) e.preventDefault(); return; }
     e.preventDefault();
     const r = box!.getBoundingClientRect();
-    zoomAt(e.clientX - r.left, e.clientY - r.top, Math.exp(-e.deltaY * 0.0015));
+    wheel.x = e.clientX - r.left;
+    wheel.y = e.clientY - r.top;
+    wheel.f *= Math.exp(-e.deltaY * 0.0015);
+    // a trackpad sends dozens of wheel events a second: one zoom per frame
+    if (!wheel.on) {
+      wheel.on = true;
+      requestAnimationFrame(() => { zoomAt(wheel.x, wheel.y, wheel.f); wheel.f = 1; wheel.on = false; });
+    }
   }
+  const wheel = { x: 0, y: 0, f: 1, on: false };
   function findIt(e: SubmitEvent) {
     e.preventDefault();
     const q = fold(find.trim());
@@ -442,7 +461,7 @@
   let press: Press | null = null;
   const world = (e: PointerEvent): Point => {
     const r = box!.getBoundingClientRect();
-    return { x: (e.clientX - r.left - view.x) / view.k, y: (e.clientY - r.top - view.y) / view.k };
+    return { x: (e.clientX - r.left - view.x) / zoom, y: (e.clientY - r.top - view.y) / zoom };
   };
   const under = (e: PointerEvent) => (document.elementFromPoint(e.clientX, e.clientY)?.closest("[data-slug]") as HTMLElement | null)?.dataset.slug ?? null;
 
@@ -472,7 +491,7 @@
     if (!press.moved && press.group.length > 1) { sel = press.slug; tie = null; }
     press.moved = true;
     if (press.link) band = { from: press.slug!, at: world(e) };
-    else if (press.slug) for (const g of press.group) pos[g.slug] = { x: g.ox + ddx / view.k, y: g.oy + ddy / view.k };
+    else if (press.slug) for (const g of press.group) pos[g.slug] = { x: g.ox + ddx / zoom, y: g.oy + ddy / zoom };
     else view = { ...view, x: press.ox + ddx, y: press.oy + ddy };
   }
   function up(e: PointerEvent) {
@@ -536,11 +555,11 @@
   }
   // a name shows when there is room for it, or when it matters
   const named = (r: CatalogRow, dot: boolean) => !dot && (r.slug === sel || r.slug === playing || (showTrail && inJourney.has(r.slug)) || r.slug === home?.spin || dist.get(r.slug) === 0 || dist.get(r.slug) === 1 || (!!centreSlug && (adj.get(centreSlug) ?? []).includes(r.slug))
-    || size(r.familiarity) * view.k >= 60 || (!focus && r.familiarity >= 5) || (!focus && fewNamed && thin(r.slug)));
+    || size(r.familiarity) * zoom >= 60 || (!focus && r.familiarity >= 5) || (!focus && fewNamed && thin(r.slug)));
   /** The artists "few links" stands out are named, while they are not too many. */
   const fewNamed = $derived(fewest !== null && countAt(fewest) <= 60);
   /** The label keeps a readable size when the map is far. */
-  const far = $derived(1 / Math.min(1, view.k));
+  const far = $derived(1 / Math.min(1, zoom));
 
   // hovering lights an artist and its ties, after a short pause so that
   // crossing the map does not flicker
@@ -669,7 +688,7 @@
       onwheel={onWheel} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={() => { press = null; band = null; }}
       onpointerover={over} onpointerleave={leave}
       role="application" aria-label={t("the map: drag to move, ctrl-drag to move an artist with its ties, wheel to zoom, shift-drag from one artist to another to link them")}>
-      <div class="world" class:glide={gliding} style="transform: translate({view.x}px, {view.y}px) scale({view.k})">
+      <div class="world" class:glide={gliding} style="transform: translate({view.x}px, {view.y}px) scale({zoom})">
         <!-- a box wide enough for any place, so a line can be clicked
              wherever it lies; the box itself lets clicks through -->
         <svg class="edges" viewBox="-20000 -20000 40000 40000" aria-hidden="true">
@@ -712,21 +731,21 @@
         </svg>
         {#if spoken && pos[spoken.from] && pos[spoken.to]}
           <!-- the line's kind, on it (Signal 4): under the pointer, or picked -->
-          <span class="elabel" class:mine={spoken.mine} style="left:{(pos[spoken.from].x + pos[spoken.to].x) / 2}px; top:{(pos[spoken.from].y + pos[spoken.to].y) / 2}px; transform: translate(-50%, -50%) scale({1 / view.k})">{edgeWord(spoken)}</span>
+          <span class="elabel" class:mine={spoken.mine} style="left:{(pos[spoken.from].x + pos[spoken.to].x) / 2}px; top:{(pos[spoken.from].y + pos[spoken.to].y) / 2}px; transform: translate(-50%, -50%) scale({1 / zoom})">{edgeWord(spoken)}</span>
         {/if}
         {#if showTrail}
           {#each offered as path, i}
             {@const a = pos[path[0]]}{@const b = pos[path[1]]}
             {#if a && b}
               {@const at = badge(a, b)}
-              <button class="bnum" style="left:{at.x}px; top:{at.y}px; transform: translate(-50%, -50%) scale({1 / view.k})"
+              <button class="bnum" style="left:{at.x}px; top:{at.y}px; transform: translate(-50%, -50%) scale({1 / zoom})"
                 aria-label={t("add branch {n} at the horizon", { n: i + 1 })} title={journey?.branches[i]?.label ?? ""} onclick={() => takeBranch(i)}>{i + 1}</button>
             {/if}
           {/each}
         {/if}
         {#each bubbles as b (b.key)}
           {@const name = b.from ? bySlug.get(b.from)?.name ?? b.from : null}
-          <button class="bubble" style="left:{b.x}px; top:{b.y}px; width:{b.w / Math.min(1, view.k)}px; height:{b.w / Math.min(1, view.k)}px; font-size:{13 / Math.min(1, view.k)}px"
+          <button class="bubble" style="left:{b.x}px; top:{b.y}px; width:{b.w / Math.min(1, zoom)}px; height:{b.w / Math.min(1, zoom)}px; font-size:{13 / Math.min(1, zoom)}px"
             aria-label={name ? plural(b.members.length, "{n} more artist beyond {name}, open", "{n} more artists beyond {name}, open").replace("{name}", name) : plural(b.members.length, "{n} more artist, tied to nothing shown, open", "{n} more artists, tied to nothing shown, open")}
             title={name ? plural(b.members.length, "{n} more artist beyond {name}", "{n} more artists beyond {name}").replace("{name}", name) : plural(b.members.length, "{n} more artist, tied to nothing shown", "{n} more artists, tied to nothing shown")}
             onclick={() => openBubble(b)}>+{b.members.length}</button>

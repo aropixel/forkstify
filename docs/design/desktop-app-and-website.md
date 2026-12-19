@@ -826,8 +826,14 @@ engine), the top bar with search and history open.
   never folded. With a centre, a click no longer fades the rest (the
   bubbles do that work), hovering still lights; the count reads
   "showing *n* artists (+*m* in bubbles) of *k*"; "back to what plays"
-  in the panel of an artist picked while something plays. Without a
-  centre the map is as before.
+  in the panel of an artist picked while something plays.
+- **Done** (2026-12-19, Joel: lighter from the start): **folded from the
+  start** — with no centre, the map folds from the artists known best
+  (familiarity 4 and 5 on the map, else the ten most familiar) and the
+  journey's; the home's map stays unfolded (0061: weighed, not
+  filtered). Lighter to draw too: a pan re-renders no node (they read
+  the zoom alone), the wheel zooms once a frame, a folded artist and its
+  lines are not drawn at all; the first framing takes the bubbles in.
 
 ### Getting started (2026-12-05)
 
