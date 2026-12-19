@@ -18,6 +18,11 @@
 
   // something plays: the mini player is above, the resume bar steps aside
   let { comfort, playing = false }: { comfort: number; playing?: boolean } = $props();
+  /** The dial alone: `comfort` is read from the whole state, which the core
+   * sends again every second; kept apart, what follows it moves only when
+   * the dial does — the map's 500 artists were redrawn every second
+   * (measured 2026-12-20). */
+  const level = $derived(comfort);
   let home = $state<Home | null>(null);
   let rows = $state<Map<string, CatalogRow>>(new Map());
   /** The artist picked on the map, or by the wheel. */
@@ -31,7 +36,7 @@
 
   const read = () => ask("Home").then((r) => { if (typeof r === "object" && "Home" in r) home = r.Home; });
   $effect(() => {
-    comfort; // the doors' order and the map's weights follow the dial
+    level; // the doors' order and the map's weights follow the dial
     read();
   });
   onMount(() => {
@@ -57,6 +62,7 @@
   const card = (slug: string) => go({ name: "artist", slug });
 
   const weights = $derived(Object.fromEntries((home?.pool ?? []).map((w) => [w.slug, w.weight])));
+  const map = $derived({ weights, spin, hint: t("the bigger, the more familiar · the palest come out less often at comfort {n}, never not at all", { n: level }) });
   /** How far apart the likeliest and the least likely are, at this comfort. */
   const ratio = $derived.by(() => {
     const ws = (home?.pool ?? []).map((w) => w.weight);
@@ -141,12 +147,12 @@
       </div>
       <button class="or" onclick={() => document.getElementById("q")?.focus()}>{t("type a name")} <span class="sg-key">/</span></button>
       <button class="sg-btn sg-btn-main" onclick={roll} title={ratio > 1
-        ? t("every circle can come up · at comfort {n}, {word}, the likeliest is drawn {r}× as often as the least likely", { n: comfort, word: t(COMFORT[comfort]), r: ratio })
+        ? t("every circle can come up · at comfort {n}, {word}, the likeliest is drawn {r}× as often as the least likely", { n: level, word: t(COMFORT[level]), r: ratio })
         : t("every circle can come up, as often as any other")}><Icon name="reroll" size={18} />{spin ? t("stop") : rolled ? t("pick again") : t("let forkstify choose")}</button>
     </section>
 
     <section class="map" aria-label={t("the map")}>
-      <Connections home={{ weights, spin, hint: t("the bigger, the more familiar · the palest come out less often at comfort {n}, never not at all", { n: comfort }) }} bind:sel />
+      <Connections home={map} bind:sel />
       {#if picked && !spin}
         <div class="chosen" role="status">
           <div class="who">
