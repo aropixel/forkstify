@@ -894,6 +894,17 @@ engine), the top bar with search and history open.
   listener still says how it went. In the corner, a message of the same
   kind replaces the one shown instead of stacking (the history keeps
   them all).
+- **Done** (2026-12-19, board "Home, lighter: the map first"): **the
+  home, the map first** — the resume band slimmer; "where do we
+  *start*?" with "type a name /" and "let forkstify choose" beside it;
+  then the map, 540 px high: the eight most familiar artists drawn and
+  named (the likeliest at this comfort breaking ties, the one picked or
+  drawn added), every other one a dot — bigger from familiarity 3,
+  green when liked, its name on hover —, the search top left, the hint
+  bottom left, the zoom bottom right, the artist picked or drawn as a
+  card over the map's top right; then "or take a door", the five doors
+  as compact cards (a round cover, the reason numbered, the name, why),
+  a click starting the journey. The side column beside the map is gone.
 - **Direction** (proposed 2026-12-19 by the design agent, Joel's call
   to come): background work as a state, not as events — the history
   icon turning while something is fetched, one aggregated line in its

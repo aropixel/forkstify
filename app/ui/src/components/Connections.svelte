@@ -43,7 +43,7 @@
 
   /** The home's map: each artist's weight in a draw, and the one the
    * wheel is passing over. */
-  type HomeMap = { weights: Record<string, number>; spin: string | null };
+  type HomeMap = { weights: Record<string, number>; spin: string | null; hint?: string };
   /** `playing`: the artist on air, lit as the boards light it (Signal 4). */
   /** `journey`: the session's state, drawn on the map (Signal 4): the
    * artists played, what is queued, the branches on offer. */
@@ -240,7 +240,23 @@
   /** Far away, an artist is a dot; the most familiar, the one picked and
    * those around it keep their cover, never smaller than this on screen. */
   const LEAST = 24;
+  /** The home's map, lighter (board "Home, lighter: the map first", Joel,
+   * 2026-12-19): a handful of artists drawn and named — the most familiar,
+   * the likeliest at this comfort — every other one a dot. */
+  const HOME_NAMED = 8;
+  const homeNamed = $derived.by(() => {
+    if (!home || !rows) return new Set<string>();
+    const w = home.weights;
+    const best = rows.filter((r) => !r.excluded && w[r.slug] !== undefined)
+      .sort((a, b) => b.familiarity - a.familiarity || (w[b.slug] ?? 0) - (w[a.slug] ?? 0) || a.name.localeCompare(b.name))
+      .slice(0, HOME_NAMED).map((r) => r.slug);
+    return new Set(best);
+  });
   function look(r: CatalogRow): { w: number; dot: boolean } {
+    if (home) {
+      if (homeNamed.has(r.slug) || r.slug === sel || r.slug === home.spin || r.slug === playing) return { w: 48 / zoom, dot: false };
+      return { w: (r.familiarity >= 3 ? 11 : 7) / zoom, dot: true };
+    }
     const w = size(r.familiarity);
     if (w * zoom >= LEAST) return { w, dot: false };
     if (r.slug === sel || r.slug === playing || (showTrail && inJourney.has(r.slug)) || dist.has(r.slug) || r.familiarity >= 4 || thin(r.slug)) return { w: LEAST / zoom, dot: false };
@@ -340,7 +356,9 @@
     if (!ps.length || !width || !height) return;
     const xs = ps.map((p) => p.x), ys = ps.map((p) => p.y);
     const [x0, x1, y0, y1] = [Math.min(...xs) - 60, Math.max(...xs) + 60, Math.min(...ys) - 60, Math.max(...ys) + 60];
-    const k = Math.min(most, Math.min(width / (x1 - x0), height / (y1 - y0)));
+    // the home's map keeps its search, hint and zoom clear of the artists
+    const [px, py] = home ? [40, 70] : [0, 0];
+    const k = Math.min(most, Math.min(Math.max(1, width - 2 * px) / (x1 - x0), Math.max(1, height - 2 * py) / (y1 - y0)));
     view = { k, x: (width - (x1 + x0) * k) / 2, y: (height - (y1 + y0) * k) / 2 };
   }
   function centre(slug: string, close = 1) {
@@ -381,6 +399,7 @@
     const q = fold(find.trim());
     if (!q || !rows) return;
     const hit = rows.find((r) => fold(r.name) === q) ?? rows.find((r) => fold(r.name).includes(q));
+    if (hit && home) { sel = hit.slug; requestAnimationFrame(() => centre(hit.slug)); return; }
     if (hit) { sel = hit.slug; tie = null; if (!standings[standingOf(hit)]) showStanding(standingOf(hit)); if (!onMap.has(hit.slug) && !tiedAtAll.has(hit.slug)) { fewest = 0; keepFilters(); } requestAnimationFrame(() => centre(hit.slug)); }
   }
   const fold = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
@@ -484,7 +503,7 @@
     return t("played {n}y ago", { n: Math.round(days / 365) });
   }
   // a name shows when there is room for it, or when it matters
-  const named = (r: CatalogRow, dot: boolean) => !dot && (r.slug === sel || r.slug === playing || (showTrail && inJourney.has(r.slug)) || r.slug === home?.spin || dist.get(r.slug) === 0 || dist.get(r.slug) === 1
+  const named = (r: CatalogRow, dot: boolean) => !dot && (home !== null || r.slug === sel || r.slug === playing || (showTrail && inJourney.has(r.slug)) || dist.get(r.slug) === 0 || dist.get(r.slug) === 1
     || size(r.familiarity) * zoom >= 60 || (!focus && r.familiarity >= 5) || (!focus && fewNamed && thin(r.slug)));
   /** The artists "few links" stands out are named, while they are not too many. */
   const fewNamed = $derived(fewest !== null && countAt(fewest) <= 60);
@@ -690,7 +709,7 @@
             {@const l = look(r)}
             <button class="node {weightClass(r.slug)}" class:spin={home?.spin === r.slug} class:wait={!!home?.spin && home.spin !== r.slug} class:dot={l.dot} class:few={thin(r.slug) && focus === null} class:liked={r.liked} class:now={r.slug === playing} class:excluded={r.excluded} class:disc={!r.added && !r.excluded} class:sel={r.slug === sel}
               class:dim={focus !== null ? !dist.has(r.slug) : fewest !== null && !thin(r.slug)}
-              data-slug={r.slug} style="left:{p.x}px; top:{p.y}px; width:{l.w}px; height:{l.w}px{thin(r.slug) && focus === null ? `; outline-width:${2 * far}px; outline-offset:${3 * far}px` : ""}"
+              data-slug={r.slug} title={home && l.dot ? r.name : undefined} style="left:{p.x}px; top:{p.y}px; width:{l.w}px; height:{l.w}px{thin(r.slug) && focus === null ? `; outline-width:${2 * far}px; outline-offset:${3 * far}px` : ""}"
               aria-pressed={r.slug === sel} aria-label={t("{name}, familiarity {n} of 5", { name: r.name, n: r.familiarity }) + (r.liked ? `, ${t("liked")}` : "")}
               onkeydown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); pick(sel === r.slug ? null : r.slug); } }}>
               {#if l.dot}<span class="pip"></span>
@@ -713,12 +732,13 @@
           <button class="sg-btn sg-btn-s glass" title={t("place every artist again, by their ties")} onclick={() => (sure = true)}>{t("rearrange")}</button>
         {/if}
       </div>
+      <form class="sg-field sg-field-pill find glass" onsubmit={findIt}>
+        <Icon name="search" size={18} stroke={1.8} />
+        <label for="mq" class="hidden">{t("find an artist on the map")}</label>
+        <input id="mq" type="search" placeholder={t("find an artist on the map")} bind:value={find} />
+      </form>
+      {#if home?.hint && !sel}<p class="tip small glass" style="bottom: calc(18px + {lift}px)">{home.hint}</p>{/if}
       {#if !home}
-        <form class="sg-field sg-field-pill find glass" onsubmit={findIt}>
-          <Icon name="search" size={18} stroke={1.8} />
-          <label for="mq" class="hidden">{t("find an artist on the map")}</label>
-          <input id="mq" type="search" placeholder={t("find an artist on the map")} bind:value={find} />
-        </form>
         <div class="help">
           <button class="sg-ico glass" aria-expanded={legend} aria-label={t("legend and gestures")} title={t("legend and gestures")} onclick={() => (legend = !legend)}>?</button>
           {#if legend}
@@ -990,7 +1010,7 @@
      in the frame the home gives it */
   main.home { flex: 1 1 0; min-width: 0; }
   .home .panel { display: flex; padding: 0; }
-  .home .map { flex: 1 1 0; height: 520px; min-height: 0; border: 0; border-radius: 0; background: none; }
+  .home .map { flex: 1 1 0; height: 540px; min-height: 0; border: 0; border-radius: 0; background: none; }
   .node.w1 { opacity: .35; }
   .node.w2 { opacity: .65; }
   .node.w1:hover, .node.w1:focus-visible, .node.w2:hover, .node.w2:focus-visible { opacity: 1; }

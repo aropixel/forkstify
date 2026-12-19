@@ -14,7 +14,6 @@ export const home: Record<string, string> = {
 
   // the five doors
   "five doors": "cinq portes",
-  "where do we start?": "on part d'où ?",
   "five doors forkstify opens for you today, each with its reason": "cinq portes que forkstify t'ouvre aujourd'hui, chacune avec sa raison",
   "other doors": "d'autres portes",
   "a regular": "un habitué",
@@ -26,16 +25,18 @@ export const home: Record<string, string> = {
   "start here: {name}": "partir d'ici : {name}",
 
   // the map
-  "or find your own way in": "ou trouve ton propre chemin",
-  "every circle is a place to start": "chaque cercle est un point de départ",
   "or leave it to chance": "ou laisse faire le hasard",
-  "let forkstify pick": "laisser forkstify choisir",
   "stop": "stop",
   "every circle can come up · at comfort {n}, {word}, the likeliest is drawn {r}× as often as the least likely":
     "chaque cercle peut sortir · au confort {n}, {word}, le plus probable sort {r}× plus souvent que le moins probable",
   "every circle can come up, as often as any other": "chaque cercle peut sortir, aussi souvent que les autres",
-  "Or click a circle on the map. Bigger means more familiar; fainter ones come up less often at this comfort, never not at all.":
-    "Ou clique un cercle sur la carte. Plus il est grand, plus il t'est familier ; les plus pâles sortent moins souvent à ce confort, jamais pas du tout.",
+  // the home, lighter: the map first (2026-12-19)
+  "where do we": "on part",
+  "start?|where do we start": "d'où ?",
+  "every circle is a place to start: click one, type a name, or leave it to chance": "chaque cercle est un point de départ : clique-en un, tape un nom, ou laisse faire le hasard",
+  "type a name": "tape un nom",
+  "the bigger, the more familiar · the palest come out less often at comfort {n}, never not at all": "plus c'est grand, plus c'est familier · les plus pâles sortent moins souvent au confort {n}, jamais pas du tout",
+  "or take a door": "ou prends une porte",
   "picked:": "tiré :",
   "you chose:": "tu as choisi :",
   "tied to {names}": "lié à {names}",
