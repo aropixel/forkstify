@@ -778,7 +778,7 @@ engine), the top bar with search and history open.
   remove, or dismiss for a suggestion. The list view's edit opens the
   same dialog.
 - **Done** (2026-12-19): **listening to a patch** (0073) — "listen to it"
-  beside "apply this patch" inside a patch, a play button on each row of
+  under the patch's description inside a patch (Joel, 2026-12-19), a play button on each row of
   the patches page (the applied ones and forkstify's); the listening
   screen's head carries the frame as a dashed patch chip ("in *name*",
   its cross leaving the frame) and "apply this patch" while it is heard
