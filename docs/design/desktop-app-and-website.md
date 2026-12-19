@@ -868,6 +868,11 @@ engine), the top bar with search and history open.
   and what keeping it does under them ("Your version is not sent to the
   shared catalog."). The chips: "to confirm" dashed, "shared link" in
   the catalog's blue.
+- **Dropped** (Joel, 2026-12-19, after use): **the counted bubbles** —
+  they brought nothing; the map draws every artist its filters keep, as
+  before. **The links on a click only**: none is drawn until an artist
+  is clicked (its ties then, lit), hovering no longer draws nor lights
+  anything; "every link" still draws them all.
 
 ### Getting started (2026-12-05)
 
