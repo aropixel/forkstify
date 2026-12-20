@@ -1,0 +1,61 @@
+{
+  "about": "Familiarity from an artist's learned file (0014, 0079 §1): the same cases for the core (learned.rs) and the hub (Catalog\\Familiarity). Default tuning: plays_reference 5, plays_half_life 182.5 days; no Spotify library on the hub (0030).",
+  "cases": [
+    {
+      "case": "never played",
+      "today": "2026-12-20",
+      "learned": "plays = 0.0\nweight = 1.0\nadded = true\n",
+      "familiarity": 0.0,
+      "of_5": 0
+    },
+    {
+      "case": "played today",
+      "today": "2026-12-20",
+      "learned": "plays = 5.0\nlast = \"2026-12-20\"\n",
+      "familiarity": 0.5,
+      "of_5": 3
+    },
+    {
+      "case": "one listen, half a year ago",
+      "today": "2026-12-20",
+      "learned": "plays = 1.0\nlast = \"2026-06-20\"\n",
+      "familiarity": 0.066844,
+      "of_5": 0
+    },
+    {
+      "case": "a lot, long ago",
+      "today": "2026-12-20",
+      "learned": "plays = 40.0\nlast = \"2024-12-20\"\n",
+      "familiarity": 0.292893,
+      "of_5": 1
+    },
+    {
+      "case": "a lot, lately",
+      "today": "2026-12-20",
+      "learned": "plays = 30.0\nlast = \"2026-12-01\"\n",
+      "familiarity": 0.979128,
+      "of_5": 5
+    },
+    {
+      "case": "no date: not decayed",
+      "today": "2026-12-20",
+      "learned": "plays = 2.0\n",
+      "familiarity": 0.242142,
+      "of_5": 1
+    },
+    {
+      "case": "a day in the future",
+      "today": "2026-12-20",
+      "learned": "plays = 3.0\nlast = \"2026-12-25\"\n",
+      "familiarity": 0.340246,
+      "of_5": 2
+    },
+    {
+      "case": "the connections of before do not count",
+      "today": "2026-12-20",
+      "learned": "plays = 7.5\nlast = \"2026-09-20\"\n\n[connections]\nportishead = 4\n",
+      "familiarity": 0.520922,
+      "of_5": 3
+    }
+  ]
+}

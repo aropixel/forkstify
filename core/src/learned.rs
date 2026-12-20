@@ -1793,4 +1793,21 @@ mod tests {
         }
         assert!(learned.weight("x") <= tuning().weight_ceiling);
     }
+
+    /// 0079 §1: the hub computes familiarity in PHP; both read the same
+    /// cases, written once beside the hub's tests.
+    #[test]
+    fn familiarity_is_the_hubs() {
+        let cases: serde_json::Value =
+            serde_json::from_str(include_str!("../../hub/application/tests/fixtures/familiarity.json")).expect("cases");
+        for case in cases["cases"].as_array().expect("a list") {
+            let mut learned = Learned::blank();
+            learned.today = from_iso(case["today"].as_str().unwrap()).unwrap();
+            learned.artists.insert("x".to_string(), parse(case["learned"].as_str().unwrap()).expect("learned"));
+            let got = learned.familiarity01("x", "X");
+            let want = case["familiarity"].as_f64().unwrap() as f32;
+            assert!((got - want).abs() < 1e-4, "{}: {got} ≠ {want}", case["case"]);
+            assert_eq!((got * 5.0).round() as u64, case["of_5"].as_u64().unwrap(), "{}", case["case"]);
+        }
+    }
 }

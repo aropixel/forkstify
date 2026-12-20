@@ -133,3 +133,5 @@ main textarea:focus { outline: none; border-color: var(--role-branch); box-shado
 main .actions.tight button[type=submit] { margin-top: 0; }
 #data .sg-dot { display: inline-block; color: var(--role-playing); vertical-align: middle; }
 @media (max-width: 960px) { .me-cols { grid-template-columns: 1fr; } }
+.counts { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 0 0 8px; color: var(--ink-quiet); font-size: var(--size-meta); }
+.counts strong { color: var(--ink); font-family: var(--font-display); font-size: 20px; margin-right: 4px; }

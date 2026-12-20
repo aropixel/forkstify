@@ -2,6 +2,7 @@
 
 namespace App\Command;
 
+use App\Catalog\ReferenceCards;
 use App\Discography\InvalidDiscography;
 use App\Discography\ReferenceArchive;
 use App\Discography\SharedDiscographies;
@@ -14,7 +15,7 @@ use Symfony\Component\Console\Style\SymfonyStyle;
  * Follows the reference down (0041, 1; 0044, 4). Run it on a schedule:
  * it does nothing while the reference has not moved.
  */
-#[AsCommand('app:reference:pull', "Take in the reference catalog's discographies, if it moved")]
+#[AsCommand('app:reference:pull', "Take in the reference catalog's discographies and keep its cards, if it moved")]
 final class ReferencePullCommand
 {
     private const BATCH = 100;
@@ -23,6 +24,7 @@ final class ReferencePullCommand
         private readonly ReferenceArchive $reference,
         private readonly SharedDiscographies $shared,
         private readonly EntityManagerInterface $entities,
+        private readonly ReferenceCards $cards,
     ) {
     }
 
@@ -30,14 +32,22 @@ final class ReferencePullCommand
     {
         $commit = $this->reference->lastCommit();
         $state = $this->entities->find(ReferenceState::class, 1);
-        if ($state?->getCommit() === $commit) {
+        if ($state?->getCommit() === $commit && $this->cards->commit() === $commit) {
             $io->note(\sprintf('The reference is still at %s.', substr($commit, 0, 7)));
 
             return 0;
         }
 
+        // one download: the discographies taken in, the cards kept for the
+        // profiles (0079, 1)
+        $files = [];
         $read = $changed = 0;
-        foreach ($this->reference->discographies($commit) as $slug => $content) {
+        foreach ($this->reference->files($commit) as $path => $content) {
+            if (!str_starts_with($path, 'discography/')) {
+                $files[$path] = $content;
+                continue;
+            }
+            $slug = substr($path, 12, -5);
             ++$read;
             try {
                 $changed += (int) $this->shared->takeFromReference($slug, $content, $commit);
@@ -51,6 +61,8 @@ final class ReferencePullCommand
             }
         }
 
+        $cards = $this->cards->keep($commit, $files);
+
         $state = $this->entities->find(ReferenceState::class, 1);
         if (null === $state) {
             $this->entities->persist(new ReferenceState($commit));
@@ -58,7 +70,7 @@ final class ReferencePullCommand
             $state->took($commit);
         }
         $this->entities->flush();
-        $io->success(\sprintf('Reference at %s: %d discographies read, %d taken in.', substr($commit, 0, 7), $read, $changed));
+        $io->success(\sprintf('Reference at %s: %d discographies read, %d taken in; %d cards kept.', substr($commit, 0, 7), $read, $changed, $cards));
 
         return 0;
     }

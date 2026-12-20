@@ -172,3 +172,6 @@
 "one hour ago|%count% hours ago": "il y a une heure|il y a %count% heures"
 "one day ago|%count% days ago": "il y a un jour|il y a %count% jours"
 "one month ago|%count% months ago": "il y a un mois|il y a %count% mois"
+"artist|artists": "artiste|artistes"
+"link|links": "lien|liens"
+"tied by %name%": "noués par %name%"

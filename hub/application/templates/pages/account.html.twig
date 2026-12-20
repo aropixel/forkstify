@@ -29,6 +29,11 @@
             </div>
         </div>
         {% if account.about %}<p class="lead">{{ account.about }}</p>{% endif %}
+        <p class="counts">
+            <span><strong>{{ counts.artists }}</strong> {{ 'artist|artists'|trans({'%count%': counts.artists}) }}</span>
+            <span><strong>{{ counts.links }}</strong> {{ 'link|links'|trans({'%count%': counts.links}) }}</span>
+            <span><strong>{{ counts.mine }}</strong> {{ 'tied by %name%'|trans({'%name%': account.name}) }}</span>
+        </p>
         <div class="actions">
             <a class="sg-btn sg-btn-s" href="#about">{{ 'edit my page'|trans }}</a>
             <button type="button" class="sg-btn sg-btn-quiet sg-btn-s" data-copy="https://{{ address }}">{{ 'copy the address'|trans }}</button>

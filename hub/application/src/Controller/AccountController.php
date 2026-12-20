@@ -5,6 +5,7 @@ namespace App\Controller;
 use App\Account\AccountDeletion;
 use App\Account\AccountExport;
 use App\Account\Handle;
+use App\Catalog\AccountCatalog;
 use App\Entity\Account;
 use App\Entity\FormerHandle;
 use App\Repository\AccountRepository;
@@ -30,6 +31,10 @@ final class AccountController extends AbstractController
 {
     public const ABOUT_MAX = 140;
     public const NAME_MAX = 60;
+
+    public function __construct(private readonly AccountCatalog $catalogs)
+    {
+    }
 
     #[Route('/account', name: 'account', methods: ['GET'])]
     public function show(#[CurrentUser] Account $account, DeviceRepository $devices): Response
@@ -192,6 +197,7 @@ final class AccountController extends AbstractController
             'parts' => array_keys(Account::PARTS),
             'last' => $devices->lastSynced($account),
             'about_max' => self::ABOUT_MAX,
+            'counts' => $this->catalogs->of($account)->counts(),
         ], new Response(status: $status));
     }
 }

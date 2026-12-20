@@ -129,4 +129,26 @@ final class ProfileTest extends HubTestCase
         self::assertResponseRedirects();
         self::assertStringNotContainsString('/sign-in', (string) $this->client->getResponse()->headers->get('Location'));
     }
+
+    public function testTheCountsOfMyCatalog(): void
+    {
+        $desk = $this->signUpAndAuthorize()['access_token'];
+        $card = static fn (string $name, string $links = ''): string => "format = 1\nname = \"$name\"\nmbid = \"x\"\nlinks = [$links]\n";
+        $this->api('POST', '/v1/changes', $desk, ['files' => [
+            ['path' => 'cards/odezenne.toml', 'base' => 0, 'content' => $card('Odezenne', '{ to = "fauve", type = "similar" }')],
+            ['path' => 'cards/fauve.toml', 'base' => 0, 'content' => $card('Fauve')],
+            ['path' => 'cards/feu-chatterton.toml', 'base' => 0, 'content' => $card('Feu! Chatterton')],
+            ['path' => 'learned/artists/odezenne.toml', 'base' => 0, 'content' => "added = true\n\n[links.feu-chatterton]\nstrength = 3\n"],
+            ['path' => 'learned/artists/fauve.toml', 'base' => 0, 'content' => "added = true\n"],
+            ['path' => 'learned/artists/feu-chatterton.toml', 'base' => 0, 'content' => "added = true\n"],
+        ]]);
+        self::assertResponseIsSuccessful();
+        $this->client->request('GET', '/sign-in');
+        $this->client->submitForm('Sign in', ['email' => 'listener@example.org', 'password' => 'a long enough password']);
+
+        $this->client->request('GET', '/account');
+        self::assertSelectorTextContains('.counts', '3 artists');
+        self::assertSelectorTextContains('.counts', '2 links');
+        self::assertSelectorTextContains('.counts', '1 tied by Listener');
+    }
 }

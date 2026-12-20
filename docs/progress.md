@@ -4,6 +4,25 @@ Updated on **2026-12-20**. This file is the entry point for picking the work
 back up: what is done, what is waiting on Joel, what comes next.
 
 
+## The hub reads a catalog (H3, 2026-12-20)
+
+`app:reference:pull` now downloads the reference once and, beside the
+discographies, keeps its `catalog.toml`, cards and official patches in
+`var/reference/catalog.json` (`App\Catalog\ReferenceCards`), at the
+commit it follows. `App\Catalog\AccountCatalog` composes an account's
+catalog as the core does: its `cards/` over the reference's, the cards'
+links with the grid's strengths, its applied patches in their order, its
+own links last (connections of before included), the artists added and
+not excluded, one link per pair between them. Familiarity in PHP
+(`App\Catalog\Familiarity`), tested with the core on the same cases
+(`hub/application/tests/fixtures/familiarity.json`, read by learned.rs
+too). Two limits, written in the code: the Spotify library stays on the
+computer (0030), so an artist known only from it is not on the hub, and
+the tuning is the default one. "My profile" shows the counts: artists,
+links, tied by me. Tried on Joel's catalog: 517 cards, 410 learned
+files, 325 artists, 727 links, 141 of his, composed in 69 ms. 75 hub
+tests and the core's pass.
+
 ## My profile on the hub (H2, 2026-12-20)
 
 `/account` becomes "my profile", after the mockup "Website · my profile,

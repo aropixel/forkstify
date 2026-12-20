@@ -260,7 +260,7 @@ The hub, in `hub/`:
 - **H2 · my profile** — **done** (2026-12-20); a handle left stays the account's a year (direction: 0079 said "a while"), the counts of the mockup's head wait for H3 — replaces `/account`: the switches (0074), about
   me, my data (the sync and the last computer, export, change password,
   delete).
-- **H3 · reading a catalog** — the reference's cards on the hub, the
+- **H3 · reading a catalog** — **done** (2026-12-20); the hub knows the plays, not the Spotify library (0030), and uses the default tuning — the reference's cards on the hub, the
   account's layer over them, familiarity in PHP.
 - **H4 · the public profile** — `/@handle`: header, counts, tags, links,
   patches published, the catalog as a list, the Svelte map; its private
