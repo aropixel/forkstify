@@ -163,6 +163,8 @@ a hosted hub sets its own, never in the repository):
 | `REFERENCE_PROPOSE_FROM` | empty to push the branches to the reference itself, or `you/forkstify-catalog`, a fork, if you cannot write to the reference |
 | `MIN_APP_VERSION` | an app older than this gets 426 |
 | `HUB_OPERATOR`, `HUB_CONTACT` | who runs the hub, named on its privacy page (0043) |
+| `SHOWCASE_URL` | the showcase the header and the home link back to (0077); empty for none |
+| `SOURCE_URL` | where the code this hub runs can be read: the footer's "source code" |
 
 ### SSL certificates
 
@@ -220,3 +222,13 @@ to hosting your own will be.
 ### Other tasks
 
 Checkout `castor` to have the list of available tasks.
+
+## Its pages: Signal, English and French
+
+The pages wear Signal, the app's design system (0079): `public/signal/`
+is a copy of the app's tokens, pieces and fonts, made by `bin/signal` at
+the repository's root — never edited here; `castor test` and `bin/test`
+fail when it drifts from the app's. `public/hub.css` is the hub's own
+frame. The texts are English, translated in `translations/messages.fr.yaml`
+(keyed by the English sentence); a page speaks the visitor's choice (the
+`lang` cookie, set by FR | EN in the header), else the browser's language.

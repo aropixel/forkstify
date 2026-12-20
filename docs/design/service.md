@@ -248,7 +248,7 @@ everyone's. **Direction**:
 
 The hub, in `hub/`:
 
-- **H0 · the frame** — the Signal stylesheet copied from the app's
+- **H0 · the frame** — **done** (2026-12-20) — the Signal stylesheet copied from the app's
   tokens, the layout (header with the showcase's links, FR | EN, sign in
   or my avatar; footer: privacy, terms, source code, contact), the
   translator (English source, French), a neutral home, the terms page

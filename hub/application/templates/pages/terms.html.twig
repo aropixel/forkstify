@@ -1,0 +1,27 @@
+{% extends 'base.html.twig' %}
+{% block title %}{{ 'Terms'|trans }} · forkstify{% endblock %}
+{% block width %}prose{% endblock %}
+{% block body %}
+{#- The terms of an account on this hub (0076, 2): plain words, the CC0 line
+    among them. Whoever runs a hub may replace this page with their own. -#}
+<h1>{{ 'Terms'|trans }}</h1>
+<p class="lead">{{ 'What you accept by creating an account on the hub at %host%, run by %operator%.'|trans({'%host%': app.request.host, '%operator%': operator}) }}</p>
+
+<h2>{{ 'The account'|trans }}</h2>
+<p>{{ 'An account keeps your catalog, what forkstify learns from your listening and your settings, and syncs them between your computers. It is free. You keep what you put in it: export it or delete it at any time, from your account.'|trans }}</p>
+
+<h2>{{ 'The discographies you send'|trans }}</h2>
+<p><strong>{{ 'The discographies forkstify sends from your computer — albums and tracks from MusicBrainz, and the Spotify album of a release when you paste one — are shared with every account and may join the public reference catalog. They are dedicated to the public domain (CC0), without your name.'|trans }}</strong></p>
+
+<h2>{{ 'What you make public'|trans }}</h2>
+<p>{{ 'Nothing is public until you turn it on: your profile page, and each part of it, have their own switch. What you publish — your links, your patches — may be read and copied by anyone.'|trans }}</p>
+
+<h2>{{ 'Using the hub'|trans }}</h2>
+<p>{{ 'Use it for your own catalog and through the forkstify app or its documented API. Do not use it to store anything else, to get round its limits, or to harm it or other accounts: an account that does may be closed.'|trans }}</p>
+
+<h2>{{ 'No guarantee'|trans }}</h2>
+<p>{{ 'The hub is run with care but without any guarantee: it may be unavailable, change, or close. Your computers keep their own copy of your catalog, and an export takes it anywhere.'|trans }}</p>
+
+<h2>{{ 'Your data'|trans }}</h2>
+<p>{{ 'What the hub keeps, why and for how long is on the privacy page.'|trans }} <a href="{{ path('privacy') }}">{{ 'privacy'|trans }}</a></p>
+{% endblock %}

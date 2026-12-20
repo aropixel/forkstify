@@ -24,6 +24,7 @@
         "symfony/runtime": "8.2.*",
         "symfony/security-bundle": "8.2.*",
         "symfony/serializer": "8.2.*",
+        "symfony/translation": "8.2.*",
         "symfony/twig-bundle": "8.2.*",
         "symfony/uid": "8.2.*",
         "symfony/validator": "8.2.*",

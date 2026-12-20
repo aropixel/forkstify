@@ -4,6 +4,27 @@ Updated on **2026-12-20**. This file is the entry point for picking the work
 back up: what is done, what is waiting on Joel, what comes next.
 
 
+## The hub's frame, in Signal (H0, 2026-12-20)
+
+The hub's pages wear Signal: `bin/signal` copies the app's tokens,
+pieces and fonts into `hub/application/public/signal/` (one source,
+0079 §6; `bin/test` and `castor test` fail on a drift), `public/hub.css`
+draws the frame after the mockup "Website · create an account, sign in":
+the logo, the showcase's three pages when `SHOWCASE_URL` is set (`#what-it-does`,
+`#how-it-starts`, `download/`, under `/fr/` in French — the showcase's
+routes to honour in S1), FR | EN, sign in and create an account or my
+account; the footer with privacy, terms, source code (`SOURCE_URL`) and
+contact. English and French through Symfony's translator
+(`symfony/translation` added, `translations/messages.fr.yaml` keyed by
+the English sentence): the `lang` cookie, set by `/language/{code}`,
+else the browser's language. A neutral home (which hub, who runs it, the
+way in) and a terms page with the CC0 line (0076 §2). The existing pages
+(sign in, sign up, account, privacy) sit in the new frame, still in
+English and unchanged — H1 and H2 redo them. 56 tests pass (5 new). Not
+yet seen in a browser: it needs `hub.forkstify.local
+mail.hub.forkstify.local` in `/etc/hosts`, new certificates, `castor up`.
+Composer reports 64 security advisories over 16 packages, to look at.
+
 ## The hub's pages and the showcase: the plan (2026-12-20)
 
 The plan is in [the hub's note](design/service.md#the-plan-for-the-hubs-pages-and-the-showcase-2026-12-20)

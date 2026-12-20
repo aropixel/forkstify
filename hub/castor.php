@@ -7,6 +7,7 @@ use function Castor\guard_min_version;
 use function Castor\import;
 use function Castor\io;
 use function Castor\notify;
+use function Castor\run;
 use function Castor\variable;
 use function docker\about;
 use function docker\build;
@@ -136,6 +137,8 @@ function cache_warmup(): void
 #[AsTask(description: 'Runs the tests, on their own database', namespace: 'app', aliases: ['test'])]
 function test(): void
 {
+    // the hub's copy of Signal follows the app's (0079, 6)
+    run([variable('root_dir') . '/../bin/signal', 'check']);
     docker_compose_run(['bin/console', 'doctrine:database:create', '--if-not-exists', '--env=test']);
     docker_compose_run(['bin/phpunit']);
 }

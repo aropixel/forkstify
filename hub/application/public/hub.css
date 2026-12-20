@@ -1,0 +1,77 @@
+/* The hub's pages, in Signal (0079): the frame — header, footer, a column
+   — and the plain elements its pages are written with. The tokens and the
+   pieces come from the app (signal/, copied by bin/signal): never a hex
+   here, always a role. */
+
+.frame { display: flex; flex-direction: column; min-height: 100vh; max-width: 1280px; margin: 0 auto; padding: 0 48px 40px; }
+.frame > main { flex: 1 0 auto; padding: 32px 0 64px; }
+
+/* the header: the logo, the showcase's pages, FR | EN, the account */
+.top { display: flex; align-items: center; gap: 28px; padding: 20px 0; }
+.logo { font-family: var(--font-mono); font-weight: 700; font-size: 18px; letter-spacing: -.01em; color: var(--ink); text-decoration: none; }
+.logo:hover { opacity: 1; }
+.top nav { display: flex; gap: 2px; flex: 1; }
+.top nav a { padding: 8px 14px; border-radius: var(--radius-pill); color: var(--ink-quiet); text-decoration: none; }
+.top nav a:hover { opacity: 1; background: var(--veil-2); color: var(--ink); }
+.lang { flex: none; }
+.lang a { display: inline-flex; align-items: center; height: 26px; padding: 0 10px; border-radius: var(--radius-pill); font-size: 12px; font-weight: 600; color: var(--ink-quiet); text-decoration: none; }
+.lang a:hover { opacity: 1; color: var(--ink); }
+.lang a[aria-current="true"] { background: var(--ink); color: var(--bg); }
+.top .account { display: flex; align-items: center; gap: 10px; }
+.top a.sg-btn { text-decoration: none; }
+.top a.sg-btn:hover { opacity: 1; }
+.me { display: inline-flex; align-items: center; gap: 10px; color: var(--ink); text-decoration: none; font-weight: 600; }
+.me:hover { opacity: 1; color: var(--role-catalog); }
+.avatar { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 50%;
+  background: linear-gradient(135deg, #232846, #3B2F74); font-family: var(--font-display); font-weight: 700; font-size: 14px; color: var(--ink-quiet); }
+
+/* the footer */
+.foot { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; padding: 28px 0 0; border-top: 1px solid var(--line); font-size: var(--size-meta); color: var(--ink-quiet); }
+.foot .logo { font-size: var(--size-meta); }
+.foot .grow { flex: 1 1 0; min-width: 240px; }
+.foot a { color: var(--ink-quiet); text-decoration: none; }
+.foot a:hover { opacity: 1; color: var(--ink); }
+
+/* a page: a narrow column for forms and messages, a wider one for prose */
+.narrow { max-width: 30rem; }
+.prose { max-width: 46rem; }
+main h1 { margin: 0 0 16px; font-family: var(--font-display); font-weight: 700; font-size: 48px; line-height: 1.05; letter-spacing: var(--track-tight); }
+main h2 { margin: 36px 0 10px; font-family: var(--font-display); font-weight: 700; font-size: var(--size-title); letter-spacing: var(--track-tight); }
+main p, main li { line-height: 1.6; }
+main p { margin: 0 0 14px; }
+.lead { font-size: 18px; color: var(--ink-quiet); }
+.dim { color: var(--ink-quiet); }
+.notice { color: var(--role-playing); }
+.errors { margin: 0 0 16px; padding-left: 1.2rem; color: var(--role-danger); }
+.kick { display: block; margin-bottom: 12px; font-size: var(--size-label); letter-spacing: var(--track-label); text-transform: uppercase; color: var(--ink-quiet); }
+
+/* the plain form elements the pages use, in Signal's dress */
+main label { display: block; margin: 18px 0 6px; font-size: var(--size-label); font-weight: 600; color: var(--ink-quiet); }
+main input[type=email], main input[type=password], main input[type=text] {
+  width: 100%; height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--line-strong); background: var(--veil-1);
+  color: var(--ink); font: inherit; }
+main input:focus { outline: none; border-color: var(--role-branch); box-shadow: 0 0 0 4px var(--role-branch-tint); }
+main .check { display: flex; gap: 10px; align-items: flex-start; font-size: var(--size-meta); font-weight: 400; color: var(--ink); }
+main form button { margin-top: 24px; }
+main button[type=submit] { display: inline-flex; align-items: center; justify-content: center; height: 42px; padding: 0 22px; border-radius: var(--radius-pill);
+  background: var(--grad-action); color: var(--ink-on-light); font-weight: 600; box-shadow: 0 8px 28px rgba(167, 139, 255, .35); }
+main button[type=submit]:hover { filter: brightness(1.1); }
+main button.danger { background: none; border: 1px solid rgba(255, 92, 122, .5); color: var(--role-danger); box-shadow: none; }
+main table { border-collapse: collapse; font-size: var(--size-meta); margin: 0 0 16px; }
+main td, main th { border-top: 1px solid var(--line); padding: 8px 10px; vertical-align: top; text-align: left; }
+
+/* the hub's home: who runs it, what it keeps, the way in */
+.panel { padding: 26px; border-radius: var(--radius-l); background: var(--veil-1); border: 1px solid var(--line); }
+.actions { display: flex; flex-wrap: wrap; gap: 12px; margin: 24px 0 0; }
+.actions a { text-decoration: none; }
+.actions a:hover { opacity: 1; }
+.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px; margin-top: 40px; }
+.cols h2 { margin-top: 0; font-size: var(--size-name); }
+.cols p { color: var(--ink-quiet); font-size: var(--size-meta); }
+
+@media (max-width: 760px) {
+  .frame { padding: 0 20px 32px; }
+  .top { flex-wrap: wrap; gap: 12px; }
+  .top nav { order: 3; flex-basis: 100%; }
+  main h1 { font-size: 36px; }
+}

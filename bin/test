@@ -1,3 +1,5 @@
 #!/usr/bin/env bash
 # The tests, in the same container as the build.
+# the hub's copy of Signal follows the app's (0079, 6)
+"$(dirname "$0")/signal" check
 exec "$(dirname "$0")/build" test --release "$@"

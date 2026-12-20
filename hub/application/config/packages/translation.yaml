@@ -1,0 +1,10 @@
+# yaml-language-server: $schema=../schema.json
+# The hub's pages in English (the source, its sentences the keys) and in
+# French (0058, 0079 §5): the browser's language first, then the visitor's
+# choice, kept in a cookie (App\EventListener\Language).
+framework:
+    default_locale: en
+    enabled_locales: [en, fr]
+    translator:
+        default_path: '%kernel.project_dir%/translations'
+        fallbacks: [en]

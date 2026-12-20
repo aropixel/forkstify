@@ -15,6 +15,12 @@ final class PagesController extends AbstractController
         return $this->render('pages/home.html.twig');
     }
 
+    #[Route('/terms', name: 'terms', methods: ['GET'])]
+    public function terms(): Response
+    {
+        return $this->render('pages/terms.html.twig');
+    }
+
     #[Route('/privacy', name: 'privacy', methods: ['GET'])]
     public function privacy(
         #[Autowire('%env(HUB_OPERATOR)%')] string $operator,

@@ -1,6 +1,13 @@
 # yaml-language-server: $schema=../schema.json
 twig:
     file_name_pattern: '*.twig'
+    # what every page's frame names: who runs this hub, the showcase it
+    # links back to (none for most self-hosted hubs, 0077), its code
+    globals:
+        operator: '%env(HUB_OPERATOR)%'
+        contact: '%env(HUB_CONTACT)%'
+        showcase: '%env(SHOWCASE_URL)%'
+        source: '%env(SOURCE_URL)%'
 
 when@test:
     twig:

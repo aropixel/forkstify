@@ -1,32 +1,54 @@
+{#- Every page of the hub, in Signal (0079): the header — the showcase's
+    pages when this hub has one (0077), FR | EN, the account —, a column,
+    the footer. -#}
+{%- set fr = app.request.locale == 'fr' -%}
+{%- set site = showcase ? showcase|trim('/', 'right') ~ (fr ? '/fr/' : '/') : null -%}
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{{ app.request.locale }}">
     <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <title>{% block title %}forkstify{% endblock %}</title>
-        <style>
-            :root { color-scheme: dark; --bg: #1a1b26; --fg: #a9b1d6; --bright: #acb0d0; --dim: #787c99; --rule: #32344a; --panel: color-mix(in srgb, var(--bg) 88%, var(--fg)); --ok: #9ece6a; --danger: #f7768e; --link: #7aa2f7; }
-            body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.55 Inter, system-ui, sans-serif; }
-            main { max-width: 34rem; margin: 4rem auto; padding: 0 1.25rem; }
-            h1 { color: var(--bright); font: 600 1.5rem/1.2 "JetBrains Mono", monospace; }
-            h2 { color: var(--bright); font-size: 1.1rem; margin-top: 2rem; }
-            a { color: var(--link); }
-            label { display: block; margin: 1rem 0 .3rem; }
-            input[type=email], input[type=password] { width: 100%; box-sizing: border-box; padding: .6rem .7rem; background: var(--panel); color: var(--bright); border: 1px solid var(--rule); border-radius: 6px; font: inherit; }
-            .check { display: flex; gap: .6rem; align-items: flex-start; }
-            button { margin-top: 1.5rem; padding: .6rem 1.2rem; background: var(--ok); color: var(--bg); border: 0; border-radius: 6px; font: 600 1rem Inter, system-ui, sans-serif; cursor: pointer; }
-            .errors { color: var(--danger); padding-left: 1.2rem; }
-            .notice { color: var(--ok); }
-            button.danger { background: var(--danger); }
-            .dim, footer { color: var(--dim); }
-            footer { margin-top: 3rem; font-size: .85rem; }
-            table { border-collapse: collapse; font-size: .9rem; } td, th { border-top: 1px solid var(--rule); padding: .4rem; vertical-align: top; text-align: left; }
-        </style>
+        <link rel="stylesheet" href="/signal/tokens.css">
+        <link rel="stylesheet" href="/signal/pieces.css">
+        <link rel="stylesheet" href="/hub.css">
     </head>
     <body>
-        <main>
-            {% block body %}{% endblock %}
-            <footer><a href="{{ path('privacy') }}">Privacy</a></footer>
-        </main>
+        <div class="frame">
+            <header class="top">
+                <a class="logo" href="{{ site ?? path('home') }}">forkstify</a>
+                <nav aria-label="{{ 'forkstify'|trans }}">
+                    {%- if site -%}
+                        <a href="{{ site }}#what-it-does">{{ 'what it does'|trans }}</a>
+                        <a href="{{ site }}#how-it-starts">{{ 'how it starts'|trans }}</a>
+                        <a href="{{ site }}download/">{{ 'download'|trans }}</a>
+                    {%- endif -%}
+                </nav>
+                <span class="sg-seg lang" role="group" aria-label="langue / language">
+                    {%- for code in ['fr', 'en'] -%}
+                        <a href="{{ path('language', {code: code, back: app.request.requestUri}) }}" hreflang="{{ code }}" lang="{{ code }}"{% if app.request.locale == code %} aria-current="true"{% endif %}>{{ code|upper }}</a>
+                    {%- endfor -%}
+                </span>
+                <span class="account">
+                    {%- if app.user -%}
+                        <a class="me" href="{{ path('account') }}"><span class="avatar" aria-hidden="true">{{ app.user.email|first|upper }}</span>{{ 'my account'|trans }}</a>
+                    {%- else -%}
+                        <a class="sg-btn sg-btn-quiet sg-btn-s" href="{{ path('sign_in') }}">{{ 'sign in'|trans }}</a>
+                        <a class="sg-btn sg-btn-s" href="{{ path('sign_up') }}">{{ 'create an account'|trans }}</a>
+                    {%- endif -%}
+                </span>
+            </header>
+            <main class="{% block width %}narrow{% endblock %}">
+                {% block body %}{% endblock %}
+            </main>
+            <footer class="foot">
+                <span class="logo">forkstify</span>
+                <span class="grow">{{ 'a player that plays by branches · needs Spotify Premium for the sound'|trans }}</span>
+                <a href="{{ path('privacy') }}">{{ 'privacy'|trans }}</a>
+                <a href="{{ path('terms') }}">{{ 'terms'|trans }}</a>
+                {% if source %}<a href="{{ source }}">{{ 'source code'|trans }}</a>{% endif %}
+                {% if contact %}<a href="{{ contact matches '/^[^@\\s]+@[^@\\s]+$/' ? 'mailto:' ~ contact : contact }}">{{ 'contact'|trans }}</a>{% endif %}
+            </footer>
+        </div>
     </body>
 </html>
