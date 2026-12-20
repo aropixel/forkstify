@@ -239,3 +239,45 @@ everyone's. **Direction**:
   [0043](../decisions/0043-the-service-privacy.md), the text in
   [service-privacy.md](service-privacy.md). Still owed outside the code:
   the record of processing, the processing agreements, the legal notice.
+
+
+## The plan for the hub's pages and the showcase (2026-12-20)
+
+**Direction** (Joel, 2026-12-20; means settled by
+[0079](../decisions/0079-building-the-hub-pages-and-the-showcase.md)).
+
+The hub, in `hub/`:
+
+- **H0 · the frame** — the Signal stylesheet copied from the app's
+  tokens, the layout (header with the showcase's links, FR | EN, sign in
+  or my avatar; footer: privacy, terms, source code, contact), the
+  translator (English source, French), a neutral home, the terms page
+  with the CC0 line.
+- **H1 · accounts** — sign up (name, handle, 12 characters, "make my
+  profile public", the CC0 line), sign in and forgotten password in
+  Signal; `Account` gains handle, name, a few words, public, the
+  switches. A sign-in link by email later.
+- **H2 · my profile** — replaces `/account`: the switches (0074), about
+  me, my data (the sync and the last computer, export, change password,
+  delete).
+- **H3 · reading a catalog** — the reference's cards on the hub, the
+  account's layer over them, familiarity in PHP.
+- **H4 · the public profile** — `/@handle`: header, counts, tags, links,
+  patches published, the catalog as a list, the Svelte map; its private
+  states.
+- **H5 · hosted patches** (0075) — storage and address, look inside,
+  pick (three columns, a to z), publish.
+- **H6 · git users' profiles** (0076) — the light account, the fork read
+  and read again.
+
+The showcase, in its own private repository (Astro):
+
+- **S1** the skeleton (layout, `/` and `/fr/`, the stylesheet from the
+  hub); **S2** the home after the mockup "Website · home" (its seven
+  sections, how to start with the latest release, the account block
+  leading to the hub); **S3** the other pages (what it does, how it
+  starts, download); **S4** the words, French aligned on the app's
+  (choix, patchs, decimal comma) and English; **S5** online, with
+  `/@handle` redirected.
+
+Order: H0 → S1, S2 alongside H1, H2 → H3, H4 → H5 → S3–S5 → H6.

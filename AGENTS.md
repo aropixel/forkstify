@@ -313,6 +313,14 @@ The detail is in `docs/decisions/`. In summary:
   everywhere — folder, module, `store = "hub"`, `forkstify hub …`, the
   words on screen; the decisions before keep their words
   ([0078](docs/decisions/0078-the-service-is-called-the-hub.md)).
+- **Building the hub's pages and the showcase**: the hub computes the
+  profile in PHP (the reference's cards with the account's layer, the
+  familiarity tested against the core's), its map a Svelte component
+  built by Vite; the showcase in Astro, in a new private repository; a
+  handle (changeable, the old address redirected) and a name; `/fr/` on
+  the showcase, a cookie on the hub; the Signal stylesheet copied from
+  the app's tokens, checked, served by the hub
+  ([0079](docs/decisions/0079-building-the-hub-pages-and-the-showcase.md)).
 - **Proposing a selection, from "my catalog"**: *changed by me* is the way
   in, across every state; a box per artist, the change in plain words,
   one pull request with the chosen paths only; git store only for now

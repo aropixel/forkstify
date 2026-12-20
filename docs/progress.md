@@ -4,6 +4,14 @@ Updated on **2026-12-20**. This file is the entry point for picking the work
 back up: what is done, what is waiting on Joel, what comes next.
 
 
+## The hub's pages and the showcase: the plan (2026-12-20)
+
+The plan is in [the hub's note](design/service.md#the-plan-for-the-hubs-pages-and-the-showcase-2026-12-20)
+(H0–H6 for the hub, S1–S5 for the showcase), its means in
+[0079](decisions/0079-building-the-hub-pages-and-the-showcase.md). Next:
+H0, the hub's frame. Waiting on Joel: the showcase's new private
+repository (its name, and where it is hosted).
+
 ## The service is called the hub (2026-12-20)
 
 Joel did not like `service.` as the address:
