@@ -287,6 +287,21 @@ The detail is in `docs/decisions/`. In summary:
   0.10, `patch_outside_open` 0.35, capped at 0.5); a chip leaves the
   frame; the app first
   ([0073](docs/decisions/0073-listening-to-a-patch.md)).
+  The service hosts the accounts' patches, each at its address under
+  the profile, opened by the app as any patch from its address; picking
+  from a catalog on the website needs an account, the patch carries the
+  cards the reference lacks and is a copy
+  ([0075](docs/decisions/0075-the-service-hosts-the-accounts-patches.md),
+  superseding 0068's "the service hosts none").
+- **The website's public profile** (`/@name`): off until turned on, a
+  switch per part — tastes, map and catalog, my links, liked albums,
+  familiarity, recent plays —, the last two and my links off by default;
+  my links can be published, and publishing is not proposing
+  ([0074](docs/decisions/0074-a-public-profile-each-part-switched-on.md));
+  a git user has a profile through a light account holding their public
+  fork's address, read again by the service; the CC0 consent a line under
+  "create my account"; the site's address a setting
+  ([0076](docs/decisions/0076-the-website-accounts-and-git-profiles.md)).
 - **Proposing a selection, from "my catalog"**: *changed by me* is the way
   in, across every state; a box per artist, the change in plain words,
   one pull request with the chosen paths only; git store only for now

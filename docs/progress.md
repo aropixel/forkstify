@@ -4,6 +4,26 @@ Updated on **2026-12-20**. This file is the entry point for picking the work
 back up: what is done, what is waiting on Joel, what comes next.
 
 
+## The website in Signal: decisions (2026-12-20)
+
+Joel drew the website in Signal (Claude Design, artifact "forkstify —
+listening screen", page "Website · Signal": home, sign in, a public
+profile, the owner's page, picking into a patch). Today's site is the
+service's bare account pages in the old look. Settled with him the same
+day: [0074](decisions/0074-a-public-profile-each-part-switched-on.md)
+(the profile and its switches, my links publishable),
+[0075](decisions/0075-the-service-hosts-the-accounts-patches.md) (the
+service hosts the accounts' patches),
+[0076](decisions/0076-the-website-accounts-and-git-profiles.md) (git
+users' profiles by a light account, the CC0 line, the address a
+setting). Nothing coded. Proposed order: the frame (Signal, FR/EN,
+header and footer, terms and contact) and the home; then the account
+pages and the owner's page; then the reference's cards on the service
+and the public profile with its map; then picking and the hosted
+patches; the git users' profiles last. Wording to align on the home
+mockup: "bifurcation" (the app says branche / choix), "patches"
+(patchs), decimals with a point.
+
 ## My catalog, a to z (2026-12-20)
 
 From Joel's mockup "catalog" (Claude Design, artifact "forkstify —
