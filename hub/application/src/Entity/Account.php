@@ -119,6 +119,35 @@ class Account implements UserInterface, PasswordAuthenticatedUserInterface
         return $this->about;
     }
 
+    public function rename(string $name): void
+    {
+        $this->name = trim($name);
+    }
+
+    public function describe(string $about): void
+    {
+        $this->about = trim($about);
+    }
+
+    /** The new handle; the caller keeps the old one as a FormerHandle. */
+    public function changeHandle(string $handle): void
+    {
+        $this->handle = $handle;
+    }
+
+    public function publish(bool $public): void
+    {
+        $this->public = $public;
+    }
+
+    /** @param array<string, bool> $parts the switches, for the known parts only */
+    public function showParts(array $parts): void
+    {
+        foreach (array_keys(self::PARTS) as $part) {
+            $this->parts[$part] = (bool) ($parts[$part] ?? false);
+        }
+    }
+
     /** Whether a part of the profile is shown; a part added since takes its default. */
     public function shows(string $part): bool
     {

@@ -257,7 +257,7 @@ The hub, in `hub/`:
   profile public", the CC0 line), sign in and forgotten password in
   Signal; `Account` gains handle, name, a few words, public, the
   switches. A sign-in link by email later.
-- **H2 · my profile** — replaces `/account`: the switches (0074), about
+- **H2 · my profile** — **done** (2026-12-20); a handle left stays the account's a year (direction: 0079 said "a while"), the counts of the mockup's head wait for H3 — replaces `/account`: the switches (0074), about
   me, my data (the sync and the last computer, export, change password,
   delete).
 - **H3 · reading a catalog** — the reference's cards on the hub, the

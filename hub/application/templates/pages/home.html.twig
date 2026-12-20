@@ -9,7 +9,7 @@
     <p>{{ 'forkstify works without an account. With one on this hub, your catalog, your links and what forkstify learned from your listening follow you from one computer to the next.'|trans }}</p>
     <div class="actions">
         {% if app.user %}
-            <a class="sg-btn sg-btn-main" href="{{ path('account') }}">{{ 'my account'|trans }}</a>
+            <a class="sg-btn sg-btn-main" href="{{ path('account') }}">{{ 'my profile'|trans }}</a>
         {% else %}
             <a class="sg-btn sg-btn-main" href="{{ path('sign_up') }}">{{ 'create an account'|trans }}</a>
             <a class="sg-btn" href="{{ path('sign_in') }}">{{ 'sign in'|trans }}</a>

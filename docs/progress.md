@@ -4,6 +4,21 @@ Updated on **2026-12-20**. This file is the entry point for picking the work
 back up: what is done, what is waiting on Joel, what comes next.
 
 
+## My profile on the hub (H2, 2026-12-20)
+
+`/account` becomes "my profile", after the mockup "Website · my profile,
+what visitors see", English and French. Its head: public or private,
+the name, the address `/@handle`, here since, the few words, "copy the
+address". "What visitors see": the page's switch and one per part
+(0074), saved as they move (a button without script). "About me": the
+name, the handle, the few words (140 characters). A handle left stays
+the account's for a year — nobody else takes it, the account may take it
+back — in `former_handle`, for H4 to redirect its address (0079 §4).
+"My data": the last computer that synced and when, export, change my
+password (a new page, the current one asked), delete. The header shows
+the name and its initial. 69 tests pass. The mockup's counts (artists,
+links, patches) wait for H3; "see it as a visitor" for H4.
+
 ## The hub's accounts (H1, 2026-12-20)
 
 Sign up, sign in and the forgotten password redone after the mockup

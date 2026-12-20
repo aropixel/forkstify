@@ -31,7 +31,7 @@
                 </span>
                 <span class="account">
                     {%- if app.user -%}
-                        <a class="me" href="{{ path('account') }}"><span class="avatar" aria-hidden="true">{{ app.user.email|first|upper }}</span>{{ 'my account'|trans }}</a>
+                        <a class="me" href="{{ path('account') }}"><span class="avatar" aria-hidden="true">{{ app.user.name|first|upper }}</span>{{ app.user.name }}</a>
                     {%- else -%}
                         <a class="sg-btn sg-btn-quiet sg-btn-s" href="{{ path('sign_in') }}">{{ 'sign in'|trans }}</a>
                         <a class="sg-btn sg-btn-s" href="{{ path('sign_up') }}">{{ 'create an account'|trans }}</a>

@@ -1,18 +1,121 @@
 {% extends 'base.html.twig' %}
+{% block title %}{{ 'My profile'|trans }} · forkstify{% endblock %}
+{% block width %}wide{% endblock %}
 {% block body %}
-    <h1>Signed in</h1>
-    {% for message in app.flashes('notice') %}<p class="notice">{{ message }}</p>{% endfor %}
-    {% for message in app.flashes('error') %}<ul class="errors"><li>{{ message }}</li></ul>{% endfor %}
-    <p>You are signed in as {{ app.user.email }}. Go back to the forkstify app.</p>
-    {% if app.user.emailVerifiedAt is null %}
-        <form method="post" action="{{ path('check_address') }}">
-            <p class="dim">Your address is not confirmed yet: an email with a link was sent to it.</p>
-            <input type="hidden" name="_csrf_token" value="{{ csrf_token('check_address') }}">
-            <button type="submit">Send the link again</button>
-        </form>
-    {% endif %}
-    <h2>Your data</h2>
-    <p><a href="{{ path('account_export') }}">Download everything the hub holds about you</a>: your catalog as TOML files, the same as a git catalog, their history, and your computers.</p>
-    <p><a href="{{ path('account_delete') }}">Delete my account</a></p>
-    <p><a href="{{ path('sign_out') }}">Sign out</a></p>
+{#- My profile, after the mockup "Website · my profile, what visitors see"
+    (2026-12-20): who I am, what visitors see (0074), about me, my data. -#}
+{%- set account = app.user -%}
+{%- set address = (showcase ? showcase|split('//')|last|trim('/', 'right') : app.request.host) ~ '/@' ~ account.handle -%}
+{%- set part_words = {
+    tastes: ['Tastes', 'The tags of my catalog, by number of artists.'],
+    map: ['The map and the catalog', 'My artists and the links between them.'],
+    links: ['Links tied by me', 'My own links, with the words I gave them. Visitors can apply them as a patch.'],
+    albums: ['Albums I liked', 'The albums I gave a heart to.'],
+    familiarity: ['How familiar each artist is to me', 'From my plays: very familiar, a little, not yet.'],
+    plays: ['What I played lately', 'The most personal: off unless you turn it on.'],
+} -%}
+<div class="me-page">
+    {% for message in app.flashes('notice') %}<p class="notice" role="status">{{ message|trans }}</p>{% endfor %}
+    {% for message in app.flashes('error') %}<ul class="errors" role="alert"><li>{{ message|trans }}</li></ul>{% endfor %}
+
+    <section class="who">
+        <span class="sg-chip {{ account.public ? 'sg-chip-playing' : '' }}">{{ account.public ? 'public'|trans : 'private'|trans }}</span>
+        <p class="dim small">{{ account.public ? 'This is your page as visitors will see it. It is public.'|trans : 'Your page is private: its address answers “this page is private”.'|trans }}</p>
+        <div class="who-head">
+            <span class="avatar big" aria-hidden="true">{{ account.name|first|upper }}</span>
+            <div>
+                <h1>{{ account.name }}</h1>
+                <p class="dim">{{ address }} · {{ 'here since %date%'|trans({'%date%': account.createdAt|date('Y-m-d')}) }}</p>
+            </div>
+        </div>
+        {% if account.about %}<p class="lead">{{ account.about }}</p>{% endif %}
+        <div class="actions">
+            <a class="sg-btn sg-btn-s" href="#about">{{ 'edit my page'|trans }}</a>
+            <button type="button" class="sg-btn sg-btn-quiet sg-btn-s" data-copy="https://{{ address }}">{{ 'copy the address'|trans }}</button>
+        </div>
+        {% if account.emailVerifiedAt is null %}
+            <form method="post" action="{{ path('check_address') }}" class="panel inline">
+                <p class="dim">{{ 'Your email address is not confirmed yet: an email with a link was sent to it.'|trans }}</p>
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token('check_address') }}">
+                <button type="submit" class="sg-btn sg-btn-s">{{ 'send the link again'|trans }}</button>
+            </form>
+        {% endif %}
+    </section>
+
+    <div class="me-cols">
+        <section class="card" id="visitors">
+            <h2>{{ 'what visitors see'|trans }}</h2>
+            <p class="dim small">{{ 'off means nobody but you'|trans }}</p>
+            <form method="post" action="{{ path('account_visibility') }}" data-autosave>
+                <label class="switch-row main-switch">
+                    <span><strong>{{ 'My page is public'|trans }}</strong><span class="dim small">{{ 'Off: the address answers “this page is private”.'|trans }}</span></span>
+                    <input type="checkbox" role="switch" class="switch" name="public" value="1"{% if account.public %} checked{% endif %}>
+                </label>
+                {% for part in parts %}
+                    <label class="switch-row">
+                        <span><strong>{{ part_words[part][0]|trans }}</strong><span class="dim small">{{ part_words[part][1]|trans }}</span></span>
+                        <input type="checkbox" role="switch" class="switch" name="parts[{{ part }}]" value="1"{% if account.shows(part) %} checked{% endif %}>
+                    </label>
+                {% endfor %}
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token('account_visibility') }}">
+                <button type="submit" class="sg-btn sg-btn-s js-hide">{{ 'save'|trans }}</button>
+            </form>
+        </section>
+
+        <div class="stack">
+            <section class="card" id="about">
+                <h2>{{ 'about me'|trans }}</h2>
+                <p class="dim small">{{ 'shown under my name'|trans }}</p>
+                {% if errors %}<ul class="errors" role="alert">{% for error in errors %}<li>{{ error|trans }}</li>{% endfor %}</ul>{% endif %}
+                <form method="post" action="{{ path('account_about') }}">
+                    <label for="name">{{ 'name shown'|trans }}</label>
+                    <input type="text" id="name" name="name" value="{{ form.name }}" maxlength="60" required>
+                    <label for="handle">{{ 'your address'|trans }}</label>
+                    <span class="prefixed"><span class="dim" aria-hidden="true">{{ address|split('/@')|first }}/@</span><input type="text" id="handle" name="handle" value="{{ form.handle }}" maxlength="30" required spellcheck="false" aria-describedby="handle-hint"></span>
+                    <p class="hint" id="handle-hint">{{ 'change it and the old address keeps leading here for a year'|trans }}</p>
+                    <label for="about-words">{{ 'a few words'|trans }}</label>
+                    <textarea id="about-words" name="about" maxlength="{{ about_max }}" rows="3" aria-describedby="about-hint">{{ form.about }}</textarea>
+                    <p class="hint" id="about-hint">{{ '%count% characters at most'|trans({'%count%': about_max}) }}</p>
+                    <input type="hidden" name="_csrf_token" value="{{ csrf_token('account_about') }}">
+                    <div class="actions tight">
+                        <button type="submit">{{ 'save'|trans }}</button>
+                        <a class="sg-btn sg-btn-quiet" href="{{ path('account') }}">{{ 'cancel'|trans }}</a>
+                    </div>
+                </form>
+            </section>
+
+            <section class="card" id="data">
+                <h2>{{ 'my data'|trans }}</h2>
+                <p class="dim small">{{ 'kept on this hub'|trans }}</p>
+                {% if last %}
+                    <p><span class="sg-dot" aria-hidden="true"></span> <strong>{{ 'in sync with this account'|trans }}</strong><br>
+                    <span class="dim small">{{ 'last change received %ago%, from “%computer%”'|trans({'%ago%': last.lastSyncAt|ago, '%computer%': last.name}) }}</span></p>
+                {% else %}
+                    <p class="dim">{{ 'No computer has synced with this account yet: choose this hub in the forkstify app, when you create a profile.'|trans }}</p>
+                {% endif %}
+                <div class="actions tight">
+                    <a class="sg-btn sg-btn-s" href="{{ path('account_export') }}">{{ 'export everything'|trans }}</a>
+                    <a class="sg-btn sg-btn-s" href="{{ path('account_password') }}">{{ 'change my password'|trans }}</a>
+                    <a class="sg-btn sg-btn-s sg-btn-danger" href="{{ path('account_delete') }}">{{ 'delete my account'|trans }}</a>
+                </div>
+                <p class="dim small">{{ 'Deleting removes the page, the catalog and the plays kept here. What is on your computers stays there.'|trans }}</p>
+                <p class="small"><a href="{{ path('sign_out') }}">{{ 'sign out'|trans }}</a></p>
+            </section>
+        </div>
+    </div>
+</div>
+<script>
+    (() => {
+        // the switches save as they move; the button stays for no script
+        const form = document.querySelector('[data-autosave]');
+        form.querySelector('.js-hide').hidden = true;
+        form.addEventListener('change', () => form.requestSubmit());
+        for (const button of document.querySelectorAll('[data-copy]')) {
+            button.addEventListener('click', async () => {
+                await navigator.clipboard.writeText(button.dataset.copy);
+                button.textContent = {{ 'copied'|trans|json_encode|raw }};
+            });
+        }
+    })();
+</script>
 {% endblock %}

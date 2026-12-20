@@ -57,11 +57,11 @@ final class SignUpController extends AbstractController
                 }
                 // no handle typed (no script to propose one): made from the name
                 if ('' === $form['handle'] && '' !== $form['name']) {
-                    $form['handle'] = Handle::propose($form['name'], static fn (string $h): bool => null !== $accounts->findOneBy(['handle' => $h]));
+                    $form['handle'] = Handle::propose($form['name'], static fn (string $h): bool => $accounts->handleTaken($h));
                 }
                 if (null !== $problem = Handle::problem($form['handle'])) {
                     $errors[] = $problem;
-                } elseif (null !== $accounts->findOneBy(['handle' => $form['handle']])) {
+                } elseif ($accounts->handleTaken($form['handle'])) {
                     $errors[] = 'This handle is taken. Choose another.';
                 }
                 if ([] === $errors && null !== $accounts->findOneBy(['email' => mb_strtolower($form['email'])])) {
