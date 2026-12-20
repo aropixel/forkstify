@@ -1,7 +1,27 @@
 # Progress
 
-Updated on **2026-12-19**. This file is the entry point for picking the work
+Updated on **2026-12-20**. This file is the entry point for picking the work
 back up: what is done, what is waiting on Joel, what comes next.
+
+
+## The French wording, rewritten (2026-12-20)
+
+Joel found the app's French too literal. Every screen's French was
+rewritten with him, page by page (home, listening, notices, patches, my
+catalog and the card, setup, the map, albums and the frame, the engine),
+in `app/ui/src/lib/i18n/fr/`. His calls: the app says **vous**; "liker"
+and "branche" stay; *fork* (the moment of choosing) is "choix"; "tags"
+everywhere; *similar* is "proche"; *doors* are "suggestions" on the home
+and "points d'entrée" on a card; "patchs" as the plural; "parcours",
+never "voyage"; "connexion à Spotify", not "session"; "force" for a
+link's strength; decimals with a comma on the engine page. Standalone
+labels take a capital, fragments set inside a line keep a small letter.
+A few keys got a context where one English word says two things
+(`excluded|card`, `stopped|cards`, `pick again|playlists`,
+`the map|title`, `the home|engine`, `artists|unit`); the comfort words
+duplicated in `setup.ts` were dropped, so the dial shows its nouns;
+"played {n} year(s) ago" has a plural. Checked by `svelte-check`, not
+yet walked through in the app.
 
 
 ## A new look: Signal (2026-12-19)

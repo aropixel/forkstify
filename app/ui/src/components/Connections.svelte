@@ -512,7 +512,7 @@
     if (days < 7) return t("played {n}d ago", { n: days });
     if (days < 60) return t("played {n}w ago", { n: Math.round(days / 7) });
     if (days < 365) return t("played {n}mo ago", { n: Math.round(days / 30) });
-    return t("played {n}y ago", { n: Math.round(days / 365) });
+    return plural(Math.round(days / 365), "played {n} year ago", "played {n} years ago");
   }
   // a name shows when there is room for it, or when it matters
   const named = (r: CatalogRow, dot: boolean) => !dot && (home !== null || r.slug === sel || r.slug === playing || (showTrail && inJourney.has(r.slug)) || dist.has(r.slug)
@@ -590,7 +590,7 @@
   {#if !home}
   <section class="top" aria-label={t("the map")}>
     <div class="title">
-      <h1>{t("the map")}</h1>
+      <h1>{t("the map|title")}</h1>
       <span class="sub grow">{rows ? `${plural(kept.length, "{n} artist", "{n} artists")} · ${plural(drawn.length, "{n} link between them", "{n} links between them")}, ${t("{n} of them yours", { n: drawn.filter((e) => e.mine).length })}` : t("reading the cards…")}</span>
       <div class="acts">
         <button class="sg-btn" onclick={() => document.getElementById("q")?.focus()}><Icon name="plus" size={16} /> {t("add an artist")}</button>

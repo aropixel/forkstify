@@ -71,7 +71,7 @@
       { title: t("when you want"), note: t("each has a sensible default"), items: [
         { key: "playlists", title: t("Pick the playlists that count as known"), done: s.playlists > 0,
           line: s.playlists > 0 ? plural(s.playlists, "{n} playlist", "{n} playlists") : t("Tracks in the playlists you check count as music you know."),
-          action: s.playlists > 0 ? t("pick again") : t("pick"), blocked: s.harvested ? null : needs("import your Spotify library"),
+          action: s.playlists > 0 ? t("pick again|playlists") : t("pick"), blocked: s.harvested ? null : needs("import your Spotify library"),
           detail: t("Your own playlists come first. Your choice is remembered for next time.") },
         { key: "comfort", title: t("Set your comfort zone"), done: true,
           line: `${comfort} · ${t(COMFORT[comfort])}`, action: t("change"), blocked: null,

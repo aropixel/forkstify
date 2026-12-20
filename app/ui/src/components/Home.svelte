@@ -107,7 +107,7 @@
     if (days < 7) return t("played {n}d ago", { n: days });
     if (days < 60) return t("played {n}w ago", { n: Math.round(days / 7) });
     if (days < 365) return t("played {n}mo ago", { n: Math.round(days / 30) });
-    return t("played {n}y ago", { n: Math.round(days / 365) });
+    return plural(Math.round(days / 365), "played {n} year ago", "played {n} years ago");
   }
   /** "paused 2 days ago", from the moment the journey was kept. */
   function paused(at: number | null): string | null {

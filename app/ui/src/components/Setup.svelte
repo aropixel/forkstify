@@ -628,7 +628,7 @@
           {:else}
             <div class="box">
               <div class="row between">
-                <h2 class="box-t">{#if covState === "running" || covState === "vectorizing"}{@render pulse()}{/if}{covState === "running" ? t("creating cards…") : covState === "vectorizing" ? (cov.model_cached ? t("vectorizing…") : t("vectorizing — the first time, the model downloads (241 MB)")) : covState === "stopped" ? plural(covered?.made ?? 0, "stopped · {n} card kept", "stopped · {n} cards kept") : covState === "done" ? "✓ " + plural(covered?.made ?? 0, "{n} card created", "{n} cards created") : t("stopped")}</h2>
+                <h2 class="box-t">{#if covState === "running" || covState === "vectorizing"}{@render pulse()}{/if}{covState === "running" ? t("creating cards…") : covState === "vectorizing" ? (cov.model_cached ? t("vectorizing…") : t("vectorizing — the first time, the model downloads (241 MB)")) : covState === "stopped" ? plural(covered?.made ?? 0, "stopped · {n} card kept", "stopped · {n} cards kept") : covState === "done" ? "✓ " + plural(covered?.made ?? 0, "{n} card created", "{n} cards created") : t("stopped|cards")}</h2>
                 <span class="mono small">{t("{done} of {total}", { done: covDone, total: n })}</span>
               </div>
               <div class="bar cat" class:full={covDone >= n}><span style="width: {Math.round((100 * covDone) / n)}%"></span></div>

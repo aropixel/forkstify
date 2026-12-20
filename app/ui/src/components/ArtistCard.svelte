@@ -152,7 +152,7 @@
   <main>
     <section class="card">
       <div class="who">
-        <span class="sg-kick">{card.excluded ? `${t("excluded")} · ` : card.added ? "" : `${t("to discover")} · `}{t("artist card")}{card.origin ? ` · ${card.origin}` : ""}{card.begin ? ` · ${t("since {year}", { year: card.begin.slice(0, 4) })}` : ""}</span>
+        <span class="sg-kick">{card.excluded ? `${t("excluded|card")} · ` : card.added ? "" : `${t("to discover")} · `}{t("artist card")}{card.origin ? ` · ${card.origin}` : ""}{card.begin ? ` · ${t("since {year}", { year: card.begin.slice(0, 4) })}` : ""}</span>
         <h1 class="sg-h1"><span class="lit">{card.name}</span></h1>
         {#if card.tags.length}<div class="tags">{#each card.tags as tag}<span class="sg-chip">{tag}</span>{/each}</div>{/if}
         {#if card.description}<p>{card.description}</p>{/if}

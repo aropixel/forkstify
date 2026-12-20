@@ -9,7 +9,7 @@
   import type { Tuning } from "../lib/bindings/Tuning";
   import type { TuningView } from "../lib/bindings/TuningView";
   import { COMFORT } from "../lib/wording";
-  import { t, plural } from "../lib/i18n/index.svelte";
+  import { t, plural, lang } from "../lib/i18n/index.svelte";
   import Icon from "./Icon.svelte";
   import SettingsNav from "./SettingsNav.svelte";
 
@@ -33,8 +33,8 @@
     liked_weight_cocoon: [0, 99, true, 0.5, 1, "", "", "above 0"],
     liked_weight_open: [0, 99, true, 0.5, 1, "", "", "above 0"],
     tail_weight: [0, 99, true, 0.05, 2, "", "", "above 0"],
-    universe_half_life: [0, 999, true, 1, 0, "", " artists", "above 0"],
-    regulars_pool: [2, 999, false, 1, 0, "", " artists", "2 and above"],
+    universe_half_life: [0, 999, true, 1, 0, "", " artists|unit", "above 0"],
+    regulars_pool: [2, 999, false, 1, 0, "", " artists|unit", "2 and above"],
     far_known: [0, 1, false, 0.05, 2, "", "", "0 to 1"],
     far_little: [0, 1, false, 0.05, 2, "", "", "0 to 1"],
     far_hops: [1, 99, false, 1, 0, "", " links", "1 and above"],
@@ -96,7 +96,7 @@
       { label: "How many favourites “your regulars” picks from", keys: ["regulars_pool"], help: "That branch offers two artists, drawn among the ones you know best. A bigger group means more variety." },
       { label: "How often artists to discover come up", keys: ["discover_weight_cocoon", "discover_weight_open"], help: "Artists to discover are the cards you have neither added nor excluded, the shared catalog's new ones among them. Their chances are multiplied by this: ×1 like any other, ×0.5 half as often, ×0 never. Two values: comfort 5 (cocoon) and comfort 0 (exploration)." },
     ] },
-    { n: 6, title: "the home", note: "where the five doors look", rows: [
+    { n: 6, title: "the home|engine", note: "where the five doors look", rows: [
       { label: "From how familiar an artist counts as known well", keys: ["far_known"], help: "“Far from your habits” counts its links from the artists you know at least this well, from 0 (never heard) to 1 (your closest)." },
       { label: "Under how familiar an artist is little known", keys: ["far_little"], help: "“Far from your habits” only proposes artists you know less than this. 0.2 keeps the barely heard and the never played." },
       { label: "How many links away “far from your habits” looks", keys: ["far_hops"], help: "The door proposes an artist at most this many links from one you know well. 1 keeps only the ones tied straight to them." },
@@ -143,7 +143,8 @@
   onMount(() => { load(); leapComfort = comfort; });
 
   const round = (x: number, dec: number) => parseFloat(x.toFixed(dec));
-  const num = (x: number, dec: number) => String(parseFloat(x.toFixed(dec)));
+  // French writes 0,1 where English writes 0.1
+  const num = (x: number, dec: number) => { const s = String(parseFloat(x.toFixed(dec))); return lang.code === "fr" ? s.replace(".", ",") : s; };
   // the unit, " days", is a word of its own in the dictionary
   const show = (k: Key, x: number) => P[k][5] + num(x, P[k][4]) + (P[k][6] ? " " + t(P[k][6].trim()) : "");
   const lo = (k: Key) => (P[k][2] ? P[k][0] + P[k][3] : P[k][0]);
