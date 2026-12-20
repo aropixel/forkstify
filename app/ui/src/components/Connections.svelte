@@ -255,6 +255,8 @@
   function look(r: CatalogRow): { w: number; dot: boolean } {
     if (home) {
       if (homeNamed.has(r.slug) || r.slug === sel || r.slug === home.spin || r.slug === playing) return { w: 48 / zoom, dot: false };
+      // the artist clicked names its ties: its lines lead somewhere (Joel, 2026-12-20)
+      if (dist.get(r.slug) === 1) return { w: 32 / zoom, dot: false };
       return { w: (r.familiarity >= 3 ? 11 : 7) / zoom, dot: true };
     }
     const w = size(r.familiarity);
