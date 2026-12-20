@@ -515,7 +515,7 @@
     return t("played {n}y ago", { n: Math.round(days / 365) });
   }
   // a name shows when there is room for it, or when it matters
-  const named = (r: CatalogRow, dot: boolean) => !dot && (home !== null || r.slug === sel || r.slug === playing || (showTrail && inJourney.has(r.slug)) || dist.get(r.slug) === 0 || dist.get(r.slug) === 1
+  const named = (r: CatalogRow, dot: boolean) => !dot && (home !== null || r.slug === sel || r.slug === playing || (showTrail && inJourney.has(r.slug)) || dist.has(r.slug)
     || size(r.familiarity) * zoom >= 60 || (!focus && r.familiarity >= 5) || (!focus && fewNamed && thin(r.slug)));
   /** The artists "few links" stands out are named, while they are not too many. */
   const fewNamed = $derived(fewest !== null && countAt(fewest) <= 60);
