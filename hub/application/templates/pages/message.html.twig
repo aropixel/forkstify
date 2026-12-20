@@ -1,7 +1,9 @@
 {% extends 'base.html.twig' %}
-{% block title %}{{ title }} · forkstify{% endblock %}
+{% block title %}{{ title|trans }} · forkstify{% endblock %}
 {% block body %}
-    <h1>{{ title }}</h1>
-    <p>{{ message }}</p>
-    {% if link is defined %}<p><a href="{{ path(link.route) }}">{{ link.label }}</a></p>{% endif %}
+    <section class="card">
+        <h1>{{ title|trans }}</h1>
+        <p>{{ message|trans }}</p>
+        {% if link is defined %}<p><a href="{{ path(link.route) }}">{{ link.label|trans }}</a></p>{% endif %}
+    </section>
 {% endblock %}

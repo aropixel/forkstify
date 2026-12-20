@@ -39,7 +39,7 @@ final class EmailTest extends HubTestCase
         $this->client->getCookieJar()->clear();
 
         $this->client->request('GET', '/forgot-password');
-        $this->client->submitForm('Send the link', ['email' => 'Listener@example.org']);
+        $this->client->submitForm('send me the link', ['email' => 'Listener@example.org']);
         self::assertSelectorTextContains('h1', 'Check your email');
         $sent = self::getMailerMessages();
         $email = end($sent);
@@ -48,7 +48,7 @@ final class EmailTest extends HubTestCase
         $this->client->request('GET', $this->linkIn($email));
         self::assertResponseRedirects('/reset-password');
         $this->client->followRedirect();
-        $this->client->submitForm('Save the password', ['password' => 'another long password']);
+        $this->client->submitForm('save the password', ['password' => 'another long password']);
         self::assertResponseRedirects('/sign-in');
 
         $this->client->followRedirect();
@@ -67,7 +67,7 @@ final class EmailTest extends HubTestCase
     public function testAnUnknownAddressGetsTheSameAnswerAndNoEmail(): void
     {
         $this->client->request('GET', '/forgot-password');
-        $this->client->submitForm('Send the link', ['email' => 'nobody@example.org']);
+        $this->client->submitForm('send me the link', ['email' => 'nobody@example.org']);
         self::assertResponseIsSuccessful();
         self::assertSelectorTextContains('h1', 'Check your email');
         self::assertEmailCount(0);
@@ -76,7 +76,7 @@ final class EmailTest extends HubTestCase
     private function signUp(string $email): void
     {
         $this->client->request('GET', '/sign-up');
-        $this->client->submitForm('Create the account', ['email' => $email, 'password' => 'a long enough password', 'cc0' => '1']);
+        $this->client->submitForm('create my account', ['name' => 'Listener', 'email' => $email, 'password' => 'a long enough password']);
         self::assertResponseRedirects('/account');
     }
 

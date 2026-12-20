@@ -20,7 +20,7 @@ final class ProposeTest extends HubTestCase
     {
         parent::setUp();
         $this->entities = static::getContainer()->get(EntityManagerInterface::class);
-        $this->account = new Account('a@example.org');
+        $this->account = new Account('a@example.org', 'a', 'A');
         $this->entities->persist($this->account);
         $this->entities->flush();
     }

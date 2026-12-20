@@ -75,3 +75,28 @@ main td, main th { border-top: 1px solid var(--line); padding: 8px 10px; vertica
   .top nav { order: 3; flex-basis: 100%; }
   main h1 { font-size: 36px; }
 }
+
+/* the account's pages (H1): a column of explanations beside a form card */
+.wide { max-width: none; }
+.split { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(320px, 1fr); gap: 48px; align-items: start; }
+.card { padding: 28px; border-radius: var(--radius-l); background: var(--veil-1); border: 1px solid var(--line-strong); box-shadow: var(--shadow-lifted); }
+main.narrow .card h1 { font-size: 36px; margin-bottom: 4px; }
+.card h2 { margin-top: 0; margin-bottom: 4px; }
+.cols.two { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); margin: 28px 0 16px; }
+.ticks, .crosses { margin: 10px 0 0; padding: 0; list-style: none; font-size: var(--size-meta); }
+.ticks li, .crosses li { position: relative; padding: 4px 0 4px 24px; color: var(--ink); }
+.ticks li::before { content: "✓"; position: absolute; left: 0; color: var(--role-playing); font-weight: 700; }
+.crosses li::before { content: "×"; position: absolute; left: 2px; color: var(--role-danger); font-weight: 700; }
+.compare { width: 100%; }
+.compare th { color: var(--ink-quiet); font-weight: 600; }
+.compare thead th { font-size: var(--size-label); letter-spacing: .06em; text-transform: uppercase; }
+.prefixed { display: flex; align-items: center; gap: 2px; height: 44px; padding: 0 0 0 14px; border-radius: 12px; border: 1px solid var(--line-strong); background: var(--veil-1); }
+.prefixed:focus-within { border-color: var(--role-branch); box-shadow: 0 0 0 4px var(--role-branch-tint); }
+.prefixed > span { flex: none; font-size: var(--size-meta); }
+main .prefixed input[type=text] { height: 100%; padding: 0 14px 0 0; border: 0; background: none; box-shadow: none; }
+.hint { margin: 6px 0 0; font-size: var(--size-label); color: var(--ink-faint); }
+.field-error { margin: 8px 0 0; font-size: var(--size-meta); color: var(--role-danger); }
+main input[aria-invalid="true"] { border-color: var(--role-danger); }
+main button.full { width: 100%; }
+main .check { margin-top: 20px; align-items: center; }
+@media (max-width: 960px) { .split { grid-template-columns: 1fr; gap: 32px; } }

@@ -12,7 +12,7 @@ final class PasswordRule
     public static function constraints(): array
     {
         return [
-            new Assert\Length(min: 10, max: 4096, minMessage: 'The password needs 10 characters at least.'),
+            new Assert\Length(min: 12, max: 4096, minMessage: 'The password needs 12 characters at least.'),
             new Assert\NotCompromisedPassword(message: 'This password appeared in a data breach. Choose another.', skipOnError: true),
         ];
     }

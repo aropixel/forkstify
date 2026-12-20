@@ -57,7 +57,7 @@ abstract class HubTestCase extends WebTestCase
 
         if ($signUp) {
             $this->client->request('GET', '/sign-up');
-            $this->client->submitForm('Create the account', ['email' => $email, 'password' => 'a long enough password', 'cc0' => '1']);
+            $this->client->submitForm('create my account', ['name' => 'Listener', 'email' => $email, 'password' => 'a long enough password']);
         } else {
             $this->client->request('GET', '/sign-in');
             $this->client->submitForm('Sign in', ['email' => $email, 'password' => 'a long enough password']);

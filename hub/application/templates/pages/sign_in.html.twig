@@ -1,18 +1,23 @@
 {% extends 'base.html.twig' %}
-{% block title %}Sign in · forkstify{% endblock %}
+{% block title %}{{ 'Sign in'|trans }} · forkstify{% endblock %}
 {% block body %}
-    <h1>Sign in</h1>
-    <p class="dim">Your forkstify catalog, synced between your computers.</p>
-    {% for message in app.flashes('notice') %}<p class="notice">{{ message }}</p>{% endfor %}
-    {% if error %}<ul class="errors"><li>{{ error.messageKey|trans(error.messageData, 'security') }}</li></ul>{% endif %}
-    <form method="post" action="{{ path('sign_in') }}">
-        <label for="email">Email</label>
-        <input type="email" id="email" name="email" value="{{ email }}" autocomplete="email" required autofocus>
-        <label for="password">Password</label>
-        <input type="password" id="password" name="password" autocomplete="current-password" required>
-        <input type="hidden" name="_csrf_token" value="{{ csrf_token('authenticate') }}">
-        <button type="submit">Sign in</button>
-    </form>
-    <p><a href="{{ path('forgot_password') }}">Forgot your password?</a></p>
-    <p>No account yet? <a href="{{ path('sign_up') }}">Create one</a>.</p>
+    <section class="card">
+        <h1>{{ 'Sign in'|trans }}</h1>
+        <p class="dim">{{ 'welcome back'|trans }}</p>
+        {% for message in app.flashes('notice') %}<p class="notice">{{ message|trans }}</p>{% endfor %}
+        <form method="post" action="{{ path('sign_in') }}">
+            <label for="email">{{ 'email'|trans }}</label>
+            <input type="email" id="email" name="email" value="{{ email }}" autocomplete="email" required autofocus{% if error %} aria-invalid="true"{% endif %}>
+            <label for="password">{{ 'password'|trans }}</label>
+            <input type="password" id="password" name="password" autocomplete="current-password" required{% if error %} aria-invalid="true" aria-describedby="sign-in-error"{% endif %}>
+            {% if error %}
+                {#- a wrong address or password says so plainly; the rest (too many tries…) in Symfony's words -#}
+                <p class="field-error" id="sign-in-error" role="alert">{{ error.messageKey == 'Invalid credentials.' ? 'email or password not recognised'|trans : error.messageKey|trans(error.messageData, 'security') }}</p>
+            {% endif %}
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token('authenticate') }}">
+            <button type="submit" class="full">{{ 'Sign in'|trans }}</button>
+        </form>
+        <p class="small"><a href="{{ path('forgot_password') }}">{{ 'forgot your password?'|trans }}</a></p>
+        <p class="small dim">{{ 'No account yet?'|trans }} <a href="{{ path('sign_up') }}">{{ 'create an account'|trans }}</a></p>
+    </section>
 {% endblock %}

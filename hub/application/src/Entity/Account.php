@@ -16,12 +16,47 @@ use Symfony\Component\Uid\Uuid;
 #[ORM\Entity(repositoryClass: AccountRepository::class)]
 class Account implements UserInterface, PasswordAuthenticatedUserInterface
 {
+    /** The profile's parts and whether each is shown at first (0074). */
+    public const PARTS = [
+        'tastes' => true,
+        'map' => true,
+        'links' => false,
+        'albums' => true,
+        'familiarity' => false,
+        'plays' => false,
+    ];
+
     #[ORM\Id]
     #[ORM\Column(type: UuidType::NAME)]
     private Uuid $id;
 
     #[ORM\Column(length: 180, unique: true)]
     private string $email;
+
+    /** What makes the profile's address, `/@handle` (0079, 4). */
+    #[ORM\Column(length: 30, unique: true)]
+    private string $handle;
+
+    /** The name shown, free (0079, 4). */
+    #[ORM\Column(length: 60)]
+    private string $name;
+
+    /** A few words about oneself, shown on the profile. */
+    #[ORM\Column(length: 160, options: ['default' => ''])]
+    private string $about = '';
+
+    /**
+     * Each part of the profile page shown or not (0074): my links, the
+     * familiarity and the recent plays off by default.
+     *
+     * @var array<string, bool>
+     */
+    #[ORM\Column(type: Types::JSON)]
+    private array $parts = self::PARTS;
+
+    /** The profile page answers to visitors (0074, 1): off until turned on. */
+    #[ORM\Column(options: ['default' => false])]
+    private bool $public = false;
 
     #[ORM\Column]
     private string $password = '';
@@ -44,10 +79,13 @@ class Account implements UserInterface, PasswordAuthenticatedUserInterface
     #[ORM\Column(nullable: true)]
     private ?\DateTimeImmutable $inactivityWarnedAt = null;
 
-    public function __construct(string $email)
+    public function __construct(string $email, string $handle, string $name, bool $public = false)
     {
         $this->id = Uuid::v7();
         $this->email = mb_strtolower(trim($email));
+        $this->handle = $handle;
+        $this->name = trim($name);
+        $this->public = $public;
         $this->createdAt = new \DateTimeImmutable();
     }
 
@@ -59,6 +97,32 @@ class Account implements UserInterface, PasswordAuthenticatedUserInterface
     public function getEmail(): string
     {
         return $this->email;
+    }
+
+    public function getHandle(): string
+    {
+        return $this->handle;
+    }
+
+    public function getName(): string
+    {
+        return $this->name;
+    }
+
+    public function isPublic(): bool
+    {
+        return $this->public;
+    }
+
+    public function getAbout(): string
+    {
+        return $this->about;
+    }
+
+    /** Whether a part of the profile is shown; a part added since takes its default. */
+    public function shows(string $part): bool
+    {
+        return $this->parts[$part] ?? self::PARTS[$part] ?? false;
     }
 
     public function getUserIdentifier(): string

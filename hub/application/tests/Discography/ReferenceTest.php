@@ -24,7 +24,7 @@ final class ReferenceTest extends HubTestCase
         parent::setUp();
         $this->shared = static::getContainer()->get(SharedDiscographies::class);
         $this->entities = static::getContainer()->get(EntityManagerInterface::class);
-        $this->account = new Account('a@example.org');
+        $this->account = new Account('a@example.org', 'a', 'A');
         $this->entities->persist($this->account);
         $this->entities->flush();
     }

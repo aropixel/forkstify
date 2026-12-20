@@ -253,7 +253,7 @@ The hub, in `hub/`:
   or my avatar; footer: privacy, terms, source code, contact), the
   translator (English source, French), a neutral home, the terms page
   with the CC0 line.
-- **H1 · accounts** — sign up (name, handle, 12 characters, "make my
+- **H1 · accounts** — **done** (2026-12-20), but for the sign-in link — sign up (name, handle, 12 characters, "make my
   profile public", the CC0 line), sign in and forgotten password in
   Signal; `Account` gains handle, name, a few words, public, the
   switches. A sign-in link by email later.

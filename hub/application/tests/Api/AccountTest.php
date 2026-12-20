@@ -61,14 +61,6 @@ final class AccountTest extends HubTestCase
         }
     }
 
-    public function testSignUpNeedsTheSharingAccepted(): void
-    {
-        $this->client->request('GET', '/sign-up');
-        $this->client->submitForm('Create the account', ['email' => 'a@example.org', 'password' => 'a long enough password', 'cc0' => false]);
-        self::assertResponseStatusCodeSame(422);
-        self::assertSelectorTextContains('.errors', 'discographies');
-    }
-
     public function testThePrivacyPageNamesTheOperatorFromTheConfiguration(): void
     {
         $this->client->request('GET', '/privacy');

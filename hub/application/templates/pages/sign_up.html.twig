@@ -1,18 +1,86 @@
 {% extends 'base.html.twig' %}
-{% block title %}Create an account · forkstify{% endblock %}
+{% block title %}{{ 'Create an account'|trans }} · forkstify{% endblock %}
+{% block width %}wide{% endblock %}
 {% block body %}
-    <h1>Create an account</h1>
-    <p class="dim">The hub keeps your catalog and what forkstify learns from your listening, and syncs your computers. Nothing from Spotify, no tracking.</p>
-    {% if errors %}<ul class="errors">{% for error in errors %}<li>{{ error }}</li>{% endfor %}</ul>{% endif %}
-    <form method="post" action="{{ path('sign_up') }}">
-        <label for="email">Email</label>
-        <input type="email" id="email" name="email" value="{{ email }}" autocomplete="email" required autofocus>
-        <label for="password">Password, 10 characters at least</label>
-        <input type="password" id="password" name="password" autocomplete="new-password" minlength="10" required>
-        <label class="check"><input type="checkbox" name="cc0" value="1" required>
-            <span>The discographies forkstify sends (albums and tracks from MusicBrainz) are shared with every account and may join the public reference catalog, in the public domain (CC0), without my name.</span></label>
-        <input type="hidden" name="_csrf_token" value="{{ csrf_token('sign_up') }}">
-        <button type="submit">Create the account</button>
-    </form>
-    <p class="dim">By creating an account you accept the <a href="{{ path('privacy') }}">privacy page</a>. Already have one? <a href="{{ path('sign_in') }}">Sign in</a>.</p>
+{#- After the mockup "Website · create an account, sign in" (2026-12-20):
+    what the account keeps and never does, the git way beside it, the form. -#}
+{%- set where = (showcase ? showcase|split('//')|last|trim('/', 'right') : app.request.host) ~ '/@' -%}
+<div class="split">
+    <section>
+        <span class="kick">{{ 'an account, if you want one'|trans }}</span>
+        <h1>{{ 'Your catalog, kept for you.'|trans }}</h1>
+        <p class="lead">{{ 'forkstify works without an account. With one, what you built follows you from one computer to the next, with nothing to set up.'|trans }}</p>
+        <div class="cols two">
+            <div class="panel">
+                <h2>{{ 'what the account keeps'|trans }}</h2>
+                <ul class="ticks">
+                    <li>{{ 'your catalog: artists, links, the weight you gave them'|trans }}</li>
+                    <li>{{ 'your plays, to work out what is familiar to you'|trans }}</li>
+                    <li>{{ 'your settings and the patches you applied'|trans }}</li>
+                </ul>
+            </div>
+            <div class="panel">
+                <h2>{{ 'what it never does'|trans }}</h2>
+                <ul class="crosses">
+                    <li>{{ 'keep your Spotify password: Spotify asks you directly'|trans }}</li>
+                    <li>{{ 'show your plays or your page to anyone unless you turn it on'|trans }}</li>
+                    <li>{{ 'sell or use your data for advertising'|trans }}</li>
+                </ul>
+            </div>
+        </div>
+        <p class="dim">{{ 'Export everything, or delete the account and all it holds, from your account at any time.'|trans }}</p>
+
+        <h2>{{ 'Know git? You can do without the account.'|trans }}</h2>
+        <p class="dim">{{ 'Your catalog and what forkstify learned from you are plain files. Instead of an account, they can live in a repository you own, on GitHub, GitLab or your own server.'|trans }}</p>
+        <table class="compare">
+            <thead><tr><th></th><th>{{ 'with an account'|trans }}</th><th>{{ 'with your repository'|trans }}</th></tr></thead>
+            <tbody>
+                <tr><th>{{ 'to set up'|trans }}</th><td>{{ 'nothing'|trans }}</td><td>{{ 'create the repository, give its address to the app'|trans }}</td></tr>
+                <tr><th>{{ 'where it lives'|trans }}</th><td>{{ 'on this hub'|trans }}</td><td>{{ 'wherever you host it'|trans }}</td></tr>
+                <tr><th>{{ 'syncing'|trans }}</th><td>{{ 'by itself'|trans }}</td><td>{{ 'by itself: at start, every ten minutes, when the app closes'|trans }}</td></tr>
+                <tr><th>{{ 'public profile'|trans }}</th><td>{{ 'if you turn it on'|trans }}</td><td>{{ 'through a light account, if you want one'|trans }}</td></tr>
+            </tbody>
+        </table>
+        <p class="dim small">{{ 'Choose the one or the other in the app, when you create a profile.'|trans }}</p>
+    </section>
+
+    <section class="card">
+        <h2>{{ 'Create an account'|trans }}</h2>
+        <p class="dim small">{{ 'free · the app works without one'|trans }}</p>
+        {% if errors %}<ul class="errors" role="alert">{% for error in errors %}<li>{{ error|trans }}</li>{% endfor %}</ul>{% endif %}
+        <form method="post" action="{{ path('sign_up') }}">
+            <label for="name">{{ 'name shown'|trans }}</label>
+            <input type="text" id="name" name="name" value="{{ form.name }}" maxlength="60" autocomplete="nickname" required autofocus>
+            <label for="handle">{{ 'your address'|trans }}</label>
+            <span class="prefixed"><span class="dim" aria-hidden="true">{{ where }}</span><input type="text" id="handle" name="handle" value="{{ form.handle }}" maxlength="30" pattern="[a-z0-9](?:[a-z0-9\-]*[a-z0-9])?" autocomplete="username" spellcheck="false" aria-describedby="handle-hint"></span>
+            <p class="hint" id="handle-hint">{{ 'small letters, digits and hyphens · you can change it later'|trans }}</p>
+            <label for="email">{{ 'email'|trans }}</label>
+            <input type="email" id="email" name="email" value="{{ form.email }}" autocomplete="email" required>
+            <label for="password">{{ 'password'|trans }}</label>
+            <input type="password" id="password" name="password" autocomplete="new-password" minlength="12" required aria-describedby="password-hint">
+            <p class="hint" id="password-hint">{{ 'at least 12 characters'|trans }}</p>
+            <label class="check"><input type="checkbox" class="sg-box" name="public" value="1"{% if form.public %} checked{% endif %}><span>{{ 'make my profile public (you can change it later)'|trans }}</span></label>
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token('sign_up') }}">
+            <button type="submit" class="full">{{ 'create my account'|trans }}</button>
+        </form>
+        <p class="dim small">{{ 'By creating an account you accept the %terms% and the %privacy%. The discographies you send join the public domain (CC0).'|trans({
+            '%terms%': '<a href="' ~ path('terms') ~ '">' ~ ('terms'|trans) ~ '</a>',
+            '%privacy%': '<a href="' ~ path('privacy') ~ '">' ~ ('privacy page'|trans) ~ '</a>',
+        })|raw }}</p>
+        <p class="small">{{ 'Already have an account?'|trans }} <a href="{{ path('sign_in') }}">{{ 'Sign in'|trans }}</a></p>
+    </section>
+</div>
+<script>
+    // the address proposed from the name, until it is typed by hand
+    (() => {
+        const name = document.getElementById('name'), handle = document.getElementById('handle');
+        let typed = handle.value !== '';
+        handle.addEventListener('input', () => { typed = handle.value !== ''; });
+        name.addEventListener('input', () => {
+            if (typed) return;
+            handle.value = name.value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+                .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 27).replace(/-+$/, '');
+        });
+    })();
+</script>
 {% endblock %}

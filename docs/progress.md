@@ -4,6 +4,26 @@ Updated on **2026-12-20**. This file is the entry point for picking the work
 back up: what is done, what is waiting on Joel, what comes next.
 
 
+## The hub's accounts (H1, 2026-12-20)
+
+Sign up, sign in and the forgotten password redone after the mockup
+"Website · create an account, sign in", in English and French. Sign up
+asks a name shown and an address, `/@handle` — proposed from the name as
+it is typed (and by the server when nothing is typed), 3 to 30 small
+letters, digits and single hyphens, unique, a list of words kept back
+(`App\Account\Handle`) —, an email, a password of 12 characters (was
+10) and "make my profile public", off by default; the CC0 checkbox gives
+way to the line under the button (0076 §2). The sign-in page says
+"email or password not recognised" under the fields; a forgotten
+password's link works 30 minutes (was an hour). `Account` gains
+`handle`, `name`, `about`, `public` and `parts`, the switch of each part
+of the profile (0074: my links, familiarity and recent plays off); the
+migration gives the accounts already there their address's first part
+as name and a handle made from it. 62 tests pass. Left for H2: the
+account page itself (still English), editing the name, the handle (and
+the old one redirected), the few words and the switches. A sign-in link
+by email, later.
+
 ## The hub's frame, in Signal (H0, 2026-12-20)
 
 The hub's pages wear Signal: `bin/signal` copies the app's tokens,

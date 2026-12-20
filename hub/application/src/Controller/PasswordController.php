@@ -49,7 +49,7 @@ final class PasswordController extends AbstractController
         // whether an account uses the address or not, the same answer
         return $this->render('pages/message.html.twig', [
             'title' => 'Check your email',
-            'message' => 'If an account uses this address, an email with a link to choose a new password is on its way. The link works for an hour.',
+            'message' => 'If an account uses this address, an email with a link to choose a new password is on its way. The link works for 30 minutes.',
         ]);
     }
 
