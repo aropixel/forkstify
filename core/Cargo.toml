@@ -15,9 +15,9 @@ test-support = []
 
 [dependencies]
 anyhow = "1"
-# PKCE of the service's sign-in (0045)
+# PKCE of the hub's sign-in (0045)
 base64 = "0.22"
-# the reference catalog's archive, for the service store (0045)
+# the reference catalog's archive, for the hub store (0045)
 flate2 = "1"
 fastembed = { version = "6", default-features = false, features = ["hf-hub-rustls-tls", "ort-download-binaries-rustls-tls"] }
 futures-util = "0.3"

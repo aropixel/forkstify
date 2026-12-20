@@ -332,17 +332,17 @@ pub struct Catalogue {
     #[serde(default)]
     pub path: String,
     /// Where the catalog is kept (0037, 0045): `git` (the default) or
-    /// `service`.
+    /// `hub`.
     #[serde(default)]
     pub store: String,
-    /// The service's address, with the service store.
+    /// The hub's address, with the hub store.
     #[serde(default)]
-    pub service: String,
+    pub hub: String,
 }
 
 impl Default for Catalogue {
     fn default() -> Self {
-        Catalogue { path: String::new(), store: String::new(), service: String::new() }
+        Catalogue { path: String::new(), store: String::new(), hub: String::new() }
     }
 }
 
@@ -400,11 +400,11 @@ comfort = 3
 # of it. Empty = ~/Work/forkstify-catalog. The command-line argument
 # overrides it.
 # path = \"/home/me/Work/forkstify-catalog\"
-# Where it is kept: \"git\" (the default) or \"service\", an account on a
-# forkstify service at the address below — `forkstify service sign-in`
+# Where it is kept: \"git\" (the default) or \"hub\", an account on a
+# forkstify hub at the address below — `forkstify hub sign-in`
 # writes both.
 # store = \"git\"
-# service = \"https://…\"
+# hub = \"https://…\"
 
 [tuning]
 # Every number the engine reasons with. Taking back the algorithm goes
@@ -544,7 +544,7 @@ pub fn set_catalog_path(dir: &std::path::Path) -> Result<(), String> {
     set_catalog_key("path", &dir.display().to_string())
 }
 
-/// Write one key of `[catalog]` the same way: `path`, `store`, `service`.
+/// Write one key of `[catalog]` the same way: `path`, `store`, `hub`.
 pub fn set_catalog_key(key: &str, value: &str) -> Result<(), String> {
     let _ = Config::load();
     let line = format!("{key} = \"{}\"", value.replace('\\', "\\\\").replace('"', "\\\""));

@@ -477,7 +477,7 @@ run, generating while listening (a living catalog).
 An artist *to discover* ([0053](../decisions/0053-added-to-discover-excluded.md))
 is marked **new** in "my catalog" when the last update of the catalog
 that brought cards brought it. The session compares the cards before and
-after the update — the same for the git store and the service — and keeps
+after the update — the same for the git store and the hub — and keeps
 that one batch, with its date, in the state directory (`arrivals.toml`),
 on this machine only; the next update that brings cards replaces it.
 Adding or excluding the artist takes the mark away. The simplest of the

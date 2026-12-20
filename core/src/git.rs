@@ -129,7 +129,7 @@ fn home() -> PathBuf {
 }
 
 /// The token typed in the assistant for an HTTPS remote (0046, 5): a file
-/// of the profile's state, 0600, as `service.toml` is.
+/// of the profile's state, 0600, as `hub.toml` is.
 fn token_file() -> PathBuf {
     crate::config::state_dir().join("git-token")
 }

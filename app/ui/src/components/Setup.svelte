@@ -34,7 +34,7 @@
   let soundWhy = $state<string | null>(null);
 
   // step 4, the catalog
-  let where = $state<"local" | "git" | "service">("local");
+  let where = $state<"local" | "git" | "hub">("local");
   let url = $state("");
   let token = $state("");
   let access = $state<{ ok: boolean; text: string } | null>(null);
@@ -198,7 +198,7 @@
 
   // git signs the catalog's commits: asked only when this computer has no
   // identity of its own
-  const unsigned = $derived(!!setup && (!setup.name || !setup.mail) && where !== "service");
+  const unsigned = $derived(!!setup && (!setup.name || !setup.mail) && where !== "hub");
   function signature(): Signature | null {
     return unsigned ? { name: name.trim(), mail: mail.trim() } : null;
   }
@@ -225,9 +225,9 @@
 
   async function getCatalog() {
     failed = null;
-    working = where === "service" ? "browser" : "fetching";
+    working = where === "hub" ? "browser" : "fetching";
     const choice: CatalogChoice =
-      where === "service" ? { Service: { address: address.trim() } }
+      where === "hub" ? { Hub: { address: address.trim() } }
       : where === "local" ? { Local: { signature: signature() } }
       : url.trim() ? { Git: { url: url.trim(), token: token.trim() || null, signature: signature() } }
       : { Fork: { signature: signature() } };
@@ -372,7 +372,7 @@
       setup = s;
       name = s.name ?? "";
       mail = s.mail ?? "";
-      address = s.service ?? "";
+      address = s.hub ?? "";
       comfort = s.comfort;
       if (only) enter(only);
     });
@@ -499,12 +499,12 @@
                 {/if}
               </div>
             {/if}
-            <button role="radio" aria-checked={where === "service"} class="opt" class:on={where === "service"} disabled={!!working} onclick={() => (where = "service")}>
-              <span class="radio" aria-hidden="true"></span><span class="stack tight"><span class="b">{t("on a forkstify service")}</span><span>{t("An account, and sync with nothing to manage. You sign in in your browser: no password goes through forkstify.")}</span></span></button>
-            {#if where === "service"}
+            <button role="radio" aria-checked={where === "hub"} class="opt" class:on={where === "hub"} disabled={!!working} onclick={() => (where = "hub")}>
+              <span class="radio" aria-hidden="true"></span><span class="stack tight"><span class="b">{t("on a forkstify hub")}</span><span>{t("An account, and sync with nothing to manage. You sign in in your browser: no password goes through forkstify.")}</span></span></button>
+            {#if where === "hub"}
               <div class="stack indent">
-                <label class="small meta" for="service">{t("the service's address")}</label>
-                <input id="service" class="field" type="text" placeholder="https://…" bind:value={address} disabled={!!working} />
+                <label class="small meta" for="hub">{t("the hub's address")}</label>
+                <input id="hub" class="field" type="text" placeholder="https://…" bind:value={address} disabled={!!working} />
               </div>
             {/if}
           </div>
@@ -520,7 +520,7 @@
           <p class="p meta">{t("You can change your mind later without losing anything.")}</p>
         {/if}
         {#if working === "browser"}
-          <div class="box" role="status"><h2 class="box-t">{@render pulse()}{t("waiting for your browser…")}</h2><p class="p">{t("The service's sign-in page has opened in your browser. Sign in or create your account there, then come back here.")}</p>
+          <div class="box" role="status"><h2 class="box-t">{@render pulse()}{t("waiting for your browser…")}</h2><p class="p">{t("The hub's sign-in page has opened in your browser. Sign in or create your account there, then come back here.")}</p>
             {#if browserUrl}<div class="row"><button class="lnk" onclick={() => setupReopen()}>{t("open the page again")}</button></div>{/if}</div>
         {:else if working === "fetching"}
           <div class="box" role="status"><h2 class="box-t">{@render pulse()}{t("getting the shared catalog…")}</h2></div>

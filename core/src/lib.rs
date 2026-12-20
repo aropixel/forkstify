@@ -29,7 +29,7 @@ pub mod reason;
 pub mod releases;
 pub mod screens;
 pub mod search;
-pub mod service;
+pub mod hub;
 pub mod session;
 pub mod setup;
 pub mod sound;

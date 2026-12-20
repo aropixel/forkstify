@@ -1717,7 +1717,7 @@ impl Live<'_> {
     }
 
     /// Every ten minutes, in the background: what listening wrote leaves —
-    /// committed and pushed, or sent to the service (0045). Nothing to say
+    /// committed and pushed, or sent to the hub (0045). Nothing to say
     /// when nothing moved; a refused push brings the fork in first.
     fn autosave(&mut self) {
         let dir = self.session.catalog_dir().to_path_buf();
@@ -3324,8 +3324,8 @@ impl Live<'_> {
     }
 
     fn catalog_status(&mut self) {
-        if crate::store::is_service() {
-            let mut lines = crate::service::status_lines(&self.session.catalog_dir());
+        if crate::store::is_hub() {
+            let mut lines = crate::hub::status_lines(&self.session.catalog_dir());
             lines.push(String::new());
             lines.push("  Cu update from the reference · :sync".to_string());
             self.overlay = Some(("C — the catalog".into(), lines));

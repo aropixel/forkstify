@@ -35,7 +35,7 @@ mod setup;
 use forkstify_core::sound;
 use forkstify_core::search;
 use forkstify_core::session;
-use forkstify_core::service;
+use forkstify_core::hub;
 use forkstify_core::store;
 use forkstify_core::sync;
 mod tui;
@@ -375,22 +375,22 @@ fn log_panics() {
     }));
 }
 
-/// `forkstify service …` (0045): signing in to a service, moving a git
+/// `forkstify hub …` (0045): signing in to a hub, moving a git
 /// profile to it, a round by hand, where it stands, signing out.
-fn service_command(args: &[String]) -> anyhow::Result<()> {
-    let show = |url: &str| println!("The service's sign-in page opens in the browser — or open it by hand:\n  {url}\n");
+fn hub_command(args: &[String]) -> anyhow::Result<()> {
+    let show = |url: &str| println!("The hub's sign-in page opens in the browser — or open it by hand:\n  {url}\n");
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     let result = match args.as_slice() {
-        ["sign-in", address] => service::sign_in(address, show),
-        ["join", address] => service::join(address, show),
-        ["sync"] => store::resync(&service::catalog_dir()),
-        ["sign-out"] => service::sign_out(),
+        ["sign-in", address] => hub::sign_in(address, show),
+        ["join", address] => hub::join(address, show),
+        ["sync"] => store::resync(&hub::catalog_dir()),
+        ["sign-out"] => hub::sign_out(),
         ["status"] => {
-            for line in service::status_lines(&service::catalog_dir()) {
+            for line in hub::status_lines(&hub::catalog_dir()) {
                 println!("{line}");
             }
-            if let store::Store::Service { address } = store::active() {
-                match service::client::Client::open(&address).and_then(|mut client| service::whoami(&mut client)) {
+            if let store::Store::Hub { address } = store::active() {
+                match hub::client::Client::open(&address).and_then(|mut client| hub::whoami(&mut client)) {
                     Ok(me) => println!(
                         "  account   {} — {} computer(s)",
                         me["email"].as_str().unwrap_or("?"),
@@ -402,7 +402,7 @@ fn service_command(args: &[String]) -> anyhow::Result<()> {
             return Ok(());
         }
         _ => {
-            eprintln!("usage: forkstify service sign-in <address>   a new profile's catalog, on an account\n       forkstify service join <address>      this git profile moves to an account\n       forkstify service sync | status | sign-out");
+            eprintln!("usage: forkstify hub sign-in <address>   a new profile's catalog, on an account\n       forkstify hub join <address>      this git profile moves to an account\n       forkstify hub sync | status | sign-out");
             std::process::exit(2);
         }
     };
@@ -528,11 +528,11 @@ fn main() -> anyhow::Result<()> {
                 }
             };
         }
-        // the service store from the terminal (0045)
-        [command, rest @ ..] if command == "service" => return service_command(rest),
+        // the hub store from the terminal (0045)
+        [command, rest @ ..] if command == "hub" => return hub_command(rest),
         [command, target, rest @ ..] => (command.as_str(), target, rest.first()),
         _ => {
-            eprintln!("usage: forkstify [journey|listen|check <seed>] [catalog]\n       forkstify import <catalog url> [catalog]\n       forkstify vectors [catalog] [--texts]\n       forkstify discography [catalog] [--artist <slug>]…\n       forkstify service sign-in|join <address> · sync · status · sign-out\n       forkstify validate [catalog] [--since <rev>]\n       forkstify merge-learned <base> <ours> <theirs>   (git merge driver)");
+            eprintln!("usage: forkstify [journey|listen|check <seed>] [catalog]\n       forkstify import <catalog url> [catalog]\n       forkstify vectors [catalog] [--texts]\n       forkstify discography [catalog] [--artist <slug>]…\n       forkstify hub sign-in|join <address> · sync · status · sign-out\n       forkstify validate [catalog] [--since <rev>]\n       forkstify merge-learned <base> <ours> <theirs>   (git merge driver)");
             std::process::exit(2);
         }
     };

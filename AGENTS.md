@@ -32,7 +32,7 @@ here; `~/Work/chorizo/AGENTS.md` is authoritative on the machine.
 | `bin/dev-install`, `bin/release`, `bin/release-aur` | The maintainer's three: make this clone the forkstify that runs; cut a release (version, tag, push — the workflow does the rest); refresh the Arch package from a published archive and optionally push it to the AUR. |
 | `core/`           | The core library (`forkstify-core`): catalog, engine, learned layer, sound, services — everything but an interface ([0032](docs/decisions/0032-the-core-is-a-library-behind-commands.md)). `src/` keeps the terminal interface. |
 | `app/`            | The desktop app ([0035](docs/decisions/0035-the-desktop-app-svelte-on-the-frontier.md)): Tauri in `app/src`, the Svelte page in `app/ui`, the frontier's TypeScript types generated into `app/ui/src/lib/bindings`. `app/build` builds it in its own container (`app/Dockerfile`); the binary is `target/app/release/forkstify-app`. `app/dev` runs it with the page live — a save in `app/ui` shows at once, no rebuild (`app/dev build` once, and after a change in Rust). |
-| `service/`         | The service ([0038](docs/decisions/0038-the-service-symfony-in-the-repository.md)): Symfony on JoliCode's docker-starter, driven by `castor` from `service/` (Symfony 8.2, PHP 8.4, MySQL 8.4), served locally on `service.forkstify.local`. Its deployment lives elsewhere, privately. |
+| `hub/`         | The hub ([0038](docs/decisions/0038-the-service-symfony-in-the-repository.md)): Symfony on JoliCode's docker-starter, driven by `castor` from `hub/` (Symfony 8.2, PHP 8.4, MySQL 8.4), served locally on `hub.forkstify.local`. Its deployment lives elsewhere, privately. |
 | `spikes/desktop/`  | The desktop spike: Tauri and librespot on Linux, macOS and Windows. Its own project. |
 | `bin/build`, `bin/test` | Build and test in the `forkstify-build` container (mise puts `bin/` on the `PATH`: `build`, `test`). The binary lands in `target/release/forkstify` and runs on the host. The image has had `make` and `perl` since 2026-12-05 (git2 builds libgit2, OpenSSL and libssh2, 0046): `docker build -t forkstify-build .` if it is older. |
 
@@ -156,12 +156,12 @@ The detail is in `docs/decisions/`. In summary:
   emitting `state`, `notice` and `answer`; in `app/`, a member of the
   workspace; listening (Mix 5) first
   ([0035](docs/decisions/0035-the-desktop-app-svelte-on-the-frontier.md)).
-- **Two catalog stores, git or the service**, chosen per profile: git —
+- **Two catalog stores, git or the hub**, chosen per profile: git —
   a clone, any remote or none, neither `git` installed nor GitHub
-  required — or the service's layers; TOML the common language, export
-  and import both ways; 0008, 0016 and 0017 superseded for the service
+  required — or the hub's layers; TOML the common language, export
+  and import both ways; 0008, 0016 and 0017 superseded for the hub
   only ([0037](docs/decisions/0037-two-catalog-stores-git-or-the-service.md)).
-- **The service**: in this repository under `service/`, PHP and Symfony
+- **The hub**: in this repository under `hub/`, PHP and Symfony
   with MySQL, on hosting Joel already has (its address a setting of the app); v1 =
   accounts, my cards, the learned layer synced, the discographies shared;
   sign-in through the browser (PKCE), emails through Mailjet; the
@@ -173,7 +173,7 @@ The detail is in `docs/decisions/`. In summary:
   syncs files with a revision, two calls, the merge in the app with
   `merge-learned`, an account per profile, OAuth 2 with PKCE
   ([0040](docs/decisions/0040-the-service-api-syncs-files.md)); the
-  reference catalog is the top of the pyramid — the service follows it
+  reference catalog is the top of the pyramid — the hub follows it
   and gives back discographies by a pull request every 50 files, the
   reference wins
   ([0041](docs/decisions/0041-the-reference-is-the-top-of-the-pyramid.md));
@@ -186,12 +186,12 @@ The detail is in `docs/decisions/`. In summary:
   discography accepted at once when new or a pure addition, otherwise
   held as `pending` for the reference's review, the reference's changes
   in force ([0044](docs/decisions/0044-how-the-service-accepts-a-discography.md));
-  the core's client: `[catalog] store = "service"` per profile, the
+  the core's client: `[catalog] store = "hub"` per profile, the
   catalog's tree on disk with no `.git`, the reference as GitHub's
   archive kept pristine, each file's ancestor in the state directory,
   the learned merged and a card changed on both sides kept aside, the
   vectors made on each machine, the tokens in a 0600 file, `forkstify
-  service join` to move a git profile
+  hub join` to move a git profile
   ([0045](docs/decisions/0045-the-service-store-in-the-core.md)).
 - **Repeat loops the track that plays**: a toggle, lapsing when another
   track plays, every pass a listen in the learned layer;
@@ -254,12 +254,12 @@ The detail is in `docs/decisions/`. In summary:
   ([0061](docs/decisions/0061-the-app-home-five-doors-then-the-map.md)).
 - **Patches**: one TOML file of cards and links, laid over by the
   listener's own gesture; the official list in the reference under
-  `patches/`, by pull request, followed by the service; any other from
+  `patches/`, by pull request, followed by the hub; any other from
   its address; reference → patches in the order applied → mine, which
   always wins; a patch's new artists *to discover*; followed or pinned,
   a copy in `learned/`, frozen when the file disappears
   ([0067](docs/decisions/0067-patches.md)); a patch made here is a
-  local TOML file, the service hosts none, the official patches a list
+  local TOML file, the hub hosts none, the official patches a list
   (default) or a grid, making one from "my catalog" to frame
   ([0068](docs/decisions/0068-a-patch-made-here-is-a-local-file.md));
   in the reference `patches/<slug>.toml`: `format`, `name`, `kind`
@@ -277,7 +277,7 @@ The detail is in `docs/decisions/`. In summary:
   the catalog's `patches/` (my fork), proposed from the app with the
   cards it needs
   ([0071](docs/decisions/0071-making-a-patch-from-my-catalog.md)), in the
-  catalog tree's `patches/` with the service store too, uncommitted and
+  catalog tree's `patches/` with the hub store too, uncommitted and
   unsynced
   ([0072](docs/decisions/0072-a-patch-made-here-in-the-catalog-tree-for-both-stores.md));
   "listen to it" starts a journey framed by the patch — its artists
@@ -287,28 +287,32 @@ The detail is in `docs/decisions/`. In summary:
   0.10, `patch_outside_open` 0.35, capped at 0.5); a chip leaves the
   frame; the app first
   ([0073](docs/decisions/0073-listening-to-a-patch.md)).
-  The service hosts the accounts' patches, each at its address under
+  The hub hosts the accounts' patches, each at its address under
   the profile, opened by the app as any patch from its address; picking
   from a catalog on the website needs an account, the patch carries the
   cards the reference lacks and is a copy
   ([0075](docs/decisions/0075-the-service-hosts-the-accounts-patches.md),
-  superseding 0068's "the service hosts none").
+  superseding 0068's "the hub hosts none").
 - **The website's public profile** (`/@name`): off until turned on, a
   switch per part — tastes, map and catalog, my links, liked albums,
   familiarity, recent plays —, the last two and my links off by default;
   my links can be published, and publishing is not proposing
   ([0074](docs/decisions/0074-a-public-profile-each-part-switched-on.md));
   a git user has a profile through a light account holding their public
-  fork's address, read again by the service; the CC0 consent a line under
+  fork's address, read again by the hub; the CC0 consent a line under
   "create my account"; the site's address a setting
   ([0076](docs/decisions/0076-the-website-accounts-and-git-profiles.md)).
-- **The showcase and the service, apart**: the showcase (home,
+- **The showcase and the hub, apart**: the showcase (home,
   descriptive pages, download) a private static site on the main domain,
-  its source with the private deployment; the service, open source, on
+  its source with the private deployment; the hub, open source, on
   its subdomain with every account page, profiles, patches, privacy and
   terms; links both ways, the showcase's address a setting, `/@name`
   redirected from the main domain, one Signal stylesheet
   ([0077](docs/decisions/0077-the-showcase-and-the-service-apart.md)).
+- **The service is called the hub**, on `hub.forkstify.app`, renamed
+  everywhere — folder, module, `store = "hub"`, `forkstify hub …`, the
+  words on screen; the decisions before keep their words
+  ([0078](docs/decisions/0078-the-service-is-called-the-hub.md)).
 - **Proposing a selection, from "my catalog"**: *changed by me* is the way
   in, across every state; a box per artist, the change in plain words,
   one pull request with the chosen paths only; git store only for now

@@ -18,9 +18,9 @@ gh: boolean,
  */
 name: string | null, mail: string | null, 
 /**
- * The service's address by default — none until ours is online.
+ * The hub's address by default — none until ours is online.
  */
-service: string | null, 
+hub: string | null, 
 /**
  * The sound has credentials on this computer — what the library is
  * read with too (0048).

@@ -11,7 +11,7 @@ export type ProfileView = { name: string,
  */
 profiles: Array<string>, config_dir: string, data_dir: string, state_dir: string, catalog_dir: string, 
 /**
- * `git` or `service` (0037).
+ * `git` or `hub` (0037).
  */
 store: string, 
 /**
@@ -19,9 +19,9 @@ store: string,
  */
 origin: string | null, upstream: string | null, 
 /**
- * The service's address, with the service store.
+ * The hub's address, with the hub store.
  */
-service: string | null, added: number, to_discover: number, excluded: number, my_links: number, my_tops: number, 
+hub: string | null, added: number, to_discover: number, excluded: number, my_links: number, my_tops: number, 
 /**
  * The last word of the sync, and the last time it went through.
  */

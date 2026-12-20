@@ -114,17 +114,17 @@ export const setup: Record<string, string> = {
     "Pas encore de dépôt ? Laissez l'adresse vide : forkstify créera une copie du catalogue partagé sur votre compte GitHub (avec gh).",
   "No repository yet? Create an empty one on your host and paste its address: the shared catalog will be pushed into it.":
     "Pas encore de dépôt ? Créez-en un vide chez votre hébergeur et collez son adresse : le catalogue partagé y sera copié.",
-  "on a forkstify service": "Sur un service forkstify",
+  "on a forkstify hub": "Sur un hub forkstify",
   "An account, and sync with nothing to manage. You sign in in your browser: no password goes through forkstify.":
     "Un compte, et la synchronisation se fait toute seule. Vous vous connectez dans votre navigateur : votre mot de passe ne passe pas par forkstify.",
-  "the service's address": "Adresse du service",
+  "the hub's address": "Adresse du hub",
   "forkstify saves your catalog's changes with git, which signs them. This computer has no git identity yet: it is written in the catalog only.":
     "forkstify enregistre les modifications de votre catalogue avec git, qui les signe d'un nom et d'un e-mail. Cet ordinateur n'en a pas encore : ils ne seront utilisés que pour ce catalogue.",
   "your name": "Votre nom",
   "your email": "Votre e-mail",
   "You can change your mind later without losing anything.": "Vous pourrez changer d'avis plus tard sans rien perdre.",
-  "The service's sign-in page has opened in your browser. Sign in or create your account there, then come back here.":
-    "La page de connexion du service vient de s'ouvrir dans votre navigateur. Connectez-vous ou créez un compte, puis revenez ici.",
+  "The hub's sign-in page has opened in your browser. Sign in or create your account there, then come back here.":
+    "La page de connexion du hub vient de s'ouvrir dans votre navigateur. Connectez-vous ou créez un compte, puis revenez ici.",
   "getting the shared catalog…": "Récupération du catalogue partagé…",
   "your catalog is ready": "Votre catalogue est prêt",
   "use this and get the shared catalog": "Valider et récupérer le catalogue partagé",
@@ -257,8 +257,8 @@ export const setup: Record<string, string> = {
   "so it knows what you know": "Pour que forkstify sache ce que vous connaissez",
   "Where your catalog lives": "Emplacement du catalogue",
   "no catalog yet": "Pas encore de catalogue",
-  "Your catalog is the artist cards and the links between them. Moving it elsewhere is not in the app yet: from a terminal, `forkstify service join <address>` moves a git catalog to a service account.":
-    "Votre catalogue, ce sont les fiches d'artistes et les liens entre eux. L'app ne permet pas encore de le déplacer. Depuis un terminal, `forkstify service join <adresse>` transfère un catalogue git vers un compte du service.",
+  "Your catalog is the artist cards and the links between them. Moving it elsewhere is not in the app yet: from a terminal, `forkstify hub join <address>` moves a git catalog to a hub account.":
+    "Votre catalogue, ce sont les fiches d'artistes et les liens entre eux. L'app ne permet pas encore de le déplacer. Depuis un terminal, `forkstify hub join <adresse>` transfère un catalogue git vers un compte du hub.",
   "Import your Spotify library": "Importer votre bibliothèque Spotify",
   "{count} artist known · imported on {when} · stays on this computer": "{count} artiste connu · importé le {when} · reste sur cet ordinateur",
   "{count} artists known · imported on {when} · stays on this computer": "{count} artistes connus · importés le {when} · restent sur cet ordinateur",

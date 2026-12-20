@@ -152,7 +152,7 @@ export function setupCatalog(choice: CatalogChoice): Promise<string> {
   return invoke<string>("setup_catalog", { choice });
 }
 
-/** "open the page again": the service's sign-in page, in the browser. */
+/** "open the page again": the hub's sign-in page, in the browser. */
 export function setupReopen(): Promise<void> {
   return invoke<void>("setup_reopen");
 }

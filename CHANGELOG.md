@@ -182,14 +182,15 @@ the version it cuts, so this file cannot fall behind.
 
 ### Added
 
-- **A forkstify service account, instead of git** (early, for trying
-  against a service of your own). `forkstify --profile <name> service
+- **A forkstify hub account, instead of git** (early, for trying
+  against a hub of your own). `forkstify --profile <name> hub
   sign-in <address>` starts a profile whose catalog lives on the
   account: you sign in in the browser, the reference catalog comes down,
   and what you listen to and the cards you change sync between your
-  computers. `forkstify service join <address>` moves a git profile to an
-  account. `forkstify service sync`, `status` and `sign-out` do what
-  they say.
+  computers. `forkstify hub join <address>` moves a git profile to an
+  account. `forkstify hub sync`, `status` and `sign-out` do what
+  they say. In a profile's `config.toml`: `store = "hub"` and
+  `hub = "<address>"`.
 - **Repeat.** `R` in the terminal (or `:repeat`), a button beside
   "next" in the desktop app's player: it loops the track that plays; it lets go by itself when you move to
   another track. Each pass counts as a listen. The desktop sees it too

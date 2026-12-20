@@ -43,7 +43,7 @@ even wired to Spotify only, provided it is accessible.
   terminal version does — runs the engine and does the computing (card
   generation, vectors, MusicBrainz and Deezer calls, from each user's own
   machine and IP). It signs in to a forkstify account.
-- **Decided**: **a hosted service** holds the accounts, the catalogs, the
+- **Decided**: **a hosted hub** holds the accounts, the catalogs, the
   profile pages and the patches. **It never calls Spotify's API.** The only
   sound on the website is Spotify's own embedded players, to listen to an
   artist from a page.
@@ -92,7 +92,7 @@ even wired to Spotify only, provided it is accessible.
     enrolment needs an Apple account with two-factor authentication, an
     identity check and the payment (a D-U-N-S number is for organizations
     only).
-  - **Direction** — how to know people use it: the service already records
+  - **Direction** — how to know people use it: the hub already records
     each synced computer and its system (the dashboard shows them), so
     *macOS computers synced in the last 30 days* is the signal, counted in
     aggregate and stated in the privacy policy; set beside the macOS
@@ -110,7 +110,7 @@ even wired to Spotify only, provided it is accessible.
 
 - **Decided**: the terminal version is kept, and both are maintained
   together.
-- **Decided**: the terminal version may sign in to a service account too.
+- **Decided**: the terminal version may sign in to a hub account too.
 - **Direction**: **one core, two faces.**
 
   ```
@@ -187,16 +187,16 @@ Asked by Joel on 2026-11-29.
 
 ## Storage: layers, not forks
 
-- **Decided**: Joel accepts being a **service operator** — hosting,
+- **Decided**: Joel accepts being a **hub operator** — hosting,
   accounts, personal data (the learned layer is listening history).
 - **Decided**: cards, links and published patches **public by default**;
   **what you listen to private by default** (the learned layer, the tops of
   the moment), with a switch to share the tops.
-- **Dropped**: git as the service's storage, with a git host (Forgejo) and
+- **Dropped**: git as the hub's storage, with a git host (Forgejo) and
   one full fork per account. Measured on a real fork: 429 cards, 15 MB in
   `.git`, most of it `discography/`; a broad reference would weigh 50–150
   MB per fork, duplicated in every account.
-- **Direction**: **no git for the service's accounts.** What is universal
+- **Direction**: **no git for the hub's accounts.** What is universal
   or recomputable exists once; what is personal is a layer:
 
   | Data | Nature | Where |
@@ -220,22 +220,22 @@ Asked by Joel on 2026-11-29.
   What git did becomes: history and undo → an edit log; "my edits" → the
   layer itself; pulling the reference → automatic, nothing to merge — when
   the reference changes a field I edited, mine wins and the interface says
-  so; the pull request → the service opens it on the reference repository;
+  so; the pull request → the hub opens it on the reference repository;
   syncing several machines → counters sent to the server, which adds them
   up; leaving with your data → an export in TOML, or a git repository on
   request.
 - **Decided** (2026-12-04,
   [0037](../decisions/0037-two-catalog-stores-git-or-the-service.md)):
   **two catalog stores, chosen per profile** — git (a clone, any remote or
-  none, as Joel has now; the terminal and the app alike) or the service's
+  none, as Joel has now; the terminal and the app alike) or the hub's
   layers. **TOML is the common language**, export and import both ways.
   The git store needs neither `git` installed (an embedded library) nor
   GitHub. Was: git kept for the reference and the autonomous terminal
   mode only.
 - **Direction**: **nothing you have is locked in.** Your catalog can always
-  be downloaded; if the service closes, nobody loses theirs.
+  be downloaded; if the hub closes, nobody loses theirs.
 - Superseded by [0037](../decisions/0037-two-catalog-stores-git-or-the-service.md)
-  for the service's accounts only — the git store keeps them:
+  for the hub's accounts only — the git store keeps them:
   [0008](../decisions/0008-the-fork-is-the-overlay.md) (no separate
   overlay — the patches already contradict it),
   [0016](../decisions/0016-broad-base-and-on-the-fly-generation.md) ("*one
@@ -254,7 +254,7 @@ and removed at will.
 
 - **Decided** (2026-12-18, [0067](../decisions/0067-patches.md)): one
   TOML file, cards and links in 0055's shape; the official list in the
-  reference under `patches/`, by pull request, followed by the service
+  reference under `patches/`, by pull request, followed by the hub
   (0041); any other patch from its address; the layers reference →
   patches in the order applied → mine, which always wins; a patch's new
   artists *to discover*; followed or pinned; a copy of the applied
@@ -263,7 +263,7 @@ and removed at will.
   app", page *Website* "My patches" and "Patch page — missing states".
 - **Decided** (2026-12-18, [0068](../decisions/0068-a-patch-made-here-is-a-local-file.md)):
   creating a patch writes a local TOML file — shared at an address, or
-  proposed to the reference by pull request; the service hosts none, the
+  proposed to the reference by pull request; the hub hosts none, the
   website's patch screens wait; the official patches as a list or a grid,
   the list by default.
 
@@ -331,7 +331,7 @@ it carries is already in my catalog.
      reference's. *Recommended* for the git store.
    - **(b) a folder of the profile** (`<data dir>/patches/`), a "show in
      the folder" button; sharing is by hand. The only way with the
-     service store, which has no fork (0045).
+     hub store, which has no fork (0045).
    - **(c) a save dialog** each time.
    The form: a name, a kind (0069's closed list), one or two sentences,
    `by` (the profile's name by default); the slug from the name.
@@ -376,7 +376,7 @@ paid for: no sponsored patch, no paid placement, no "recommended for you".
 Every list on the website says how it is sorted. That is the road by which
 platforms become ad networks, and forkstify does not take it.
 
-## Spotify identifiers in the service
+## Spotify identifiers in the hub
 
 Today ([0027](../decisions/0027-the-discography-is-catalog-material.md),
 [0028](../decisions/0028-the-discography-file-and-its-match.md)): one
@@ -404,12 +404,12 @@ except the card's artist id.**
   links; the **ISRC** MusicBrainz carries, to resolve a track in one exact
   call (coverage to measure); MusicBrainz-side decisions shared (which
   edition is the original, title normalization exceptions).
-- **Dropped** (2026-11-28): a shared cache of Spotify ids on the service,
+- **Dropped** (2026-11-28): a shared cache of Spotify ids on the hub,
   resolved on demand, kept 30 days, sent to the apps in batches. Against
   it, the Developer Terms (v10, 15 May 2025), IV.3: "*you may not store,
   aggregate or create compilations or databases of Spotify Content*", and
   the caching exception says "*locally*"; IV.2: "*do not transfer Spotify
-  Content to third parties*". Playback would also depend on the service.
+  Content to third parties*". Playback would also depend on the hub.
   The gain — a few calls per played artist per month — does not weigh
   enough.
 
@@ -1072,7 +1072,7 @@ settle**; the sequence at the end is a **direction**.
    are authoritative, were not read.
 2. ~~**The catalog's licence.**~~ Settled on 2026-11-29: **CC0**
    ([0031](../decisions/0031-the-catalog-is-cc0.md)). Was: the reference catalog had no `LICENSE`. The
-   service will receive everyone's cards, link notes and patches: under
+   hub will receive everyone's cards, link notes and patches: under
    which licence? Without one, "a free base you can take with you" has no
    legal footing. To choose (CC0 like MusicBrainz, or CC BY-SA) and to
    accept at sign-up.
@@ -1086,16 +1086,16 @@ settle**; the sequence at the end is a **direction**.
 **Gaps in the design:**
 
 5. **The order of the work.** The desktop app can run **without the
-   service**, in the autonomous git mode, as the terminal does — usable at
-   home long before the service exists.
-6. **Authentication between the app and the service**: how the app signs
+   hub**, in the autonomous git mode, as the terminal does — usable at
+   home long before the hub exists.
+6. **Authentication between the app and the hub**: how the app signs
    in, tokens and their renewal, email verification, a forgotten password.
 7. **Synchronization** — the largest technical unknown: working offline,
    the same field edited on two computers, versions of the API.
 8. **Migrating existing forks** into layers: an import that computes the
    difference with the reference.
 9. **Updating the app.** Without automatic updates, old versions break
-   against the service's API. Tauri's updater has its own signature, free,
+   against the hub's API. Tauri's updater has its own signature, free,
    with our own key.
 10. ~~**Deleting an account whose patches others apply**~~ — settled by
     [0067](../decisions/0067-patches.md): it stays frozen for them.
@@ -1116,8 +1116,8 @@ settle**; the sequence at the end is a **direction**.
 14. **librespot was never tried on Windows or macOS.** A proof of concept
     — Tauri, librespot, Spotify Connect discovery, on the three systems —
     comes before extracting the core. The first technical risk.
-15. **The workload.** A core, two interfaces, a service, a website, three
-    systems, four languages — and a service, once open, is maintained
+15. **The workload.** A core, two interfaces, a hub, a website, three
+    systems, four languages — and a hub, once open, is maintained
     continuously (security, backups, moderation).
 
 **Direction — a sequence:**
@@ -1134,10 +1134,10 @@ settle**; the sequence at the end is a **direction**.
    [0033](../decisions/0033-the-shape-of-the-core-frontier.md),
    [0034](../decisions/0034-profiles.md)).
 3. The desktop app in autonomous mode, with git — for use at home.
-4. The name; then the service and the website, with authentication,
+4. The name; then the hub and the website, with authentication,
    synchronization and the legal frame. **Changed on 2026-12-05**
    ([0038](../decisions/0038-the-service-symfony-in-the-repository.md)):
-   the service now, with the getting-started path; the website and the
+   the hub now, with the getting-started path; the website and the
    name later.
 
 ## To settle
@@ -1155,7 +1155,7 @@ settle**; the sequence at the end is a **direction**.
   [0033](../decisions/0033-the-shape-of-the-core-frontier.md).
 - Does the terminal version leave Linux? ratatui runs everywhere; nothing
   requires it.
-- The sync protocol between the app and the service: edits, counters,
+- The sync protocol between the app and the hub: edits, counters,
   working offline.
 - ~~The patch format~~ — settled by
   [0067](../decisions/0067-patches.md). The decisions completing 0022.
@@ -1169,7 +1169,7 @@ settle**; the sequence at the end is a **direction**.
   [0024](../decisions/0024-everything-in-english.md)) and is pushed with
   the fork — so a public fork publishes it. Against "what you listen to is
   private" and likely against the Terms' IV.2 and IV.3: to fix in the
-  current product, independently of the service.
+  current product, independently of the hub.
 - **Connecting the sound behind a firewall.** The phone's discovery needs
   an incoming TCP connection (port 57500 since 2026-11-29): Windows asks at
   first launch, a Linux with ufw needs a `sudo` command. For a non-geek

@@ -489,7 +489,7 @@ fn mbid_in(text: &str) -> Option<&str> {
 /// The commit. An edit that leaves no readable trace is not one (0013);
 /// no push, though — that is `:sync`'s business.
 pub fn commit(dir: &Path, edit: &Edit) -> Result<(), String> {
-    // the service store commits nothing: the next round sends the file (0045)
+    // the hub store commits nothing: the next round sends the file (0045)
     if !crate::store::commits() {
         return Ok(());
     }

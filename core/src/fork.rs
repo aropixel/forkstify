@@ -104,8 +104,8 @@ fn base(dir: &Path) -> Result<String, String> {
 /// (a local catalog, or a fork never fetched). Read at once, no network:
 /// what the card marks as personal (3.3b).
 pub fn reference_card(dir: &Path, slug: &str) -> Result<Option<String>, String> {
-    if crate::store::is_service() {
-        return Ok(crate::service::reference::card(&crate::service::files::Places::of(dir), slug));
+    if crate::store::is_hub() {
+        return Ok(crate::hub::reference::card(&crate::hub::files::Places::of(dir), slug));
     }
     let base = base(dir)?;
     Ok(crate::git::show(dir, &base, &format!("cards/{slug}.toml")))
@@ -228,7 +228,7 @@ pub fn last_updated() -> Option<String> {
 /// How many commits of the reference, as last fetched, this catalog has
 /// not taken in — `None` when there is no reference to compare with.
 pub fn behind(dir: &Path) -> Option<usize> {
-    if crate::store::is_service() || crate::sync::is_local(dir) {
+    if crate::store::is_hub() || crate::sync::is_local(dir) {
         return None;
     }
     let base = base(dir).ok()?;
@@ -412,13 +412,13 @@ fn card_summary(text: &str) -> (String, String) {
 /// when there is no reference to compare with (the local mode).
 pub fn changed_cards(dir: &Path) -> std::collections::HashMap<String, bool> {
     let mut changed = std::collections::HashMap::new();
-    if crate::store::is_service() {
+    if crate::store::is_hub() {
         // against the reference's archive (0045): new, or changed
-        let places = crate::service::files::Places::of(dir);
+        let places = crate::hub::files::Places::of(dir);
         for entry in std::fs::read_dir(dir.join("cards")).into_iter().flatten().flatten() {
             let Some(name) = entry.file_name().to_str().map(String::from) else { continue };
             let Some(slug) = name.strip_suffix(".toml") else { continue };
-            let reference = crate::service::reference::card(&places, slug);
+            let reference = crate::hub::reference::card(&places, slug);
             let here = std::fs::read_to_string(entry.path()).ok();
             if reference != here {
                 changed.insert(slug.to_string(), reference.is_none());
@@ -444,10 +444,10 @@ pub fn changed_cards(dir: &Path) -> std::collections::HashMap<String, bool> {
     changed
 }
 
-/// Proposing to the reference from the service store is not in v1 (0038).
+/// Proposing to the reference from the hub store is not in v1 (0038).
 fn git_only() -> Result<(), String> {
-    if crate::store::is_service() {
-        return Err("proposing to the reference goes through a git catalog — not yet from the service".to_string());
+    if crate::store::is_hub() {
+        return Err("proposing to the reference goes through a git catalog — not yet from the hub".to_string());
     }
     Ok(())
 }
@@ -759,7 +759,7 @@ pub struct CardChange {
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub struct Changes {
     pub cards: Vec<CardChange>,
-    /// Proposing is not possible from here, said why: the service store
+    /// Proposing is not possible from here, said why: the hub store
     /// (0056, 5), the local mode, no reference fetched.
     pub unavailable: Option<String>,
 }
@@ -774,8 +774,8 @@ fn parse_card(text: &str) -> Option<crate::catalog::Card> {
 /// proposal brought into it is not offered again. The app fetches the
 /// reference on opening "changed by me" (`Command::FetchReference`).
 pub fn changes(dir: &Path) -> Changes {
-    let unavailable = if crate::store::is_service() {
-        Some("proposing from the service is not there yet — a git catalog proposes".to_string())
+    let unavailable = if crate::store::is_hub() {
+        Some("proposing from the hub is not there yet — a git catalog proposes".to_string())
     } else if crate::sync::is_local(dir) {
         Some("local mode — make a fork of the reference to propose to it".to_string())
     } else {
@@ -784,7 +784,7 @@ pub fn changes(dir: &Path) -> Changes {
     let Ok(base) = base(dir) else {
         return Changes { cards: vec![], unavailable: Some(unavailable.unwrap_or_else(|| "the reference has not been fetched yet".to_string())) };
     };
-    if crate::store::is_service() {
+    if crate::store::is_hub() {
         return Changes { cards: vec![], unavailable };
     }
     let from = crate::git::merge_base(dir, "HEAD", &base).unwrap_or(base.clone());
@@ -926,8 +926,8 @@ pub fn propose_selection(dir: &Path, slugs: &[String], word: Option<&str>) -> Re
 /// The reference's copy of a patch, as last fetched — `None` for one the
 /// reference does not have, `Err` when there is no reference to ask.
 pub fn reference_patch(dir: &Path, slug: &str) -> Result<Option<String>, String> {
-    if crate::store::is_service() {
-        let places = crate::service::files::Places::of(dir);
+    if crate::store::is_hub() {
+        let places = crate::hub::files::Places::of(dir);
         return Ok(std::fs::read_to_string(places.pristine.join("patches").join(format!("{slug}.toml"))).ok());
     }
     let base = base(dir)?;
@@ -1032,8 +1032,8 @@ fn conflict_reason(dir: &Path, base_commit: &str, theirs: &str, ours: &str, path
 }
 
 pub fn update(dir: &Path) -> Result<Update, String> {
-    if crate::store::is_service() {
-        return crate::service::update(dir);
+    if crate::store::is_hub() {
+        return crate::hub::update(dir);
     }
     update_with(dir, true)
 }

@@ -81,13 +81,13 @@
     </section>
 
     <section class="panel" aria-label={t("catalog")}>
-      <div class="head"><h2 class="sg-title">{t("catalog")}</h2><span class="small meta">{p.store === "git" ? t("a git repository") : t("the service")}</span></div>
+      <div class="head"><h2 class="sg-title">{t("catalog")}</h2><span class="small meta">{p.store === "git" ? t("a git repository") : t("the hub")}</span></div>
       <dl>
         {#if p.store === "git"}
           <dt>{t("your fork")}</dt><dd class="code">{p.origin ?? t("none — this catalog stays on this computer")}</dd>
           <dt>{t("the shared catalog")}</dt><dd class="code">{p.upstream ?? (p.origin ? t("the same — no fork") : "—")}</dd>
         {:else}
-          <dt>{t("the service")}</dt><dd class="code">{p.service ?? "—"}</dd>
+          <dt>{t("the hub")}</dt><dd class="code">{p.hub ?? "—"}</dd>
         {/if}
       </dl>
       <div class="it">

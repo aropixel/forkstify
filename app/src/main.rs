@@ -139,7 +139,7 @@ async fn setup_check(url: String, token: Option<String>) -> Result<forkstify_cor
         .map_err(|e| e.to_string())?
 }
 
-/// The service's sign-in page the assistant opened last: "open the page
+/// The hub's sign-in page the assistant opened last: "open the page
 /// again" opens that one and no other address.
 static SIGN_IN_PAGE: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
 
@@ -316,7 +316,7 @@ async fn open(jobs: mpsc::UnboundedSender<Job>) -> Result<(Session, Result<Strin
         path => PathBuf::from(path),
     };
     // 0017: what the other machine learned arrives before anything is read
-    // — through git or the service (0045)
+    // — through git or the hub (0045)
     let synced = store::open(&dir);
     let mut catalog = Catalog::load(&dir)
         .map_err(|e| format!("no catalog at {} ({e}) — run the setup in the terminal first", dir.display()))?;

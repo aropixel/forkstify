@@ -136,13 +136,13 @@ pub struct ProfileView {
     pub data_dir: String,
     pub state_dir: String,
     pub catalog_dir: String,
-    /// `git` or `service` (0037).
+    /// `git` or `hub` (0037).
     pub store: String,
     /// git: my fork (`origin`) and the reference (`upstream`).
     pub origin: Option<String>,
     pub upstream: Option<String>,
-    /// The service's address, with the service store.
-    pub service: Option<String>,
+    /// The hub's address, with the hub store.
+    pub hub: Option<String>,
     pub added: usize,
     pub to_discover: usize,
     pub excluded: usize,
@@ -619,7 +619,7 @@ impl Session {
         let excluded = rows.iter().filter(|r| r.excluded).count();
         let added = rows.iter().filter(|r| !r.excluded && r.added).count();
         let (my_links, my_tops) = self.learned.mine_counted();
-        let service = crate::store::is_service();
+        let hub = crate::store::is_hub();
         let dir = &self.catalog_dir;
         let (sync, synced_at) = self.sync_seen();
         ProfileView {
@@ -629,10 +629,10 @@ impl Session {
             data_dir: crate::profile::data_dir().display().to_string(),
             state_dir: crate::profile::state_dir().display().to_string(),
             catalog_dir: dir.display().to_string(),
-            store: if service { "service" } else { "git" }.to_string(),
-            origin: if service { None } else { crate::git::remote_url(dir, "origin") },
-            upstream: if service { None } else { crate::git::remote_url(dir, "upstream") },
-            service: service.then(|| crate::config::Config::load().catalog.service).filter(|s| !s.is_empty()),
+            store: if hub { "hub" } else { "git" }.to_string(),
+            origin: if hub { None } else { crate::git::remote_url(dir, "origin") },
+            upstream: if hub { None } else { crate::git::remote_url(dir, "upstream") },
+            hub: hub.then(|| crate::config::Config::load().catalog.hub).filter(|s| !s.is_empty()),
             added,
             to_discover: rows.len() - added - excluded,
             excluded,

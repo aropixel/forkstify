@@ -44,7 +44,7 @@ export const common: Record<string, string> = {
   "{n} h ago": "il y a {n} h",
   "catalog": "Catalogue",
   "a git repository": "Dépôt git",
-  "the service": "Service forkstify",
+  "the hub": "Hub forkstify",
   "your fork": "Votre fork",
   "none — this catalog stays on this computer": "Aucun : ce catalogue reste sur cet ordinateur",
   "the shared catalog": "Catalogue partagé",

@@ -4,6 +4,20 @@ Updated on **2026-12-20**. This file is the entry point for picking the work
 back up: what is done, what is waiting on Joel, what comes next.
 
 
+## The service is called the hub (2026-12-20)
+
+Joel did not like `service.` as the address:
+[0078](decisions/0078-the-service-is-called-the-hub.md) names it **the
+hub** (`hub.forkstify.app`), everywhere — `service/` is now `hub/`,
+`core/src/service/` is `core/src/hub/`, `store = "hub"` and `hub =
+"<address>"` in `[catalog]`, `forkstify hub …`, `CatalogChoice::Hub`,
+`HUB_OPERATOR` / `HUB_CONTACT`, `hub.forkstify.local` in development,
+"hub" on screen in both languages. The docker-starter's project name
+stays `forkstify`, so the local database volume is kept; add
+`hub.forkstify.local mail.hub.forkstify.local` to `/etc/hosts` and
+regenerate the local certificates. Earlier entries below still say
+"service": they are the log of their day.
+
 ## The website in Signal: decisions (2026-12-20)
 
 Joel drew the website in Signal (Claude Design, artifact "forkstify —

@@ -1,7 +1,7 @@
 //! The setup's operations (0033, slice 5): what installing forkstify does
 //! to the machine — clone or fork the catalog, sign its commits, generate
 //! the cards the library is missing — whatever interface walks the steps.
-//! These are the git store's, git embedded (0046); the service brings its
+//! These are the git store's, git embedded (0046); the hub brings its
 //! own first step.
 use std::path::{Path, PathBuf};
 
@@ -151,7 +151,7 @@ pub fn vectorize_and_commit(dir: &Path, written: &[String], texts: &[String]) ->
         Err(why) => failed = Some(why),
     }
     if !crate::store::commits() {
-        // the service store: the next round sends the cards (0045)
+        // the hub store: the next round sends the cards (0045)
         return (vectorized, failed, Ok(()));
     }
     let message = crate::git::message(&format!("library: {} cards generated", written.len()), Some(&written.join("\n")), &crate::sync::trailer("edit"));

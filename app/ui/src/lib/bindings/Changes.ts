@@ -6,7 +6,7 @@ import type { CardChange } from "./CardChange";
  */
 export type Changes = { cards: Array<CardChange>, 
 /**
- * Proposing is not possible from here, said why: the service store
+ * Proposing is not possible from here, said why: the hub store
  * (0056, 5), the local mode, no reference fetched.
  */
 unavailable: string | null, };

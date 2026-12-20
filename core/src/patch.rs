@@ -822,7 +822,7 @@ impl crate::session::Session {
 
     /// Where others add a patch made here: the fork's file on GitHub.
     fn share_of(&self, slug: &str) -> Option<String> {
-        if crate::store::is_service() {
+        if crate::store::is_hub() {
             return None;
         }
         let origin = crate::git::remote_url(&self.catalog_dir, "origin")?;
@@ -876,7 +876,7 @@ impl crate::session::Session {
         if let Err(why) = std::fs::create_dir_all(path.parent().unwrap()).and_then(|()| std::fs::write(&path, &text)) {
             return fail(self, why.to_string());
         }
-        if !crate::store::is_service() {
+        if !crate::store::is_hub() {
             let subject = if version == 1 { format!("Patch made here: {}", made.name) } else { format!("Patch made here: {}, version {version}", made.name) };
             let message = crate::git::message(&subject, None, &crate::sync::trailer("patch"));
             if let Err(why) = crate::git::commit_paths(&self.catalog_dir, &[format!("patches/{slug}.toml")], &message) {

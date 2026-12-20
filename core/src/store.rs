@@ -1,13 +1,13 @@
 //! Where the active profile keeps its catalog (0037, 0045): a git clone,
-//! or an account on a forkstify service. The interfaces call this module
-//! where they called `sync`; `sync` and `fork` stay git's, `service` is the
+//! or an account on a forkstify hub. The interfaces call this module
+//! where they called `sync`; `sync` and `fork` stay git's, `hub` is the
 //! client of the other store.
 use std::path::Path;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Store {
     Git,
-    Service { address: String },
+    Hub { address: String },
 }
 
 /// The store of the active profile, read from its configuration — without
@@ -21,30 +21,30 @@ pub fn active() -> Store {
 fn parse(text: &str) -> Store {
     let Ok(config) = toml::from_str::<crate::config::Config>(text) else { return Store::Git };
     let catalog = config.catalog;
-    if catalog.store.trim() == "service" && !catalog.service.trim().is_empty() {
-        Store::Service { address: catalog.service.trim().trim_end_matches('/').to_string() }
+    if catalog.store.trim() == "hub" && !catalog.hub.trim().is_empty() {
+        Store::Hub { address: catalog.hub.trim().trim_end_matches('/').to_string() }
     } else {
         Store::Git
     }
 }
 
 /// The gestures' one test (0045, 4): with git, an edit, a generated card,
-/// a harvested discography is committed; with the service it is not — the
+/// a harvested discography is committed; with the hub it is not — the
 /// next round sends what changed.
 pub fn commits() -> bool {
     active() == Store::Git
 }
 
-pub fn is_service() -> bool {
+pub fn is_hub() -> bool {
     !commits()
 }
 
 /// At start: git brings in what the other machines learned (0017); the
-/// service runs a whole round — what it has, then what is mine.
+/// hub runs a whole round — what it has, then what is mine.
 pub fn open(dir: &Path) -> Result<String, String> {
     let synced = match active() {
         Store::Git => crate::sync::pull(dir),
-        Store::Service { .. } => crate::service::sync(dir, true),
+        Store::Hub { .. } => crate::hub::sync(dir, true),
     };
     // the followed official patches take the version the catalog carries
     // (0067, 8), before the learned layer is read
@@ -67,7 +67,7 @@ pub fn save(dir: &Path) -> Result<Option<String>, String> {
                 Err(_) => crate::sync::resync(dir).map(Some),
             }
         }
-        Store::Service { .. } => crate::service::save(dir),
+        Store::Hub { .. } => crate::hub::save(dir),
     }
 }
 
@@ -75,7 +75,7 @@ pub fn save(dir: &Path) -> Result<Option<String>, String> {
 pub fn close(dir: &Path) -> Result<String, String> {
     match active() {
         Store::Git => crate::sync::sync(dir),
-        Store::Service { .. } => crate::service::sync(dir, false),
+        Store::Hub { .. } => crate::hub::sync(dir, false),
     }
 }
 
@@ -83,7 +83,7 @@ pub fn close(dir: &Path) -> Result<String, String> {
 pub fn resync(dir: &Path) -> Result<String, String> {
     match active() {
         Store::Git => crate::sync::resync(dir),
-        Store::Service { .. } => crate::service::sync(dir, true),
+        Store::Hub { .. } => crate::hub::sync(dir, true),
     }
 }
 
@@ -92,13 +92,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_store_is_git_unless_the_service_is_named() {
+    fn the_store_is_git_unless_the_hub_is_named() {
         assert_eq!(parse(""), Store::Git);
         assert_eq!(parse("[catalog]\npath = \"/x\"\n"), Store::Git);
-        assert_eq!(parse("[catalog]\nstore = \"service\"\n"), Store::Git, "no address, no service");
+        assert_eq!(parse("[catalog]\nstore = \"hub\"\n"), Store::Git, "no address, no hub");
         assert_eq!(
-            parse("[catalog]\nstore = \"service\"\nservice = \"https://example.net/\"\n"),
-            Store::Service { address: "https://example.net".into() }
+            parse("[catalog]\nstore = \"hub\"\nhub = \"https://example.net/\"\n"),
+            Store::Hub { address: "https://example.net".into() }
         );
     }
 }

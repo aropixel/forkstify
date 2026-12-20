@@ -62,7 +62,7 @@
       { title: t("recommended"), note: t("so it knows what you know"), items: [
         { key: "catalog", title: t("Where your catalog lives"), done: s.catalog,
           line: s.catalog_where ?? t("no catalog yet"), action: null, blocked: null,
-          detail: t("Your catalog is the artist cards and the links between them. Moving it elsewhere is not in the app yet: from a terminal, `forkstify service join <address>` moves a git catalog to a service account.") },
+          detail: t("Your catalog is the artist cards and the links between them. Moving it elsewhere is not in the app yet: from a terminal, `forkstify hub join <address>` moves a git catalog to a hub account.") },
         { key: "import", title: t("Import your Spotify library"), done: !!s.harvested,
           line: s.harvested ? fill(plural(s.artists, "{count} artist known · imported on {when} · stays on this computer", "{count} artists known · imported on {when} · stays on this computer"), { count: fmt(s.artists), when: s.harvested }) : t("Liked tracks, liked albums, followed artists. Usually under a minute."),
           action: s.harvested ? t("re-import my library") : t("import"), blocked: s.sound ? null : needs("connect Spotify for sound"),

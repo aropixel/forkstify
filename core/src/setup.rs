@@ -1,7 +1,7 @@
 //! The desktop app's getting-started assistant (0045, slice 2): what its
 //! steps ask of the core — the sound (step 3: the phone, or the browser),
 //! where the profile's catalog lives (step 4: this computer, a git
-//! repository, the forkstify service), the library imported (5), the
+//! repository, the forkstify hub), the library imported (5), the
 //! playlists that count (6), the comfort zone (7), the cards of the
 //! artists played most (8) — the library read through the sound's
 //! session, with nothing more to authorize (0048) —
@@ -9,7 +9,7 @@
 //! attempt at a time: a new one stops the one that waits or works (a
 //! phone, a browser, a harvest, a card after the other). The terminal's
 //! setup (`src/setup.rs`) keeps its own screens over the same operations
-//! (`install`, `service`, `library`).
+//! (`install`, `hub`, `library`).
 use crate::install::{self, Cloner, REFERENCE_URL};
 use std::path::Path;
 
@@ -26,8 +26,8 @@ pub struct SetupState {
     /// The identity git signs with, when this computer has one.
     pub name: Option<String>,
     pub mail: Option<String>,
-    /// The service's address by default — none until ours is online.
-    pub service: Option<String>,
+    /// The hub's address by default — none until ours is online.
+    pub hub: Option<String>,
     /// The sound has credentials on this computer — what the library is
     /// read with too (0048).
     pub sound: bool,
@@ -327,8 +327,8 @@ pub enum CatalogChoice {
     Git { url: String, token: Option<String>, signature: Option<Signature> },
     /// A fork made on GitHub by `gh`.
     Fork { signature: Option<Signature> },
-    /// An account on a forkstify service.
-    Service { address: String },
+    /// An account on a forkstify hub.
+    Hub { address: String },
 }
 
 /// Who the catalog's commits are signed by, when this computer has no
@@ -344,7 +344,7 @@ pub struct Signature {
 #[derive(Debug, Clone, serde::Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub enum SetupProgress {
-    /// The service's sign-in page is open in the browser.
+    /// The hub's sign-in page is open in the browser.
     Browser { url: String },
     /// The shared catalog is coming down.
     Fetching,
@@ -370,7 +370,7 @@ pub enum Access {
 }
 
 fn catalog_dir() -> std::path::PathBuf {
-    crate::service::catalog_dir()
+    crate::hub::catalog_dir()
 }
 
 fn has_catalog() -> bool {
@@ -378,10 +378,10 @@ fn has_catalog() -> bool {
 }
 
 /// "on this computer", "synced with you/forkstify-catalog", "on a
-/// forkstify service", with its cards.
+/// forkstify hub", with its cards.
 fn catalog_where(dir: &Path, cards: usize) -> String {
-    let word = if crate::store::is_service() {
-        "on a forkstify service".to_string()
+    let word = if crate::store::is_hub() {
+        "on a forkstify hub".to_string()
     } else if crate::sync::is_local(dir) {
         "on this computer".to_string()
     } else {
@@ -410,7 +410,7 @@ pub fn state() -> SetupState {
         gh: install::gh_state() == install::Gh::Ready,
         name,
         mail,
-        service: None,
+        hub: None,
         sound: crate::sound::has_credentials(),
         device: crate::sound::device_name(),
         catalog: catalog.is_some(),
@@ -473,8 +473,8 @@ fn seed_empty(url: &str) -> Result<std::path::PathBuf, String> {
 /// few words.
 pub fn catalog(choice: &CatalogChoice, progress: impl Fn(SetupProgress)) -> Result<String, String> {
     let word = match choice {
-        CatalogChoice::Service { address } => {
-            let word = crate::service::sign_in(address, |url| progress(SetupProgress::Browser { url: url.to_string() }))?;
+        CatalogChoice::Hub { address } => {
+            let word = crate::hub::sign_in(address, |url| progress(SetupProgress::Browser { url: url.to_string() }))?;
             progress(SetupProgress::Fetching);
             word
         }

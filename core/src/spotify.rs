@@ -71,9 +71,9 @@ pub fn save_art(art: &HashMap<String, Art>) {
 /// Spotify's authorization page in the browser, the code back on a
 /// listener at the redirect's port, exchanged with PKCE. `show` gets the
 /// page's address, to open it again; `keep_going` stops the wait. A "no"
-/// on Spotify's page is `service::auth::DECLINED`. The token's answer.
+/// on Spotify's page is `hub::auth::DECLINED`. The token's answer.
 fn through_browser(client_id: &str, redirect: &str, scopes: &[&str], show: &dyn Fn(&str), keep_going: &dyn Fn() -> bool) -> Result<serde_json::Value, String> {
-    use crate::service::auth::{challenge, encode, random, wait_for_code};
+    use crate::hub::auth::{challenge, encode, random, wait_for_code};
     let port = redirect.rsplit(':').next().and_then(|rest| rest.split('/').next()).unwrap_or("0");
     let listener = std::net::TcpListener::bind(format!("127.0.0.1:{port}")).map_err(|e| format!("port {port} is taken on this computer ({e}) — close what uses it, then try again"))?;
     let verifier = random(64);

@@ -2614,7 +2614,7 @@ impl Session {
 
     /// The reference fetched behind, for "changed by me" to compare with.
     pub fn fetch_reference(&mut self) {
-        if crate::store::is_service() {
+        if crate::store::is_hub() {
             return;
         }
         let dir = self.catalog_dir.clone();
@@ -3654,11 +3654,11 @@ impl Session {
         match crate::edit::set_release_spotify(&self.catalog_dir, slug, &name, release, &id) {
             Ok(edit) => {
                 self.report(Ok(edit));
-                // the service store commits nothing: the file is sent as a
+                // the hub store commits nothing: the file is sent as a
                 // harvest's is, and held for review there (0044 §3)
-                if crate::store::is_service() {
+                if crate::store::is_hub() {
                     let dir = self.catalog_dir.clone();
-                    std::thread::spawn(move || crate::service::send_discographies(&dir));
+                    std::thread::spawn(move || crate::hub::send_discographies(&dir));
                 }
                 self.forget_tail(slug);
                 let _ = self.harvest(slug, false);
