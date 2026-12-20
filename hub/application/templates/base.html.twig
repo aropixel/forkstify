@@ -9,6 +9,8 @@
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <title>{% block title %}forkstify{% endblock %}</title>
+        {% if noindex ?? false %}<meta name="robots" content="noindex">{% endif %}
+        {% block head %}{% endblock %}
         <link rel="stylesheet" href="/signal/tokens.css">
         <link rel="stylesheet" href="/signal/pieces.css">
         <link rel="stylesheet" href="/hub.css">

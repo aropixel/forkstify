@@ -262,7 +262,7 @@ The hub, in `hub/`:
   delete).
 - **H3 · reading a catalog** — **done** (2026-12-20); the hub knows the plays, not the Spotify library (0030), and uses the default tuning — the reference's cards on the hub, the
   account's layer over them, familiarity in PHP.
-- **H4 · the public profile** — `/@handle`: header, counts, tags, links,
+- **H4 · the public profile** — **done** (2026-12-21) but for the patches published (H5) and "pick from the catalog" (H5) — `/@handle`: header, counts, tags, links,
   patches published, the catalog as a list, the Svelte map; its private
   states.
 - **H5 · hosted patches** (0075) — storage and address, look inside,

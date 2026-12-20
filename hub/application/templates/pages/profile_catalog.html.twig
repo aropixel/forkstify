@@ -1,0 +1,24 @@
+{% extends 'base.html.twig' %}
+{% import 'pages/_profile.html.twig' as p %}
+{% block title %}{{ 'The catalog of %name%'|trans({'%name%': profile.name}) }} · forkstify{% endblock %}
+{% block width %}wide{% endblock %}
+{% block body %}
+{{ p.head(profile, counts, owner, showcase, app.request.host) }}
+<section>
+    <h2>{{ 'the catalog, as a list'|trans }}</h2>
+    <p class="dim small">{{ (profile.shows('familiarity') ? 'the most familiar first' : 'a to z')|trans }}</p>
+    <table class="artists">
+        <thead><tr><th>{{ 'artist'|trans }}</th><th>{{ 'tags'|trans }}</th>{% if profile.shows('familiarity') %}<th>{{ 'familiarity'|trans }}</th>{% endif %}<th>{{ 'links'|trans }}</th></tr></thead>
+        <tbody>
+            {% for slug, a in artists %}
+                <tr>
+                    <td><strong>{{ a.name }}</strong>{% if a.origin %}<span class="dim small"> · {{ a.origin }}</span>{% endif %}</td>
+                    <td class="dim small">{{ a.tags|slice(0, 3)|join(' · ') }}</td>
+                    {% if profile.shows('familiarity') %}<td><span class="fam" title="{{ p.familiar(a.of5) }}">{% for i in 1..5 %}<span class="s{{ i <= a.of5 ? ' on' : '' }}"></span>{% endfor %}</span><span class="visually-hidden">{{ p.familiar(a.of5) }}</span></td>{% endif %}
+                    <td class="dim small">{{ catalog.linksOf(slug)|length }}</td>
+                </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</section>
+{% endblock %}

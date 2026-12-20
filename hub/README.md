@@ -232,3 +232,12 @@ fail when it drifts from the app's. `public/hub.css` is the hub's own
 frame. The texts are English, translated in `translations/messages.fr.yaml`
 (keyed by the English sentence); a page speaks the visitor's choice (the
 `lang` cookie, set by FR | EN in the header), else the browser's language.
+
+## The profile's map
+
+The public profile's map is a Svelte component in `assets/map/`, built
+by Vite into `public/build/` (never committed): `castor builder -- npm
+install && castor builder -- npm run build`; the production image runs
+`npm ci && npm run build` itself. Its layout, `assets/map/layout.ts`, is
+the app's, copied by `bin/signal` and checked like Signal. Without the
+build the page still works, the map aside.

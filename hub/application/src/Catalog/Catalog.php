@@ -20,6 +20,10 @@ final class Catalog
     public function __construct(
         public readonly array $artists,
         public readonly array $links,
+        /** @var list<array{slug: string, title: string}> the albums given a heart (0063), by artist then title */
+        public readonly array $albums = [],
+        /** @var array<string, string> the day each artist was last played, the latest first */
+        public readonly array $played = [],
     ) {
     }
 

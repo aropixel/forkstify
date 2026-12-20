@@ -4,6 +4,32 @@ Updated on **2026-12-20**. This file is the entry point for picking the work
 back up: what is done, what is waiting on Joel, what comes next.
 
 
+## The public profile (H4, 2026-12-21)
+
+`/@handle`, after the mockup "Website · a public profile, the map
+first", English and French: the head (name, address, here since, the
+few words, the counts), the map, then tastes (tags by number of
+artists, countries and decades left out), links tied by me (three,
+then `/@handle/links`), albums I liked, what I played lately, and
+`/@handle/catalog`, the list — each part behind its switch (0074);
+"plays are not shown" when they are off. Off, the familiarity leaves
+the map's sizes and the list's order; my links off, the map draws them
+as the others, without their words. A private page answers 404 "this
+page is private", noindex, without the account's name; its owner sees
+it as visitors would, under a word saying so. A handle left, or in
+capitals, redirects (301) for its year; an unknown one is a 404.
+The map: a Svelte component built by Vite (`hub/application/assets/map`,
+the app's versions pinned), drawing as the app's map does — the dotted
+ground, discs by familiarity, blue lines and the owner's yellow, thicker
+the closer — with the app's `layout.ts`, copied and checked by
+`bin/signal`; drag, ctrl + wheel or buttons to zoom, search, "all links
+| only theirs", a panel with the artist's ties, a pick framed with its
+ties, at most ten names far away and none covering another. Seen in
+Chrome on a demo account made from Joel's catalog (325 artists, 723
+links). The build is not committed: the production image runs `npm ci
+&& npm run build`. 81 hub tests pass. Waiting for H5: the patches
+published and "pick from the catalog".
+
 ## The hub reads a catalog (H3, 2026-12-20)
 
 `app:reference:pull` now downloads the reference once and, beside the

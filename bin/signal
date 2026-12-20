@@ -1,22 +1,30 @@
 #!/usr/bin/env bash
 # Signal, the design system, has one source: the app's styles (0079, 6).
-# The hub serves a copy, and the showcase loads it from the hub.
-#   bin/signal         copy the tokens, the pieces and the fonts into the hub
-#   bin/signal check   fail when the hub's copy differs from the app's
+# The hub serves a copy, and the showcase loads it from the hub. The map's
+# layout has one source too, the app's (0079, 2): the hub's map uses a copy.
+#   bin/signal         copy the tokens, the pieces, the fonts and the layout into the hub
+#   bin/signal check   fail when a copy in the hub differs from the app's
 set -euo pipefail
 cd "$(dirname "$0")/.."
-from=app/ui/src/styles
-to=hub/application/public/signal
-files=(tokens.css pieces.css fonts)
+# source → copy, one per line
+pairs=(
+  "app/ui/src/styles/tokens.css hub/application/public/signal/tokens.css"
+  "app/ui/src/styles/pieces.css hub/application/public/signal/pieces.css"
+  "app/ui/src/styles/fonts hub/application/public/signal/fonts"
+  "app/ui/src/lib/layout.ts hub/application/assets/map/layout.ts"
+)
 case "${1:-copy}" in
   copy)
-    rm -rf "$to" && mkdir -p "$to"
-    for f in "${files[@]}"; do cp -r "$from/$f" "$to/"; done
-    echo "Signal copied into $to" ;;
+    for pair in "${pairs[@]}"; do
+      read -r from to <<<"$pair"
+      rm -rf "$to" && mkdir -p "$(dirname "$to")" && cp -r "$from" "$to"
+    done
+    echo "Signal and the map's layout copied into the hub" ;;
   check)
-    for f in "${files[@]}"; do
-      if ! diff -r -q "$from/$f" "$to/$f" >/dev/null 2>&1; then
-        echo "Signal: the hub's copy of $f differs from the app's — run bin/signal" >&2
+    for pair in "${pairs[@]}"; do
+      read -r from to <<<"$pair"
+      if ! diff -r -q "$from" "$to" >/dev/null 2>&1; then
+        echo "Signal: the hub's copy of $from differs from the app's — run bin/signal" >&2
         exit 1
       fi
     done ;;

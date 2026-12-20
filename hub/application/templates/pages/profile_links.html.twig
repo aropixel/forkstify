@@ -1,0 +1,16 @@
+{% extends 'base.html.twig' %}
+{% import 'pages/_profile.html.twig' as p %}
+{% block title %}{{ 'Links tied by %name%'|trans({'%name%': profile.name}) }} · forkstify{% endblock %}
+{% block width %}wide{% endblock %}
+{% block body %}
+{{ p.head(profile, counts, owner, showcase, app.request.host) }}
+<section>
+    <h2>{{ 'links tied by %name%'|trans({'%name%': profile.name}) }}</h2>
+    <p class="dim small">{{ 'a to z · the stronger, the thicker'|trans }}</p>
+    <ul class="ties wide-ties">
+        {% for l in mine %}
+            <li><span class="strength s{{ l.strength }}" title="{{ 'strength %n% of 5'|trans({'%n%': l.strength}) }}"></span><strong>{{ catalog.artists[l.a].name }}</strong> — <strong>{{ catalog.artists[l.b].name }}</strong>{% if l.how != 'mine' %}<span class="sg-chip">{{ l.how }}</span>{% endif %}{% if l.why %}<span class="dim small">{{ l.why|join(' · ') }}</span>{% endif %}</li>
+        {% endfor %}
+    </ul>
+</section>
+{% endblock %}

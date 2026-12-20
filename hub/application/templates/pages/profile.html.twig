@@ -1,0 +1,90 @@
+{% extends 'base.html.twig' %}
+{% import 'pages/_profile.html.twig' as p %}
+{% block title %}{{ profile.name }} · forkstify{% endblock %}
+{% block head %}{% if map and build('profile-map.css') %}<link rel="stylesheet" href="{{ build('profile-map.css') }}">{% endif %}{% endblock %}
+{% block width %}wide{% endblock %}
+{% block body %}
+{#- After the mockup "Website · a public profile, the map first"
+    (2026-12-20); each part behind its switch (0074). -#}
+{{ p.head(profile, counts, owner, showcase, app.request.host) }}
+
+{% if map %}
+    <section class="profile-map" aria-label="{{ 'the map of %name%’s catalog'|trans({'%name%': profile.name}) }}">
+        <div id="profile-map"
+             data-words="{{ {
+                find: 'find an artist in %name%’s catalog'|trans({'%name%': profile.name}),
+                all: 'all links'|trans, only: 'only %name%’s'|trans({'%name%': profile.name}),
+                shared: 'shared catalog'|trans, tied: 'tied by %name%'|trans({'%name%': profile.name}),
+                hint: (map.familiar ? 'the bigger the circle, the more familiar to %name% · click an artist to see its links' : 'click an artist to see its links')|trans({'%name%': profile.name}),
+                whole: 'whole map'|trans, closer: 'closer'|trans, farther: 'farther'|trans, tiedTo: 'tied to'|trans, close: 'close'|trans,
+                familiar: [
+                    'not familiar yet to %name%'|trans({'%name%': profile.name}), 'a little familiar to %name%'|trans({'%name%': profile.name}),
+                    'familiar to %name%'|trans({'%name%': profile.name}), 'familiar to %name%'|trans({'%name%': profile.name}),
+                    'very familiar to %name%'|trans({'%name%': profile.name}), 'very familiar to %name%'|trans({'%name%': profile.name}),
+                ],
+                nothing: 'No artist by that name here.'|trans,
+             }|json_encode }}">
+            {% if not build('profile-map.js') %}<p class="dim map-missing">{{ 'The map is not built on this hub.'|trans }}</p>{% endif %}
+        </div>
+        <script type="application/json" id="profile-map-data">{{ map|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_UNESCAPED_UNICODE'))|raw }}</script>
+        {% if build('profile-map.js') %}<script type="module" src="{{ build('profile-map.js') }}"></script>{% endif %}
+    </section>
+{% endif %}
+
+<div class="profile-cols">
+    {% if tags %}
+        <section class="card">
+            <h2>{{ 'tastes'|trans }}</h2>
+            <p class="dim small">{{ 'tags, by number of artists'|trans }}</p>
+            <ul class="bars">
+                {% for tag, n in tags %}
+                    <li><span>{{ tag }}</span><span class="bar"><span style="width: {{ (100 * n / tags_max)|round }}%"></span></span><span class="n">{{ n }}</span></li>
+                {% endfor %}
+            </ul>
+        </section>
+    {% endif %}
+
+    {% if profile.shows('links') %}
+        <section class="card">
+            <h2>{{ 'links tied by %name%'|trans({'%name%': profile.name}) }}</h2>
+            {% if mine %}
+                <ul class="ties">
+                    {% for l in mine %}
+                        <li><strong>{{ catalog.artists[l.a].name }}</strong> — <strong>{{ catalog.artists[l.b].name }}</strong>{% if l.why %}<span class="dim small">{{ l.why|join(' · ') }}</span>{% endif %}</li>
+                    {% endfor %}
+                </ul>
+                <a class="small" href="{{ path('profile_links', {handle: profile.handle}) }}">{{ 'see the %count% links'|trans({'%count%': counts.mine}) }}</a>
+            {% else %}
+                <p class="dim small">{{ 'None yet.'|trans }}</p>
+            {% endif %}
+        </section>
+    {% endif %}
+
+    {% if albums %}
+        <section class="card">
+            <h2>{{ 'albums I liked'|trans }}</h2>
+            <ul class="ties">
+                {% for a in albums %}<li><strong>{{ a.title }}</strong><span class="dim small">{{ catalog.artists[a.slug].name }}</span></li>{% endfor %}
+            </ul>
+        </section>
+    {% endif %}
+
+    {% if played %}
+        <section class="card">
+            <h2>{{ 'what I played lately'|trans }}</h2>
+            <ul class="ties">
+                {% for slug, day in played %}<li><strong>{{ catalog.artists[slug].name }}</strong><span class="dim small">{{ date(day)|ago }}</span></li>{% endfor %}
+            </ul>
+        </section>
+    {% endif %}
+
+    {% if profile.shows('map') %}
+        <section class="card">
+            <h2>{{ 'the catalog, as a list'|trans }}</h2>
+            <a class="small" href="{{ path('profile_catalog', {handle: profile.handle}) }}">{{ (profile.shows('familiarity') ? 'see the %count% artists, the most familiar first' : 'see the %count% artists, a to z')|trans({'%count%': counts.artists}) }}</a>
+        </section>
+    {% endif %}
+</div>
+
+{% if not profile.shows('plays') %}<p class="dim small private-note">{{ 'Plays are not shown: %name% keeps them private.'|trans({'%name%': profile.name}) }}</p>{% endif %}
+{% endblock %}

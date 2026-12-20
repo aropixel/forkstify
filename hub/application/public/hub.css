@@ -135,3 +135,36 @@ main .actions.tight button[type=submit] { margin-top: 0; }
 @media (max-width: 960px) { .me-cols { grid-template-columns: 1fr; } }
 .counts { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 0 0 8px; color: var(--ink-quiet); font-size: var(--size-meta); }
 .counts strong { color: var(--ink); font-family: var(--font-display); font-size: 20px; margin-right: 4px; }
+
+/* a public profile (H4): the owner's word, the head, the map, the parts */
+.owner-note { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin-bottom: 28px; padding: 14px 18px;
+  border-radius: var(--radius-l); border: 1px dashed var(--role-yours); background: var(--veil-1); font-size: var(--size-meta); }
+.owner-note > span:nth-child(2) { flex: 1; }
+.owner-note a { text-decoration: none; }
+.who h1 a { color: inherit; text-decoration: none; }
+.profile-map { margin: 8px 0 32px; }
+#profile-map { min-height: 560px; }
+.map-missing { padding: 40px; text-align: center; border: 1px dashed var(--line); border-radius: var(--radius-l); }
+.profile-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 24px; align-items: start; }
+.profile-cols .card { padding: 22px 24px; }
+.bars { margin: 14px 0 0; padding: 0; list-style: none; display: grid; gap: 8px; font-size: var(--size-meta); }
+.bars li { display: grid; grid-template-columns: minmax(0, 9rem) 1fr 2.5rem; align-items: center; gap: 12px; }
+.bars li > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bars .bar { height: 6px; border-radius: 3px; background: var(--veil-3); overflow: hidden; }
+.bars .bar > span { display: block; height: 100%; border-radius: 3px; background: var(--role-catalog); }
+.bars .n { text-align: right; color: var(--ink-quiet); font-variant-numeric: tabular-nums; }
+.ties { margin: 12px 0 14px; padding: 0; list-style: none; font-size: var(--size-meta); }
+.ties li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; padding: 8px 0; border-top: 1px solid var(--line); }
+.ties li:first-child { border-top: 0; }
+.ties li .dim { flex-basis: 100%; }
+.wide-ties li .dim { flex-basis: auto; }
+.wide-ties li { align-items: center; }
+.strength { display: inline-block; width: 26px; border-top: 2px solid var(--role-yours); }
+.strength.s1 { border-top-width: 1px; } .strength.s3 { border-top-width: 3px; } .strength.s4 { border-top-width: 4px; } .strength.s5 { border-top-width: 5px; }
+.private-note { margin-top: 28px; }
+table.artists { width: 100%; }
+table.artists th { color: var(--ink-quiet); font-size: var(--size-label); text-transform: uppercase; letter-spacing: .06em; font-weight: 600; }
+.fam { display: inline-flex; gap: 3px; }
+.fam .s { width: 8px; height: 8px; border-radius: 50%; background: var(--veil-3); }
+.fam .s.on { background: var(--role-playing); }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

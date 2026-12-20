@@ -125,6 +125,22 @@ class AccountCatalog
         }
         uasort($artists, static fn (array $x, array $y): int => strcoll(mb_strtolower($x['name']), mb_strtolower($y['name'])));
 
+        // the albums liked whole (0063) and the last plays, of my artists
+        $albums = [];
+        $played = [];
+        foreach ($artists as $slug => $artist) {
+            foreach (\is_array($learned[$slug]['albums'] ?? null) ? $learned[$slug]['albums'] : [] as $title => $record) {
+                if (true === ($record['liked'] ?? false)) {
+                    $albums[] = ['slug' => $slug, 'title' => (string) $title];
+                }
+            }
+            $last = $learned[$slug]['last'] ?? null;
+            if (\is_string($last) && 1 === preg_match('~\A\d{4}-\d{2}-\d{2}\z~', $last) && (float) ($learned[$slug]['plays'] ?? 0) > 0) {
+                $played[$slug] = $last;
+            }
+        }
+        arsort($played);
+
         // one link per pair, between two of my artists: the strongest of the
         // two directions, mine when either is
         $pairs = [];
@@ -142,7 +158,7 @@ class AccountCatalog
         }
         ksort($pairs);
 
-        return new Catalog($artists, array_values($pairs));
+        return new Catalog($artists, array_values($pairs), $albums, $played);
     }
 
     /** @return array<string, string> the account's catalog files, by path */
