@@ -10,6 +10,7 @@ export const cards: Record<string, string> = {
   "add an artist": "Ajouter un artiste",
   "search my catalog": "Rechercher dans mon catalogue",
   "an artist or a tag": "Un artiste ou un tag",
+  "jump to a letter": "Aller à une lettre",
   "which artists": "Afficher",
   "added": "Ajoutés",
   "to discover": "À découvrir",

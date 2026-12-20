@@ -4,6 +4,20 @@ Updated on **2026-12-20**. This file is the entry point for picking the work
 back up: what is done, what is waiting on Joel, what comes next.
 
 
+## My catalog, a to z (2026-12-20)
+
+From Joel's mockup "catalog" (Claude Design, artifact "forkstify —
+listening screen", page `Sg-Catalog`): sorted by artist, the list shows a
+header per letter with its count, and a rail of letters (`#`, A…Z) sticks
+to its right edge — the letter on screen lit in mint, the letters with no
+artist greyed. A letter under another sort, or Z to A, switches back to a
+to z. Names are grouped by their first letter folded (É under E, Ø under
+O; a digit or a sign under `#`). When the newcomers float first (to
+discover), there are no headers and a letter jumps to its first artist.
+No rail under 13 artists. In `MyCatalog.svelte`; the app keeps sorting by
+its column titles, not the mockup's chips. Checked by `svelte-check`, not
+yet seen in the app.
+
 ## The French wording, rewritten (2026-12-20)
 
 Joel found the app's French too literal. Every screen's French was

@@ -15,7 +15,7 @@
   // (0056): across every state, a box per artist, the change in plain
   // words, one pull request.
   import Skeleton from "./Skeleton.svelte";
-  import { onMount } from "svelte";
+  import { onMount, tick as settled } from "svelte";
   import { ask, onReferenceFetched, send } from "../lib/frontier";
   import { go } from "../lib/route.svelte";
   import { label } from "../lib/wording";
@@ -126,7 +126,8 @@
   // each column's order, and the way a first click sorts it: names from
   // a, the most familiar and the most tied first, the last played first
   const order: Record<Sort, (x: CatalogRow, y: CatalogRow) => number> = {
-    "artist": (x, y) => x.name.localeCompare(y.name),
+    // by letter first, so each letter's artists stay together under its header
+    "artist": (x, y) => LETTERS.indexOf(letterOf(x.name)) - LETTERS.indexOf(letterOf(y.name)) || x.name.localeCompare(y.name),
     "familiarity": (x, y) => x.familiarity - y.familiarity,
     "links": (x, y) => x.tied - y.tied,
     "last played": (x, y) => (y.days ?? never) - (x.days ?? never),
@@ -144,6 +145,65 @@
     return standing === "to discover" ? found.sort((x, y) => Number(isNew(y)) - Number(isNew(x))) : found;
   });
   const shownSlugs = $derived(new Set(shown.map((a) => a.slug)));
+
+  // --- a to z (mockup "catalog · a to z", Joel, 2026-12-20): a header
+  // per letter in the list, a rail of letters on its right edge; under
+  // another sort, a letter switches back to a to z
+  const LETTERS = ["#", ..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"];
+  /** A list this short fits in a glance: no rail. */
+  const RAIL = 12;
+  // Ørsted under O, Élodie under E; a digit or a sign under #
+  function letterOf(name: string): string {
+    const c = fold(name.trim()).replace(/^ø/, "o").charAt(0).toUpperCase();
+    return c >= "A" && c <= "Z" ? c : "#";
+  }
+  const perLetter = $derived.by(() => {
+    const n = new Map<string, number>();
+    for (const a of shown) { const l = letterOf(a.name); n.set(l, (n.get(l) ?? 0) + 1); }
+    return n;
+  });
+  // the newcomers put first break the runs: no headers then, the rail
+  // jumps to the first artist of the letter
+  const lettered = $derived(sort === "artist" && !(standing === "to discover" && shown.some(isNew)));
+  /** Where each letter starts in the list as shown. */
+  const firsts = $derived.by(() => {
+    const at = new Map<string, string>();
+    for (const a of shown) { const l = letterOf(a.name); if (!at.has(l)) at.set(l, a.slug); }
+    return at;
+  });
+  const marks = $derived(new Set(firsts.values()));
+  let list = $state<HTMLElement | null>(null);
+  let current = $state<string | null>(null);
+  let headBottom = $state(0);
+  const measureHead = () => (headBottom = document.querySelector(".app > .top")?.getBoundingClientRect().bottom ?? 0);
+  // the letter on screen: the last mark above the top of the list's view
+  function follow() {
+    measureHead();
+    if (sort !== "artist" || !list) { current = null; return; }
+    let on: string | null = null;
+    for (const m of list.querySelectorAll<HTMLElement>("[data-az]")) {
+      if (m.getBoundingClientRect().top - headBottom > 24) break;
+      on = m.dataset.az ?? null;
+    }
+    current = on ?? (shown.length ? letterOf(shown[0].name) : null);
+  }
+  let pending = false;
+  const onScroll = () => { if (!pending) { pending = true; requestAnimationFrame(() => { pending = false; follow(); }); } };
+  $effect(() => {
+    void shown; void sort;
+    requestAnimationFrame(follow);
+    addEventListener("scroll", onScroll, { passive: true });
+    addEventListener("resize", onScroll);
+    return () => { removeEventListener("scroll", onScroll); removeEventListener("resize", onScroll); };
+  });
+  async function jump(l: string) {
+    if (sort !== "artist" || desc) { sort = "artist"; desc = false; }
+    await settled();
+    const m = list?.querySelector<HTMLElement>(`[data-az="${l}"]`);
+    if (!m) return;
+    measureHead();
+    scrollTo({ top: m.getBoundingClientRect().top + scrollY - headBottom - 12, behavior: "smooth" });
+  }
 
   function ago(days: number | null): string {
     if (days === null) return t("never played");
@@ -222,12 +282,14 @@
     </div>
   </section>
 
-  <section class="list sg-list" aria-label={t("artists")}>
+  <section class="list sg-list" class:railed={shown.length > RAIL} aria-label={t("artists")} bind:this={list}>
     <div class="row sg-lr sg-lr-head" class:boxed>{#if making.on}<input type="checkbox" class="sg-box" aria-label={allShownTicked ? t("untick every artist shown") : t("tick every artist shown")}
       title={allShownTicked ? t("untick every artist shown") : t("tick every artist shown")} checked={allShownTicked} onchange={tickShown} />{:else if proposing}<span></span>{/if}<span></span>{#each ["artist", "familiarity", "links", "last played"] as const as o}<SortHead label={t(o)} on={sort === o} {desc} onclick={() => sortBy(o)} />{/each}<span></span></div>
     {#each shown as a (a.slug)}
       {@const c = proposing && changes ? changes[a.slug] : undefined}
-      <div class="row sg-lr" class:boxed class:disc={standingOf(a) === "to discover"} class:excl={a.excluded}>
+      {@const first = marks.has(a.slug) ? letterOf(a.name) : null}
+      {#if first && lettered}<div class="az-let" data-az={first}>{first} <span>{plural(perLetter.get(first) ?? 0, "{n} artist", "{n} artists")}</span></div>{/if}
+      <div class="row sg-lr" data-az={first && !lettered ? first : undefined} class:boxed class:disc={standingOf(a) === "to discover"} class:excl={a.excluded}>
         {#if making.on}
           <input type="checkbox" class="sg-box" aria-label={t("put {name} in the patch", { name: a.name })} checked={ticked.has(a.slug)} onchange={() => tickPatch(a.slug)} />
         {:else if proposing}
@@ -294,6 +356,17 @@
     {:else}
       {#if !rows}<Skeleton rows={8} round label={t("reading the cards…")} />{:else}<p class="meta pad">{query.trim() ? t("no artist here for “{q}”", { q: query.trim() }) : t("no artist here")}</p>{/if}
     {/each}
+    {#if shown.length > RAIL}
+      <div class="az-track">
+        <nav class="az" aria-label={t("jump to a letter")} style="top: {headBottom + 16}px; height: min(640px, calc(100vh - {headBottom + 32}px))">
+          {#each LETTERS as l}
+            {@const none = !perLetter.has(l)}
+            <button class:on={!none && current === l} class:none disabled={none} aria-current={!none && current === l ? "true" : undefined}
+              title={none ? "" : plural(perLetter.get(l) ?? 0, "{n} artist", "{n} artists")} onclick={() => jump(l)}>{l}</button>
+          {/each}
+        </nav>
+      </div>
+    {/if}
   </section>
 
   {#if making.on}
@@ -382,6 +455,22 @@
   .what:hover { text-decoration: underline; }
   .heart { display: flex; color: var(--role-playing); }
   .heart :global(svg path) { fill: currentColor; }
+  /* a to z: a header per letter, a rail of letters on the list's right edge */
+  .list { position: relative; }
+  .list.railed { padding-right: 58px; }
+  .az-let { display: flex; align-items: baseline; gap: 10px; padding: 18px 12px 6px; font-family: var(--font-display); font-weight: 700;
+    font-size: 18px; letter-spacing: -.02em; color: var(--ink); }
+  .az-let span { font-family: var(--font-text); font-weight: 400; font-size: 12px; letter-spacing: 0; color: var(--ink-faint); }
+  .sg-lr-head + .az-let { padding-top: 6px; }
+  .az-let + :global(.sg-lr) { border-top-color: transparent; }
+  .az-track { position: absolute; right: 14px; top: 18px; bottom: 18px; width: 28px; }
+  .az { position: sticky; display: flex; flex-direction: column; justify-content: space-between; align-items: center; width: 28px;
+    max-height: 100%; padding: 6px 0; border-radius: 14px; background: var(--veil-2); }
+  .az button { display: flex; align-items: center; justify-content: center; flex: 0 1 22px; width: 22px; min-height: 14px; border-radius: 50%;
+    font-size: 11px; font-weight: 600; color: var(--ink-quiet); }
+  .az button:not(.none):hover { color: var(--ink); background: var(--veil-3); }
+  .az button.on { background: var(--role-playing); color: #06140F; box-shadow: 0 0 0 4px rgba(61, 242, 176, .14); }
+  .az button.none { color: var(--ink-faint); opacity: .5; cursor: default; }
   /* what you changed, opened under its row */
   .change { display: flex; flex-direction: column; gap: 8px; margin: 2px 0 6px; padding: 14px 18px 16px 72px; border-radius: 12px; background: var(--veil-2); }
   .change p { margin: 0; }
