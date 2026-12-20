@@ -16,9 +16,13 @@ day: [0074](decisions/0074-a-public-profile-each-part-switched-on.md)
 service hosts the accounts' patches),
 [0076](decisions/0076-the-website-accounts-and-git-profiles.md) (git
 users' profiles by a light account, the CC0 line, the address a
-setting). Nothing coded. Proposed order: the frame (Signal, FR/EN,
-header and footer, terms and contact) and the home; then the account
-pages and the owner's page; then the reference's cards on the service
+setting). Then [0077](decisions/0077-the-showcase-and-the-service-apart.md):
+the showcase (home, descriptive pages) is a private static site on the
+main domain, outside this repository; the service, open source, keeps
+the account pages, profiles and patches on its subdomain. Nothing coded.
+Proposed order here: the service's frame (Signal, FR/EN, header and
+footer, terms, a neutral home); then the account pages and the owner's
+page; then the reference's cards on the service
 and the public profile with its map; then picking and the hosted
 patches; the git users' profiles last. Wording to align on the home
 mockup: "bifurcation" (the app says branche / choix), "patches"

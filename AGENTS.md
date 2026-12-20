@@ -302,6 +302,13 @@ The detail is in `docs/decisions/`. In summary:
   fork's address, read again by the service; the CC0 consent a line under
   "create my account"; the site's address a setting
   ([0076](docs/decisions/0076-the-website-accounts-and-git-profiles.md)).
+- **The showcase and the service, apart**: the showcase (home,
+  descriptive pages, download) a private static site on the main domain,
+  its source with the private deployment; the service, open source, on
+  its subdomain with every account page, profiles, patches, privacy and
+  terms; links both ways, the showcase's address a setting, `/@name`
+  redirected from the main domain, one Signal stylesheet
+  ([0077](docs/decisions/0077-the-showcase-and-the-service-apart.md)).
 - **Proposing a selection, from "my catalog"**: *changed by me* is the way
   in, across every state; a box per artist, the change in plain words,
   one pull request with the chosen paths only; git store only for now

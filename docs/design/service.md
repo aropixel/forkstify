@@ -114,20 +114,17 @@ hidden. What public code changes is that a mistake is easier to find, so:
 - **A way to report a flaw** privately: a `SECURITY.md` and GitHub's
   private vulnerability reporting.
 
-## The account's pages under the website's domain
+## The account's pages stay on the service's domain
 
-**Direction** (Joel, 2026-12-05): once the website exists, the account's
-pages — sign up, sign in, the account, privacy — are served under its
-domain; the service's own address keeps the API. Not two systems: the
-same application answers on both names. Nothing to build before the
-website, and nothing in the app to change for it: the app opens
-`<service>/oauth/authorize` in the browser, which follows a redirect to
-the website's domain, where the session lives; the code is exchanged at
-`<service>/oauth/token`, the same application behind it. A
-self-hosted service keeps everything under one name. If the accounts
-ever became a system apart, the app would read its endpoints from the
-service's `/.well-known/oauth-authorization-server` (RFC 8414) — not
-before.
+**Decided** (Joel, 2026-12-20,
+[0077](../decisions/0077-the-showcase-and-the-service-apart.md)): the
+showcase (home, descriptive pages, download) is a private static site on
+the main domain; the service, open source, keeps every account page —
+sign up, sign in, the owner's page, public profiles, patches, privacy,
+terms — on its own subdomain, beside the API and OAuth. The session lives
+there only. `/@name` on the main domain redirects to the service. This
+replaces the direction of 2026-12-05, which served the account's pages
+under the website's domain from the same application.
 
 ## The shared discographies: trust
 
