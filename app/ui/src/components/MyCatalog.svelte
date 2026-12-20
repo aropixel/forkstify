@@ -202,7 +202,9 @@
     const m = list?.querySelector<HTMLElement>(`[data-az="${l}"]`);
     if (!m) return;
     measureHead();
-    scrollTo({ top: m.getBoundingClientRect().top + scrollY - headBottom - 12, behavior: "smooth" });
+    // at once, not smoothly: WebKitGTK has no time to paint the rows a
+    // smooth scroll crosses, and shows the window's white for a moment
+    scrollTo({ top: m.getBoundingClientRect().top + scrollY - headBottom - 12 });
   }
 
   function ago(days: number | null): string {
