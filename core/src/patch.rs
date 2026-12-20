@@ -1357,4 +1357,19 @@ strength = 3
         assert_eq!(slug_of("https://example.org/p/my-patch.toml?raw=1", &patch), "my-patch");
         assert_eq!(slug_of("https://example.org/", &patch), "after-bristol");
     }
+
+    /// 0075: a patch the hub hosts is read as any patch from its address,
+    /// and the cards it carries are cards.
+    #[test]
+    fn a_patch_the_hub_writes_is_read() {
+        let text = include_str!("../../hub/application/tests/fixtures/hosted-patch.toml");
+        let patch = parse(text).expect("a patch");
+        assert_eq!(patch.artists.len(), 3);
+        assert_eq!(patch.links.len(), 2);
+        assert_eq!(patch.links[0].why, vec!["summer, late".to_string()]);
+        let table: toml::Table = toml::from_str(text).expect("toml");
+        let card: crate::catalog::Card = table["cards"]["odezenne"].clone().try_into().expect("a card");
+        assert_eq!(card.name, "Odezenne");
+        assert_eq!(card.links[0].to, "air");
+    }
 }

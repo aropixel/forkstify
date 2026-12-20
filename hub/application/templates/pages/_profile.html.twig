@@ -25,6 +25,13 @@
             <span><strong>{{ counts.artists }}</strong> {{ 'artist|artists'|trans({'%count%': counts.artists}) }}</span>
             <span><strong>{{ counts.links }}</strong> {{ 'link|links'|trans({'%count%': counts.links}) }}</span>
             {% if profile.shows('links') %}<span><strong>{{ counts.mine }}</strong> {{ 'tied by %name%'|trans({'%name%': profile.name}) }}</span>{% endif %}
+            {% if counts.patches ?? 0 %}<span><strong>{{ counts.patches }}</strong> {{ 'patch published|patches published'|trans({'%count%': counts.patches}) }}</span>{% endif %}
         </p>
+        {% if profile.shows('map') and not owner %}
+            <div class="actions tight">
+                <a class="sg-btn sg-btn-main" href="{{ path('pick', {handle: profile.handle}) }}">{{ 'pick from %name%’s catalog'|trans({'%name%': profile.name}) }}</a>
+                <span class="dim small">{{ 'choose artists and links, make a patch of your own'|trans }}</span>
+            </div>
+        {% endif %}
     </section>
 {%- endmacro -%}

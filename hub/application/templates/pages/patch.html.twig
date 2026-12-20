@@ -1,0 +1,75 @@
+{% extends 'base.html.twig' %}
+{% block title %}{{ patch.name }} · forkstify{% endblock %}
+{% block width %}wide{% endblock %}
+{% block body %}
+{#- A hosted patch, looked inside (0075): what it holds, its address, and
+    for its owner, publishing. -#}
+{% for message in app.flashes('notice') %}<p class="notice" role="status">{{ message|trans }}</p>{% endfor %}
+<section class="who">
+    <span class="kick">{{ 'a patch'|trans }} · {{ patch.kind|trans }}</span>
+    <h1>{{ patch.name }}</h1>
+    <p class="dim">{{ 'by %by%'|trans({'%by%': by}) }}{% if patch.pickedFrom %} · {{ 'picked from'|trans }} <a href="{{ path('profile', {handle: patch.pickedFrom}) }}">@{{ patch.pickedFrom }}</a>{% endif %} · v{{ patch.version }}</p>
+    {% if description %}<p class="lead">{{ description }}</p>{% endif %}
+    <p class="counts">
+        <span><strong>{{ patch.artists }}</strong> {{ 'artist|artists'|trans({'%count%': patch.artists}) }}</span>
+        <span><strong>{{ patch.links }}</strong> {{ 'link|links'|trans({'%count%': patch.links}) }}</span>
+    </p>
+</section>
+
+<div class="me-cols">
+    <section class="card">
+        <h2>{{ 'its address'|trans }}</h2>
+        {% if patch.published %}
+            <p class="dim small">{{ 'Paste it in forkstify, in “patches”, to look inside it there and apply it if you like.'|trans }}</p>
+            <p class="address"><code>{{ address }}</code> <button type="button" class="sg-btn sg-btn-s" data-copy="{{ address }}">{{ 'copy'|trans }}</button></p>
+        {% elseif owner %}
+            <p class="dim small">{{ 'Private: only this address, with its key, opens it. Paste it in forkstify, in “patches”, to look inside it there and apply it if you like.'|trans }}</p>
+            <p class="address"><code>{{ private_address }}</code> <button type="button" class="sg-btn sg-btn-s" data-copy="{{ private_address }}">{{ 'copy'|trans }}</button></p>
+        {% else %}
+            <p class="dim small">{{ 'Private: you were given its address with its key.'|trans }}</p>
+        {% endif %}
+        <p class="dim small">{{ 'Applying it changes nothing in the catalog it was picked from. It is a copy of that catalog as it was: it will not follow its later changes.'|trans }}</p>
+        {% if owner %}
+            <div class="actions tight">
+                <form method="post" action="{{ path('patch_publish', {handle: patch.account.handle, slug: patch.slug}) }}">
+                    <input type="hidden" name="published" value="{{ patch.published ? 0 : 1 }}">
+                    <input type="hidden" name="_csrf_token" value="{{ csrf_token('patch_publish') }}">
+                    <button type="submit" class="sg-btn sg-btn-s{{ patch.published ? '' : ' sg-btn-main' }}">{{ patch.published ? 'unpublish'|trans : 'publish on my profile'|trans }}</button>
+                </form>
+                <form method="post" action="{{ path('patch_delete', {handle: patch.account.handle, slug: patch.slug}) }}">
+                    <input type="hidden" name="_csrf_token" value="{{ csrf_token('patch_delete') }}">
+                    <button type="submit" class="sg-btn sg-btn-s sg-btn-danger">{{ 'delete'|trans }}</button>
+                </form>
+            </div>
+        {% endif %}
+    </section>
+
+    <section class="card">
+        <h2>{{ 'its artists'|trans }}</h2>
+        <ul class="ties">
+            {% for slug, a in artists %}<li><strong>{{ a.name }}</strong>{% if a.card %}<span class="sg-chip">{{ 'carries its card'|trans }}</span>{% endif %}</li>{% endfor %}
+        </ul>
+    </section>
+</div>
+
+<section class="card patch-links">
+    <h2>{{ 'its links'|trans }}</h2>
+    {% if links %}
+        <ul class="ties wide-ties">
+            {% for l in links %}
+                <li>{% if l.removed %}<span class="sg-chip sg-chip-danger">{{ 'taken away'|trans }}</span>{% else %}<span class="strength s{{ l.strength }}" title="{{ 'strength %n% of 5'|trans({'%n%': l.strength}) }}"></span>{% endif %}<strong>{{ l.a }}</strong> — <strong>{{ l.b }}</strong>{% if l.how %}<span class="sg-chip">{{ l.how }}</span>{% endif %}{% if l.why %}<span class="dim small">{{ l.why|join(' · ') }}</span>{% endif %}</li>
+            {% endfor %}
+        </ul>
+    {% else %}
+        <p class="dim small">{{ 'No link: its artists only.'|trans }}</p>
+    {% endif %}
+</section>
+<script>
+    for (const button of document.querySelectorAll('[data-copy]')) {
+        button.addEventListener('click', async () => {
+            await navigator.clipboard.writeText(button.dataset.copy);
+            button.textContent = {{ 'copied'|trans|json_encode|raw }};
+        });
+    }
+</script>
+{% endblock %}

@@ -1,0 +1,36 @@
+{% extends 'base.html.twig' %}
+{% block title %}{{ 'Pick from %name%’s catalog'|trans({'%name%': from.name}) }} · forkstify{% endblock %}
+{% block head %}{% if build('pick.css') %}<link rel="stylesheet" href="{{ build('pick.css') }}">{% endif %}{% endblock %}
+{% block width %}wide{% endblock %}
+{% block body %}
+{#- After the mockup "Website · pick from a catalog, make a patch": the
+    artists, the links of the one looked at, the patch so far (0075). -#}
+<p class="dim small"><a href="{{ path('profile', {handle: from.handle}) }}">{{ '%name%’s profile'|trans({'%name%': from.name}) }}</a></p>
+<h1>{{ 'pick from %name%’s catalog'|trans({'%name%': from.name}) }}</h1>
+<p class="lead">{{ 'Tick the artists and the links you want: they become a patch of your own. On the left, the artists; in the middle, the links of the one you are looking at; on the right, what you have taken so far.'|trans }}</p>
+{% if errors %}<ul class="errors" role="alert">{% for error in errors %}<li>{{ error|trans }}</li>{% endfor %}</ul>{% endif %}
+<form method="post" action="{{ path('pick', {handle: from.handle}) }}" id="pick-form">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token('pick') }}">
+    <div id="pick" data-words="{{ {
+        artists: 'artists'|trans, artistsTitle: 'Artists'|trans, atoz: 'a to z'|trans, find: 'an artist or a tag'|trans,
+        all: 'all'|trans, by: 'tied by %name%'|trans({'%name%': from.name}), notMine: 'not in my catalog'|trans, ticked: 'ticked'|trans,
+        links: 'link|links'|trans({'%count%': 2}), linksN: '%n% links'|trans, byN: '%n% by %name%'|trans({'%name%': from.name}),
+        look: 'Choose an artist on the left to see its links.'|trans,
+        itsLinks: 'its %n% links'|trans, closest: 'the closest first'|trans, takeAll: 'take all %n%'|trans,
+        shared: 'shared'|trans, addsArtist: 'adds the artist'|trans, inPatch: 'in your patch'|trans,
+        untick: 'untick the artist'|trans, tick: 'tick the artist'|trans,
+        rule: 'Ticking a link brings the artist at its other end. Links between two ticked artists are ticked for you; untick the ones you do not want.'|trans,
+        yourPatch: 'your patch'|trans, name: 'its name'|trans, defaultName: '%name%, picked'|trans({'%name%': from.name}),
+        kind: 'what it is'|trans, description: 'a few words (optional)'|trans,
+        kinds: {label: 'label'|trans, scene: 'scene'|trans, era: 'era'|trans, 'family-tree': 'family-tree'|trans, style: 'style'|trans},
+        create: 'create the patch'|trans, empty: 'empty the selection'|trans,
+        changes: 'Creating it changes nothing in your catalog. You then open it in forkstify, look inside, and apply it if you like.'|trans,
+        copy: 'It is a copy of %name%’s catalog as it is today: it will not follow later changes.'|trans({'%name%': from.name}),
+        nothing: 'Nothing ticked yet.'|trans, none: 'No artist matches.'|trans,
+    }|json_encode }}">
+        {% if not build('pick.js') %}<p class="dim map-missing">{{ 'The picker is not built on this hub.'|trans }}</p>{% endif %}
+    </div>
+</form>
+<script type="application/json" id="pick-data">{{ data|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_UNESCAPED_UNICODE'))|raw }}</script>
+{% if build('pick.js') %}<script type="module" src="{{ build('pick.js') }}"></script>{% endif %}
+{% endblock %}

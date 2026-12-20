@@ -1,0 +1,35 @@
+# A patch as the hub writes it (0075; PatchMaker), read by the core's patch.rs too.
+format = 1
+name = "Summer, late"
+kind = "scene"
+by = "Joël"
+version = 1
+description = "Two artists and a third."
+
+[artists]
+air = "cb67438a-7f50-4f2b-a6f1-2bb2729fd538"
+odezenne = "6d7b7cd4-254b-4c25-83f6-dd20f98ceacd"
+portishead = "8f6bd1e4-fbe1-4f50-aa9b-94c450ec0f11"
+
+[[links]]
+from = "air"
+to = "odezenne"
+strength = 3
+why = ["summer, late"]
+
+[[links]]
+from = "air"
+to = "portishead"
+strength = 4
+how = "similar"
+
+[cards]
+[cards.odezenne]
+format = 1
+name = "Odezenne"
+mbid = "6d7b7cd4-254b-4c25-83f6-dd20f98ceacd"
+tags = [ "rap-francais" ]
+
+[[cards.odezenne.links]]
+to = "air"
+type = "similar"

@@ -2,11 +2,11 @@
 
 namespace App\Controller;
 
+use App\Account\Profiles;
 use App\Catalog\AccountCatalog;
 use App\Catalog\Catalog;
 use App\Entity\Account;
-use App\Entity\FormerHandle;
-use App\Repository\AccountRepository;
+use App\Entity\HostedPatch;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Response;
@@ -23,9 +23,9 @@ final class ProfileController extends AbstractController
     private const HANDLE = '[A-Za-z0-9-]{1,40}';
 
     public function __construct(
-        private readonly AccountRepository $accounts,
-        private readonly EntityManagerInterface $entities,
+        private readonly Profiles $profiles,
         private readonly AccountCatalog $catalogs,
+        private readonly EntityManagerInterface $entities,
     ) {
     }
 
@@ -88,21 +88,15 @@ final class ProfileController extends AbstractController
      */
     private function page(string $handle, string $rest, callable $answer): Response
     {
-        $lower = strtolower($handle);
-        $account = $this->accounts->findOneBy(['handle' => $lower]);
+        $account = $this->profiles->find($handle);
+        if (\is_string($account)) {
+            return $this->redirect('/@'.$account.$rest, Response::HTTP_MOVED_PERMANENTLY);
+        }
         if (null === $account) {
-            $former = $this->entities->find(FormerHandle::class, $lower);
-            if (null !== $former && $former->getUntil() > new \DateTimeImmutable()) {
-                return $this->redirect('/@'.$former->getAccount()->getHandle().$rest, Response::HTTP_MOVED_PERMANENTLY);
-            }
-
             return $this->render('pages/message.html.twig', [
                 'title' => 'No profile here',
                 'message' => 'No account uses this address on this hub.',
             ], new Response(status: Response::HTTP_NOT_FOUND));
-        }
-        if ($lower !== $handle) {
-            return $this->redirect('/@'.$lower.$rest, Response::HTTP_MOVED_PERMANENTLY);
         }
         $user = $this->getUser();
         $owner = $user instanceof Account && $user->getId()->equals($account->getId());
@@ -128,10 +122,13 @@ final class ProfileController extends AbstractController
     {
         $user = $this->getUser();
 
+        $patches = $this->entities->getRepository(HostedPatch::class)->findBy(['account' => $account, 'published' => true], ['name' => 'ASC']);
+
         return [
             'profile' => $account,
             'catalog' => $catalog,
-            'counts' => $catalog->counts(),
+            'counts' => $catalog->counts() + ['patches' => \count($patches)],
+            'patches' => $patches,
             'owner' => $user instanceof Account && $user->getId()->equals($account->getId()),
         ];
     }

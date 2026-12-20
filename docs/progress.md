@@ -4,6 +4,33 @@ Updated on **2026-12-20**. This file is the entry point for picking the work
 back up: what is done, what is waiting on Joel, what comes next.
 
 
+## Hosted patches (H5, 2026-12-21)
+
+Picking from a catalog, after the mockup "Website · pick from a catalog,
+make a patch": `/@handle/pick` (an account needed, a public profile
+whose catalog is shown), three columns — the artists a to z with a
+letter rail and the filters all / tied by / not in my catalog / ticked,
+the links of the one looked at with "take all", the patch so far (name,
+kind from 0069's closed list, a few words) —; a ticked link brings its
+other artist, the links between two ticked artists are ticked until
+unticked. A second Svelte component (`assets/pick`), built with the map.
+The patch (`App\Patch\PatchMaker`, entity `HostedPatch`) is 0069's
+file: the artists by MBID, the links ticked between them as the profile
+shows them (the owner's words only when shown, never `audience`, `how`
+only for a type), the cards the reference lacks as `[cards.<slug>]`
+(0069 §7, 0075 §3). It lives in the picker's account at
+`/@picker/patches/<slug>.toml`, "look inside" at `/@picker/patches/<slug>`.
+Private until published — then the address answers anyone and the patch
+shows on the profile, "patches published", and in the counts —, its
+private address carrying a key so it can be opened in the app before.
+Publish, unpublish, delete from its page; "my patches" on my profile.
+The core reads the file (a test in patch.rs over the hub's fixture,
+`hub/application/tests/fixtures/hosted-patch.toml`), **but does not yet
+take the cards a patch carries**: applying a hosted patch whose artists
+lack cards here is still refused (0070) — the app's next step. Seen in
+Chrome on two demo accounts. 85 hub tests pass. Waits: a new version of
+a hosted patch (editing it).
+
 ## The public profile (H4, 2026-12-21)
 
 `/@handle`, after the mockup "Website · a public profile, the map

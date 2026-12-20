@@ -53,9 +53,9 @@ main input[type=email], main input[type=password], main input[type=text] {
 main input:focus { outline: none; border-color: var(--role-branch); box-shadow: 0 0 0 4px var(--role-branch-tint); }
 main .check { display: flex; gap: 10px; align-items: flex-start; font-size: var(--size-meta); font-weight: 400; color: var(--ink); }
 main form button { margin-top: 24px; }
-main button[type=submit] { display: inline-flex; align-items: center; justify-content: center; height: 42px; padding: 0 22px; border-radius: var(--radius-pill);
+main button[type=submit]:not(.sg-btn) { display: inline-flex; align-items: center; justify-content: center; height: 42px; padding: 0 22px; border-radius: var(--radius-pill);
   background: var(--grad-action); color: var(--ink-on-light); font-weight: 600; box-shadow: 0 8px 28px rgba(167, 139, 255, .35); }
-main button[type=submit]:hover { filter: brightness(1.1); }
+main button[type=submit]:not(.sg-btn):hover { filter: brightness(1.1); }
 main button.danger { background: none; border: 1px solid rgba(255, 92, 122, .5); color: var(--role-danger); box-shadow: none; }
 main table { border-collapse: collapse; font-size: var(--size-meta); margin: 0 0 16px; }
 main td, main th { border-top: 1px solid var(--line); padding: 8px 10px; vertical-align: top; text-align: left; }
@@ -168,3 +168,11 @@ table.artists th { color: var(--ink-quiet); font-size: var(--size-label); text-t
 .fam .s { width: 8px; height: 8px; border-radius: 50%; background: var(--veil-3); }
 .fam .s.on { background: var(--role-playing); }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* a hosted patch (H5): its address to copy */
+.address { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.address code { flex: 1 1 18rem; min-width: 0; overflow-wrap: anywhere; padding: 8px 12px; border-radius: 10px; background: var(--veil-2);
+  font-family: var(--font-mono); font-size: var(--size-label); color: var(--ink); }
+.patch-links { margin-top: 28px; }
+.actions form { margin: 0; }
+.actions form button { margin-top: 0; }

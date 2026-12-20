@@ -89,6 +89,22 @@
                 </form>
             </section>
 
+            <section class="card" id="patches">
+                <h2>{{ 'my patches'|trans }}</h2>
+                <p class="dim small">{{ 'made by picking from a catalog on this hub'|trans }}</p>
+                {% if patches %}
+                    <ul class="ties">
+                        {% for patch in patches %}
+                            <li><a href="{{ path('patch', {handle: account.handle, slug: patch.slug}) }}"><strong>{{ patch.name }}</strong></a>
+                                <span class="sg-chip{{ patch.published ? ' sg-chip-playing' : '' }}">{{ patch.published ? 'published'|trans : 'private'|trans }}</span>
+                                <span class="dim small">{{ '%artists% artists · %links% links · v%version%'|trans({'%artists%': patch.artists, '%links%': patch.links, '%version%': patch.version}) }}</span></li>
+                        {% endfor %}
+                    </ul>
+                {% else %}
+                    <p class="dim small">{{ 'None yet: open a public profile and pick from its catalog.'|trans }}</p>
+                {% endif %}
+            </section>
+
             <section class="card" id="data">
                 <h2>{{ 'my data'|trans }}</h2>
                 <p class="dim small">{{ 'kept on this hub'|trans }}</p>

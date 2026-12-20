@@ -8,6 +8,7 @@ use App\Account\Handle;
 use App\Catalog\AccountCatalog;
 use App\Entity\Account;
 use App\Entity\FormerHandle;
+use App\Entity\HostedPatch;
 use App\Repository\AccountRepository;
 use App\Repository\DeviceRepository;
 use App\Security\PasswordRule;
@@ -32,8 +33,10 @@ final class AccountController extends AbstractController
     public const ABOUT_MAX = 140;
     public const NAME_MAX = 60;
 
-    public function __construct(private readonly AccountCatalog $catalogs)
-    {
+    public function __construct(
+        private readonly AccountCatalog $catalogs,
+        private readonly EntityManagerInterface $entities,
+    ) {
     }
 
     #[Route('/account', name: 'account', methods: ['GET'])]
@@ -198,6 +201,7 @@ final class AccountController extends AbstractController
             'last' => $devices->lastSynced($account),
             'about_max' => self::ABOUT_MAX,
             'counts' => $this->catalogs->of($account)->counts(),
+            'patches' => $this->entities->getRepository(HostedPatch::class)->findBy(['account' => $account], ['createdAt' => 'DESC']),
         ], new Response(status: $status));
     }
 }

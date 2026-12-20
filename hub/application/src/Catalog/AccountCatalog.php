@@ -161,6 +161,26 @@ class AccountCatalog
         return new Catalog($artists, array_values($pairs), $albums, $played);
     }
 
+    /**
+     * The cards the account changed or made, as their files hold them,
+     * for those the reference lacks (0075, 3).
+     *
+     * @return array<string, array<string, mixed>> by slug
+     */
+    public function cardsTheReferenceLacks(Account $account): array
+    {
+        $reference = $this->reference->cards();
+        $cards = [];
+        foreach ($this->files($account) as $path => $content) {
+            $slug = substr($path, 6, -5);
+            if (str_starts_with($path, 'cards/') && !isset($reference[$slug]) && null !== $data = self::toml($content)) {
+                $cards[$slug] = $data;
+            }
+        }
+
+        return $cards;
+    }
+
     /** @return array<string, string> the account's catalog files, by path */
     private function files(Account $account): array
     {

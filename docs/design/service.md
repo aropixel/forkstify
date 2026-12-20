@@ -265,7 +265,7 @@ The hub, in `hub/`:
 - **H4 · the public profile** — **done** (2026-12-21) but for the patches published (H5) and "pick from the catalog" (H5) — `/@handle`: header, counts, tags, links,
   patches published, the catalog as a list, the Svelte map; its private
   states.
-- **H5 · hosted patches** (0075) — storage and address, look inside,
+- **H5 · hosted patches** (0075) — **done** (2026-12-21); direction: an unpublished patch answers at a private address carrying a key, so its owner can open it in the app before publishing (0075 said both "private until published" and "its address to copy"); a new version (editing) waits — storage and address, look inside,
   pick (three columns, a to z), publish.
 - **H6 · git users' profiles** (0076) — the light account, the fork read
   and read again.

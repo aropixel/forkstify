@@ -78,6 +78,19 @@
         </section>
     {% endif %}
 
+    {% if patches %}
+        <section class="card">
+            <h2>{{ 'patches published'|trans }}</h2>
+            <p class="dim small">{{ 'a to z'|trans }}</p>
+            <ul class="ties">
+                {% for patch in patches %}
+                    <li><strong>{{ patch.name }}</strong><span class="dim small">{{ '%artists% artists · %links% links · v%version%'|trans({'%artists%': patch.artists, '%links%': patch.links, '%version%': patch.version}) }}</span>
+                        <a class="small" href="{{ path('patch', {handle: profile.handle, slug: patch.slug}) }}">{{ 'look inside'|trans }}</a></li>
+                {% endfor %}
+            </ul>
+        </section>
+    {% endif %}
+
     {% if profile.shows('map') %}
         <section class="card">
             <h2>{{ 'the catalog, as a list'|trans }}</h2>
