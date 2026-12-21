@@ -10,11 +10,14 @@ use App\Entity\ReferenceState;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Style\SymfonyStyle;
+use Symfony\Component\Scheduler\Attribute\AsPeriodicTask;
 
 /**
  * Follows the reference down (0041, 1; 0044, 4). Run it on a schedule:
  * it does nothing while the reference has not moved.
  */
+// every hour, at :05 (the schedule: config/packages/scheduler.yaml)
+#[AsPeriodicTask('1 hour', from: '00:05')]
 #[AsCommand('app:reference:pull', "Take in the reference catalog's discographies and keep its cards, if it moved")]
 final class ReferencePullCommand
 {

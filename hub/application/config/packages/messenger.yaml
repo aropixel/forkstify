@@ -1,0 +1,4 @@
+# yaml-language-server: $schema=../schema.json
+# Messenger carries the scheduler only (0082): its messages run in the
+# worker that consumes scheduler_default, no other transport.
+messenger: ~

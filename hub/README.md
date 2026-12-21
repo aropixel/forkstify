@@ -112,14 +112,26 @@ the app's OAuth client, `forkstify-app`.
 
 ### Scheduled tasks
 
-A hosted hub runs these commands on a schedule:
+The hub schedules its own commands (0082): each says when it runs, with
+`#[AsPeriodicTask]` beside its `#[AsCommand]`. A hosted hub runs one
+worker, started every minute by one cron entry:
+
+```
+* * * * *  cd /path/to/application && php bin/console messenger:consume scheduler_default --time-limit=55 --quiet --env=prod
+```
+
+(or the same command, without the time limit, as a permanent worker).
+The schedule keeps its state and its lock, so a minute's worker takes
+up where the last stopped and never runs beside it.
 
 | Command | When | What |
 |---|---|---|
-| `bin/console app:reference:pull` | every hour | takes in the reference catalog's discographies when it moved |
-| `bin/console app:reference:propose` | every hour, after the pull | opens a pull request on the reference once 50 discographies wait, one open at a time (0041) |
-| `bin/console app:forks:read` | once a day | reads the light accounts' public repositories again, the profiles drawn from them (0076); one that moved keeps its account alive |
-| `bin/console app:accounts:inactive` | once a day | warns the accounts no computer has synced for eleven months, deletes those warned a month ago and still left alone (0043) |
+| `bin/console app:reference:pull` | every hour, at :05 | takes in the reference catalog's discographies when it moved |
+| `bin/console app:reference:propose` | every hour, at :15 | opens a pull request on the reference once 50 discographies wait, one open at a time (0041) |
+| `bin/console app:forks:read` | every day, at 04:10 | reads the light accounts' public repositories again, the profiles drawn from them (0076); one that moved keeps its account alive |
+| `bin/console app:accounts:inactive` | every day, at 04:40 | warns the accounts no computer has synced for eleven months, deletes those warned a month ago and still left alone (0043) |
+
+`castor builder -- bin/console debug:scheduler` shows the next runs.
 
 ### Following the reference catalog
 
@@ -156,6 +168,7 @@ a hosted hub sets its own, never in the repository):
 | `APP_SECRET` | Symfony's secret |
 | `DEFAULT_URI` | the hub's own address, for the links the commands write (the emails of `app:accounts:inactive`) |
 | `DATABASE_URL` | the database: MariaDB 10.11 (MySQL 8.4 should do, untested) |
+| `LOCK_DSN` | where the scheduler's lock lives: `flock` (files on the machine) by default |
 | `OAUTH_ENCRYPTION_KEY` | encrypts the authorization codes and refresh tokens |
 | `OAUTH_PRIVATE_KEY`, `OAUTH_PUBLIC_KEY`, `OAUTH_PASSPHRASE` | the key pair that signs the access tokens |
 | `MAILER_DSN` | where the emails go: Mailpit in development, `mailjet+api://PUBLIC_KEY:PRIVATE_KEY@default` for Mailjet, or any transport Symfony knows |

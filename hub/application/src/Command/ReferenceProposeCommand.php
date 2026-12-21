@@ -9,12 +9,15 @@ use App\Repository\DiscographyVersionRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Style\SymfonyStyle;
+use Symfony\Component\Scheduler\Attribute\AsPeriodicTask;
 
 /**
  * Proposes the hub's discographies up to the reference (0041, 2):
  * a pull request once 50 files wait, one open at a time. Run it on a
  * schedule, after app:reference:pull.
  */
+// every hour, at :15, after the pull
+#[AsPeriodicTask('1 hour', from: '00:15')]
 #[AsCommand('app:reference:propose', 'Open a pull request on the reference once 50 discographies wait')]
 final class ReferenceProposeCommand
 {

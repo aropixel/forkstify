@@ -7,11 +7,14 @@ use App\Catalog\ForkUnreadable;
 use App\Repository\AccountRepository;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Style\SymfonyStyle;
+use Symfony\Component\Scheduler\Attribute\AsPeriodicTask;
 
 /**
  * Reads every light account's repository again (0076, 1): run once a
  * day. A repository that moved keeps its account alive (0043).
  */
+// every day, at 04:10
+#[AsPeriodicTask('1 day', from: '04:10')]
 #[AsCommand(name: 'app:forks:read', description: 'Read the light accounts’ public repositories again.')]
 final class ForksReadCommand
 {

@@ -29,9 +29,15 @@ nine migrations run, the key pair and the app's OAuth client made, the
 pages answer, the API answers 401 without a token, `.env.local` and the
 keys out of reach. Every path that is not a file goes to Symfony
 through Apache's `FallbackResource`, set in the panel (the private
-README). Waiting on Joel: the four scheduled tasks, then a first
-account end to end (the sign-up's email through Mailjet, the app's
-sign-in, a sync).
+README). The four scheduled tasks became Symfony's scheduler
+([0082](decisions/0082-the-hub-schedules-its-own-commands.md)): each
+command carries its `#[AsPeriodicTask]`, one worker started every
+minute by one cron entry, stateful and locked; a test checks the
+schedule. On the way, Symfony 8.2.0 → 8.2.2: `composer audit` found 68
+advisories (one critical, in `psr-http-message-bridge`), none left; 90
+tests pass. Waiting on Joel: the one cron entry, then a first account
+end to end (the sign-up's email through Mailjet, the app's sign-in, a
+sync).
 
 ## The MusicBrainz dump (note, 2026-12-21)
 

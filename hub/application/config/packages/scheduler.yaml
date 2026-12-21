@@ -1,0 +1,13 @@
+# yaml-language-server: $schema=../schema.json
+# The hub's scheduled commands (0082): each says when it runs, with
+# #[AsPeriodicTask] beside its #[AsCommand]. One worker runs them:
+# `bin/console messenger:consume scheduler_default`, started every
+# minute by the server's cron with --time-limit=55.
+scheduler:
+    schedules:
+        default:
+            # the state in a cache pool, so that the next worker takes up
+            # where the last one stopped; one worker at a time (the lock)
+            stateful: true
+            # a task missed several times runs once
+            process_only_last_missed_run: true

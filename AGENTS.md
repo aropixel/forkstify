@@ -326,6 +326,10 @@ The detail is in `docs/decisions/`. In summary:
   deployment a copy — built in the containers, `rsync` over SSH, the
   server's cron —, no Ansible, the tasks private
   ([0081](docs/decisions/0081-the-hub-runs-on-mariadb.md)).
+- **The hub schedules its own commands**: `#[AsPeriodicTask]` on each,
+  one worker (`messenger:consume scheduler_default`) started every
+  minute by one cron entry, stateful and locked
+  ([0082](docs/decisions/0082-the-hub-schedules-its-own-commands.md)).
 - **Genre tags are the catalog's own words**: MusicBrainz's genre
   associations are CC BY-NC-SA, so they go; the reference's tags are
   its own, an agent proposing the missing ones by pull request; my

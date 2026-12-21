@@ -8,11 +8,14 @@ use App\Repository\AccountRepository;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Style\SymfonyStyle;
+use Symfony\Component\Scheduler\Attribute\AsPeriodicTask;
 
 /**
  * 0043: an account none of whose computers has synced for a year is
  * deleted, after an email warning a month before. Run it once a day.
  */
+// every day, at 04:40
+#[AsPeriodicTask('1 day', from: '04:40')]
 #[AsCommand('app:accounts:inactive', 'Warn the accounts left for eleven months, delete those left for a year')]
 final class InactiveAccountsCommand
 {
