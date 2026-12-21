@@ -64,7 +64,8 @@ static files by key (`artist/`, `discography/`, `spotify/`), served as
 they are by the hub's web server, no code and no account, the app
 falling back to the API; the search in the app, on a downloaded names
 index; each build publishing the list of what changed, which is also
-the new-release watch. Rebuilt by a scheduled GitHub Actions workflow
+the new-release watch (measured over one day: 2,017 keys changed, a
+46 KB gzipped list). Rebuilt by a scheduled GitHub Actions workflow
 reading the dump as a stream, published as release assets, fetched and
 switched by the hub's scheduler — nothing on the maintainer's machine.
 

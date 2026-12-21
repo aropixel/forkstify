@@ -254,6 +254,14 @@ published:
 - Each file also carries its build and hash: a conditional request
   (`If-None-Match` on the server's ETag) confirms a file cheaply, for an
   app that missed too many builds.
+- **Measured between the exports of 2026-12-15 and 2026-12-16** (one
+  day): 2,017 keys changed of 1.06 million — 419 artists born, 12 gone,
+  250 artist files and 1,390 discographies changed, 956 of them with a
+  record that was not there the day before (a new release, or an old
+  record entered late), 240 Spotify links. The change list: 136 KB,
+  46 KB gzipped. Of the reference's 516 artists, 10 touched, 4 with a
+  new record. A week would be in the order of ten thousand keys and a
+  few hundred KB — a listener's app fetches a handful of files.
 - The names stay stable (`<mbid>.json`): the change lists say when to
   read again. Names carrying the hash (`<mbid>.<hash>.json`, cached
   forever) were weighed: they need a manifest of a million entries on
@@ -369,5 +377,8 @@ tagged.
     typo tolerance, tried on real queries — accents, typos, homonyms.
 11. **The fallback**: which calls the app sends to the hub first, and
     how fast it falls back to MusicBrainz when a file does not answer.
-12. **The change lists' size**: how many keys change between two dumps
-    — measurable on two consecutive exports.
+12. ~~The change lists' size~~ — measured (*knowing what changed*):
+    about 2,000 keys a day, 46 KB gzipped.
+13. **A record "new" to MusicBrainz is not always new**: an old record
+    entered late shows as `release` too; whether the app tells new from
+    late by the record's date.
