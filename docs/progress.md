@@ -164,8 +164,14 @@ build settings. S2, the home, is done too: the hero's fork, the seven
 sections, how it starts with the latest release (read from GitHub at
 build: 0.2.0, Linux), the account; covers drawn as gradients, no
 album art; French in the app's words (choix, patchs, decimal comma).
-Seen in headless Chromium at desktop and phone widths. Next: S3, the
-other pages (what it does, how it starts, download).
+Seen in headless Chromium at desktop and phone widths. S3: the
+download page (`/download/`, `/fr/download/`) — the release's Linux
+x86_64 archive with its size and checksums, the Omarchy plugin, the
+Arch package, from source, then three first steps; it says the
+desktop app is in no release yet. *What it does* and *how it starts*
+stay the home's sections. A words check stops the build when a
+sentence lacks its French. Next: S4, the words (English and French
+read through), then S5, online.
 
 ## The service is called the hub (2026-12-20)
 

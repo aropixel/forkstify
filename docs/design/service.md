@@ -294,8 +294,13 @@ The showcase, in its own private repository (Astro):
   GitHub's API when the site is built (version, date, systems from the
   archives' names), a plainer sentence when it does not answer; the
   engine numbers shown are the defaults of docs/tuning.md; the French
-  already in the app's words (S4's half for the home); **S3** the other pages (what it does, how it
-  starts, download); **S4** the words, French aligned on the app's
+  already in the app's words (S4's half for the home);
+  **S3** the other pages (what it does, how it starts,
+  download) — **done** (2026-12-21): *what it does* and *how it starts*
+  stay sections of the home, the anchors the hub's header already links
+  to; the download page reads the release at build and says what it
+  carries — today forkstify in a terminal, the desktop app in no
+  release yet —, with the plugin, the Arch package and the source; **S4** the words, French aligned on the app's
   (choix, patchs, decimal comma) and English; **S5** online, with
   `/@handle` redirected.
 
