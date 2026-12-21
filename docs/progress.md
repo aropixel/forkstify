@@ -24,9 +24,14 @@ builds with the Dockerfile's `app-build` stage, checked to clear its
 cache and make its keys in prod. Found on the way: the production
 build carried the local OAuth key pair (`config/jwt/*.pem` now in the
 `.dockerignore`); `DEFAULT_URI` added to the README's settings. The
-subdomain, its DNS and its database exist. Waiting on Joel: the
-document root on `public/`, the server's `.env.local` (its template in
-the private README), a first deploy, the four scheduled tasks.
+hub is **online** on `hub.forkstify.app` (deployed at `3931012`): the
+nine migrations run, the key pair and the app's OAuth client made, the
+pages answer, the API answers 401 without a token, `.env.local` and the
+keys out of reach. Every path that is not a file goes to Symfony
+through Apache's `FallbackResource`, set in the panel (the private
+README). Waiting on Joel: the four scheduled tasks, then a first
+account end to end (the sign-up's email through Mailjet, the app's
+sign-in, a sync).
 
 ## The MusicBrainz dump (note, 2026-12-21)
 
