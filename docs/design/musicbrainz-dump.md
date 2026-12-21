@@ -219,9 +219,16 @@ one more service; the hub's server is enough until the traffic says
 otherwise.
 
 **The search, in the app**: a key-less query cannot be a static file.
-The app downloads the names index (39 MB gzipped, less if only the
-artists above a fame threshold are kept), refreshed with the rest, and
-searches locally — no network, no latency, typo tolerance written in
+The app downloads the **names index**, written by the same build: per
+artist its name, sort name and aliases with its MBID; what tells
+homonyms apart — MusicBrainz's disambiguation ("French electronic
+duo"), country, type, first year —; its fame score, to rank. 39 MB
+gzipped for every artist kept; with a threshold far less — only the
+326,360 artists with a Spotify link, since the app plays nothing else,
+perhaps 15 MB (not measured). **Downloaded once, never again whole**:
+the change lists name every artist born, merged away or renamed, and
+the artist file holds its names, so the app keeps its index up to date
+for the same few tens of KB a day. It searches locally — no network, no latency, typo tolerance written in
 Rust, ranked by the fame score; it works without the hub too. The other
 way, an index file per name prefix (`names/ai.json`…), downloads
 nothing ahead but tolerates no typo.
@@ -287,6 +294,21 @@ published:
   at once: no secret of the server on GitHub, never a half-updated tree.
 - The reference's harvest reads the same files: no separate pass on the
   maintainer's machine either.
+- **The comparison needs no old dump**: each build publishes its
+  manifest (a hash by key, a little over a million lines, 20 to 40 MB);
+  the next one downloads it, hashes its own files and diffs, in
+  seconds. One dump downloaded per build, the new one.
+- **A build's cost, estimated** (not yet run on a runner): the download
+  of 7.9 GB, from minutes to an hour depending on MetaBrainz's server
+  (2.3 MB/s from here on 2026-12-21); decompressing and reading, 15 to
+  20 minutes on 4 CPU (8 here on 6 cores), a few GB of memory in Rust
+  — the Python prototype used up to 13 GB, too close to a runner's 16;
+  writing and compressing, minutes, 1.5 GB of the 14 GB disk. **30 to
+  90 minutes**, once or twice a week, free.
+- **To keep in mind**: a full download once or twice a week is the
+  dumps' intended use, daily would not be polite; GitHub suspends the
+  scheduled workflows of a public repository without activity for 60
+  days (from memory, to verify).
 
 ## Direction — reading the tables as a stream
 
@@ -373,8 +395,8 @@ tagged.
 9. **Its limits to check**: a GitHub release asset's size limit
    (2 GiB per file, to verify) against the compressed tree, split if
    need be; the server's disk and inodes for a million files.
-10. **The search in the app**: the index's threshold and size, the
-    typo tolerance, tried on real queries — accents, typos, homonyms.
+10. **The search in the app**: its typo tolerance, tried on real
+    queries — accents, typos, homonyms.
 11. **The fallback**: which calls the app sends to the hub first, and
     how fast it falls back to MusicBrainz when a file does not answer.
 12. ~~The change lists' size~~ — measured (*knowing what changed*):
@@ -382,3 +404,9 @@ tagged.
 13. **A record "new" to MusicBrainz is not always new**: an old record
     entered late shows as `release` too; whether the app tells new from
     late by the record's date.
+14. **The search by album** (0049: artists, else albums): 3.7 million
+    titles, likely over 100 MB, too much for the app — an index of the
+    records of the indexed artists only, or prefix files on the hub
+    without typo tolerance.
+15. **The names index's threshold**: every artist kept, or only those
+    with a Spotify link, or above a fame score.

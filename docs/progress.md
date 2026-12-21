@@ -62,10 +62,11 @@ Measured: 1.06 million artists, 3.77 million records, 24.8 million
 tracks — about 1.5 GB gzipped, 110 MB without the tracks. Proposed:
 static files by key (`artist/`, `discography/`, `spotify/`), served as
 they are by the hub's web server, no code and no account, the app
-falling back to the API; the search in the app, on a downloaded names
-index; each build publishing the list of what changed, which is also
+falling back to the API; the search in the app, on a names index downloaded once
+and kept up to date by the change lists; each build publishing the list of what changed, which is also
 the new-release watch (measured over one day: 2,017 keys changed, a
-46 KB gzipped list). Rebuilt by a scheduled GitHub Actions workflow
+46 KB gzipped list). Rebuilt by a scheduled GitHub Actions workflow (30 to 90 minutes
+estimated, the diff against the previous build's manifest, no old dump)
 reading the dump as a stream, published as release assets, fetched and
 switched by the hub's scheduler — nothing on the maintainer's machine.
 
