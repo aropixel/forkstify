@@ -321,6 +321,13 @@ The detail is in `docs/decisions/`. In summary:
   the showcase, a cookie on the hub; the Signal stylesheet copied from
   the app's tokens, checked, served by the hub
   ([0079](docs/decisions/0079-building-the-hub-pages-and-the-showcase.md)).
+- **Genre tags are the catalog's own words**: MusicBrainz's genre
+  associations are CC BY-NC-SA, so they go; the reference's tags are
+  its own, an agent proposing the missing ones by pull request; my
+  changes a layer in `learned/`; an artist the reference lacks is born
+  without a genre, its service neighbours `audience` (0026 without
+  exception) until a tag is chosen from MusicBrainz's CC0 vocabulary,
+  then retyped ([0080](docs/decisions/0080-genre-tags-are-the-catalogs-own-words.md)).
 - **Proposing a selection, from "my catalog"**: *changed by me* is the way
   in, across every state; a box per artist, the change in plain words,
   one pull request with the chosen paths only; git store only for now

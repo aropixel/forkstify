@@ -147,15 +147,11 @@ tagged.
 
 ## To settle
 
-1. **When MusicBrainz's genres go**: now — the reference's 516 cards
-   retagged by the agent's first pass, `inc=genres` dropped from the
-   generation — or only if their licence becomes a problem. The dump
-   harvest reads the CC0 core, where the genre associations are not:
-   it could not carry them anyway.
-2. **A card made on the fly in a fork**: born with country and decade
-   only, its genres written by its owner — or by the agent once the card
-   reaches the reference; and 0026's rule waiting for a genre tag rather
-   than turning every neighbour into `audience` at birth.
+1. ~~When MusicBrainz's genres go; a card made on the fly~~ — settled
+   by [0080](../decisions/0080-genre-tags-are-the-catalogs-own-words.md):
+   they go now, the agent retags the reference, a card outside it is born
+   without a genre and is tagged by one gesture.
+2. ~~(merged into 1)~~
 3. **The agent**: what it reads to propose a tag (the card, its links,
    its neighbours' tags, its own knowledge), how often, and how many
    cards per pull request — beside [agent.md](agent.md).
