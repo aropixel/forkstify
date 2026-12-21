@@ -35,8 +35,9 @@ command carries its `#[AsPeriodicTask]`, one worker started every
 minute by one cron entry, stateful and locked; a test checks the
 schedule. On the way, Symfony 8.2.0 → 8.2.2: `composer audit` found 68
 advisories (one critical, in `psr-http-message-bridge`), none left; 90
-tests pass. Waiting on Joel: the one cron entry, then a first account
-end to end (the sign-up's email through Mailjet, the app's sign-in, a
+tests pass. Deployed at `1e494df`, the cron entry set in the panel:
+the first `app:reference:pull` ran at 21:05 UTC and wrote the
+reference's commit. Waiting on Joel: a first account end to end (the sign-up's email through Mailjet, the app's sign-in, a
 sync).
 
 ## The MusicBrainz dump (note, 2026-12-21)
