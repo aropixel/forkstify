@@ -155,8 +155,12 @@ Composer reports 64 security advisories over 16 packages, to look at.
 The plan is in [the hub's note](design/service.md#the-plan-for-the-hubs-pages-and-the-showcase-2026-12-20)
 (H0–H6 for the hub, S1–S5 for the showcase), its means in
 [0079](decisions/0079-building-the-hub-pages-and-the-showcase.md). H0–H6
-done (2026-12-21). Next: the showcase, S1–S5. Waiting on Joel: its new
-private repository (its name, and where it is hosted).
+done (2026-12-21). The showcase's private repository is
+`forkstify-website` (created 2026-12-21, cloned beside this one); S1,
+its skeleton, is done — Astro 7 static, `/` and `/fr/` (the first visit
+following the browser), the hub's header and footer, the Signal files
+copied from the hub at build, the hub's and the site's addresses as
+build settings. Next: S2, the home after the mockup "Website · home".
 
 ## The service is called the hub (2026-12-20)
 

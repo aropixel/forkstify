@@ -283,7 +283,12 @@ The hub, in `hub/`:
 The showcase, in its own private repository (Astro):
 
 - **S1** the skeleton (layout, `/` and `/fr/`, the stylesheet from the
-  hub); **S2** the home after the mockup "Website · home" (its seven
+  hub) — **done** (2026-12-21), in the private repository
+  `forkstify-website`: Astro 7, `bin/npm` in a container; the Signal
+  files copied at build from the forkstify checkout beside it, or from
+  the hub's `/signal/`; its links to the hub go through `/language/<code>?back=`
+  so the hub opens in the same language — two addresses of the hub the
+  showcase now relies on; **S2** the home after the mockup "Website · home" (its seven
   sections, how to start with the latest release, the account block
   leading to the hub); **S3** the other pages (what it does, how it
   starts, download); **S4** the words, French aligned on the app's
