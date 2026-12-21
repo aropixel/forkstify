@@ -160,7 +160,12 @@ done (2026-12-21). The showcase's private repository is
 its skeleton, is done — Astro 7 static, `/` and `/fr/` (the first visit
 following the browser), the hub's header and footer, the Signal files
 copied from the hub at build, the hub's and the site's addresses as
-build settings. Next: S2, the home after the mockup "Website · home".
+build settings. S2, the home, is done too: the hero's fork, the seven
+sections, how it starts with the latest release (read from GitHub at
+build: 0.2.0, Linux), the account; covers drawn as gradients, no
+album art; French in the app's words (choix, patchs, decimal comma).
+Seen in headless Chromium at desktop and phone widths. Next: S3, the
+other pages (what it does, how it starts, download).
 
 ## The service is called the hub (2026-12-20)
 

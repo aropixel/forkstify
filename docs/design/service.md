@@ -290,7 +290,11 @@ The showcase, in its own private repository (Astro):
   so the hub opens in the same language — two addresses of the hub the
   showcase now relies on; **S2** the home after the mockup "Website · home" (its seven
   sections, how to start with the latest release, the account block
-  leading to the hub); **S3** the other pages (what it does, how it
+  leading to the hub) — **done** (2026-12-21): the release read from
+  GitHub's API when the site is built (version, date, systems from the
+  archives' names), a plainer sentence when it does not answer; the
+  engine numbers shown are the defaults of docs/tuning.md; the French
+  already in the app's words (S4's half for the home); **S3** the other pages (what it does, how it
   starts, download); **S4** the words, French aligned on the app's
   (choix, patchs, decimal comma) and English; **S5** online, with
   `/@handle` redirected.
