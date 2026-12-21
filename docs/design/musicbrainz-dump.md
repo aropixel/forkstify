@@ -200,27 +200,64 @@ everywhere; a search ranked by fame (typing "Air" finds the French
 band first); no limit and no outage of MusicBrainz in the listener's
 way. A dump a few days old is fine for discographies.
 
-**A public call**: read-only routes with no account, as MusicBrainz's
-own API — a rate limit per IP address (Symfony's RateLimiter), HTTP
-cache headers so the server's cache answers the repeated calls. CC0
-data, nothing to protect but the load. A git profile uses it without an
-account, and the app falls back to MusicBrainz's API when the hub does
-not answer: the hub stays an accelerator, optional (0037), the API
-client is already there.
+**Static files, read by key** (Joel, after a friend's hint): no query
+on the hub at all. The app always knows the key — an MBID, a Spotify
+id —, so each answer is a file at an address it can compute:
 
-**The storage — weighed:**
+- `artist/<mbid>.json` — the artist, its aliases, relations and Spotify
+  link;
+- `discography/<mbid>.json` — the discography file, ready;
+- `spotify/<id>.json` — the MBID behind a Spotify link.
 
-| | Typos | To run | |
-|---|---|---|---|
-| MariaDB's FULLTEXT | no, and poor with accents | already there | not enough |
-| PostgreSQL, `pg_trgm` and `unaccent` | good (trigram similarity) | a second database server | good, heavier |
-| Meilisearch (Rust, MIT) | very good, made for search-as-you-type, custom ranking | a service to keep running | the best search |
-| **SQLite with FTS5** (trigram tokenizer) | partial (substrings, no true typo tolerance) | **none**: one file read by PHP | the simplest |
+About a million small files, sharded by the key's first characters.
+The hub's web server serves them as they are: **no code on the hub**,
+no database, no rate limit to write, HTTP caching for free. Public by
+nature, no account — a git profile reads them as any other (0037); the
+app falls back to MusicBrainz's API when a file does not answer, the
+API client is already there. Object storage (an S3) would do as well,
+one more service; the hub's server is enough until the traffic says
+otherwise.
 
-Proposed: **one SQLite file** holding the whole light base, for the
-lookups and the search; names normalized (no accents, lower case), the
-aliases with them, a prefix or trigram match ranked by the fame score.
-If the typos hurt in use, Meilisearch for the search alone, later.
+**The search, in the app**: a key-less query cannot be a static file.
+The app downloads the names index (39 MB gzipped, less if only the
+artists above a fame threshold are kept), refreshed with the rest, and
+searches locally — no network, no latency, typo tolerance written in
+Rust, ranked by the fame score; it works without the hub too. The other
+way, an index file per name prefix (`names/ai.json`…), downloads
+nothing ahead but tolerates no typo.
+
+**Weighed and set aside** (2026-12-21): a database on the hub —
+MariaDB's FULLTEXT (no typo tolerance, poor with accents), PostgreSQL
+with `pg_trgm` and `unaccent` (good, a second database server),
+Meilisearch (the best search, a service to run), one SQLite file with
+FTS5 (no service, partial typo tolerance); and reading a database over
+HTTP range requests (SQLite as sql.js-httpvfs did, DuckDB on Parquet) —
+no proven Rust library for the first, a heavy dependency for the
+second. AWS's S3 Select would tie forkstify to AWS (closed to new
+customers in 2024, not verified).
+
+**Knowing what changed** — no file is invalidated, the changes are
+published:
+
+- Each build writes a **manifest**, the hash of each file's canonical
+  content by key, kept beside the build as an asset; the next build
+  diffs against it.
+- Each build publishes **`changes/<build>.json`**: the keys whose file
+  changed, with what changed — `release` (a record appeared), `edited`,
+  `gone` (an MBID merged away, with its new MBID). `latest.json` names
+  the current build and the builds still kept.
+- The app keeps the last build it read; on start (or once a day) it
+  reads `latest.json`, then the change lists since its build, keeps the
+  keys of its own artists, and fetches those files again. A `release`
+  for one of its artists **is** the new-release watch
+  ([new-releases.md](new-releases.md)), with no call per artist.
+- Each file also carries its build and hash: a conditional request
+  (`If-None-Match` on the server's ETag) confirms a file cheaply, for an
+  app that missed too many builds.
+- The names stay stable (`<mbid>.json`): the change lists say when to
+  read again. Names carrying the hash (`<mbid>.<hash>.json`, cached
+  forever) were weighed: they need a manifest of a million entries on
+  the app's side, for nothing the change lists do not already give.
 
 **The update, automated, off the maintainer's machine:**
 
@@ -231,17 +268,16 @@ If the typos hurt in use, Meilisearch for the search alone, later.
 - *A full rebuild is cheap*: one pass, read as a stream — downloaded,
   decompressed and read on the fly, the dump never written to disk.
 - **A scheduled GitHub Actions workflow** on the public repository,
-  once or twice a week: the core reads the dump and builds the SQLite
-  file. A standard runner on a public repository is free and unlimited —
-  4 CPU, 16 GB of memory, 14 GB of disk, 6 hours a job (GitHub's
-  runner reference, read 2026-12-21).
-- **It publishes the file compressed**, as a release asset with its
-  checksum: CC0, nothing against it being public.
-- **The hub fetches it itself** on its scheduler (0082), checks the
-  checksum and swaps the file at once: no secret of the server on
-  GitHub, no row-by-row import, never a half-updated base. The swap
-  stands in for the incremental update.
-- The reference's harvest reads the same file: no separate pass on the
+  once or twice a week: the core reads the dump, writes the files, the
+  manifest and the change list. A standard runner on a public repository
+  is free and unlimited — 4 CPU, 16 GB of memory, 14 GB of disk, 6 hours
+  a job (GitHub's runner reference, read 2026-12-21).
+- **It publishes them compressed**, as release assets with their
+  checksums: CC0, nothing against it being public.
+- **The hub fetches them itself** on its scheduler (0082), checks the
+  checksums, unpacks into a new directory and switches a symbolic link
+  at once: no secret of the server on GitHub, never a half-updated tree.
+- The reference's harvest reads the same files: no separate pass on the
   maintainer's machine either.
 
 ## Direction — reading the tables as a stream
@@ -326,10 +362,11 @@ tagged.
    it replaces *what stays on the API* above, and the search index set
    aside there.
 9. **Its limits to check**: a GitHub release asset's size limit
-   (2 GiB per file, to verify) against the compressed file; the
-   server's disk and memory for the SQLite file (a few GB uncompressed,
-   to measure once built).
-10. **Its search**: SQLite's FTS5 tried on real queries — accents,
-    typos, homonyms — before Meilisearch is ruled in or out.
+   (2 GiB per file, to verify) against the compressed tree, split if
+   need be; the server's disk and inodes for a million files.
+10. **The search in the app**: the index's threshold and size, the
+    typo tolerance, tried on real queries — accents, typos, homonyms.
 11. **The fallback**: which calls the app sends to the hub first, and
-    how fast it falls back to MusicBrainz when the hub is slow.
+    how fast it falls back to MusicBrainz when a file does not answer.
+12. **The change lists' size**: how many keys change between two dumps
+    — measurable on two consecutive exports.
