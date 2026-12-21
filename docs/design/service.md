@@ -302,7 +302,10 @@ The showcase, in its own private repository (Astro):
   carries — today forkstify in a terminal, the desktop app in no
   release yet —, with the plugin, the Arch package and the source;
   **S4** the words, French aligned on the app's (choix, patchs,
-  decimal comma) and English; **S5** online, with
+  decimal comma) and English — **done** (2026-12-21): both read
+  through against the app, the tuning defaults, the setup and the
+  README; the home's first step says *download forkstify* while the
+  desktop app is in no release; a words check in the build; **S5** online, with
   `/@handle` redirected.
 
 Order: H0 → S1, S2 alongside H1, H2 → H3, H4 → H5 → S3–S5 → H6.

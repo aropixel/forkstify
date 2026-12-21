@@ -170,8 +170,11 @@ x86_64 archive with its size and checksums, the Omarchy plugin, the
 Arch package, from source, then three first steps; it says the
 desktop app is in no release yet. *What it does* and *how it starts*
 stay the home's sections. A words check stops the build when a
-sentence lacks its French. Next: S4, the words (English and French
-read through), then S5, online.
+sentence lacks its French. S4: both languages read through
+against the app — the engine defaults, the setup (all but the sound
+skippable), the plugin, the Arch package —; the home's first step
+says *download forkstify*, since the release carries the terminal
+only. Next: S5, online, with `/@handle` redirected to the hub.
 
 ## The service is called the hub (2026-12-20)
 
