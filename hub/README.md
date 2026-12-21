@@ -154,6 +154,7 @@ a hosted hub sets its own, never in the repository):
 | Variable | What |
 |---|---|
 | `APP_SECRET` | Symfony's secret |
+| `DEFAULT_URI` | the hub's own address, for the links the commands write (the emails of `app:accounts:inactive`) |
 | `DATABASE_URL` | the database: MariaDB 10.11 (MySQL 8.4 should do, untested) |
 | `OAUTH_ENCRYPTION_KEY` | encrypts the authorization codes and refresh tokens |
 | `OAUTH_PRIVATE_KEY`, `OAUTH_PUBLIC_KEY`, `OAUTH_PASSPHRASE` | the key pair that signs the access tokens |

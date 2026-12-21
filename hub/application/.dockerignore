@@ -22,6 +22,8 @@ phpunit.xml.dist
 phpunit.xml
 config/reference.php
 config/secrets/prod/prod.decrypt.private.php
+# the OAuth key pair: each hub makes its own (app:oauth:keys)
+config/jwt/*.pem
 public/assets
 public/build
 public/bundles
