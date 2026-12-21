@@ -174,7 +174,12 @@ sentence lacks its French. S4: both languages read through
 against the app — the engine defaults, the setup (all but the sound
 skippable), the plugin, the Arch package —; the home's first step
 says *download forkstify*, since the release carries the terminal
-only. Next: S5, online, with `/@handle` redirected to the hub.
+only. S5, first half: a 404 page that
+also sends `/@name` to the hub, a sitemap with both languages,
+robots.txt, and the README's *putting it online* (what the server
+adds: the 404, the `/@name` redirect, HTTPS, `www.`). Next: the
+server itself, once the domain is there; `SHOWCASE_URL` set on the
+hub's production.
 
 ## The service is called the hub (2026-12-20)
 
