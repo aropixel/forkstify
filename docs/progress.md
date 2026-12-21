@@ -4,6 +4,19 @@ Updated on **2026-12-20**. This file is the entry point for picking the work
 back up: what is done, what is waiting on Joel, what comes next.
 
 
+## The MusicBrainz dump (note, 2026-12-21)
+
+Joel asked whether MusicBrainz's database dump could cut the API calls.
+Decided: it serves the reference, on the maintainer's side only — a
+harvest that reads the dump's CC0 core and writes every discography in
+one pass, the projects and Spotify links with them, the new releases as
+the difference between two dumps; the long tail stays on the API.
+Found on the way: the cards' tags are MusicBrainz's genre associations,
+which are CC BY-NC-SA, not CC0 — at odds with 0031. Both in
+[`docs/design/musicbrainz-dump.md`](design/musicbrainz-dump.md); the
+genres' new source is to settle (Wikidata, the catalog's own words, or
+asking MetaBrainz) before the harvest is designed.
+
 ## Git users' profiles (H6, 2026-12-21)
 
 A light account (0076, 1): an account created on the hub as any other,
