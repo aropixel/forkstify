@@ -79,14 +79,15 @@ class ReferenceArchive
         }
     }
 
-    /** @return iterable<string, string> what the hub reads of an archive, by path */
+    /** @return iterable<string, string> what the hub reads of an archive (the reference's, or a fork's), by path */
     public static function readAll(string $archive): iterable
     {
         $root = 'phar://'.$archive.'/';
         foreach (new \RecursiveIteratorIterator(new \PharData($archive)) as $file) {
-            // <repository>-<commit>/<what the hub reads>, nothing deeper
+            // <repository>-<commit>/<what the hub reads>, nothing deeper;
+            // learned/ is a fork's (0076, 1), the reference has none
             $inside = substr($file->getPathname(), \strlen($root));
-            if (1 === preg_match('~\A[^/]+/((?:discography|cards|patches)/[a-z0-9][a-z0-9-]{0,199}\.toml|catalog\.toml)\z~', $inside, $match)) {
+            if (1 === preg_match('~\A[^/]+/((?:discography|cards|patches|learned/artists|learned/patches)/[a-z0-9][a-z0-9-]{0,199}\.toml|catalog\.toml)\z~', $inside, $match)) {
                 yield $match[1] => $file->getContent();
             }
         }

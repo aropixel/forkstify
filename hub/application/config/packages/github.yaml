@@ -10,6 +10,11 @@ framework:
                     Accept: 'application/vnd.github+json'
                     User-Agent: 'forkstify-hub'
                     X-GitHub-Api-Version: '2022-11-28'
+            # reads light accounts' public repositories (0076, 1), any forge
+            forks.client:
+                scope: 'https://(codeload\.github\.com|gitlab\.com|codeberg\.org)/'
+                headers:
+                    User-Agent: 'forkstify-hub'
 
 when@test:
     framework:
@@ -17,6 +22,10 @@ when@test:
             scoped_clients:
                 github.client:
                     mock_response_factory: App\Tests\Discography\GitHubMock
+                forks.client:
+                    mock_response_factory: App\Tests\Catalog\ForkMock
     services:
         App\Tests\Discography\GitHubMock:
+            public: true
+        App\Tests\Catalog\ForkMock:
             public: true

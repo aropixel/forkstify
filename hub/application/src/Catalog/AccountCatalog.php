@@ -17,6 +17,8 @@ use Doctrine\ORM\EntityManagerInterface;
  * - its own links (`learned/artists/`), which always win (0055);
  * - the artists it added and did not exclude (0053), with their familiarity.
  *
+ * A light account's files are its public repository's (0076, 1).
+ *
  * The Spotify library the core also counts as added stays on the
  * computer (0030): an artist known only from it is not on the hub.
  */
@@ -28,6 +30,7 @@ class AccountCatalog
     public function __construct(
         private readonly ReferenceCards $reference,
         private readonly EntityManagerInterface $entities,
+        private readonly Fork $fork,
     ) {
     }
 
@@ -181,9 +184,12 @@ class AccountCatalog
         return $cards;
     }
 
-    /** @return array<string, string> the account's catalog files, by path */
+    /** @return array<string, string> the account's catalog files, by path: synced, or read from its repository (0076, 1) */
     private function files(Account $account): array
     {
+        if (null !== $account->getFork()) {
+            return $this->fork->files($account);
+        }
         $rows = $this->entities->createQueryBuilder()
             ->select('f.path', 'f.content')
             ->from(File::class, 'f')

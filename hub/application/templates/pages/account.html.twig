@@ -89,6 +89,32 @@
                 </form>
             </section>
 
+            <section class="card" id="repository">
+                <h2>{{ 'my catalog on git'|trans }}</h2>
+                <p class="dim small">{{ 'for a catalog kept in a repository rather than synced here'|trans }}</p>
+                {% if account.fork %}
+                    {% if account.forkProblem %}
+                        <p><strong>{{ 'The last reading failed.'|trans }}</strong><br><span class="dim small">{{ account.forkProblem|trans }}</span></p>
+                    {% elseif account.forkReadAt %}
+                        <p><span class="sg-dot" aria-hidden="true"></span> <strong>{{ 'read from your repository'|trans }}</strong><br>
+                        <span class="dim small">{{ 'last read %ago%, read again every day'|trans({'%ago%': account.forkReadAt|ago}) }}</span></p>
+                    {% endif %}
+                {% else %}
+                    <p class="dim small">{{ 'If forkstify keeps your catalog in a public repository, paste its address: your profile is drawn from it, with the same switches, and read again every day. No computer needs to sync with this account.'|trans }}</p>
+                {% endif %}
+                <form method="post" action="{{ path('account_repository') }}">
+                    <label for="repository">{{ 'its address'|trans }}</label>
+                    <input type="url" id="repository" name="repository" value="{{ account.fork }}" placeholder="https://github.com/you/catalog" spellcheck="false" aria-describedby="repository-hint">
+                    <p class="hint" id="repository-hint">{{ 'public, on GitHub, GitLab or Codeberg'|trans }}</p>
+                    <input type="hidden" name="_csrf_token" value="{{ csrf_token('account_repository') }}">
+                    <div class="actions tight">
+                        <button type="submit">{{ account.fork ? 'read it again'|trans : 'read it'|trans }}</button>
+                        {% if account.fork %}<button type="submit" name="stop" value="1" class="sg-btn sg-btn-quiet">{{ 'stop reading it'|trans }}</button>{% endif %}
+                    </div>
+                </form>
+                {% if account.fork and last %}<p class="dim small">{{ 'While an address is here, your profile is drawn from the repository, not from what your computers synced.'|trans }}</p>{% endif %}
+            </section>
+
             <section class="card" id="patches">
                 <h2>{{ 'my patches'|trans }}</h2>
                 <p class="dim small">{{ 'made by picking from a catalog on this hub'|trans }}</p>
@@ -108,7 +134,9 @@
             <section class="card" id="data">
                 <h2>{{ 'my data'|trans }}</h2>
                 <p class="dim small">{{ 'kept on this hub'|trans }}</p>
-                {% if last %}
+                {% if account.fork and not last %}
+                    <p class="dim">{{ 'Your catalog lives in your repository: this hub keeps only what it read of it, to draw your profile.'|trans }}</p>
+                {% elseif last %}
                     <p><span class="sg-dot" aria-hidden="true"></span> <strong>{{ 'in sync with this account'|trans }}</strong><br>
                     <span class="dim small">{{ 'last change received %ago%, from “%computer%”'|trans({'%ago%': last.lastSyncAt|ago, '%computer%': last.name}) }}</span></p>
                 {% else %}

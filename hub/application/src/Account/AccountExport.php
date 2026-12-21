@@ -95,6 +95,7 @@ final class AccountExport
             'email_confirmed' => null !== $account->getEmailVerifiedAt(),
             'created' => $account->getCreatedAt()->format(\DATE_ATOM),
             'last_seen' => $account->getLastSeenAt()?->format(\DATE_ATOM),
+            'repository' => $account->getFork(),
             'computer' => $devices,
             'history' => $history,
             'discography_sent' => $sent,

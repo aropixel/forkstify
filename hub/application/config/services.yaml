@@ -21,3 +21,10 @@ services:
 
     # add more service definitions when explicit configuration is needed
     # please note that last definitions always *replace* previous ones
+
+when@test:
+    services:
+        # the tests' own reference snapshot, apart from the one dev pulls
+        App\Catalog\ReferenceCards:
+            arguments:
+                $file: '%kernel.project_dir%/var/reference/test/catalog.json'

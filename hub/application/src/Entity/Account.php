@@ -58,6 +58,22 @@ class Account implements UserInterface, PasswordAuthenticatedUserInterface
     #[ORM\Column(options: ['default' => false])]
     private bool $public = false;
 
+    /**
+     * The public git repository a light account's profile is read from
+     * (0076, 1), as `https://<host>/<owner>/<name>`; null for an account
+     * that syncs.
+     */
+    #[ORM\Column(length: 255, nullable: true)]
+    private ?string $fork = null;
+
+    /** The last time the repository was read whole. */
+    #[ORM\Column(nullable: true)]
+    private ?\DateTimeImmutable $forkReadAt = null;
+
+    /** Why the last read failed, an English sentence; null when it did not. */
+    #[ORM\Column(length: 255, nullable: true)]
+    private ?string $forkProblem = null;
+
     #[ORM\Column]
     private string $password = '';
 
@@ -226,5 +242,43 @@ class Account implements UserInterface, PasswordAuthenticatedUserInterface
     public function warnedOfInactivity(\DateTimeImmutable $now): void
     {
         $this->inactivityWarnedAt = $now;
+    }
+
+    public function getFork(): ?string
+    {
+        return $this->fork;
+    }
+
+    public function getForkReadAt(): ?\DateTimeImmutable
+    {
+        return $this->forkReadAt;
+    }
+
+    public function getForkProblem(): ?string
+    {
+        return $this->forkProblem;
+    }
+
+    /** Reads the profile from a repository from now on, or no longer (null). */
+    public function followFork(?string $fork): void
+    {
+        $this->fork = $fork;
+        $this->forkReadAt = null;
+        $this->forkProblem = null;
+    }
+
+    /** Read whole; a repository that moved keeps the account alive, as a sync does (0043). */
+    public function forkRead(\DateTimeImmutable $now, bool $moved): void
+    {
+        $this->forkReadAt = $now;
+        $this->forkProblem = null;
+        if ($moved) {
+            $this->seen($now);
+        }
+    }
+
+    public function forkFailed(string $problem): void
+    {
+        $this->forkProblem = $problem;
     }
 }

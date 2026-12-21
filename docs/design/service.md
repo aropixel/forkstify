@@ -267,8 +267,18 @@ The hub, in `hub/`:
   states.
 - **H5 · hosted patches** (0075) — **done** (2026-12-21); direction: an unpublished patch answers at a private address carrying a key, so its owner can open it in the app before publishing (0075 said both "private until published" and "its address to copy"); a new version (editing) waits — storage and address, look inside,
   pick (three columns, a to z), publish.
-- **H6 · git users' profiles** (0076) — the light account, the fork read
-  and read again.
+- **H6 · git users' profiles** (0076) — **done** (2026-12-21): any
+  account may paste a public repository's address in "my profile";
+  while it is there, the profile, the map and picking are drawn from it
+  instead of the synced files. Direction: read as the forge's archive of
+  the default branch (`HEAD`), with no git — GitHub, GitLab and
+  Codeberg, whose archives need no credentials; another forge or a
+  server of one's own waits for someone asking. The catalog files
+  (`cards/`, `learned/artists/`, `learned/patches/`) kept in
+  `var/forks/`, the cards the reference has word for word left out (a
+  fork carries every card); read at once, then daily by
+  `app:forks:read`; a repository that moved counts as a sign of life
+  for the inactivity rule (0043), the last read kept when one fails.
 
 The showcase, in its own private repository (Astro):
 

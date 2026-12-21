@@ -112,12 +112,13 @@ the app's OAuth client, `forkstify-app`.
 
 ### Scheduled tasks
 
-A hosted hub runs two commands on a schedule:
+A hosted hub runs these commands on a schedule:
 
 | Command | When | What |
 |---|---|---|
 | `bin/console app:reference:pull` | every hour | takes in the reference catalog's discographies when it moved |
 | `bin/console app:reference:propose` | every hour, after the pull | opens a pull request on the reference once 50 discographies wait, one open at a time (0041) |
+| `bin/console app:forks:read` | once a day | reads the light accounts' public repositories again, the profiles drawn from them (0076); one that moved keeps its account alive |
 | `bin/console app:accounts:inactive` | once a day | warns the accounts no computer has synced for eleven months, deletes those warned a month ago and still left alone (0043) |
 
 ### Following the reference catalog

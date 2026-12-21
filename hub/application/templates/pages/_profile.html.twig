@@ -17,7 +17,8 @@
             <span class="avatar big" aria-hidden="true">{{ profile.name|first|upper }}</span>
             <div>
                 <h1><a href="{{ path('profile', {handle: profile.handle}) }}">{{ profile.name }}</a></h1>
-                <p class="dim">{{ address }} · {{ 'here since %date%'|trans({'%date%': profile.createdAt|date('Y-m-d')}) }}</p>
+                <p class="dim">{{ address }} · {{ 'here since %date%'|trans({'%date%': profile.createdAt|date('Y-m-d')}) }}
+                    {%- if profile.fork and profile.shows('map') %} · <a href="{{ profile.fork }}" rel="nofollow noopener">{{ 'the catalog’s repository'|trans }}</a>{% endif %}</p>
             </div>
         </div>
         {% if profile.about %}<p class="lead">{{ profile.about }}</p>{% endif %}

@@ -6,6 +6,8 @@ use App\Account\AccountDeletion;
 use App\Account\AccountExport;
 use App\Account\Handle;
 use App\Catalog\AccountCatalog;
+use App\Catalog\Fork;
+use App\Catalog\ForkUnreadable;
 use App\Entity\Account;
 use App\Entity\FormerHandle;
 use App\Entity\HostedPatch;
@@ -186,6 +188,48 @@ final class AccountController extends AbstractController
         }
 
         return $this->render('pages/account_delete.html.twig', ['error' => $error], new Response(status: null === $error ? 200 : 422));
+    }
+
+    /**
+     * A light account's repository (0076, 1): pasted, read at once, and
+     * from then on the profile's source; emptied, the account's synced
+     * files are again.
+     */
+    #[Route('/account/repository', name: 'account_repository', methods: ['POST'])]
+    public function repository(Request $request, #[CurrentUser] Account $account, Fork $fork): RedirectResponse
+    {
+        if (!$this->isCsrfTokenValid('account_repository', (string) $request->request->get('_csrf_token'))) {
+            $this->addFlash('error', 'The form expired. Try again.');
+
+            return $this->redirectToRoute('account', ['_fragment' => 'repository']);
+        }
+        $pasted = trim((string) $request->request->get('repository'));
+        if ('' === $pasted || $request->request->has('stop')) {
+            $fork->forget($account);
+            $account->followFork(null);
+            $this->entities->flush();
+            $this->addFlash('notice', 'Your profile is no longer read from a repository.');
+
+            return $this->redirectToRoute('account', ['_fragment' => 'repository']);
+        }
+        if (null === $address = Fork::address($pasted)) {
+            $this->addFlash('error', 'Paste the address of a public repository on GitHub, GitLab or Codeberg, as https://github.com/you/catalog.');
+
+            return $this->redirectToRoute('account', ['_fragment' => 'repository']);
+        }
+        if ($address !== $account->getFork()) {
+            $fork->forget($account);
+            $account->followFork($address);
+        }
+        try {
+            $fork->read($account);
+            $this->addFlash('notice', 'Read. Your profile shows what the repository holds, and is read again every day.');
+        } catch (ForkUnreadable $problem) {
+            $this->addFlash('error', $problem->getMessage());
+        }
+        $this->entities->flush();
+
+        return $this->redirectToRoute('account', ['_fragment' => 'repository']);
     }
 
     /**

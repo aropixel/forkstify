@@ -4,6 +4,24 @@ Updated on **2026-12-20**. This file is the entry point for picking the work
 back up: what is done, what is waiting on Joel, what comes next.
 
 
+## Git users' profiles (H6, 2026-12-21)
+
+A light account (0076, 1): an account created on the hub as any other,
+with the address of a public repository pasted in "my profile" — "my
+catalog on git" (GitHub, GitLab or Codeberg; `https://…`, `.git` or
+`git@…:` all read). The hub downloads the forge's archive of the
+default branch, keeps `cards/`, `learned/artists/` and
+`learned/patches/` in `var/forks/<env>/<account>.json`, leaves out the
+cards the reference has word for word, and composes the profile from
+them as for an account that syncs (`App\Catalog\Fork`, behind
+`AccountCatalog`) — the map, the catalog, the links and picking alike.
+Read at once when pasted, then every day by `app:forks:read` (a cron to
+add on the server); a failed read says why on "my profile" and keeps
+the last one; a repository that moved keeps the account alive (0043).
+The profile links the repository when its map is shown. Tried on
+Joel's public fork: read in 1.3 s, 325 artists, 727 links, 141 his —
+the same as the local clone in H3.
+
 ## Hosted patches (H5, 2026-12-21)
 
 Picking from a catalog, after the mockup "Website · pick from a catalog,
@@ -136,9 +154,9 @@ Composer reports 64 security advisories over 16 packages, to look at.
 
 The plan is in [the hub's note](design/service.md#the-plan-for-the-hubs-pages-and-the-showcase-2026-12-20)
 (H0–H6 for the hub, S1–S5 for the showcase), its means in
-[0079](decisions/0079-building-the-hub-pages-and-the-showcase.md). Next:
-H0, the hub's frame. Waiting on Joel: the showcase's new private
-repository (its name, and where it is hosted).
+[0079](decisions/0079-building-the-hub-pages-and-the-showcase.md). H0–H6
+done (2026-12-21). Next: the showcase, S1–S5. Waiting on Joel: its new
+private repository (its name, and where it is hosted).
 
 ## The service is called the hub (2026-12-20)
 
