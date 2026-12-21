@@ -57,6 +57,14 @@ Measured on the dump (8 minutes a pass): the canon by labels and
 reissues, the reference's 428 linked artists without a card; three
 sources to widen the reference — the graph's gaps, the hub's demand,
 the canon in waves. To settle: the first wave's size.
+Then Joel's idea, a direction: a light MusicBrainz on the hub, served
+by public read-only routes (no account, rate-limited, the app falling
+back to the API). Measured: 1.06 million artists, 3.77 million records,
+24.8 million tracks — about 1.5 GB gzipped, 110 MB without the tracks.
+Proposed: one SQLite file (FTS5 for the search, ranked by the fame
+score), rebuilt by a scheduled GitHub Actions workflow reading the dump
+as a stream, published as a release asset, fetched and swapped by the
+hub's scheduler — nothing on the maintainer's machine.
 
 ## Git users' profiles (H6, 2026-12-21)
 

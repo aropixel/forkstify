@@ -13,7 +13,9 @@ uncontradicted; **to settle** = open question.
 
 **The dump serves the reference, on the maintainer's side, and nowhere
 else for now.** Not in the app (7 GB to download is no player's
-business); not on the hub (below, *what stays on the API*).
+business). The hub was first set aside too (below, *what stays on
+the API*); Joel reopened it the same day — *a light MusicBrainz on the
+hub*, further down.
 
 **No new service for the genres.** Wikidata was weighed and set aside:
 Joel does not want forkstify to depend on one more service, and the
@@ -86,7 +88,9 @@ The associations of genres to artists (`artist_tag`, `tag`,
   A few calls per listener, at a human pace: the limit does not bite
   there. A search index on the hub was weighed and set aside: MySQL's
   fuzzy matching is far below MusicBrainz's, and git users would come to
-  depend on the hub, which 0037 keeps optional.
+  depend on the hub, which 0037 keeps optional. Both objections are
+  answered by the direction below, which replaces this bullet if Joel
+  takes it.
 
 ## Widening the reference — measured on 2026-12-21
 
@@ -124,6 +128,18 @@ few GB.
   past; a streaming-era artist ranks low (Aya Nakamura 12,535, Flavien
   Berger 83,012); film composers and jazz rank very high (many
   soundtracks, many reissues); Japan is well documented.
+- **The fame score, refined the same day** with Joel (soundtracks no
+  longer counted, the little-known out): `3·log(1 + editions of the
+  most-issued record) + log(1 + records reissued) + log(1 + external
+  links)` — the labels dropped, they carried prolific niches. A famous
+  artist has one record issued again and again (Springsteen 187
+  editions, Lady Gaga 170), a niche one does not, however much it
+  publishes (Merzbow 17, Muslimgauze 9); the links lift the streaming
+  era. The top: Springsteen, Miles Davis, Lady Gaga, Kate Bush, Carole
+  King, The Beatles, Pink Floyd, Taylor Swift…; Merzbow falls to 132,
+  Muslimgauze to 862, Coltrane stays 29th, Aya Nakamura rises to 4,598.
+  The reference against it: 121 in the top 1,000, 169 in the top 2,000,
+  254 in the top 5,000, a median rank of 4,859.
 - **The graph's own gaps**: the reference links to **428 artists that
   have no card** (517 links, nearly all `audience`), 66 of them linked
   from two cards or more — Fleetwood Mac, James Brown, Future,
@@ -145,6 +161,88 @@ few GB.
 Each card still needs what the dump does not hold: its top tracks and
 neighbours (Deezer, one call per artist), its tags (the agent, by pull
 request, 0080), its vector. The waves are sized by what can be reviewed.
+
+## Direction — a light MusicBrainz on the hub (Joel, 2026-12-21)
+
+Joel's idea: the hub holds a light copy of MusicBrainz, and the app asks
+the hub instead of MusicBrainz and its limit.
+
+**What the app needs** — the four uses of the table above, genres gone
+with 0080:
+
+| Use | What the hub holds |
+|---|---|
+| A card made on the fly | the artist (name, sort name, type, country, years, aliases, disambiguation), its relations (members, projects), its Spotify link; a Spotify link → MBID index |
+| Its discography | its albums, EPs and singles, each with its earliest official release and that release's tracks — the file `discography/<slug>.toml` itself, ready |
+| The free search | names and aliases, records' titles, ranked by the fame score (*widening the reference*) |
+| The new-release watch | what changed for a list of MBIDs since a date |
+
+**Measured on the export of 2026-12-16** (one pass, about 10 minutes;
+kept as the harvest keeps — album, EP or single, no secondary type but
+Soundtrack, or Remix on an album or an EP; per group its earliest
+official release):
+
+| Part | Count | Gzipped JSON |
+|---|---|---|
+| Artists credited on a kept record, with aliases, relations, Spotify link | 1,063,694 of 3,072,060 | 69 MB |
+| The search's names (names and aliases only) | the same | 39 MB |
+| Records (title, date, type, artists, Spotify link) | 3,766,252 | 357 MB |
+| Tracks (position, title, recording MBID) | 24,825,731 | 1.06 GB |
+| **Total** | | **about 1.5 GB**, against 7.9 GB for the dump |
+
+The tracks are 70 % of it; without them, artists and names make 110 MB.
+326,360 artists and 943,157 records carry a Spotify link.
+
+**What it brings**: a discography in one call instead of pages at one
+request a second; the same reading of the dump for the reference's
+harvest and for the hub, so the same rules and the same files
+everywhere; a search ranked by fame (typing "Air" finds the French
+band first); no limit and no outage of MusicBrainz in the listener's
+way. A dump a few days old is fine for discographies.
+
+**A public call**: read-only routes with no account, as MusicBrainz's
+own API — a rate limit per IP address (Symfony's RateLimiter), HTTP
+cache headers so the server's cache answers the repeated calls. CC0
+data, nothing to protect but the load. A git profile uses it without an
+account, and the app falls back to MusicBrainz's API when the hub does
+not answer: the hub stays an accelerator, optional (0037), the API
+client is already there.
+
+**The storage — weighed:**
+
+| | Typos | To run | |
+|---|---|---|---|
+| MariaDB's FULLTEXT | no, and poor with accents | already there | not enough |
+| PostgreSQL, `pg_trgm` and `unaccent` | good (trigram similarity) | a second database server | good, heavier |
+| Meilisearch (Rust, MIT) | very good, made for search-as-you-type, custom ranking | a service to keep running | the best search |
+| **SQLite with FTS5** (trigram tokenizer) | partial (substrings, no true typo tolerance) | **none**: one file read by PHP | the simplest |
+
+Proposed: **one SQLite file** holding the whole light base, for the
+lookups and the search; names normalized (no accents, lower case), the
+aliases with them, a prefix or trigram match ranked by the fame score.
+If the typos hurt in use, Meilisearch for the search alone, later.
+
+**The update, automated, off the maintainer's machine:**
+
+- *Not incremental from MusicBrainz*: the live feed's replication
+  packets are CC BY-NC-SA, need a token (free for non-commercial use),
+  and apply to a full PostgreSQL mirror of MusicBrainz (Live_Data_Feed
+  and About/Data_License, read 2026-12-21).
+- *A full rebuild is cheap*: one pass, read as a stream — downloaded,
+  decompressed and read on the fly, the dump never written to disk.
+- **A scheduled GitHub Actions workflow** on the public repository,
+  once or twice a week: the core reads the dump and builds the SQLite
+  file. A standard runner on a public repository is free and unlimited —
+  4 CPU, 16 GB of memory, 14 GB of disk, 6 hours a job (GitHub's
+  runner reference, read 2026-12-21).
+- **It publishes the file compressed**, as a release asset with its
+  checksum: CC0, nothing against it being public.
+- **The hub fetches it itself** on its scheduler (0082), checks the
+  checksum and swaps the file at once: no secret of the server on
+  GitHub, no row-by-row import, never a half-updated base. The swap
+  stands in for the incremental update.
+- The reference's harvest reads the same file: no separate pass on the
+  maintainer's machine either.
 
 ## Direction — reading the tables as a stream
 
@@ -221,4 +319,17 @@ tagged.
 6. **The new releases**: whether the listener's own watch
    ([new-releases.md](new-releases.md)) keeps asking the API for the
    artists outside the reference, or waits for the reference.
-7. **How often**: every dump (twice a week), or once a week.
+7. **How often**: every dump, or once a week. The export directory
+   listed two exports, on 2026-12-15 and 2026-12-16: the rhythm is to
+   be confirmed.
+8. **The light MusicBrainz on the hub**: whether Joel takes it — then
+   it replaces *what stays on the API* above, and the search index set
+   aside there.
+9. **Its limits to check**: a GitHub release asset's size limit
+   (2 GiB per file, to verify) against the compressed file; the
+   server's disk and memory for the SQLite file (a few GB uncompressed,
+   to measure once built).
+10. **Its search**: SQLite's FTS5 tried on real queries — accents,
+    typos, homonyms — before Meilisearch is ruled in or out.
+11. **The fallback**: which calls the app sends to the hub first, and
+    how fast it falls back to MusicBrainz when the hub is slow.
