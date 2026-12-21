@@ -177,9 +177,12 @@ says *download forkstify*, since the release carries the terminal
 only. S5, first half: a 404 page that
 also sends `/@name` to the hub, a sitemap with both languages,
 robots.txt, and the README's *putting it online* (what the server
-adds: the 404, the `/@name` redirect, HTTPS, `www.`). Next: the
-server itself, once the domain is there; `SHOWCASE_URL` set on the
-hub's production.
+adds: the 404, the `/@name` redirect, HTTPS, `www.`). Then the
+server's part: `.htaccess` (the 404, `/@name` redirected in 301,
+checked in an Apache container) and `bin/deploy` (build, then rsync
+over SSH to `DEPLOY_TARGET`, `.well-known` kept). Waiting: the domain,
+its DNS and certificate, a first `bin/deploy`, and `SHOWCASE_URL` on
+the hub's production.
 
 ## The service is called the hub (2026-12-20)
 
