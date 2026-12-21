@@ -18,11 +18,15 @@ for Joel to remove); the nine migrations pass, the schema validates,
 the 89 tests pass. Our deployment is a copy: the release built in the
 containers, sent by `rsync` over SSH, migrated and warmed over SSH, the
 scheduled commands in the server's cron — no Ansible; the tasks in
-Joel's private repository. Next: the subdomain `hub.forkstify.app`
-(PHP 8.4 FPM, its database, HTTPS), the production `.env.local` (the
-OAuth keys, Mailjet, `SHOWCASE_URL`), the deploy task, the crons
-(`app:forks:read`, `app:reference:pull`, `app:reference:propose`,
-`app:accounts:inactive`).
+Joel's private repository, `forkstify-private` (made a git repository
+and a private GitHub one the same day): `hub/bin/deploy [--dry-run]`
+builds with the Dockerfile's `app-build` stage, checked to clear its
+cache and make its keys in prod. Found on the way: the production
+build carried the local OAuth key pair (`config/jwt/*.pem` now in the
+`.dockerignore`); `DEFAULT_URI` added to the README's settings. The
+subdomain, its DNS and its database exist. Waiting on Joel: the
+document root on `public/`, the server's `.env.local` (its template in
+the private README), a first deploy, the four scheduled tasks.
 
 ## The MusicBrainz dump (note, 2026-12-21)
 
