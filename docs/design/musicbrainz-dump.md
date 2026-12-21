@@ -350,11 +350,12 @@ tagged.
    its neighbours' tags, its own knowledge), how often, and how many
    cards per pull request — beside [agent.md](agent.md).
 5. **The stream's memory**: measured for the artists' tables (a few
-   GB); `track` and `recording`, which the discographies need, are still
-   to be measured.
+   GB); the light pass, `track` included, ran in Python within a
+   13 GB container (2026-12-21) — the core in Rust will hold less.
 6. **The new releases**: whether the listener's own watch
    ([new-releases.md](new-releases.md)) keeps asking the API for the
-   artists outside the reference, or waits for the reference.
+   artists outside the reference, or waits for the reference. With the
+   light MusicBrainz, the change lists answer it for every artist.
 7. **How often**: every dump, or once a week. The export directory
    listed two exports, on 2026-12-15 and 2026-12-16: the rhythm is to
    be confirmed.
