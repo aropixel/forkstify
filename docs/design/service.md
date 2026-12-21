@@ -300,8 +300,9 @@ The showcase, in its own private repository (Astro):
   stay sections of the home, the anchors the hub's header already links
   to; the download page reads the release at build and says what it
   carries — today forkstify in a terminal, the desktop app in no
-  release yet —, with the plugin, the Arch package and the source; **S4** the words, French aligned on the app's
-  (choix, patchs, decimal comma) and English; **S5** online, with
+  release yet —, with the plugin, the Arch package and the source;
+  **S4** the words, French aligned on the app's (choix, patchs,
+  decimal comma) and English; **S5** online, with
   `/@handle` redirected.
 
 Order: H0 → S1, S2 alongside H1, H2 → H3, H4 → H5 → S3–S5 → H6.
