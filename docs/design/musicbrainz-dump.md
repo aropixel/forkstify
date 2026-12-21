@@ -15,6 +15,15 @@ uncontradicted; **to settle** = open question.
 else for now.** Not in the app (7 GB to download is no player's
 business); not on the hub (below, *what stays on the API*).
 
+**No new service for the genres.** Wikidata was weighed and set aside:
+Joel does not want forkstify to depend on one more service, and the
+catalog stays CC0 — relicensing it under CC BY-NC-SA to keep
+MusicBrainz's genres was weighed too and set aside (non-free for the
+distributions, share-alike on every fork, the vectors drawn into it).
+The tags become **the catalog's own words**: where they are missing, an
+agent run now and then over the whole reference proposes them by pull
+request, and the review is the pull request (0025).
+
 ## What the core asks MusicBrainz today
 
 | Use | Calls | Who pays them |
@@ -119,30 +128,41 @@ genre words per artist are protectable at all — a fact, or an extraction
 from a protected database — is a legal question this note does not
 settle.
 
-**The ways out**, to settle:
+**The way out**, decided above: the catalog's own words, an agent
+proposing the missing ones on the reference by pull request. The ways
+weighed: Wikidata's genres (CC0, one more service), relicensing the
+catalog (CC BY-NC-SA), asking MetaBrainz.
 
-1. **Wikidata's genres** (property P136): Wikidata is CC0, and
-   MusicBrainz's core already links most artists to their Wikidata item
-   (`l_artist_url`). The same four tags, from a CC0 source; Wikidata's
-   genres are often fewer and coarser.
-2. **The catalog's own words**: tags written by hand or by the
-   reference's review, the generated card born with country and decade
-   only, its genres added by its owner.
-3. **Keep them, and ask**: write to MetaBrainz to ask whether a handful of
-   genre words per artist, in a CC0 catalog, is a use they accept.
+**What a tag does in the engine** — why missing tags are not harmless:
 
-Whatever the way, the 516 cards of the reference carry tags drawn from
-the non-CC0 part today: they would be redone from the new source in one
-pass, which the dump harvest makes cheap if the source is Wikidata's
-(its links are in the same tables).
+- **0026's rule**: a Deezer neighbour stays `similar` only when the two
+  cards share a genre tag, otherwise it is `audience`; a card with no
+  genre tag turns all its neighbours into `audience`.
+- **The leaps** (`docs/tuning.md`): between `leap_floor_*` and
+  `leap_trust_*`, a leap needs a genre tag in common with the branch.
+- **The vectors** are made from the card's text, its tags with it.
+
+So a card born without genres branches less and leaps less until it is
+tagged.
 
 ## To settle
 
-1. **Genres**: Wikidata, the catalog's own words, or ask MetaBrainz.
-2. **The stream's memory**: the size of `track` and `recording` for the
+1. **When MusicBrainz's genres go**: now — the reference's 516 cards
+   retagged by the agent's first pass, `inc=genres` dropped from the
+   generation — or only if their licence becomes a problem. The dump
+   harvest reads the CC0 core, where the genre associations are not:
+   it could not carry them anyway.
+2. **A card made on the fly in a fork**: born with country and decade
+   only, its genres written by its owner — or by the agent once the card
+   reaches the reference; and 0026's rule waiting for a genre tag rather
+   than turning every neighbour into `audience` at birth.
+3. **The agent**: what it reads to propose a tag (the card, its links,
+   its neighbours' tags, its own knowledge), how often, and how many
+   cards per pull request — beside [agent.md](agent.md).
+4. **The stream's memory**: the size of `track` and `recording` for the
    reference's artists alone is to be measured on a real dump before the
    design is fixed.
-3. **The new releases**: whether the listener's own watch
+5. **The new releases**: whether the listener's own watch
    ([new-releases.md](new-releases.md)) keeps asking the API for the
    artists outside the reference, or waits for the reference.
-4. **How often**: every dump (twice a week), or once a week.
+6. **How often**: every dump (twice a week), or once a week.

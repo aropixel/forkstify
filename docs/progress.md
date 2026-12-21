@@ -13,9 +13,11 @@ one pass, the projects and Spotify links with them, the new releases as
 the difference between two dumps; the long tail stays on the API.
 Found on the way: the cards' tags are MusicBrainz's genre associations,
 which are CC BY-NC-SA, not CC0 — at odds with 0031. Both in
-[`docs/design/musicbrainz-dump.md`](design/musicbrainz-dump.md); the
-genres' new source is to settle (Wikidata, the catalog's own words, or
-asking MetaBrainz) before the harvest is designed.
+[`docs/design/musicbrainz-dump.md`](design/musicbrainz-dump.md); no new
+service for the genres (Wikidata set aside) and the catalog stays CC0:
+the tags become the catalog's own words, an agent proposing the missing
+ones on the reference by pull request. To settle: when MusicBrainz's
+genres go, and what a card made on the fly does without them.
 
 ## Git users' profiles (H6, 2026-12-21)
 
