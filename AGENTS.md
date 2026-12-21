@@ -32,7 +32,7 @@ here; `~/Work/chorizo/AGENTS.md` is authoritative on the machine.
 | `bin/dev-install`, `bin/release`, `bin/release-aur` | The maintainer's three: make this clone the forkstify that runs; cut a release (version, tag, push — the workflow does the rest); refresh the Arch package from a published archive and optionally push it to the AUR. |
 | `core/`           | The core library (`forkstify-core`): catalog, engine, learned layer, sound, services — everything but an interface ([0032](docs/decisions/0032-the-core-is-a-library-behind-commands.md)). `src/` keeps the terminal interface. |
 | `app/`            | The desktop app ([0035](docs/decisions/0035-the-desktop-app-svelte-on-the-frontier.md)): Tauri in `app/src`, the Svelte page in `app/ui`, the frontier's TypeScript types generated into `app/ui/src/lib/bindings`. `app/build` builds it in its own container (`app/Dockerfile`); the binary is `target/app/release/forkstify-app`. `app/dev` runs it with the page live — a save in `app/ui` shows at once, no rebuild (`app/dev build` once, and after a change in Rust). |
-| `hub/`         | The hub ([0038](docs/decisions/0038-the-service-symfony-in-the-repository.md)): Symfony on JoliCode's docker-starter, driven by `castor` from `hub/` (Symfony 8.2, PHP 8.4, MySQL 8.4), served locally on `hub.forkstify.local`. Its deployment lives elsewhere, privately. |
+| `hub/`         | The hub ([0038](docs/decisions/0038-the-service-symfony-in-the-repository.md)): Symfony on JoliCode's docker-starter, driven by `castor` from `hub/` (Symfony 8.2, PHP 8.4, MariaDB 10.11), served locally on `hub.forkstify.local`. Its deployment lives elsewhere, privately. |
 | `spikes/desktop/`  | The desktop spike: Tauri and librespot on Linux, macOS and Windows. Its own project. |
 | `bin/build`, `bin/test` | Build and test in the `forkstify-build` container (mise puts `bin/` on the `PATH`: `build`, `test`). The binary lands in `target/release/forkstify` and runs on the host. The image has had `make` and `perl` since 2026-12-05 (git2 builds libgit2, OpenSSL and libssh2, 0046): `docker build -t forkstify-build .` if it is older. |
 
@@ -321,6 +321,11 @@ The detail is in `docs/decisions/`. In summary:
   the showcase, a cookie on the hub; the Signal stylesheet copied from
   the app's tokens, checked, served by the hub
   ([0079](docs/decisions/0079-building-the-hub-pages-and-the-showcase.md)).
+- **The hub runs on MariaDB 10.11**, in production and in development;
+  MySQL not refused for whoever hosts their own, untested; our
+  deployment a copy — built in the containers, `rsync` over SSH, the
+  server's cron —, no Ansible, the tasks private
+  ([0081](docs/decisions/0081-the-hub-runs-on-mariadb.md)).
 - **Genre tags are the catalog's own words**: MusicBrainz's genre
   associations are CC BY-NC-SA, so they go; the reference's tags are
   its own, an agent proposing the missing ones by pull request; my

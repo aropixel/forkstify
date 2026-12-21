@@ -8,7 +8,7 @@ git. Anyone may host their own; the design and what is left to settle are
 in [docs/design/service.md](../docs/design/service.md).
 
 Built on JoliCode's [docker-starter](https://github.com/jolicode/docker-starter)
-(MIT, see `LICENSE.docker-starter`): Symfony 8.2, PHP 8.4, MySQL 8.4, Traefik, driven
+(MIT, see `LICENSE.docker-starter`): Symfony 8.2, PHP 8.4, MariaDB 10.11 (0081), Traefik, driven
 by [Castor](https://castor.jolicode.com). Every command below runs from
 this `hub/` directory.
 
@@ -42,7 +42,7 @@ may need to use `castor completion > /to/somewhere`.
 
 The Docker infrastructure provides a web stack with:
  - NGINX
- - MySQL
+ - MariaDB
  - PHP
  - Traefik
  - A container with some tooling:
@@ -154,7 +154,7 @@ a hosted hub sets its own, never in the repository):
 | Variable | What |
 |---|---|
 | `APP_SECRET` | Symfony's secret |
-| `DATABASE_URL` | the MySQL database |
+| `DATABASE_URL` | the database: MariaDB 10.11 (MySQL 8.4 should do, untested) |
 | `OAUTH_ENCRYPTION_KEY` | encrypts the authorization codes and refresh tokens |
 | `OAUTH_PRIVATE_KEY`, `OAUTH_PUBLIC_KEY`, `OAUTH_PASSPHRASE` | the key pair that signs the access tokens |
 | `MAILER_DSN` | where the emails go: Mailpit in development, `mailjet+api://PUBLIC_KEY:PRIVATE_KEY@default` for Mailjet, or any transport Symfony knows |

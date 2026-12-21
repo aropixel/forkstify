@@ -36,7 +36,9 @@ client.
 - **The stack** (Joel, 2026-12-05): **PHP 8.4**, started from **JoliCode's
   docker-starter** (the containers and the `castor` tasks for working on
   it), with **a deployment stack inside it, Castor and Ansible**. Joel sets
-  it up.
+  it up. *Since [0081](../decisions/0081-the-hub-runs-on-mariadb.md)
+  (2026-12-21): MariaDB 10.11, and our deployment a copy by `rsync`, no
+  Ansible.*
 - **Version 1**: accounts; the cards I added or changed; the learned
   layer synced between machines; the discographies, shared. Later:
   patches, public pages, proposing to the reference from the hub.

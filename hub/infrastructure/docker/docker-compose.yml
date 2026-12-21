@@ -8,7 +8,7 @@ x-templates:
         environment:
             - APP_ENV
         depends_on:
-            mysql:
+            mariadb:
                 condition: service_healthy
         volumes:
             - "../..:/var/www:cached"
@@ -16,25 +16,26 @@ x-templates:
             - worker
 
 volumes:
-    mysql-data: {}
+    mariadb-data: {}
     # # Needed if $XDG_ env vars have been overridden
     # builder-yarn-data: {}
 
 services:
-    mysql:
-        image: mysql:8.4
+    # MariaDB 10.11, the production's engine (0081)
+    mariadb:
+        image: mariadb:10.11
         environment:
-            - MYSQL_RANDOM_ROOT_PASSWORD=1
-            - MYSQL_USER=app
-            - MYSQL_PASSWORD=app
-            - MYSQL_DATABASE=app
+            - MARIADB_RANDOM_ROOT_PASSWORD=1
+            - MARIADB_USER=app
+            - MARIADB_PASSWORD=app
+            - MARIADB_DATABASE=app
         volumes:
-            - mysql-data:/var/lib/mysql
-            - ./services/mysql/initdb:/docker-entrypoint-initdb.d:ro
+            - mariadb-data:/var/lib/mysql
+            - ./services/mariadb/initdb:/docker-entrypoint-initdb.d:ro
         healthcheck:
-            # over TCP: the server MySQL runs while it initializes listens on
-            # the socket only, so it does not pass for ready
-            test: "mysqladmin ping -h 127.0.0.1"
+            # the image's own check: the server accepts connections and
+            # InnoDB has finished starting (not the init's temporary server)
+            test: "healthcheck.sh --connect --innodb_initialized"
             interval: 5s
             timeout: 5s
             retries: 10
@@ -54,7 +55,7 @@ services:
             - "../..:/var/www:cached"
             - "../../.home:/home/app:cached"
         depends_on:
-            mysql:
+            mariadb:
                 condition: service_healthy
         profiles:
             - default
@@ -95,6 +96,6 @@ services:
             # of $XDG_DATA_HOME
             # - "builder-yarn-data:/data/yarn"
         depends_on:
-            - mysql
+            - mariadb
         profiles:
             - builder

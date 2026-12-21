@@ -12,7 +12,7 @@ use function docker\docker_compose_exec;
 
 /**
  * Same idea as "castor builder -- <command>": proxies anything after "--" to
- * the mysql client inside the mysql container, in a non-interactive way with
+ * the mariadb client inside the mariadb container, in a non-interactive way with
  * the exit code propagated.
  *
  * castor mysql                       # interactive client
@@ -21,15 +21,15 @@ use function docker\docker_compose_exec;
  *
  * @param list<string> $params
  */
-#[AsTask(description: 'Connect to the MySQL database', aliases: ['mysql', 'db'])]
+#[AsTask(description: 'Connect to the MariaDB database', aliases: ['mysql', 'db'])]
 function client(#[AsArgsAfterOptionEnd] array $params = []): int
 {
-    $command = ['mysql', '-uapp', '-papp', 'app'];
+    $command = ['mariadb', '-uapp', '-papp', 'app'];
 
     if (!$params) {
-        io()->title('Connecting to the MySQL database');
+        io()->title('Connecting to the MariaDB database');
 
-        docker_compose(['exec', 'mysql', ...$command], context()->toInteractive());
+        docker_compose(['exec', 'mariadb', ...$command], context()->toInteractive());
 
         return 0;
     }
@@ -40,5 +40,5 @@ function client(#[AsArgsAfterOptionEnd] array $params = []): int
         $params = ['-e', implode(' ', $params)];
     }
 
-    return (int) docker_compose_exec([...$command, ...$params], context()->withInput(STDIN)->withAllowFailure(), service: 'mysql')->getExitCode();
+    return (int) docker_compose_exec([...$command, ...$params], context()->withInput(STDIN)->withAllowFailure(), service: 'mariadb')->getExitCode();
 }

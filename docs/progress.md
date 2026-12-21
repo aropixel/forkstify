@@ -4,6 +4,26 @@ Updated on **2026-12-21**. This file is the entry point for picking the work
 back up: what is done, what is waiting on Joel, what comes next.
 
 
+## The showcase online, the hub on MariaDB (2026-12-21)
+
+The showcase is in production on `forkstify.app` (S5 done): the domain,
+its DNS and certificate, a first `bin/deploy`. Left from S5:
+`SHOWCASE_URL` on the hub's production, which comes with it.
+
+The hub goes on the same server. [0081](decisions/0081-the-hub-runs-on-mariadb.md):
+MariaDB 10.11, the server's own, in development too — the
+docker-starter's `mariadb:10.11` on a new volume `mariadb-data` (the
+MySQL volume `forkstify_mysql-data` and its orphan container are left
+for Joel to remove); the nine migrations pass, the schema validates,
+the 89 tests pass. Our deployment is a copy: the release built in the
+containers, sent by `rsync` over SSH, migrated and warmed over SSH, the
+scheduled commands in the server's cron — no Ansible; the tasks in
+Joel's private repository. Next: the subdomain `hub.forkstify.app`
+(PHP 8.4 FPM, its database, HTTPS), the production `.env.local` (the
+OAuth keys, Mailjet, `SHOWCASE_URL`), the deploy task, the crons
+(`app:forks:read`, `app:reference:pull`, `app:reference:propose`,
+`app:accounts:inactive`).
+
 ## The MusicBrainz dump (note, 2026-12-21)
 
 Joel asked whether MusicBrainz's database dump could cut the API calls.

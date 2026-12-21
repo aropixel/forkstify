@@ -29,7 +29,7 @@ function symfony(bool $webApp = false): void
         docker_compose_run(['composer', 'require', 'webapp']);
     }
 
-    docker_compose_run(['sed', '-i', 's#^DATABASE_URL.*#DATABASE_URL=mysql://app:app@mysql:3306/app\?serverVersion=8.4.0\&charset=utf8mb4#', '.env']);
+    docker_compose_run(['sed', '-i', 's#^DATABASE_URL.*#DATABASE_URL=mysql://app:app@mariadb:3306/app\?serverVersion=10.11.2-MariaDB\&charset=utf8mb4#', '.env']);
     file_put_contents($gitIgnore, $gitIgnoreContent, \FILE_APPEND);
 }
 
