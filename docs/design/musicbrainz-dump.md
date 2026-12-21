@@ -88,6 +88,64 @@ The associations of genres to artists (`artist_tag`, `tag`,
   fuzzy matching is far below MusicBrainz's, and git users would come to
   depend on the hub, which 0037 keeps optional.
 
+## Widening the reference — measured on 2026-12-21
+
+Joel: could the dump give the major artists and their discographies, to
+make the reference complete — and on which criteria? MusicBrainz's
+popularity data (ratings, statistics, tags, edits) is outside the CC0
+core, so the criteria are what the core shows. Measured on the export
+of 2026-12-16 (`mbdump.tar.bz2`, 7.9 GB): **one pass over the whole dump
+takes 8 minutes** (lbzip2 then a tar stream, in a container), memory a
+few GB.
+
+- **3,072,060 artists**; 693,612 with at least one album or EP credited
+  to them alone (secondary types: none, or soundtrack, remix,
+  mixtape/street — 0029 and 0064 keep the first two; without mixtapes,
+  Young Thug fell to rank 459,865).
+- **The raw signals are noisy**: the editions count is topped by
+  self-publishers with thousands of digital editions in one or two
+  countries (Tôle-Ache first); the countries count by digital releases
+  that list 200 countries at once.
+- **The signals that hold**: the number of distinct **labels** of an
+  artist's official editions, the number of its records **reissued**
+  (three official editions or more), its most-issued record, a Wikidata
+  link (21 % of all artists, 94 % of the reference's), its aliases. A
+  mix of them on a log scale ranks first Ennio Morricone, Miles Davis,
+  The Beatles, Elton John, Pink Floyd, David Bowie…; around rank 2,000
+  Beth Orton, Juanes, Stray Cats; around 5,000 Sparklehorse, Tryo,
+  Zola Jesus; around 10,000 Miles Kane, Christian Löffler; around 20,000
+  the obscure.
+- **The reference against it** (505 of its 516 found): 94 in the top
+  1,000, 145 in the top 2,000, 232 in the top 5,000, 297 in the top
+  10,000, a median rank of 6,329. The reference is a listener's, wide
+  and personal (French, Czech, niches): the dump finds the **canon**,
+  not anyone's taste — they complete each other.
+- **The biases**: the physical era — reissues and labels favour the
+  past; a streaming-era artist ranks low (Aya Nakamura 12,535, Flavien
+  Berger 83,012); film composers and jazz rank very high (many
+  soundtracks, many reissues); Japan is well documented.
+- **The graph's own gaps**: the reference links to **428 artists that
+  have no card** (517 links, nearly all `audience`), 66 of them linked
+  from two cards or more — Fleetwood Mac, James Brown, Future,
+  Nightmares on Wax, Sharon Van Etten, Wax Tailor among them.
+
+## Direction — three sources to widen the reference
+
+1. **The graph's gaps first**: the artists the reference already links
+   to. No criterion needed: the catalog grows along its own edges
+   (0016). Their names come from Deezer; the dump's names and aliases
+   resolve them, the linking card's context breaking homonyms.
+2. **The demand**: the artists the hub's accounts had to make on the
+   fly — a count of accounts, nothing personal (0043 to check) —, which
+   is also what makes 0080's genre-less cards rare.
+3. **The canon from the dump**, by the mix above, in waves (the first
+   2,000, then 5,000), the biases known: the first two sources make up
+   for the recent artists the canon misses.
+
+Each card still needs what the dump does not hold: its top tracks and
+neighbours (Deezer, one call per artist), its tags (the agent, by pull
+request, 0080), its vector. The waves are sized by what can be reviewed.
+
 ## Direction — reading the tables as a stream
 
 Two ways to read the dump:
@@ -152,13 +210,15 @@ tagged.
    they go now, the agent retags the reference, a card outside it is born
    without a genre and is tagged by one gesture.
 2. ~~(merged into 1)~~
-3. **The agent**: what it reads to propose a tag (the card, its links,
+3. **The canon's first wave**: how many artists, and whether the film
+   composers and jazz are tempered in the score or taken as they come.
+4. **The agent**: what it reads to propose a tag (the card, its links,
    its neighbours' tags, its own knowledge), how often, and how many
    cards per pull request — beside [agent.md](agent.md).
-4. **The stream's memory**: the size of `track` and `recording` for the
-   reference's artists alone is to be measured on a real dump before the
-   design is fixed.
-5. **The new releases**: whether the listener's own watch
+5. **The stream's memory**: measured for the artists' tables (a few
+   GB); `track` and `recording`, which the discographies need, are still
+   to be measured.
+6. **The new releases**: whether the listener's own watch
    ([new-releases.md](new-releases.md)) keeps asking the API for the
    artists outside the reference, or waits for the reference.
-6. **How often**: every dump (twice a week), or once a week.
+7. **How often**: every dump (twice a week), or once a week.

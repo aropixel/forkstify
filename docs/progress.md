@@ -16,8 +16,11 @@ which are CC BY-NC-SA, not CC0 — at odds with 0031. Both in
 [`docs/design/musicbrainz-dump.md`](design/musicbrainz-dump.md); no new
 service for the genres (Wikidata set aside) and the catalog stays CC0:
 the tags become the catalog's own words, an agent proposing the missing
-ones on the reference by pull request. To settle: when MusicBrainz's
-genres go, and what a card made on the fly does without them.
+ones on the reference by pull request. Settled by 0080.
+Measured on the dump (8 minutes a pass): the canon by labels and
+reissues, the reference's 428 linked artists without a card; three
+sources to widen the reference — the graph's gaps, the hub's demand,
+the canon in waves. To settle: the first wave's size.
 
 ## Git users' profiles (H6, 2026-12-21)
 
