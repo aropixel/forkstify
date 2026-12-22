@@ -191,6 +191,13 @@ requests would clash in `vectors.jsonl`. Five passes of 25 (Arnaud Rebotini
 to Françoise Hardy):
 [aropixel/forkstify-catalog#11](https://github.com/aropixel/forkstify-catalog/pull/11),
 123 qualified, 2 left as they were (Binary Audio Misfits, Boo).
+Those two and 0800 qualified by hand,
+[#12](https://github.com/aropixel/forkstify-catalog/pull/12) (0800's
+Spotify artist looks like another act); the six cards #11 left without
+links linked by hand on #11's branch. Fixed on the way: a card's vector
+text carries the links pointing to it, so qualify now refreshes every
+stale vector in memory (`embed::refreshed`, shared with `forkstify
+vectors`), and keeps the earlier batches' cards when weaving the next.
 
 ## Git users' profiles (H6, 2026-12-21)
 

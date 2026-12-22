@@ -225,9 +225,8 @@ fn stale(slugs: &[&String], digests: &[String], known: &HashMap<String, (String,
 
 /// The index as it stands: slug → (fingerprint, the line itself, kept to
 /// be written back byte for byte).
-fn known_lines(path: &Path) -> HashMap<String, (String, String)> {
+fn known_lines(text: &str) -> HashMap<String, (String, String)> {
     let mut known = HashMap::new();
-    let Ok(text) = std::fs::read_to_string(path) else { return known };
     for raw in text.lines().filter(|l| !l.trim().is_empty()) {
         if let Ok(parsed) = serde_json::from_str::<Line>(raw) {
             known.insert(parsed.slug, (parsed.h.unwrap_or_default(), raw.to_string()));
@@ -274,8 +273,7 @@ pub fn write_vector(dir: &Path, slug: &str, text: &str, vector: &[f32]) -> Resul
 }
 
 /// An index's text with these vectors put in — `(slug, the text it came
-/// from, the vector)` —, each replacing its slug's line, in slug order:
-/// what `forkstify qualify` commits without touching the working tree.
+/// from, the vector)` —, each replacing its slug's line, in slug order.
 pub fn index_with(existing: &str, updates: &[(String, String, Vec<f32>)]) -> Result<String, String> {
     let mut lines: Vec<(String, String)> = Vec::new();
     for text in existing.lines().filter(|l| !l.trim().is_empty()) {
@@ -332,6 +330,21 @@ fn write_index<'a>(path: &Path, lines: impl Iterator<Item = &'a str>) -> Result<
 /// `tools/vectoriser.py`; also writes `vectors/meta.toml`, which says what
 /// produced the numbers. Returns how many cards were vectorized.
 pub fn regenerate(dir: &Path, cards: &HashMap<String, Card>) -> Result<usize, String> {
+    let path = index_path(dir);
+    let index = refreshed(&std::fs::read_to_string(&path).unwrap_or_default(), cards)?;
+    write_index(&path, index.lines())?;
+    let meta = format!(
+        "model = \"{MODEL}\"\ndimensions = {DIMENSIONS}\npooling = \"mean\"\nmax_length = {MAX_LENGTH}\nnormalized = true\ncards = {}\n",
+        cards.len()
+    );
+    std::fs::write(dir.join("vectors").join("meta.toml"), meta).map_err(|e| format!("meta.toml not written ({e})"))?;
+    Ok(cards.len())
+}
+
+/// The index for these cards, from the index as it was: a line kept to
+/// the byte when its card's text has not moved, the model run over the
+/// rest — `forkstify vectors` on disk, `forkstify qualify` in memory.
+pub fn refreshed(existing: &str, cards: &HashMap<String, Card>) -> Result<String, String> {
     let mut slugs: Vec<&String> = cards.keys().collect();
     slugs.sort();
     // Composing the texts is cheap; running the model is not — and the
@@ -340,8 +353,7 @@ pub fn regenerate(dir: &Path, cards: &HashMap<String, Card>) -> Result<usize, St
     // line whose text has not moved, byte for byte, and run the model only
     // over the rest. A card's text carries its neighbours' links, so a new
     // link does make both sides stale, as it should.
-    let path = index_path(dir);
-    let known = known_lines(&path);
+    let known = known_lines(existing);
     let texts: Vec<String> = slugs.iter().map(|slug| text_of(slug, &cards[*slug], cards)).collect();
     let digests: Vec<String> = texts.iter().map(|text| digest(text)).collect();
     let todo = stale(&slugs, &digests, &known);
@@ -364,13 +376,9 @@ pub fn regenerate(dir: &Path, cards: &HashMap<String, Card>) -> Result<usize, St
             None => known[slugs[i]].1.clone(),
         })
         .collect();
-    write_index(&index_path(dir), lines.iter().map(String::as_str))?;
-    let meta = format!(
-        "model = \"{MODEL}\"\ndimensions = {DIMENSIONS}\npooling = \"mean\"\nmax_length = {MAX_LENGTH}\nnormalized = true\ncards = {}\n",
-        slugs.len()
-    );
-    std::fs::write(dir.join("vectors").join("meta.toml"), meta).map_err(|e| format!("meta.toml not written ({e})"))?;
-    Ok(slugs.len())
+    let mut text = lines.join("\n");
+    text.push('\n');
+    Ok(text)
 }
 
 #[cfg(test)]

@@ -545,6 +545,10 @@ pub fn run(dir: &Path, options: &Options) -> Result<(), String> {
     let branch = format!("qualify/{stamp}");
     let mut tip = base.clone();
     let mut index = crate::git::show(dir, &base, "vectors/vectors.jsonl").unwrap_or_default();
+    // every card as the branch has it: a card's vector text carries the
+    // links of the cards pointing to it, so a qualified card's neighbours
+    // move too
+    let mut woven: HashMap<String, Card> = cards.iter().filter_map(|(s, (_, t))| toml::from_str(t).ok().map(|c| (s.clone(), c))).collect();
     let mut all: Vec<Qualified> = Vec::new();
     let mut stopped = None;
     let mut unknown: Vec<(String, String, String)> = Vec::new();
@@ -619,20 +623,16 @@ pub fn run(dir: &Path, options: &Options) -> Result<(), String> {
             continue;
         }
         if !options.dry_run {
-            // the vectors of the qualified cards, from their new text (0019)
-            let mut woven: HashMap<String, Card> = cards.iter().filter_map(|(s, (_, t))| toml::from_str(t).ok().map(|c| (s.clone(), c))).collect();
+            // the vectors moved by the batch, from the cards' new texts (0019)
             for q in &batch_done {
                 if let Ok(card) = toml::from_str::<Card>(&q.text) {
                     woven.insert(q.slug.clone(), card);
                 }
             }
-            let texts: Vec<String> = batch_done.iter().map(|q| crate::embed::text_of(&q.slug, &woven[&q.slug], &woven)).collect();
             let mut files: Vec<(String, Option<String>)> = batch_done.iter().map(|q| (format!("cards/{}.toml", q.slug), Some(q.text.clone()))).collect();
-            match crate::embed::embed(&texts) {
-                Ok(vectors) => {
-                    let updates: Vec<(String, String, Vec<f32>)> =
-                        batch_done.iter().zip(texts).zip(vectors).map(|((q, t), v)| (q.slug.clone(), t, v)).collect();
-                    index = crate::embed::index_with(&index, &updates)?;
+            match crate::embed::refreshed(&index, &woven) {
+                Ok(updated) => {
+                    index = updated;
                     files.push(("vectors/vectors.jsonl".to_string(), Some(index.clone())));
                 }
                 Err(why) => println!("    ~ no vectors ({why}): `forkstify vectors` will catch up"),
