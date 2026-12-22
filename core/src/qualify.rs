@@ -53,6 +53,10 @@ pub struct Options {
     /// These cards only, whatever their state.
     pub only: Vec<String>,
     pub limit: usize,
+    /// Passes of `limit` cards run one after the other on one branch:
+    /// one pull request, one comment a pass (Joel, 2026-12-22 — separate
+    /// pull requests would clash in `vectors.jsonl`).
+    pub passes: usize,
     /// Asked and checked, a report written, nothing committed nor sent.
     pub dry_run: bool,
 }
@@ -218,7 +222,7 @@ fn choose(cards: &BTreeMap<String, (Card, String)>, options: &Options, done: &BT
             .map(|(slug, _)| slug.clone())
             .collect()
     };
-    chosen.into_iter().take(options.limit).collect()
+    chosen.into_iter().take(options.limit * options.passes.max(1)).collect()
 }
 
 // --- what is sent ---
@@ -543,6 +547,7 @@ pub fn run(dir: &Path, options: &Options) -> Result<(), String> {
     let mut index = crate::git::show(dir, &base, "vectors/vectors.jsonl").unwrap_or_default();
     let mut all: Vec<Qualified> = Vec::new();
     let mut stopped = None;
+    let mut unknown: Vec<(String, String, String)> = Vec::new();
 
     for batch in chosen.chunks(BATCH) {
         let mut sections = Vec::new();
@@ -572,6 +577,16 @@ pub fn run(dir: &Path, options: &Options) -> Result<(), String> {
                 println!("    ~ {slug}: no answer");
                 continue;
             };
+            if a.known == "no" {
+                // an artist the agent does not know keeps its card as it is,
+                // flagged for a person (Joel, 2026-12-22)
+                println!("    ? {slug}: unknown to the agent — left as it was");
+                unknown.push((slug.clone(), card.name.clone(), a.note.trim().to_string()));
+                if !options.dry_run {
+                    done.insert(slug.clone(), crate::learned::today_iso());
+                }
+                continue;
+            }
             let (genres, tops, links, relations, dropped) = check(a, card, &titles[slug], &by_fold, &names);
             let new_text = rewrite(text, card, &genres, &tops, &links);
             if toml::from_str::<Card>(&new_text).is_err() {
@@ -600,6 +615,7 @@ pub fn run(dir: &Path, options: &Options) -> Result<(), String> {
             });
         }
         if batch_done.is_empty() {
+            save_done(&done);
             continue;
         }
         if !options.dry_run {
@@ -639,18 +655,37 @@ pub fn run(dir: &Path, options: &Options) -> Result<(), String> {
         all.extend(batch_done);
     }
 
-    if all.is_empty() {
+    if all.is_empty() && unknown.is_empty() {
         return Err(stopped.unwrap_or_else(|| "nothing was qualified".to_string()));
     }
-    let cards_part: Vec<String> = all.iter().map(|q| report(q, &cards[&q.slug].0)).collect();
-    let mut body = format!(
-        "Qualified by `forkstify qualify` (0086): genres from MusicBrainz's vocabulary, tops from each discography's titles, links named by Claude ({MODEL}) and checked by code. Nothing from Deezer was sent; the services' links are replaced.\n\n{}\n\n## Linked, without a card yet\n\n{}\n",
-        cards_part.join("\n\n"),
-        widening(&all)
+    let intro = format!(
+        "Qualified by `forkstify qualify` (0086): genres from MusicBrainz's vocabulary, tops from each discography's titles, links named by Claude ({MODEL}) and checked by code. Nothing from Deezer was sent; the services' links are replaced. A card the agent does not know is left as it was."
     );
+    // the reports by pass, in the order the cards were chosen
+    let per_pass = options.limit.max(1);
+    let pass_of = |slug: &str| chosen.iter().position(|c| c == slug).unwrap_or(0) / per_pass;
+    let passes = chosen.len().div_ceil(per_pass);
+    let pass_texts: Vec<String> = (0..passes)
+        .map(|n| {
+            let mine: Vec<&Qualified> = all.iter().filter(|q| pass_of(&q.slug) == n).collect();
+            let first = chosen.get(n * per_pass).map_or("", |s| s.as_str());
+            let last = chosen.get(((n + 1) * per_pass).min(chosen.len()) - 1).map_or("", |s| s.as_str());
+            let mut text = format!("## Pass {} — `{first}` to `{last}`\n\n", n + 1);
+            text.push_str(&mine.iter().map(|q| report(q, &cards[&q.slug].0)).collect::<Vec<_>>().join("\n\n"));
+            text
+        })
+        .collect();
+    let unknown_text = if unknown.is_empty() {
+        String::new()
+    } else {
+        let rows: Vec<String> = unknown.iter().map(|(slug, name, note)| format!("- **{name}** (`{slug}`) — {note}")).collect();
+        format!("## Unknown to the agent — left as they were, for a person\n\n{}\n\n", rows.join("\n"))
+    };
+    let tail = format!("{unknown_text}## Linked, without a card yet\n\n{}\n", widening(&all));
+    let whole = format!("{intro}\n\n{}\n\n{tail}", pass_texts.join("\n\n"));
     let path = crate::config::state_dir().join(format!("qualify-{stamp}.md"));
-    std::fs::write(&path, &body).map_err(|e| format!("the report was not written ({e})"))?;
-    println!("✓ {} card(s) qualified — report: {}", all.len(), path.display());
+    std::fs::write(&path, &whole).map_err(|e| format!("the report was not written ({e})"))?;
+    println!("✓ {} card(s) qualified, {} left as they were — report: {}", all.len(), unknown.len(), path.display());
     if let Some(why) = &stopped {
         println!("  ⏹ stopped — {why}; run it again to go on");
     }
@@ -661,23 +696,61 @@ pub fn run(dir: &Path, options: &Options) -> Result<(), String> {
     if tip == base {
         return Ok(());
     }
-    // GitHub refuses a body over 65,536 characters: the report keeps it all
-    if body.len() > 60_000 {
-        let mut cut = 60_000;
-        while !body.is_char_boundary(cut) {
-            cut -= 1;
-        }
-        body.truncate(cut);
-        body.push_str("\n\n… (cut: the whole report is with the maintainer)\n");
-    }
+    // one pass: the report is the body; several: a summary, then one
+    // comment a pass — GitHub refuses a text over 65,536 characters
+    let (body, comments) = if passes <= 1 {
+        (whole.clone(), Vec::new())
+    } else {
+        let summary: Vec<String> = (0..passes)
+            .map(|n| {
+                let names: Vec<&str> = all.iter().filter(|q| pass_of(&q.slug) == n).map(|q| q.name.as_str()).collect();
+                format!("- **Pass {}** ({} cards, in the comments): {}", n + 1, names.len(), names.join(", "))
+            })
+            .collect();
+        (format!("{intro}\n\n{}\n\n{tail}", summary.join("\n")), pass_texts)
+    };
     let title = format!("Qualify {} card(s)", all.len());
-    match crate::fork::send_branch(dir, title, body, all.len(), &branch)? {
-        (proposal, _) if proposal.existing.is_some() => println!("✓ pull request updated: {}", proposal.existing.unwrap_or_default()),
-        (_, Some(Ok(url))) => println!("✓ pull request opened: {url}"),
-        (_, Some(Err(why))) => println!("⏹ the branch is pushed, the pull request was not opened: {why}"),
-        (proposal, None) => println!("✓ branch {} pushed — the comparison page is open in the browser", proposal.head),
+    let url = match crate::fork::send_branch(dir, title, cut(body), all.len(), &branch)? {
+        (proposal, _) if proposal.existing.is_some() => {
+            let url = proposal.existing.unwrap_or_default();
+            println!("✓ pull request updated: {url}");
+            Some(url)
+        }
+        (_, Some(Ok(url))) => {
+            println!("✓ pull request opened: {url}");
+            Some(url)
+        }
+        (_, Some(Err(why))) => {
+            println!("⏹ the branch is pushed, the pull request was not opened: {why}");
+            None
+        }
+        (proposal, None) => {
+            println!("✓ branch {} pushed — the comparison page is open in the browser", proposal.head);
+            None
+        }
+    };
+    if let Some(url) = url {
+        for (n, text) in comments.into_iter().enumerate() {
+            if let Err(why) = crate::fork::comment_pull_request(&url, &cut(text)) {
+                println!("  ~ pass {}'s report not posted ({why}): it is in {}", n + 1, path.display());
+            }
+        }
     }
     Ok(())
+}
+
+/// A text GitHub takes: under 65,536 characters, the whole report kept
+/// with the maintainer.
+fn cut(mut text: String) -> String {
+    if text.len() > 60_000 {
+        let mut at = 60_000;
+        while !text.is_char_boundary(at) {
+            at -= 1;
+        }
+        text.truncate(at);
+        text.push_str("\n\n… (cut: the whole report is with the maintainer)\n");
+    }
+    text
 }
 
 /// `2026-12-22-1530`, local time: the branch and the report's name.

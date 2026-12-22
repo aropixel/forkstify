@@ -1023,6 +1023,12 @@ pub fn create_pull_request(proposal: &Proposal) -> Result<String, String> {
     .map(|out| out.lines().last().unwrap_or("").to_string())
 }
 
+/// A comment on a pull request, through gh: `forkstify qualify`'s report
+/// of each pass.
+pub fn comment_pull_request(url: &str, body: &str) -> Result<(), String> {
+    gh(&["pr", "comment", url, "--body", body]).map(|_| ())
+}
+
 // --- Cu — bring the reference into the fork ---
 
 pub struct Update {
