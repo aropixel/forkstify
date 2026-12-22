@@ -13,6 +13,15 @@ the version it cuts, so this file cannot fall behind.
 
 ## Unreleased
 
+### Changed
+
+- **A card made here comes from MusicBrainz alone.** forkstify no longer
+  asks Deezer: a new artist's card holds its name, dates, origin,
+  country and its MusicBrainz relations, without genres, top tracks or
+  neighbours — those come later from the reference. Until then it plays
+  the artist's top tracks on Spotify, read on your computer and kept
+  there, and it can be proposed in the branches like any other.
+
 ## 0.3.0 — 2026-12-22
 
 ### Fixed

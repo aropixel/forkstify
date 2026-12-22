@@ -206,9 +206,9 @@ pub fn notice(notice: &Notice) -> Vec<String> {
         Notice::CardExists { name } => vec![format!("({name} already has a card)")],
         Notice::CardUnderway { name } => vec![format!("(the card of {name} is already underway)")],
         Notice::GeneratingCard { name, was: Some(old) } => {
-            vec![format!("… card of {name} — regenerating (was {old}), musicbrainz then deezer")]
+            vec![format!("… card of {name} — regenerating (was {old}) from musicbrainz")]
         }
-        Notice::GeneratingCard { name, was: None } => vec![format!("… card of {name} — musicbrainz then deezer, a few seconds")],
+        Notice::GeneratingCard { name, was: None } => vec![format!("… card of {name} from musicbrainz, a few seconds")],
         Notice::NothingUnderNeedle => vec!["\n(nothing playing)".to_string()],
         Notice::CardUnderwayRetry { artist } => vec![format!("\n({artist} — its card is underway, retry in a moment)")],
         Notice::NothingToLearn { artist } => vec![format!("\n({artist} — off-catalog, nothing to learn)")],

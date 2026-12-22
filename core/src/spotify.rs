@@ -825,6 +825,29 @@ impl Reader {
         Ok(same.then_some(id))
     }
 
+    /// An artist's top tracks as Spotify has them, by title, each song
+    /// once (a remaster and its original are one): the tops of a card born raw
+    /// (0085, `spotify_tops`), kept on this machine only (0030).
+    pub async fn top_titles(&mut self, id: &str) -> Result<Vec<String>, String> {
+        let session = self.session().await?;
+        let artist = artist_of(&session, id).await?;
+        let country = session.country();
+        let uris: Vec<String> = artist
+            .top_track
+            .iter()
+            .find(|t| t.country() == country)
+            .or_else(|| artist.top_track.first())
+            .map(|t| t.track.iter().filter_map(|t| base62(t.gid()).map(|id| format!("spotify:track:{id}"))).collect())
+            .unwrap_or_default();
+        let mut seen = std::collections::HashSet::new();
+        Ok(tracks_of(&session, &uris)
+            .await?
+            .into_iter()
+            .map(|(_, t)| t.name().to_string())
+            .filter(|title| !title.is_empty() && seen.insert(title_key(title)))
+            .collect())
+    }
+
     /// What plays an artist's discography (0027 §4, 0028 §5): the
     /// artist's albums and singles, matched to the releases
     /// `discography/` lists, then the tracks of the matched albums.

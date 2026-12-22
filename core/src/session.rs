@@ -249,6 +249,8 @@ pub enum Job {
     Suggested { slug: String, ask: crate::suggest::Ask, result: Result<Vec<crate::suggest::Proposal>, String> },
     /// A card's missing Spotify id, looked up from its tops.
     SpotifyFound { slug: String, result: Result<Option<String>, String> },
+    /// Spotify's top tracks of a card born raw (0085), by their titles.
+    SpotifyTops { slug: String, id: String, result: Result<Vec<String>, String> },
     /// A card drafted for a preview, not written.
     Previewed { slug: String, result: Result<crate::generate::Draft, String> },
     /// The reference fetched, or not (`Command::FetchReference`).
@@ -464,6 +466,11 @@ pub struct Session {
     /// The free search's last query, by number: a search behind stops
     /// when another was typed since.
     searching: Arc<std::sync::atomic::AtomicU64>,
+    /// Spotify's tops of the cards born raw (0085), kept on this machine;
+    /// the artists asked for them this run, and the one being read.
+    spotify_tops: crate::spotify_tops::SpotifyTops,
+    tops_asked: HashSet<String>,
+    reading_tops: Option<String>,
 }
 
 /// 0053 §7, once on each machine: what the map counted as known on
@@ -685,7 +692,7 @@ impl Session {
                 catalog = again;
             }
         }
-        Session {
+        let mut session = Session {
             catalog,
             catalog_dir,
             learned,
@@ -740,7 +747,15 @@ impl Session {
             warm_next: std::time::Instant::now() + std::time::Duration::from_secs(60),
             spotify_used: std::cell::Cell::new(std::time::Instant::now()),
             searching: Arc::new(std::sync::atomic::AtomicU64::new(0)),
+            spotify_tops: crate::spotify_tops::SpotifyTops::load(),
+            tops_asked: HashSet::new(),
+            reading_tops: None,
+        };
+        let raw: Vec<String> = session.raw_cards();
+        for slug in raw {
+            session.lay_spotify_tops(&slug);
         }
+        session
     }
 
 
@@ -836,6 +851,7 @@ impl Session {
         crate::edit::commit(&self.catalog_dir, &edit)?;
         self.catalog.cards.insert(draft.slug.clone(), card);
         self.weave_artist(&draft.slug);
+        self.lay_spotify_tops(&draft.slug);
         if let Some(vector) = vector {
             self.catalog.vectors.insert(draft.slug, vector);
         }
@@ -1799,6 +1815,14 @@ impl Session {
         if now.duration_since(self.spotify_used.get()) < std::time::Duration::from_secs(60) {
             return;
         }
+        // a card born raw plays nothing until it has tops: those first
+        if self.reading_tops.is_none() {
+            if let Some(slug) = self.raw_cards().into_iter().find(|slug| self.wants_spotify_tops(slug)) {
+                self.warm_next = now + std::time::Duration::from_secs_f32(crate::config::tuning().warm_pause_seconds);
+                self.read_spotify_tops(&slug);
+                return;
+            }
+        }
         let Some(slug) = self.warm_order().into_iter().find(|slug| !self.tail.fresh(slug)) else {
             // everything is ready: look again in a while
             self.warm_next = now + std::time::Duration::from_secs(600);
@@ -2542,7 +2566,7 @@ impl Session {
     /// never in the card — the card's are the defaults. False when it
     /// changes nothing.
     pub fn set_tops(&mut self, slug: &str, add: &[String], remove: &[String]) -> bool {
-        let Some(card) = self.disk_tops(slug) else {
+        let Some(card) = self.default_tops(slug) else {
             self.tell(Notice::NothingDone { why: "no card".to_string() });
             return false;
         };
@@ -2573,7 +2597,7 @@ impl Session {
         if !self.learned.reset_tops(slug) {
             return false;
         }
-        if let Some(card) = self.disk_tops(slug) {
+        if let Some(card) = self.default_tops(slug) {
             if let Some(c) = self.catalog.cards.get_mut(slug) {
                 c.tops = card;
             }
@@ -2587,6 +2611,82 @@ impl Session {
     fn disk_tops(&self, slug: &str) -> Option<Vec<String>> {
         let text = std::fs::read_to_string(crate::edit::card_path(&self.catalog_dir, slug)).ok()?;
         toml::from_str::<crate::catalog::Card>(&text).ok().map(|c| c.tops)
+    }
+
+    /// A card's tops before mine (0057): its own, or — born raw, with none
+    /// (0085) — Spotify's, read on this machine.
+    fn default_tops(&self, slug: &str) -> Option<Vec<String>> {
+        let own = self.disk_tops(slug)?;
+        if !own.is_empty() {
+            return Some(own);
+        }
+        let spotify = self.catalog.cards.get(slug).and_then(|c| c.spotify.as_deref());
+        Some(spotify.and_then(|id| self.spotify_tops.of(id)).unwrap_or_default())
+    }
+
+    /// The cards that may be raw: a Spotify id, and no tops but mine. The
+    /// disk says for sure (`default_tops`); this only spares reading it
+    /// for the cards that have tops of their own.
+    fn raw_cards(&self) -> Vec<String> {
+        let mut slugs: Vec<String> = self
+            .catalog
+            .cards
+            .iter()
+            .filter(|(slug, card)| card.spotify.is_some() && card.tops == self.learned.tops_over(slug, &[]))
+            .map(|(slug, _)| slug.clone())
+            .collect();
+        slugs.sort();
+        slugs
+    }
+
+    /// Lay Spotify's tops under a raw card, mine over them (0057). False
+    /// when the card has tops of its own, or none were read.
+    fn lay_spotify_tops(&mut self, slug: &str) -> bool {
+        if self.disk_tops(slug).is_none_or(|own| !own.is_empty()) {
+            return false;
+        }
+        let Some(id) = self.catalog.cards.get(slug).and_then(|c| c.spotify.clone()) else { return false };
+        let Some(titles) = self.spotify_tops.of(&id).filter(|t| !t.is_empty()) else { return false };
+        let tops = self.learned.tops_over(slug, &titles);
+        if let Some(c) = self.catalog.cards.get_mut(slug) {
+            c.tops = tops;
+        }
+        true
+    }
+
+    /// Whether a card's Spotify tops are worth reading now: raw on disk,
+    /// stale or never read, not asked yet this run.
+    fn wants_spotify_tops(&self, slug: &str) -> bool {
+        let Some(id) = self.catalog.cards.get(slug).and_then(|c| c.spotify.as_deref()) else { return false };
+        !self.tops_asked.contains(slug)
+            && self.spotify_tops.stale(id)
+            && self.disk_tops(slug).is_some_and(|own| own.is_empty())
+    }
+
+    /// Read a raw card's tops on Spotify, behind; `Job::SpotifyTops`.
+    fn read_spotify_tops(&mut self, slug: &str) {
+        let Some(id) = self.catalog.cards.get(slug).and_then(|c| c.spotify.clone()) else { return };
+        self.tops_asked.insert(slug.to_string());
+        self.reading_tops = Some(slug.to_string());
+        let (reader, tx, slug) = (self.reader.clone(), self.jobs_tx.clone(), slug.to_string());
+        tokio::task::spawn_local(async move {
+            let result = reader.lock().await.top_titles(&id).await;
+            let _ = tx.send(Job::SpotifyTops { slug, id, result });
+        });
+    }
+
+    /// Spotify's tops read for a raw card: kept, laid under it, and the
+    /// branches computed again — the artist can now be proposed.
+    fn spotify_tops_read(&mut self, slug: &str, id: &str, result: Result<Vec<String>, String>) {
+        if self.reading_tops.as_deref() == Some(slug) {
+            self.reading_tops = None;
+        }
+        // a failure is asked again at the next run; an empty answer is kept
+        let Ok(titles) = result else { return };
+        self.spotify_tops.put(id, titles);
+        if self.lay_spotify_tops(slug) {
+            self.recompute();
+        }
     }
 
     /// A card edited by hand on disk: read it again, take it in, commit it.
@@ -2991,6 +3091,10 @@ impl Session {
                 }
                 Some(Answer::Suggested { slug })
             }
+            Job::SpotifyTops { slug, id, result } => {
+                self.spotify_tops_read(&slug, &id, result);
+                None
+            }
             Job::SpotifyFound { slug, result } => {
                 self.seeking_spotify.remove(&slug);
                 let name = self.name_of(&slug);
@@ -3180,6 +3284,20 @@ impl Session {
                     Err(why) => (None, Some(why)),
                 };
                 let was = self.catalog.cards.get(&slug).map(|c| c.name.clone());
+                // born raw (0085): Spotify's tops read now, so that the
+                // journey that may set off from it has something to play
+                let raw_id = (tops == 0)
+                    .then(|| toml::from_str::<crate::catalog::Card>(&draft.toml).ok().and_then(|c| c.spotify))
+                    .flatten();
+                if let Some(id) = &raw_id {
+                    if self.spotify_tops.stale(id) {
+                        self.spotify_used.set(std::time::Instant::now());
+                        if let Ok(titles) = self.reader.lock().await.top_titles(id).await {
+                            self.spotify_tops.put(id, titles);
+                        }
+                    }
+                    self.tops_asked.insert(slug.clone());
+                }
                 let learned_dropped = match self.adopt(draft, vector) {
                     Ok(dropped) => dropped,
                     Err(why) => {
@@ -3508,7 +3626,7 @@ impl Session {
 
     /// Draft the card of an artist that has none, to be looked at before
     /// it is kept (Joel, 2026-12-04): the same draft as a card made at
-    /// once — MusicBrainz, Deezer, the discography — held, not written.
+    /// once — MusicBrainz, the discography — held, not written.
     /// `hint`: the artist's name when the caller has it.
     /// `mbid`, `spotify`: the artist's ids pasted by hand — the preview
     /// was of someone else, or of nobody (Joel, 2026-12-04): drafted again

@@ -1,20 +1,14 @@
 //! **Generating a card on the fly** (decision 0016, settled 09/09/2026 —
 //! see `docs/design/on-the-fly-generation.md`).
 //!
-//! Same pipeline as `tools/generate-cards.py`, which seeded the 316 cards of
-//! the reference: MusicBrainz for identity, dates, origin, genres and typed
-//! relations; Deezer, keyless, for the top tracks and the similar artists.
-//! "One pipeline, three moments" — seeding, importing, and now listening.
-//!
-//! Two deliberate departures from the script:
-//!
-//! * **A similar link is kept even when its target has no card.** The script
-//!   drops those, because a link to nothing is dead weight; here it is a
-//!   branch waiting to be generated, which is how the catalog grows along
-//!   its own edges. MusicBrainz relations stay reserved for existing cards —
-//!   otherwise every session musician would become a direction.
-//! * **Nothing is cached on disk.** The script harvests thousands of cards
-//!   and needs it; a listening session generates one card at a time.
+//! **MusicBrainz only, its CC0 data only** (0085): identity, dates,
+//! origin, country, and the typed relations towards cards we already have
+//! — otherwise every session musician would become a direction. A card is
+//! born **raw**: no genre (0080 — MusicBrainz's genre votes are not CC0),
+//! no top tracks and no neighbours (Deezer's terms forbid a database of its
+//! metadata, 0085). Until `forkstify qualify` gives it genres, tops and
+//! links (0086), it plays Spotify's top tracks, read through the session
+//! and kept on the machine (`spotify_tops`).
 //!
 //! Everything here blocks (ureq, and MusicBrainz's one-request-per-second):
 //! call it from `spawn_blocking`, never on the reactor.
@@ -49,29 +43,24 @@ pub struct Draft {
 }
 
 /// The catalog, reduced to what a background job may carry: the match key of
-/// every card, the slug it belongs to, and its tags — what 0026's rule
-/// compares a neighbour by. `Catalog` itself cannot cross into
-/// `spawn_blocking`, and nothing else of it is needed here.
-pub struct Known(Vec<(String, String, Vec<String>)>);
+/// every card and the slug it belongs to. `Catalog` itself cannot cross
+/// into `spawn_blocking`, and nothing else of it is needed here.
+pub struct Known(Vec<(String, String)>);
 
 impl Known {
     pub fn of(catalog: &crate::catalog::Catalog) -> Known {
         Known(
             catalog
                 .cards
-                .iter()
-                .map(|(slug, card)| (match_key(slug), slug.clone(), card.tags.clone()))
+                .keys()
+                .map(|slug| (match_key(slug), slug.clone()))
                 .collect(),
         )
     }
 
-    fn tags_of(&self, slug: &str) -> Option<&[String]> {
-        self.0.iter().find(|(_, s, _)| s == slug).map(|(_, _, tags)| tags.as_slice())
-    }
-
     fn slug_of(&self, name: &str) -> Option<&str> {
         let key = match_key(&slugify(name));
-        self.0.iter().find(|(k, ..)| *k == key).map(|(_, slug, _)| slug.as_str())
+        self.0.iter().find(|(k, _)| *k == key).map(|(_, slug)| slug.as_str())
     }
 }
 
@@ -168,8 +157,8 @@ fn match_key(slug: &str) -> String {
 }
 
 /// A GET that tells **"no"** from **"not now"**. MusicBrainz answers
-/// 503 as soon as it is pressed — often, for a minute at a time — and
-/// Deezer 429: that is not an absence, and giving up at once would fail a
+/// 503 as soon as it is pressed — often, for a minute at a time: that is
+/// not an absence, and giving up at once would fail a
 /// generation that is perfectly possible. `Ok(None)` is an answer (404: the
 /// artist is not there); `Err` is the server still busy after half a
 /// minute, or unreachable — worth saying, and worth retrying later.
@@ -211,12 +200,6 @@ pub fn musicbrainz(path: &str) -> Result<Option<serde_json::Value>, String> {
     let answer = get(&format!("https://musicbrainz.org/ws/2/{path}"));
     *last = Some(std::time::Instant::now());
     answer
-}
-
-/// Deezer's answers are all optional to a card (tops, neighbours, a
-/// respelling): a silence is a silence.
-fn deezer(path: &str) -> Option<serde_json::Value> {
-    get(&format!("https://api.deezer.com/{path}")).ok().flatten()
 }
 
 fn encode(text: &str) -> String {
@@ -301,26 +284,13 @@ enum Identified {
 }
 
 /// Find the artist by name. A slug spelled back out lost its apostrophes
-/// and accents — "Lojo" for Lo’Jo — and MusicBrainz's search does not
-/// bridge that gap; Deezer's does, so when the first try finds nobody it
-/// lends the real spelling, checked against the same key (Joel,
-/// 09/09/2026). With a Spotify id in hand, a candidate whose own link
+/// and accents — "Lojo" for Lo’Jo —: the hits are compared by their slugs'
+/// key, and by their aliases' (Deezer's respelling went with 0085). With a
+/// Spotify id in hand, a candidate whose own link
 /// contradicts it is passed over: a card is not born under a name that is
 /// not yours (Joel, 23/09/2026). `Err` is a server that would not answer.
 fn identify(name: &str, spotify: Option<&str>) -> Result<Identified, String> {
-    let mut candidates = mbids_among(name)?;
-    if candidates.is_empty() {
-        let wanted = match_key(&slugify(name));
-        let respelled = deezer(&format!("search/artist?q={}&limit=5", encode(name))).and_then(|body| {
-            body["data"].as_array()?.iter().find_map(|hit| {
-                let hit = hit["name"].as_str()?;
-                (hit != name && match_key(&slugify(hit)) == wanted).then(|| hit.to_string())
-            })
-        });
-        if let Some(other) = respelled {
-            candidates = mbids_among(&other)?;
-        }
-    }
+    let candidates = mbids_among(name)?;
     let mut contradicted = false;
     for mbid in candidates {
         let Some(facts) = facts(&mbid)? else { continue };
@@ -346,7 +316,11 @@ fn mbids_among(name: &str) -> Result<Vec<String>, String> {
             break;
         }
         let Some(name) = hit["name"].as_str() else { continue };
-        if match_key(&slugify(name)) == wanted {
+        let aliases = hit["aliases"].as_array().map(Vec::as_slice).unwrap_or(&[]);
+        let spelled = std::iter::once(name)
+            .chain(hit["sort-name"].as_str())
+            .chain(aliases.iter().filter_map(|a| a["name"].as_str()));
+        if spelled.map(|n| match_key(&slugify(n))).any(|key| key == wanted) {
             found.extend(hit["id"].as_str().map(String::from));
         }
     }
@@ -456,10 +430,8 @@ struct Facts {
     area: Option<String>,
     begin: Option<String>,
     end: Option<String>,
-    genres: Vec<String>,
     relations: Vec<Relation>,
     spotify: Option<String>,
-    deezer: Option<String>,
 }
 
 /// MusicBrainz relation → link type of format 1. Anything not listed is not
@@ -474,8 +446,8 @@ fn relation_kind(kind: &str) -> Option<&'static str> {
     })
 }
 
-/// Pull an id out of an external url of the artist — Spotify and Deezer both
-/// hang off MusicBrainz's url relations, which spares two searches.
+/// Pull an id out of an external url of the artist — Spotify's hangs off
+/// MusicBrainz's url relations, which spares a search.
 fn id_after(url: &str, marker: &str, numeric: bool) -> Option<String> {
     let rest = &url[url.find(marker)? + marker.len()..];
     let id: String = rest
@@ -487,31 +459,15 @@ fn id_after(url: &str, marker: &str, numeric: bool) -> Option<String> {
 
 /// `Ok(None)`: MusicBrainz does not know this id. `Err`: it would not say.
 fn facts(mbid: &str) -> Result<Option<Facts>, String> {
-    let Some(body) = musicbrainz(&format!("artist/{mbid}?inc=genres+artist-rels+url-rels&fmt=json"))?
-    else {
+    let Some(body) = musicbrainz(&format!("artist/{mbid}?inc=artist-rels+url-rels&fmt=json"))? else {
         return Ok(None);
     };
 
-    let mut genres: Vec<(String, u64)> = body["genres"]
-        .as_array()
-        .map(|list| {
-            list.iter()
-                .filter_map(|g| {
-                    Some((g["name"].as_str()?.to_string(), g["count"].as_u64().unwrap_or(0)))
-                })
-                .collect()
-        })
-        .unwrap_or_default();
-    genres.sort_by_key(|(_, count)| std::cmp::Reverse(*count));
-
-    let (mut relations, mut spotify, mut deezer_id) = (Vec::new(), None, None);
+    let (mut relations, mut spotify) = (Vec::new(), None);
     for relation in body["relations"].as_array().map(Vec::as_slice).unwrap_or(&[]) {
         let url = relation["url"]["resource"].as_str().unwrap_or("");
         if url.contains("open.spotify.com/artist/") {
             spotify = spotify.or_else(|| id_after(url, "open.spotify.com/artist/", false));
-        }
-        if url.contains("deezer.com") && url.contains("/artist/") {
-            deezer_id = deezer_id.or_else(|| id_after(url, "/artist/", true));
         }
         if let (Some(target), Some(kind)) =
             (relation["artist"]["name"].as_str(), relation_kind(relation["type"].as_str().unwrap_or("")))
@@ -534,64 +490,9 @@ fn facts(mbid: &str) -> Result<Option<Facts>, String> {
         area: body["begin-area"]["name"].as_str().map(String::from),
         begin: body["life-span"]["begin"].as_str().map(String::from),
         end: ended.then(|| body["life-span"]["end"].as_str().map(String::from)).flatten(),
-        genres: genres.into_iter().map(|(name, _)| name).collect(),
         relations,
         spotify,
-        deezer: deezer_id,
     }))
-}
-
-fn deezer_id_by_name(name: &str) -> Option<String> {
-    let body = deezer(&format!("search/artist?q={}&limit=5", encode(name)))?;
-    let wanted = match_key(&slugify(name));
-    for hit in body["data"].as_array()? {
-        if match_key(&slugify(hit["name"].as_str()?)) == wanted {
-            return Some(hit["id"].as_u64()?.to_string());
-        }
-    }
-    None
-}
-
-/// "Vesoul (2011 Remaster)" is still Vesoul. Only the remastering suffix
-/// goes — a live or a version is a different recording and keeps its name.
-fn clean_top(title: &str) -> String {
-    let lower = title.to_lowercase();
-    for opener in [" (", " [", " - "] {
-        if let Some(at) = lower.rfind(opener) {
-            if lower[at..].contains("master") {
-                return title[..at].trim_end_matches([' ', '-']).to_string();
-            }
-        }
-    }
-    title.to_string()
-}
-
-/// The five top tracks and the neighbourhood, in two keyless calls.
-fn tops_and_similar(deezer_id: &str) -> (Vec<String>, Vec<String>) {
-    let mut tops: Vec<String> = Vec::new();
-    if let Some(body) = deezer(&format!("artist/{deezer_id}/top?limit=10")) {
-        for track in body["data"].as_array().map(Vec::as_slice).unwrap_or(&[]) {
-            let Some(title) = track["title"].as_str().map(clean_top) else { continue };
-            if !tops.iter().any(|kept| kept.eq_ignore_ascii_case(&title)) {
-                tops.push(title);
-            }
-            if tops.len() == 5 {
-                break;
-            }
-        }
-    }
-    let similar = deezer(&format!("artist/{deezer_id}/related?limit=20"))
-        .and_then(|body| {
-            Some(
-                body["data"]
-                    .as_array()?
-                    .iter()
-                    .filter_map(|a| a["name"].as_str().map(String::from))
-                    .collect(),
-            )
-        })
-        .unwrap_or_default();
-    (tops, similar)
 }
 
 const COUNTRIES: [(&str, &str); 1] = [("GB", "uk")];
@@ -607,8 +508,10 @@ fn decade(begin: Option<&str>) -> Option<String> {
     })
 }
 
+/// A raw card's tags: its country and its decade, no genre (0080) — the
+/// genres are the reference's own words, given by `forkstify qualify`.
 fn compose_tags(facts: &Facts) -> Vec<String> {
-    let mut tags: Vec<String> = facts.genres.iter().take(4).map(|g| slugify(g)).collect();
+    let mut tags: Vec<String> = Vec::new();
     if let Some(country) = &facts.country {
         let code = COUNTRIES
             .iter()
@@ -694,15 +597,14 @@ fn compose(
 /// back out, which is how a link into the void names its target. `mbid`
 /// is the id found by hand when the search by name fails (Joel,
 /// 09/09/2026): it skips the search, and if MusicBrainz then stays silent
-/// the card is born minimal — name, id, Deezer tops — rather than not at
-/// all. `spotify` is the artist's Spotify id when the caller holds one —
+/// the card is born minimal — name and id — rather than not at all. `spotify` is the artist's Spotify id when the caller holds one —
 /// the search modal, the collection, or the third word of `:generate`
 /// (Joel, 23/09/2026): MusicBrainz settles the identity from it when it
 /// links it, the name search must not contradict it otherwise, and it goes
 /// into the card ahead of whatever MusicBrainz carries.
 ///
-/// Blocking, and slow on purpose (MusicBrainz's rate limit): four network
-/// calls, about three seconds.
+/// Blocking, and slow on purpose (MusicBrainz's rate limit): two or three
+/// network calls, a few seconds.
 pub fn draft(
     slug: &str,
     hint: Option<&str>,
@@ -729,10 +631,8 @@ pub fn draft(
                         area: None,
                         begin: None,
                         end: None,
-                        genres: Vec::new(),
                         relations: Vec::new(),
                         spotify: None,
-                        deezer: None,
                     }
                 }
             };
@@ -773,26 +673,10 @@ pub fn draft(
     if let Some(spotify) = spotify {
         facts.spotify = Some(spotify.to_string());
     }
-    let deezer_id = facts.deezer.clone().or_else(|| deezer_id_by_name(&facts.name));
-    let (tops, similar) = match &deezer_id {
-        Some(id) => {
-            let (tops, similar) = tops_and_similar(id);
-            // a stale or duplicate MusicBrainz id points at an empty page:
-            // ask Deezer by name before giving up on the tops
-            if tops.is_empty() && facts.deezer.is_some() {
-                match deezer_id_by_name(&facts.name).filter(|other| other != id) {
-                    Some(other) => tops_and_similar(&other),
-                    None => (tops, similar),
-                }
-            } else {
-                (tops, similar)
-            }
-        }
-        None => (Vec::new(), Vec::new()),
-    };
-    if tops.is_empty() {
-        caveats.push("no tops: Deezer does not know this artist".to_string());
-    }
+    // born raw (0085): no tops — Spotify's play until the reference
+    // qualifies it (0086)
+    let tops: Vec<String> = Vec::new();
+    caveats.push("born raw: Spotify's top tracks play until the reference qualifies it".to_string());
 
     let mut links: Vec<Link> = Vec::new();
     // MusicBrainz relations first: factual, typed, and pointing at cards we
@@ -809,24 +693,9 @@ pub fn draft(
         });
         links.push(Link { to: target.to_string(), kind: relation.kind.to_string(), note });
     }
-    // then Deezer's neighbourhood, kept whether or not the target has a
-    // card, and typed by 0026's rule: `similar` only where a genre tag
-    // confirms it, `audience` otherwise
     let tags = compose_tags(&facts);
-    let from_service = |l: &&Link| l.kind == "similar" || l.kind == crate::catalog::AUDIENCE;
-    for name in &similar {
-        if links.iter().filter(from_service).count() == 4 {
-            break;
-        }
-        let target = known.slug_of(name).map(String::from).unwrap_or_else(|| slugify(name));
-        if target == slug || target.is_empty() || links.iter().any(|l| l.to == target) {
-            continue;
-        }
-        let kind = crate::catalog::neighbour_kind(&tags, known.tags_of(&target));
-        links.push(Link { to: target, kind: kind.to_string(), note: None });
-    }
     if links.is_empty() {
-        caveats.push("no links: this card will only branch through its tags".to_string());
+        caveats.push("no links yet: MusicBrainz relates it to no card of the catalog".to_string());
     }
 
     let toml = compose(&facts.name, &mbid, &facts, &tags, &tops, &links);
@@ -860,12 +729,12 @@ mod tests {
 
     use super::*;
 
-    /// Network: "lojo" is a slug spelled back out, and MusicBrainz alone
-    /// answers "Lojo Russo"; Deezer lends "Lo'jo".
+    /// Network: "lojo" is a slug spelled back out; Lo'Jo's slug key is
+    /// the same, so MusicBrainz's hit is taken when it comes.
     #[test]
     #[ignore]
-    fn un_slug_sans_apostrophe_se_retrouve_par_deezer() {
-        match identify("Lojo", None).expect("MusicBrainz") {
+    fn a_slug_without_its_apostrophe_is_found() {
+        match identify("Lo'Jo", None).expect("MusicBrainz") {
             Identified::Found(mbid, _) => assert_eq!(mbid, "a1c1fb23-38e0-4d7f-8fed-3c81fef5ad0f"),
             _ => panic!("Lo'Jo not found"),
         }
@@ -950,14 +819,6 @@ mod tests {
     }
 
     #[test]
-    fn only_the_remaster_suffix_is_dropped() {
-        assert_eq!(clean_top("Vesoul (2011 Remaster)"), "Vesoul");
-        assert_eq!(clean_top("Heroes - 2017 Remaster"), "Heroes");
-        assert_eq!(clean_top("Amsterdam (Live, Olympia / 1964)"), "Amsterdam (Live, Olympia / 1964)");
-        assert_eq!(clean_top("Ne me quitte pas"), "Ne me quitte pas");
-    }
-
-    #[test]
     fn the_decade_is_the_one_of_the_beginning() {
         assert_eq!(decade(Some("1977-06-01")).as_deref(), Some("70s"));
         assert_eq!(decade(Some("2004")).as_deref(), Some("2000s"));
@@ -973,10 +834,8 @@ mod tests {
             area: Some("Crawley".to_string()),
             begin: Some("1976-04".to_string()),
             end: None,
-            genres: vec!["Post-Punk".to_string(), "New Wave".to_string()],
             relations: Vec::new(),
             spotify: Some("7bu3H8JO7d0UbMoVzbo70s".to_string()),
-            deezer: None,
         }
     }
 
@@ -997,10 +856,10 @@ mod tests {
         assert_eq!(card.spotify.as_deref(), Some("7bu3H8JO7d0UbMoVzbo70s"));
         assert_eq!(card.tops, vec!["A Forest"]);
         assert_eq!(card.links.len(), 2);
-        assert_eq!(card.tags, vec!["post-punk", "new-wave", "uk", "70s"]);
+        assert_eq!(card.tags, vec!["uk", "70s"], "no genre: born raw (0080, 0085)");
     }
 
-    /// A title with quotes must not break the card — Deezer returns some.
+    /// A title with quotes must not break the card.
     #[test]
     fn a_tricky_title_does_not_break_the_card() {
         let facts = facts_of("Nirvana");
@@ -1017,29 +876,23 @@ mod tests {
         facts.kind = Some("Person".to_string());
         facts.country = Some("BE".to_string());
         facts.begin = Some("1929-04-08".to_string());
-        assert_eq!(compose_tags(&facts), vec!["post-punk", "new-wave", "be"]);
+        assert_eq!(compose_tags(&facts), vec!["be"]);
     }
 
-    /// The whole pipeline, against the two real sources. Ignored by
-    /// default — it needs the network and a few seconds:
-    /// `bin/test -- --ignored --nocapture le_pipeline`
+    /// The whole pipeline, against MusicBrainz. Ignored by default — it
+    /// needs the network and a few seconds:
+    /// `bin/test -- --ignored --nocapture the_pipeline`
     #[test]
     #[ignore]
-    fn le_pipeline_compose_une_vraie_fiche() {
-        let known = Known(vec![
-            (match_key("georges-brassens"), "georges-brassens".to_string(), vec!["chanson".to_string()]),
-            (match_key("serge-gainsbourg"), "serge-gainsbourg".to_string(), vec!["chanson".to_string()]),
-        ]);
+    fn the_pipeline_composes_a_raw_card() {
+        let known = Known(vec![(match_key("georges-brassens"), "georges-brassens".to_string())]);
         let draft = draft("jacques-brel", None, None, None, &known).expect("Jacques Brel");
         println!("{}", draft.toml);
         assert_eq!(draft.name, "Jacques Brel");
         let card: crate::catalog::Card = toml::from_str(&draft.toml).expect("readable card");
         assert_eq!(card.spotify.as_deref(), Some("4RN2vlFWepLa46qQIU2PHs"));
-        assert!(!card.tops.is_empty(), "Deezer tops");
-        // the neighbour that has a card is targeted by its slug…
-        assert!(card.links.iter().any(|l| l.to == "georges-brassens"), "{:?}", draft.toml);
-        // …and the format reads back with its tags
-        assert!(card.tags.contains(&"be".to_string()), "{:?}", card.tags);
+        assert!(card.tops.is_empty(), "born raw: no tops");
+        assert_eq!(card.tags, vec!["be".to_string()], "born raw: no genre");
     }
 
     #[test]
@@ -1047,10 +900,6 @@ mod tests {
         assert_eq!(
             id_after("https://open.spotify.com/artist/4RN2vlFWepLa46qQIU2PHs", "open.spotify.com/artist/", false),
             Some("4RN2vlFWepLa46qQIU2PHs".to_string())
-        );
-        assert_eq!(
-            id_after("https://www.deezer.com/artist/1039", "/artist/", true),
-            Some("1039".to_string())
         );
         assert_eq!(id_after("https://fr.wikipedia.org/wiki/Brel", "/artist/", true), None);
     }

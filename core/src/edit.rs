@@ -264,7 +264,7 @@ pub fn create_card(
     Ok(Edit {
         summary: format!("{name} — card generated"),
         body: Some(format!(
-            "{tops} top(s), {links} link(s) — MusicBrainz and Deezer."
+            "{tops} top(s), {links} link(s) — MusicBrainz, born raw (0085)."
         )),
         path,
         also: Vec::new(),
@@ -471,7 +471,7 @@ pub fn regenerate_card(
     let edit = Edit {
         summary: format!("{name} — card regenerated"),
         body: Some(format!(
-            "Was {was}.\n{tops} top(s), {links} link(s) — MusicBrainz and Deezer."
+            "Was {was}.\n{tops} top(s), {links} link(s) — MusicBrainz, born raw (0085)."
         )),
         path,
         also: Vec::new(),

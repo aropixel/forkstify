@@ -10,8 +10,9 @@ use std::path::Path;
 /// `learned/`, so the engine walks it while `cards/` stays untouched.
 pub const MINE: &str = "mine";
 
-/// What a service reports and nothing in the catalog confirms (0026):
-/// Deezer's related artists, when the two cards share no genre tag.
+/// What a service reported and nothing in the catalog confirmed (0026):
+/// Deezer's related artists, when the two cards shared no genre tag. No new
+/// card gets one since 0085; the reference's go with `forkstify qualify`.
 pub const AUDIENCE: &str = "audience";
 
 /// Genre tags only: countries (2 letters) and decades ("80s", "2010s")

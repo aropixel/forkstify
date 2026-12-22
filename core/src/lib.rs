@@ -40,3 +40,4 @@ pub mod sync;
 pub mod timeline;
 pub mod validate;
 pub mod spotify;
+pub mod spotify_tops;

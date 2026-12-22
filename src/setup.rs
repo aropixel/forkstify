@@ -834,7 +834,7 @@ impl Setup<'_> {
         loop {
             let mut rows = base_rows(&coverage);
             rows.push(SetupRow::Text(format!(
-                "generate {n} to cover everything with a score ≥ {}? (~3 s each — {} s · musicbrainz then deezer · one commit)",
+                "generate {n} to cover everything with a score ≥ {}? (~3 s each — {} s · musicbrainz · one commit)",
                 library::COVERAGE_FLOOR,
                 n * 3
             )));

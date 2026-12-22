@@ -144,6 +144,21 @@ better than MusicBrainz's and Deezer's; Sonnet set aside (invented
 tops). Two thirds of the links go to artists without a card: the
 widening list. `forkstify qualify` decided
 ([0086](decisions/0086-forkstify-qualify.md)).
+**Deezer out of the core** (0085, same day): `generate.rs` reads
+MusicBrainz only — identity, dates, origin, country, relations
+(`inc=artist-rels+url-rels`, no more `genres`); a card is born raw, its
+tags country and decade, no top, its links MusicBrainz's relations to
+existing cards; the name search compares the hits' aliases and sort
+names too (Deezer's respelling gone — a slug spelled back out without
+its apostrophe may miss until the name → MBID index). The engine
+proposes no artist without tops, so a raw card plays **Spotify's top
+tracks**, read through the session (`Reader::top_titles`), kept in
+`spotify-tops.json` in the shared cache (`spotify_tops.rs`, 30 days),
+laid under the card as its defaults with my tops over them: read before
+a fresh card is adopted, then by the warm-up for any raw card. Words on
+screen and docs say MusicBrainz only. 203 core tests, the pipeline tried
+against MusicBrainz (Jacques Brel, born `tags = ["be"]`); Spotify's tops
+not yet tried live — to try: `:generate` an artist, then a journey.
 
 ## Git users' profiles (H6, 2026-12-21)
 
