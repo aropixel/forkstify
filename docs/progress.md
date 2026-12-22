@@ -179,7 +179,11 @@ proposed through `fork::send_branch` (gh, or the browser). The report
 and the widening list in the state directory, the report the pull
 request's body. 211 core tests; a dry run on five real cards (Bélanger,
 DG 307, Rebotini, Peter Kernel, Diabaté) as in the trials, relations
-apart. Next: a real pass (`--all`, 25 cards) for Joel to review.
+apart. The first real pass the same evening: 25 cards (0800 to Arlt),
+[aropixel/forkstify-catalog#10](https://github.com/aropixel/forkstify-catalog/pull/10),
+waiting for Joel's review. 0800 unknown to the agent (its Deezer links
+gone, nothing in their place); Amixem and Arlt thin. The report now
+names the services' links removed without a replacement.
 
 ## Git users' profiles (H6, 2026-12-21)
 
