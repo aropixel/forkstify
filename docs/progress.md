@@ -69,6 +69,18 @@ the new-release watch (measured over one day: 2,017 keys changed, a
 estimated, the diff against the previous build's manifest, no old dump)
 reading the dump as a stream, published as release assets, fetched and
 switched by the hub's scheduler — nothing on the maintainer's machine.
+**Narrowed on 2026-12-22** (Joel), pragmatically: the reference is
+widened from the dump by hand — the agent draws reduced lists, Joel
+picks, the discographies come from the same pass — and stays contained;
+the search stays in memory, no database in the app; a name → MBID index
+wider than the reference (the artists with a Spotify link, about 15 MB
+estimated), a release asset of the catalog repository, so that only the
+artist and its discography are read from the API; a discography read
+from the API is pooled automatically (0041, 0044), the reference's
+`discography/` wider than its `cards/`, refreshed for free by each pass
+over the dump. Set aside: the light MusicBrainz on the hub, an SQLite
+base in the app, MusicBrainz's replication packets. Next: the first
+lists for Joel to pick from.
 
 ## Git users' profiles (H6, 2026-12-21)
 

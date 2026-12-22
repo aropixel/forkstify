@@ -26,6 +26,62 @@ The tags become **the catalog's own words**: where they are missing, an
 agent run now and then over the whole reference proposes them by pull
 request, and the review is the pull request (0025).
 
+## Narrowed on 2026-12-22 (Joel)
+
+After the ways explored below, Joel narrowed it down, pragmatically:
+
+- **The reference is widened from the dump, by hand, and stays
+  contained.** The agent draws reduced lists from the dump (the graph's
+  gaps, the canon by the fame score…); Joel picks what enters. No artist
+  that serves nothing. The discographies of the artists picked come out
+  of the same pass over the dump, with no call to the API.
+- **The search stays in memory, no database in the app.** The cards and
+  the harvested tracks are scanned as today (`Catalog::search_names`,
+  `search_harvested`); for a reference of a few thousand artists the
+  only care is to fold each title once at load, not at each keystroke.
+  A card holds no aliases: an `aliases` field filled from the dump's
+  `artist_alias` (CC0) would be a format change, to decide if the search
+  asks for it in use.
+
+**Direction — a name → MBID index wider than the reference.** One line
+per artist — MBID, name, sort name, aliases, disambiguation, country,
+type, first year, Spotify id, fame score —, a gzipped TSV loaded in
+memory. It finds an artist outside the reference with no network,
+ranked by fame, and gives its MBID and Spotify id at once: a card made
+on the fly no longer searches MusicBrainz by name nor turns a Spotify
+link into an MBID (`generate.rs`); only the artist and its discography
+are still read from the API, once. Proposed threshold: the artists with
+a Spotify link (326,360, about 15 MB gzipped, estimated; every artist
+kept would be 39 MB, measured). Rebuilt when the maintainer passes over
+a dump, no deltas — an artist too new for it falls back on MusicBrainz's
+search. Published as a **release asset of the catalog repository**, not
+committed (every version would weigh in the history forever), fetched
+by the app and refreshed when it changes, for both stores.
+
+**Direction — what costs once never costs again.** A discography read
+from the API is MusicBrainz facts, the same for anyone: it is pooled
+automatically — the hub accepts it (0044) and gives it up to the
+reference (0041). A card is judgement: it enters the reference only by
+Joel's pick. So the reference's `discography/` may be **wider than its
+`cards/`** — the cards contained, the discographies a shared cache —,
+and every file in it is then refreshed for free by the maintainer's
+pass over the dump, its new releases with it: once an artist has been
+paid for somewhere, no one pays for it again.
+
+**What stays on the API**: an artist outside the index; the discography
+of an artist no one has fetched yet; the search by album (0049) — 3.7
+million titles are too many for an index in the app.
+
+**Set aside on 2026-12-22**, for this narrowing: the light MusicBrainz
+on the hub (static files, change lists, scheduled workflow), an SQLite
+base embedded in the app (FTS5 search, deltas by SQLite's session
+changesets — it worked on paper, the size unmeasured), and incremental
+updates from MusicBrainz's replication packets (CC BY-NC-SA, a token,
+made for a full PostgreSQL mirror — a packet names rows by internal id,
+so applying it to a light base means keeping the ids and foreign keys;
+a question to MetaBrainz on the licence would come first). The sections
+below are kept as the trace of the exploration.
+
 ## What the core asks MusicBrainz today
 
 | Use | Calls | Who pays them |
@@ -162,7 +218,7 @@ Each card still needs what the dump does not hold: its top tracks and
 neighbours (Deezer, one call per artist), its tags (the agent, by pull
 request, 0080), its vector. The waves are sized by what can be reviewed.
 
-## Direction — a light MusicBrainz on the hub (Joel, 2026-12-21)
+## Set aside — a light MusicBrainz on the hub (Joel, 2026-12-21; set aside 2026-12-22)
 
 Joel's idea: the hub holds a light copy of MusicBrainz, and the app asks
 the hub instead of MusicBrainz and its limit.
@@ -384,29 +440,23 @@ tagged.
    13 GB container (2026-12-21) — the core in Rust will hold less.
 6. **The new releases**: whether the listener's own watch
    ([new-releases.md](new-releases.md)) keeps asking the API for the
-   artists outside the reference, or waits for the reference. With the
-   light MusicBrainz, the change lists answer it for every artist.
+   artists outside the reference, or waits for the reference. The
+   reference's artists, and every discography in its cache, get theirs
+   from the maintainer's pass over the dump.
 7. **How often**: every dump, or once a week. The export directory
    listed two exports, on 2026-12-15 and 2026-12-16: the rhythm is to
    be confirmed.
-8. **The light MusicBrainz on the hub**: whether Joel takes it — then
-   it replaces *what stays on the API* above, and the search index set
-   aside there.
-9. **Its limits to check**: a GitHub release asset's size limit
-   (2 GiB per file, to verify) against the compressed tree, split if
-   need be; the server's disk and inodes for a million files.
-10. **The search in the app**: its typo tolerance, tried on real
-    queries — accents, typos, homonyms.
-11. **The fallback**: which calls the app sends to the hub first, and
-    how fast it falls back to MusicBrainz when a file does not answer.
-12. ~~The change lists' size~~ — measured (*knowing what changed*):
-    about 2,000 keys a day, 46 KB gzipped.
-13. **A record "new" to MusicBrainz is not always new**: an old record
-    entered late shows as `release` too; whether the app tells new from
-    late by the record's date.
-14. **The search by album** (0049: artists, else albums): 3.7 million
-    titles, likely over 100 MB, too much for the app — an index of the
-    records of the indexed artists only, or prefix files on the hub
-    without typo tolerance.
-15. **The names index's threshold**: every artist kept, or only those
-    with a Spotify link, or above a fame score.
+8. ~~The light MusicBrainz on the hub~~ — set aside on 2026-12-22
+   (*narrowed*, above), and its own questions with it (the asset size
+   limit, the server's inodes, the fallback, the change lists, the
+   search by album, the names index's updates).
+9. **The name → MBID index's threshold**: the artists with a Spotify
+   link, every artist kept, or above a fame score — and its real size,
+   to measure.
+10. **The search in memory**, tried on real queries once the reference
+    has grown — accents, typos, homonyms; whether cards need aliases.
+11. **The pull requests of discographies** (0041, every 50 files): Joel
+    reviews them, or files coming unchanged from MusicBrainz and passing
+    the catalog's CI are merged automatically.
+12. **The first lists**: which source first (the graph's 428 gaps, the
+    canon's top), and how long a list Joel wants to pick from.
