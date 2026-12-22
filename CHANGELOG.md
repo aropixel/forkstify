@@ -22,6 +22,9 @@ the version it cuts, so this file cannot fall behind.
 
 ### Added
 
+- **The home's map opens as you zoom in.** Its dots turn into their
+  artists, cover and name, as soon as there is room for the name around
+  them, and go back to dots when you zoom out.
 - **Ask MusicBrainz again**, on an artist's card: a release added there
   since comes into the discography and plays, the Spotify albums you
   pasted by hand stay.

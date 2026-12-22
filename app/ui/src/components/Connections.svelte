@@ -252,11 +252,28 @@
       .slice(0, HOME_NAMED).map((r) => r.slug);
     return new Set(best);
   });
+  /** The home's map, zoomed in: a dot opens into its artist, cover and
+   * name, once its nearest neighbour is this far on screen — room for the
+   * name —, and closes again when the map zooms out (Joel, 2026-12-22). */
+  const ROOM = 110;
+  /** Each artist's nearest neighbour on the home's map, in map units. */
+  const nearest = $derived.by(() => {
+    const m = new Map<string, number>();
+    if (!home) return m;
+    const ps = [...shown].flatMap((s) => (pos[s] ? [[s, pos[s]] as const] : []));
+    for (const [s, p] of ps) {
+      let d = Infinity;
+      for (const [o, q] of ps) if (o !== s) d = Math.min(d, Math.hypot(p.x - q.x, p.y - q.y));
+      m.set(s, d);
+    }
+    return m;
+  });
   function look(r: CatalogRow): { w: number; dot: boolean } {
     if (home) {
       if (homeNamed.has(r.slug) || r.slug === sel || r.slug === home.spin || r.slug === playing) return { w: 48 / zoom, dot: false };
       // the artist clicked names its ties: its lines lead somewhere (Joel, 2026-12-20)
       if (dist.get(r.slug) === 1) return { w: 32 / zoom, dot: false };
+      if ((nearest.get(r.slug) ?? Infinity) * zoom >= ROOM) return { w: 32 / zoom, dot: false };
       return { w: (r.familiarity >= 3 ? 11 : 7) / zoom, dot: true };
     }
     const w = size(r.familiarity);
@@ -519,8 +536,9 @@
     || size(r.familiarity) * zoom >= 60 || (!focus && r.familiarity >= 5) || (!focus && fewNamed && thin(r.slug)));
   /** The artists "few links" stands out are named, while they are not too many. */
   const fewNamed = $derived(fewest !== null && countAt(fewest) <= 60);
-  /** The label keeps a readable size when the map is far. */
-  const far = $derived(1 / Math.min(1, zoom));
+  /** The label keeps a readable size when the map is far; on the home's
+   * map, whose artists keep their size on screen, it keeps its own too. */
+  const far = $derived(home ? 1 / zoom : 1 / Math.min(1, zoom));
 
   // the line under the pointer says its kind; an artist's ties show on a
   // click only, never on hover (Joel, 2026-12-19)
@@ -727,7 +745,7 @@
               aria-pressed={r.slug === sel} aria-label={t("{name}, familiarity {n} of 5", { name: r.name, n: r.familiarity }) + (r.liked ? `, ${t("liked")}` : "")}
               onkeydown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); pick(sel === r.slug ? null : r.slug); } }}>
               {#if l.dot}<span class="pip"></span>
-              {:else if r.cover && (size(r.familiarity) >= COVER || r.slug === sel || r.slug === playing)}<img src={r.cover} alt="" loading="lazy" draggable="false" />{:else}<span class="initial" style="font-size:{Math.max(10, Math.round(l.w * 0.3))}px">{initials(r.name).slice(0, 2)}</span>{/if}
+              {:else if r.cover && (home || size(r.familiarity) >= COVER || r.slug === sel || r.slug === playing)}<img src={r.cover} alt="" loading="lazy" draggable="false" />{:else}<span class="initial" style="font-size:{Math.max(10, Math.round(l.w * 0.3))}px">{initials(r.name).slice(0, 2)}</span>{/if}
               {#if named(r, l.dot)}<span class="label" aria-hidden="true" style="font-size:{12 * far}px; margin-top:{7 * far}px">{r.name}</span>{/if}
             </button>
           {/if}
