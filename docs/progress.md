@@ -21,7 +21,8 @@ release carries both archives and their `SHA256SUMS`; `install.sh`
 checked against it in a throwaway home (the app's glibc floor is 2.39,
 the CI's base being Debian 13 — the "Debian 12" said of the terminal
 is to check). The showcase redeployed, its download page offering the
-app. Left: `bin/release-aur 0.3.0` for the terminal's package.
+app. The terminal's Arch package refreshed to 0.3.0-1 and built (served
+from the repository; not pushed to the AUR).
 
 ## The phone's reach, watched (2026-12-22)
 
