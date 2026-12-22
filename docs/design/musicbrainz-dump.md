@@ -153,7 +153,7 @@ What the trials show:
 - **The first pass** over the 517 cards, at $0.054: about $28, in
   batches of 5, about 35 s a batch.
 
-## Direction — `forkstify qualify`
+## Decided — `forkstify qualify` (0086)
 
 A command of the CLI, run by the maintainer on a clone of the reference,
 in the core (the prompt, the check and the writing in Rust beside
@@ -575,9 +575,6 @@ tagged.
     and point 4.
 15. ~~The CI on a raw discography~~ — Joel, 2026-12-22: not checked
     against MusicBrainz, not for now; the catalog's CI as it is.
-16. **A link to an artist without a card**: written at once (a slug or
-    the MBID from the index, ignored by the engine until the card exists,
-    as the graph's gaps are today), or held until the artist enters the
-    reference.
-17. **`forkstify qualify`**: the direction above to confirm — batch
-    size, the pull request's shape, the widening list's form.
+16. ~~A link to an artist without a card~~ — written at once (0086).
+17. ~~`forkstify qualify`~~ — the direction confirmed by Joel,
+    [0086](../decisions/0086-forkstify-qualify.md).

@@ -142,8 +142,8 @@ towards the maintainer's taste), every answer checked by code — $0.054 a
 card at list price, about $28 for the first pass; genres and tops far
 better than MusicBrainz's and Deezer's; Sonnet set aside (invented
 tops). Two thirds of the links go to artists without a card: the
-widening list. Direction `forkstify qualify` written in the note; to
-confirm.
+widening list. `forkstify qualify` decided
+([0086](decisions/0086-forkstify-qualify.md)).
 
 ## Git users' profiles (H6, 2026-12-21)
 

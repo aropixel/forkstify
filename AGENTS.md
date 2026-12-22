@@ -355,6 +355,13 @@ The detail is in `docs/decisions/`. In summary:
   albums if light) carried by the app as a release asset; what a
   listener adds stays in `learned/`; `audience` goes
   ([0085](docs/decisions/0085-the-reference-process.md)).
+  Its agent is `forkstify qualify`: `claude -p` with no tools, Opus in
+  batches of 5, MusicBrainz facts and the genre vocabulary in, nothing
+  from Deezer nor any list of the catalog's artists; genres, tops from
+  the discography's titles, links named freely, all checked by code; a
+  link to an artist without a card written at once; one pull request a
+  pass and a widening list beside it
+  ([0086](docs/decisions/0086-forkstify-qualify.md)).
 - **Proposing a selection, from "my catalog"**: *changed by me* is the way
   in, across every state; a box per artist, the change in plain words,
   one pull request with the chosen paths only; git store only for now
