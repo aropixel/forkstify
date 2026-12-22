@@ -198,6 +198,11 @@ links linked by hand on #11's branch. Fixed on the way: a card's vector
 text carries the links pointing to it, so qualify now refreshes every
 stale vector in memory (`embed::refreshed`, shared with `forkstify
 vectors`), and keeps the earlier batches' cards when weaving the next.
+#11 and #12 merged; the second lot of five passes (François Breut to
+Ludwig von 88):
+[#13](https://github.com/aropixel/forkstify-catalog/pull/13), 123
+qualified, 2 left as they were (Greedy Guts, Jabberwocky), 3 without
+links (Guilhem Valaye, Juste Robert, Khoiba).
 
 ## Git users' profiles (H6, 2026-12-21)
 
