@@ -441,6 +441,15 @@ The schema:
 {"type":"object","additionalProperties":false,"required":["suggestions"],"properties":{"suggestions":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["orphan","anchor","type","proximity","lean","reason"],"properties":{"orphan":{"type":"string"},"anchor":{"type":"string"},"type":{"enum":["similar","scene","influence"]},"proximity":{"type":"integer","minimum":1,"maximum":5},"lean":{"enum":["card","connection"]},"reason":{"type":"string"}}}}}}
 ```
 
+## The qualifying agent (0085) — elsewhere
+
+The agent that qualifies the reference's cards — genres, top tracks,
+links, by reviewed pull requests — was tried on 2026-12-22 and its
+direction (`forkstify qualify`) written in
+[musicbrainz-dump.md](musicbrainz-dump.md): Opus, batches of 5, links
+named freely rather than picked from the catalog, every answer checked
+by code.
+
 ## What this reopens
 
 - **Saving the playlist** (question 0 of

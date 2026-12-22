@@ -135,6 +135,15 @@ first; the app carries a name → MBID index. Next: take Deezer out of
 `generate.rs`, the fork's standing pull request and its setting, the
 reference's auto-merge workflow, the qualifying agent (its cost on a
 real batch), the index measured and built, the first lists.
+The qualifying agent tried the same day on ten cards, four ways
+(throwaway script, nothing committed): Opus 5.5 in batches of 5, links
+named freely rather than picked from the catalog (a list biases them
+towards the maintainer's taste), every answer checked by code — $0.054 a
+card at list price, about $28 for the first pass; genres and tops far
+better than MusicBrainz's and Deezer's; Sonnet set aside (invented
+tops). Two thirds of the links go to artists without a card: the
+widening list. Direction `forkstify qualify` written in the note; to
+confirm.
 
 ## Git users' profiles (H6, 2026-12-21)
 

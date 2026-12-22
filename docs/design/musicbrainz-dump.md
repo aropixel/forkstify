@@ -99,6 +99,98 @@ so applying it to a light base means keeping the ids and foreign keys;
 a question to MetaBrainz on the licence would come first). The sections
 below are kept as the trace of the exploration.
 
+## The qualifying agent (0085, 1 and 5) — four trials on 2026-12-22
+
+Ten cards of the reference, chosen to vary: David Bowie, Dinosaur Jr.,
+Daniel Bélanger, DG 307 (no discography), Tata Bojs, Françoiz Breut,
+Toumani Diabaté, Arnaud Rebotini, Casseurs Flowters, Peter Kernel. A
+throwaway script (nothing written into the catalog) built each card's
+context from MusicBrainz facts only — name, years, origin, its
+`member`/`collab`/`family` links, its records and up to 200 track titles
+from its discography —, never Deezer's tops and links nor the current
+tags (Deezer's terms forbid feeding its content to an AI, §III.8), and
+asked `claude -p --safe-mode --tools ""` with a JSON schema, as `:suggest`
+does (`core/src/suggest.rs`). The code then checked the answer: genres
+in MusicBrainz's vocabulary (2,232 names, CC0, `ws/2/genre/all`), tops
+among the discography's titles, links well formed. Costs as Claude Code
+reports them, at the API's list price; with a subscription they are
+quota, not money.
+
+| Trial | Model | Cost a card | Links (10 cards) | Verdict |
+|---|---|---|---|---|
+| one card a call, 30 neighbours by vectors and country | Opus 5.5 | $0.148 | 41 | good, but the genre vocabulary written to the cache at every call, never read; the neighbours skewed by the bad tags |
+| one call for 10, the whole catalog's names | Opus 5.5 | $0.043 | 34 | as good, more cautious: fewer links |
+| the same | Sonnet 5.5 | $0.018 | 24 | **set aside**: tops invented (7 of 8 for Casseurs Flowters, Orelsan's songs, caught by the check), links outside the catalog, MusicBrainz relations repeated, wrong genres |
+| two calls of 5, "aim for 3 to 6 links" | Opus 5.5 | $0.061 | 51 | more links, some padding (Hariprasad Chaurasia for Toumani Diabaté) |
+| **two calls of 5, links from anywhere, no list given** | Opus 5.5 | **$0.054** | 49 — 16 to a card, 33 to an artist without one | **the best**: Roxy Music, Iggy Pop, Eno, Scott Walker, Kraftwerk for Bowie; Jean Leloup, Pierre Lapointe, Richard Desjardins, Karkwa for Bélanger; Ballaké Sissoko, Bassekou Koyaté, Salif Keita for Diabaté |
+
+What the trials show:
+
+- **The genres** come out far better than MusicBrainz's votes: Daniel
+  Bélanger from "dance, electronica, pop" to *chanson québécoise, pop
+  rock, singer-songwriter*; Peter Kernel, who had none, *art punk, noise
+  rock, post-punk*. Given the vocabulary, every genre proposed was in it;
+  without it (the first card), none was.
+- **The tops**, chosen in the discography's titles, are the songs people
+  know (Bowie: Space Oddity, "Heroes", Life on Mars?, Changes). The agent
+  flags covers ("Just Like Heaven", "Werewolf"). No discography, no tops
+  (DG 307).
+- **The links must not be drawn from the catalog** (Joel): a list of
+  candidates biases them towards the maintainer's cards and taste, and
+  the agent can only link to what exists — Bélanger stayed linkless
+  while Jean Leloup, Desjardins and Harmonium have no card. Free, the
+  agent names an artist and its country; the code resolves the name.
+- **The links to an artist without a card are the widening list**: an
+  artist named by several cards is an obvious candidate for Joel's
+  picks — the graph's gaps (source 1 above), drawn by the agent rather
+  than by Deezer.
+- **The check is indispensable**: it caught every invention.
+- **The agent says what it does not know** ("somewhat", "the order of
+  the tops is my estimate"): known = `well`, `somewhat`, `barely`, `no`.
+- **A flaw to fix**: a relation (Black Strobe, Rebotini's own project;
+  Sidiki Diabaté, Toumani's son) comes out as `influence`. Relations are
+  MusicBrainz's to give.
+- **The first pass** over the 517 cards, at $0.054: about $28, in
+  batches of 5, about 35 s a batch.
+
+## Direction — `forkstify qualify`
+
+A command of the CLI, run by the maintainer on a clone of the reference,
+in the core (the prompt, the check and the writing in Rust beside
+`suggest.rs`; Claude Code called as `claude -p`, no LLM client in the
+core — [agent.md](agent.md)).
+
+1. **Which cards**: those born raw since the last pass — no genre tag,
+   or no top, or no link but MusicBrainz's —, and on the first pass every
+   card of the reference. `--limit` bounds a pass.
+2. **What is sent, per batch of 5**: the genre vocabulary once, then per
+   card its MusicBrainz facts, records and up to 200 titles (those found
+   on several records first). Nothing from Deezer, no list of the
+   catalog's artists.
+3. **What comes back** (JSON schema): `known`; 1 to 4 genres from the
+   vocabulary; 5 to 10 tops from the card's titles; up to 8 links — an
+   artist's name and country, a type (`similar`, `scene`, `influence`),
+   a strength of 3 to 5, why in one sentence; the relations it sees
+   (member, own project, family) apart, never written as links; a note.
+4. **The check, in code**: a genre outside the vocabulary, a top outside
+   the titles, a malformed link are dropped and listed in the pull
+   request. A link's name is resolved to a card of the reference (its
+   name, its aliases) or, without one, to an MBID through the name → MBID
+   index, its country breaking homonyms; an ambiguous or unknown name is
+   listed, not guessed. A relation is compared with MusicBrainz's and
+   only listed.
+5. **What is written**: the card's tags, tops and links (0085 replaces
+   the Deezer ones); the vectors regenerated; one commit per batch on a
+   branch `qualify/<date>`, trailer `Forkstify: qualify <version>`; a
+   pull request per pass, read card by card — genres, tops, links with
+   their reason, what was dropped, the notes and the `known` level.
+6. **The widening list**, beside the pull request: the artists linked
+   without a card, with how many cards name them and their MBID — what
+   Joel picks from.
+7. **Where it runs**: on Joel's machine first, his Claude Code
+   subscription; a scheduled workflow with an API key later, once the
+   prompt is settled.
+
 ## What the core asks MusicBrainz today
 
 | Use | Calls | Who pays them |
@@ -483,3 +575,9 @@ tagged.
     and point 4.
 15. ~~The CI on a raw discography~~ — Joel, 2026-12-22: not checked
     against MusicBrainz, not for now; the catalog's CI as it is.
+16. **A link to an artist without a card**: written at once (a slug or
+    the MBID from the index, ignored by the engine until the card exists,
+    as the graph's gaps are today), or held until the artist enters the
+    reference.
+17. **`forkstify qualify`**: the direction above to confirm — batch
+    size, the pull request's shape, the widening list's form.
