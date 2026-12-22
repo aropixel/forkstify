@@ -17,6 +17,8 @@ the version it cuts, so this file cannot fall behind.
 - **`omarchy plugin add` works again.** The repository held three symbolic
   links (the hub's quality tools), which Omarchy's plugin validator
   refuses: they are gone.
+- On the home, the button that starts a journey from the artist picked
+  no longer spills out of its card when the name is long.
 
 ### Added
 

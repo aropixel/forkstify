@@ -168,7 +168,7 @@
             <span class="small meta">{t("tied to {names}", { names: picked.ties.slice(0, 4).map((x) => x.name).join(", ") })}{picked.tied > 4 ? ` ${plural(picked.tied - 4, "and {n} more", "and {n} more")}` : ""}</span>
           {/if}
           <div class="row">
-            <button class="sg-btn sg-btn-go sg-btn-s" onclick={() => start({ Artist: picked.slug })}>{t("start from {name}", { name: picked.name })}</button>
+            <button class="sg-btn sg-btn-go sg-btn-s" title={t("start from {name}", { name: picked.name })} onclick={() => start({ Artist: picked.slug })}><span class="one">{t("start from {name}", { name: picked.name })}</span></button>
             <button class="sg-btn sg-btn-s" onclick={() => card(picked.slug)}>{t("open the card")}</button>
           </div>
         </div>
@@ -233,6 +233,7 @@
   .who .st0 { flex: 1 1 0; }
   .x { align-self: flex-start; }
   .row { display: flex; flex-wrap: wrap; gap: 8px; }
+  .row .sg-btn { max-width: 100%; } /* a long name ellipsizes inside the button, never past the card */
 
   .doors-in { display: flex; flex-direction: column; }
   .head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; padding: 32px 0 14px; }
