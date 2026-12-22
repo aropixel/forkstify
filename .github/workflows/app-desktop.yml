@@ -1,0 +1,68 @@
+# The desktop app built and bundled on macOS and Windows, unsigned, kept
+# as the run's artifacts to be tried by hand — not a release. Step 1 of
+# putting the app on the other two systems: does the real app (not the
+# spike) compile and bundle there? Started by hand.
+name: app on macos and windows
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # One universal bundle, Intel and Apple Silicon: an arm64-only
+          # build is "not supported on this Mac" on an Intel one (the spike).
+          - name: macos (universal)
+            os: macos-latest
+            bundles: app,dmg
+            targets: aarch64-apple-darwin,x86_64-apple-darwin
+            target: --target universal-apple-darwin
+          - name: windows
+            os: windows-latest
+            bundles: nsis
+            targets: ""
+            target: ""
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.targets }}
+
+      - uses: Swatinem/rust-cache@v2
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: app/ui/package-lock.json
+
+      # app/build's page step; the frontier's types are committed
+      - name: the page
+        working-directory: app/ui
+        run: |
+          npm ci
+          npm run check
+          npm run build
+
+      - name: tauri cli
+        uses: taiki-e/install-action@v2
+        with:
+          tool: tauri-cli@2
+
+      - name: build and bundle
+        working-directory: app
+        run: cargo tauri build --bundles ${{ matrix.bundles }} ${{ matrix.target }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: forkstify-app-${{ runner.os }}
+          path: |
+            target/**/release/bundle/**/*.dmg
+            target/**/release/bundle/**/*.exe
+          if-no-files-found: error
