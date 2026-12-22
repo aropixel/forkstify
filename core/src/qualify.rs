@@ -374,6 +374,57 @@ fn check(answer: &CardAnswer, card: &Card, titles: &[String], vocabulary: &HashM
     (genres, tops, links, relations, dropped)
 }
 
+/// A link's artist the card names do not find, looked for on MusicBrainz:
+/// its name, its sort name or an alias spelled as the agent wrote it, and
+/// one of the MBIDs found is a card's — "Kanye West" is the card "Ye".
+/// The answers are kept in the shared cache, a name asked once.
+struct ByMbid {
+    cards: HashMap<String, String>,
+    asked: BTreeMap<String, Vec<String>>,
+}
+
+impl ByMbid {
+    fn path() -> PathBuf {
+        crate::profile::shared_cache().join("qualify-names.json")
+    }
+
+    fn of(cards: &BTreeMap<String, (Card, String)>) -> ByMbid {
+        let asked = std::fs::read_to_string(Self::path()).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
+        let cards = cards.iter().filter_map(|(slug, (card, _))| card.mbid.clone().map(|m| (m, slug.clone()))).collect();
+        ByMbid { cards, asked }
+    }
+
+    /// The card this name is, by MusicBrainz — `None` when none is, or
+    /// MusicBrainz would not say (asked again next time).
+    fn card_of(&mut self, name: &str) -> Option<String> {
+        let key = fold(name);
+        if !self.asked.contains_key(&key) {
+            let found = crate::generate::mbids_among(name).ok()?;
+            self.asked.insert(key.clone(), found);
+            if let Ok(text) = serde_json::to_string_pretty(&self.asked) {
+                let _ = std::fs::write(Self::path(), text);
+            }
+        }
+        self.asked[&key].iter().find_map(|mbid| self.cards.get(mbid).cloned())
+    }
+
+    fn resolve(&mut self, links: &mut Vec<Checked>, own: &str) {
+        for link in links.iter_mut().filter(|l| !l.has_card) {
+            if let Some(slug) = self.card_of(&link.name) {
+                link.to = slug;
+                link.has_card = true;
+            }
+        }
+        // two names for one card, or the card itself: once, and never itself
+        let mut seen: Vec<String> = Vec::new();
+        links.retain(|l| {
+            let keep = l.to != own && !seen.contains(&l.to);
+            seen.push(l.to.clone());
+            keep
+        });
+    }
+}
+
 // --- the card written ---
 
 fn quoted(value: &str) -> String {
@@ -541,6 +592,7 @@ pub fn run(dir: &Path, options: &Options) -> Result<(), String> {
     let vocabulary = vocabulary()?;
     let by_fold: HashMap<String, String> = vocabulary.iter().map(|g| (fold(g), g.clone())).collect();
     let names = Names::of(&cards);
+    let mut by_mbid = ByMbid::of(&cards);
     let stamp = chrono_stamp();
     let branch = format!("qualify/{stamp}");
     let mut tip = base.clone();
@@ -591,7 +643,8 @@ pub fn run(dir: &Path, options: &Options) -> Result<(), String> {
                 }
                 continue;
             }
-            let (genres, tops, links, relations, dropped) = check(a, card, &titles[slug], &by_fold, &names);
+            let (genres, tops, mut links, relations, dropped) = check(a, card, &titles[slug], &by_fold, &names);
+            by_mbid.resolve(&mut links, slug);
             let new_text = rewrite(text, card, &genres, &tops, &links);
             if toml::from_str::<Card>(&new_text).is_err() {
                 println!("    ⏹ {slug}: the card written does not read back — left out");

@@ -305,7 +305,7 @@ fn identify(name: &str, spotify: Option<&str>) -> Result<Identified, String> {
 /// One MusicBrainz search: the ids of the hits that are this name, best
 /// first. The score alone is not enough — "destinys child" must land on
 /// "Destiny's Child" — so the slugs are compared too.
-fn mbids_among(name: &str) -> Result<Vec<String>, String> {
+pub fn mbids_among(name: &str) -> Result<Vec<String>, String> {
     let Some(body) = musicbrainz(&format!("artist?query={}&limit=5&fmt=json", encode(name)))? else {
         return Ok(Vec::new());
     };
