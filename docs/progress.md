@@ -184,6 +184,13 @@ apart. The first real pass the same evening: 25 cards (0800 to Arlt),
 waiting for Joel's review. 0800 unknown to the agent (its Deezer links
 gone, nothing in their place); Amixem and Arlt thin. The report now
 names the services' links removed without a replacement.
+#10 merged the same evening. Then a card the agent does not know is left
+as it was and flagged (Joel), and `--passes <n>` runs several passes on
+one branch — one pull request, one comment a pass, since separate pull
+requests would clash in `vectors.jsonl`. Five passes of 25 (Bigflo &
+Oli to Françoise Hardy):
+[aropixel/forkstify-catalog#11](https://github.com/aropixel/forkstify-catalog/pull/11),
+123 qualified, 2 left as they were (Binary Audio Misfits, Boo).
 
 ## Git users' profiles (H6, 2026-12-21)
 
