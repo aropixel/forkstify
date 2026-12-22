@@ -187,8 +187,8 @@ names the services' links removed without a replacement.
 #10 merged the same evening. Then a card the agent does not know is left
 as it was and flagged (Joel), and `--passes <n>` runs several passes on
 one branch — one pull request, one comment a pass, since separate pull
-requests would clash in `vectors.jsonl`. Five passes of 25 (Bigflo &
-Oli to Françoise Hardy):
+requests would clash in `vectors.jsonl`. Five passes of 25 (Arnaud Rebotini
+to Françoise Hardy):
 [aropixel/forkstify-catalog#11](https://github.com/aropixel/forkstify-catalog/pull/11),
 123 qualified, 2 left as they were (Binary Audio Misfits, Boo).
 
