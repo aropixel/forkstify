@@ -124,6 +124,17 @@ from the API is pooled automatically (0041, 0044), the reference's
 over the dump. Set aside: the light MusicBrainz on the hub, an SQLite
 base in the app, MusicBrainz's replication packets. Next: the first
 lists for Joel to pick from.
+Then decided, the same day, **the reference's process**
+([0085](decisions/0085-the-reference-process.md)): Deezer's terms forbid
+a database of its metadata, so Deezer is no longer read; every new datum
+comes from MusicBrainz's CC0 data and goes into the reference raw (a
+standing pull request from the listener's GitHub fork, or the hub's),
+pure additions merged automatically; an agent qualifies the cards —
+genres, links, tops — by reviewed pull requests, the current reference
+first; the app carries a name → MBID index. Next: take Deezer out of
+`generate.rs`, the fork's standing pull request and its setting, the
+reference's auto-merge workflow, the qualifying agent (its cost on a
+real batch), the index measured and built, the first lists.
 
 ## Git users' profiles (H6, 2026-12-21)
 

@@ -26,6 +26,23 @@ The tags become **the catalog's own words**: where they are missing, an
 agent run now and then over the whole reference proposes them by pull
 request, and the review is the pull request (0025).
 
+## Decided on 2026-12-22 — the reference's process (0085)
+
+The narrowing below led, the same day, to
+[0085](../decisions/0085-the-reference-process.md): Deezer's developer
+terms (2026-10-27) forbid a database of its metadata and local copies,
+so Deezer is no longer read; every new datum comes from MusicBrainz's
+CC0 data and goes into the reference raw — a standing pull request from
+the listener's GitHub fork, or the hub's —, pure additions merged
+automatically; an agent qualifies the cards (genres, links, tops) by
+reviewed pull requests; the app carries a name → MBID index, and an
+albums index if it stays light. Contributing through the hub without an
+account was weighed and refused (Joel: dangerous). The reference grows
+with what people listen to — *its cards contained* below no longer
+holds; the comfort, `discover_weight_*` and `ax` keep a listener's
+branches theirs (the multiplier slides linearly between comfort 0 and
+5).
+
 ## Narrowed on 2026-12-22 (Joel)
 
 After the ways explored below, Joel narrowed it down, pragmatically:
@@ -455,8 +472,13 @@ tagged.
    to measure.
 10. **The search in memory**, tried on real queries once the reference
     has grown — accents, typos, homonyms; whether cards need aliases.
-11. **The pull requests of discographies** (0041, every 50 files): Joel
-    reviews them, or files coming unchanged from MusicBrainz and passing
-    the catalog's CI are merged automatically.
+11. ~~The pull requests of discographies~~ — 0085: pure additions
+    passing the CI are merged automatically.
 12. **The first lists**: which source first (the graph's 428 gaps, the
     canon's top), and how long a list Joel wants to pick from.
+13. **The fork's setting** (0085, 4): on or off by default.
+14. **The qualifying agent** (0085, 1 and 5): its cost per card on a
+    real batch, its rhythm, its batch size — beside [agent.md](agent.md)
+    and point 4.
+15. **The CI on a raw discography**: whether it is checked against
+    MusicBrainz before the automatic merge.

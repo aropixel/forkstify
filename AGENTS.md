@@ -343,6 +343,18 @@ The detail is in `docs/decisions/`. In summary:
   without a genre, its service neighbours `audience` (0026 without
   exception) until a tag is chosen from MusicBrainz's CC0 vocabulary,
   then retyped ([0080](docs/decisions/0080-genre-tags-are-the-catalogs-own-words.md)).
+- **The reference's process: MusicBrainz in, an agent to qualify,
+  Deezer out** — Deezer's terms forbid a database of its metadata, so it
+  is no longer read; every new datum comes from MusicBrainz's CC0 data,
+  a card born raw (relations as links, no genre, Spotify's tops read on
+  the machine) and sent up as it is — a standing pull request from the
+  listener's GitHub fork behind a setting, or the hub's —, pure
+  additions merged automatically; an agent qualifies the reference
+  (genres, links, tops) by reviewed pull requests, the current cards
+  first; the reference widened by Joel's picks; a name → MBID index (and
+  albums if light) carried by the app as a release asset; what a
+  listener adds stays in `learned/`; `audience` goes
+  ([0085](docs/decisions/0085-the-reference-process.md)).
 - **Proposing a selection, from "my catalog"**: *changed by me* is the way
   in, across every state; a box per artist, the change in plain words,
   one pull request with the chosen paths only; git store only for now
