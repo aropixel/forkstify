@@ -467,6 +467,15 @@ fn report(q: &Qualified, card: &Card) -> String {
             out.push(format!("  - {} {} → **{}** ({}){card} — {}", l.kind, l.strength, l.name, l.country, l.why));
         }
     }
+    let gone: Vec<&str> = card
+        .links
+        .iter()
+        .filter(|l| !FACTS.contains(&l.kind.as_str()) && l.note.is_none() && !q.links.iter().any(|n| n.to == l.to))
+        .map(|l| l.to.as_str())
+        .collect();
+    if !gone.is_empty() {
+        out.push(format!("- **The services' links removed** (0085): {}", gone.join(", ")));
+    }
     if !q.relations.is_empty() {
         out.push(format!("- **Relations seen** (not written — MusicBrainz's to give): {}", q.relations.join("; ")));
     }
