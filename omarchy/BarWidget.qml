@@ -9,7 +9,9 @@ import qs.Commons
 // still — the same staircase, dimmed — when it is paused or not running:
 // flat bars looked like a bug (Joel, 10/09/2026). One click opens
 // the card: the track, its progress, what comes next, and the three
-// controls — or "Launch" / "Install" when there is nothing to show.
+// controls — or "Launch" / "Install" when there is nothing to show. What
+// it installs and launches is the desktop app (0084); the terminal keeps
+// a button of its own when it is the only one installed.
 // Only the `forkstify` player is watched: the rest belongs to omarchy.media.
 BarWidget {
   id: root
@@ -24,7 +26,8 @@ BarWidget {
   readonly property real position: running && player.positionSupported ? player.position : 0
   readonly property real length: running && player.lengthSupported ? player.length : 0
 
-  property bool installed: true
+  property bool installed: true     // the app, forkstify-app
+  property bool hasTui: false       // the terminal interface, forkstify
   property string installLog: ""
   property bool installing: false
   property bool popupOpen: false
@@ -52,13 +55,28 @@ BarWidget {
 
   function close() { popupOpen = false }
 
-  // launch it, or focus the window that already runs it. On the app-id
-  // (org.omarchy.forkstify), not the bare word: the bare word also matched
-  // a terminal sitting in ~/Work/forkstify, so "Show forkstify" focused
-  // that shell instead of launching when forkstify was off (Joel, 11/09/2026)
+  // launch it, or focus the window that already runs it — the app's
+  // (class forkstify-app) or the terminal's (app-id org.omarchy.forkstify),
+  // whichever plays. Never the bare word: it also matched a terminal
+  // sitting in ~/Work/forkstify, so "Show forkstify" focused that shell
+  // instead of launching when forkstify was off (Joel, 11/09/2026)
+  readonly property string windows: "(forkstify-app|org\\.omarchy\\.forkstify)"
+
   function launch() {
-    Quickshell.execDetached(["omarchy-launch-or-focus-tui", "forkstify"])
+    Quickshell.execDetached(["omarchy-launch-or-focus", windows, "--", "forkstify-app"])
     popupOpen = false
+  }
+
+  function launchTui() {
+    Quickshell.execDetached(["omarchy-launch-or-focus", windows, "--", "omarchy-launch-tui", "forkstify"])
+    popupOpen = false
+  }
+
+  // "Show forkstify": what plays is focused; with nothing to focus, what
+  // is installed is launched, the app first
+  function show() {
+    if (installed) launch()
+    else launchTui()
   }
 
   function install() {
@@ -90,14 +108,19 @@ BarWidget {
     onTriggered: if (root.player) root.player.positionChanged()
   }
 
-  // is the binary on the PATH? asked once at load, and again after an install
+  // are the binaries on the PATH? asked once at load, and again after an
+  // install
   Process {
     id: whichProc
-    command: ["sh", "-c", "command -v forkstify >/dev/null 2>&1 && echo yes || echo no"]
+    command: ["sh", "-c", "command -v forkstify-app >/dev/null 2>&1 && echo app; command -v forkstify >/dev/null 2>&1 && echo tui; true"]
     running: true
     stdout: StdioCollector {
       waitForEnd: true
-      onStreamFinished: root.installed = String(text || "").trim() === "yes"
+      onStreamFinished: {
+        var found = String(text || "").split("\n")
+        root.installed = found.indexOf("app") >= 0
+        root.hasTui = found.indexOf("tui") >= 0
+      }
     }
   }
 
@@ -110,10 +133,12 @@ BarWidget {
     stderr: SplitParser {
       onRead: function(line) { root.installLog = line }
     }
+    // 3: installed, but WebKitGTK is missing — its line stays on the card
     onExited: function(code) {
       root.installing = false
-      if (code === 0) { root.installed = true; root.installLog = "installed — \"Launch\"" }
+      if (code === 0) root.installLog = "installed — \"Launch\""
       else root.installLog = root.installLog || ("failed (" + code + ")")
+      whichProc.running = true
     }
   }
 
@@ -261,7 +286,7 @@ BarWidget {
           foreground: root.bar.foreground
           horizontalPadding: Style.spacing.controlPaddingX
           verticalPadding: Style.spacing.controlPaddingY
-          onClicked: root.launch()
+          onClicked: root.show()
         }
       }
 
@@ -278,6 +303,15 @@ BarWidget {
           verticalPadding: Style.spacing.controlPaddingY
           enabled: !root.installing
           onClicked: root.installed ? root.launch() : root.install()
+        }
+
+        Button {
+          visible: root.hasTui && !root.installed
+          text: "Terminal"
+          foreground: root.bar.foreground
+          horizontalPadding: Style.spacing.controlPaddingX
+          verticalPadding: Style.spacing.controlPaddingY
+          onClicked: root.launchTui()
         }
       }
 

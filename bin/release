@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Cut a release: set the version in the three places that must agree, update
+# Cut a release: set the version in the places that must agree, update
 # the lock file, commit, tag, push. The tag is what fires
 # `.github/workflows/release.yml`, which builds the binary and attaches it.
 #
@@ -34,8 +34,11 @@ git rev-parse -q --verify "refs/tags/v$version" >/dev/null && die "tag v$version
 current=$(sed -n 's/^version[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' Cargo.toml | head -1)
 say "forkstify $current → $version"
 
-# --- the three places -------------------------------------------------------
+# --- the places --------------------------------------------------------------
+# the terminal's crate, the app's (its window reads it: tauri.conf.json
+# carries none), the plugin's manifest
 sed -i "0,/^version = /s/^version = .*/version = \"$version\"/" Cargo.toml
+sed -i "0,/^version = /s/^version = .*/version = \"$version\"/" app/Cargo.toml
 sed -i "0,/\"version\"/s/\"version\"[[:space:]]*:[[:space:]]*\"[^\"]*\"/\"version\": \"$version\"/" manifest.json
 
 # the lock file carries the version too; cargo rewrites it
@@ -57,21 +60,21 @@ if [ -f CHANGELOG.md ]; then
   say "CHANGELOG.md: Unreleased → $version"
 fi
 
-for f in Cargo.toml manifest.json; do
+for f in Cargo.toml app/Cargo.toml manifest.json; do
   got=$(sed -n "s/.*[\"]\?version[\"]\?[[:space:]]*[:=][[:space:]]*\"\([^\"]*\)\".*/\1/p" "$f" | head -1)
   [ "$got" = "$version" ] || die "$f still says '$got' — fix it by hand"
 done
-say "Cargo.toml, manifest.json and Cargo.lock agree on $version"
+say "Cargo.toml, app/Cargo.toml, manifest.json and Cargo.lock agree on $version"
 
 # --- commit, tag, push ------------------------------------------------------
 git --no-pager diff --stat
 if ! $yes; then
   printf 'commit "Version %s", tag v%s, and push both to origin? [y/N] ' "$version" "$version"
   read -r answer
-  case "$answer" in [yY]*) ;; *) git checkout -- Cargo.toml manifest.json Cargo.lock 2>/dev/null; die "aborted, nothing changed" ;; esac
+  case "$answer" in [yY]*) ;; *) git checkout -- Cargo.toml app/Cargo.toml manifest.json Cargo.lock CHANGELOG.md 2>/dev/null; die "aborted, nothing changed" ;; esac
 fi
 
-git add Cargo.toml manifest.json Cargo.lock CHANGELOG.md 2>/dev/null || git add Cargo.toml manifest.json CHANGELOG.md
+git add Cargo.toml app/Cargo.toml manifest.json Cargo.lock CHANGELOG.md 2>/dev/null || git add Cargo.toml app/Cargo.toml manifest.json CHANGELOG.md
 git commit -qm "Version $version"
 git tag "v$version"
 git push -q origin main

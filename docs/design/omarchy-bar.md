@@ -77,6 +77,16 @@ caught a terminal open in `~/Work/forkstify`, whose title carries the path,
 and focus went to that shell instead of launching when forkstify was off
 (Joel, the same day). The app-id is precise, we stick to it.
 
+## The app, installed and launched — [0084](../decisions/0084-the-omarchy-plugin-installs-the-app.md) (2026-12-22)
+
+"Install" puts the desktop app in place (`forkstify-app`, an entry and an
+icon in the launcher), `install.sh --tui` the terminal. "Launch" is
+`omarchy-launch-or-focus` on the app's window class, `forkstify-app`
+(Tauri on Wayland takes the binary's name); "Show forkstify" matches
+`(forkstify-app|org\.omarchy\.forkstify)`, so the terminal's window is
+found too, and "Terminal" stays while the terminal is the only one on the
+PATH. Both register MPRIS as `forkstify`.
+
 ## Direction: two floors, the first one portable
 
 1. **forkstify publishes everything a desktop expects** (portable, outside

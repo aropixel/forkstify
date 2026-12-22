@@ -4,6 +4,22 @@ Updated on **2026-12-22**. This file is the entry point for picking the work
 back up: what is done, what is waiting on Joel, what comes next.
 
 
+## The Omarchy plugin installs the app (2026-12-22)
+
+Joel wanted the showcase's Omarchy command to install the app, not the
+terminal. [0084](decisions/0084-the-omarchy-plugin-installs-the-app.md):
+`release.yml` gains an `app` job (app/Dockerfile's packages, app/build's
+steps) publishing `forkstify-app-<v>-x86_64-linux.tar.gz`, the
+`SHA256SUMS` computed over every archive in the publishing job;
+`bin/release` sets `app/Cargo.toml` too, and `tauri.conf.json` no
+longer carries a version. `omarchy/install.sh` installs the app by
+default (released, else `app/build`), its launcher entry and icon, says
+when WebKitGTK is missing (exit 3); `--tui` for the terminal. The bar
+launches the app and focuses either window. The showcase's Omarchy card
+follows. **Waiting on Joel**: the push, then a release (0.3.0) — the
+first the plugin can install the app from; the `app` job has not run
+on GitHub yet.
+
 ## The phone's reach, watched (2026-12-22)
 
 Joel, connecting the sound again from his phone, did not see forkstify:

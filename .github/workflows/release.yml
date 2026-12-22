@@ -1,7 +1,8 @@
-# Publish a Linux binary on every tag, so installing forkstify needs
-# neither Docker nor a Rust toolchain (Joel, 21/09/2026). The container
-# mirrors the Dockerfile at the repository root, so what CI ships is what
-# `bin/build` produces.
+# Publish the Linux binaries on every tag, so installing forkstify needs
+# neither Docker nor a Rust toolchain (Joel, 21/09/2026): the terminal
+# interface, and the desktop app the Omarchy plugin installs (0084). Each
+# job's container mirrors its Dockerfile — the root one, `app/Dockerfile` —
+# so what CI ships is what `bin/build` and `app/build` produce.
 name: release
 
 on:
@@ -15,7 +16,7 @@ permissions:
 
 jobs:
   build:
-    name: build the linux binary
+    name: build the terminal interface
     runs-on: ubuntu-latest
     # Debian 12 (glibc 2.36): the binary runs on Arch and on anything
     # younger. Older distributions must build from source.
@@ -44,8 +45,10 @@ jobs:
         run: |
           tag="${GITHUB_REF_NAME#v}"
           crate=$(sed -n 's/^version[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' Cargo.toml | head -1)
+          app=$(sed -n 's/^version[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' app/Cargo.toml | head -1)
           plugin=$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' manifest.json | head -1)
-          echo "tag=$tag crate=$crate manifest=$plugin"
+          echo "tag=$tag crate=$crate app=$app manifest=$plugin"
+          [ "$crate" = "$app" ] || { echo "Cargo.toml $crate != app/Cargo.toml $app" >&2; exit 1; }
           if [ "$GITHUB_EVENT_NAME" = "push" ]; then
             [ "$tag" = "$crate" ] || { echo "tag $tag != Cargo.toml $crate" >&2; exit 1; }
             [ "$tag" = "$plugin" ] || { echo "tag $tag != manifest.json $plugin" >&2; exit 1; }
@@ -69,8 +72,6 @@ jobs:
           cp target/release/forkstify LICENSE dist/
           name="forkstify-${VERSION}-x86_64-linux.tar.gz"
           tar -czf "$name" -C dist forkstify LICENSE
-          sha256sum "$name" > SHA256SUMS
-          cat SHA256SUMS
 
       - name: the notes, from the changelog
         run: |
@@ -90,20 +91,85 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: release-assets
+          name: assets-terminal
           path: |
             forkstify-*-x86_64-linux.tar.gz
-            SHA256SUMS
             NOTES.md
+
+  app:
+    name: build the desktop app
+    runs-on: ubuntu-latest
+    # the same base as the terminal's, and app/Dockerfile's
+    container: rust:1-slim
+    steps:
+      - name: build dependencies
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            pkg-config libasound2-dev g++ binutils git make perl file nodejs npm ca-certificates \
+            libwebkit2gtk-4.1-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev librsvg2-dev libssl-dev
+          rm -rf /var/lib/apt/lists/*
+
+      - uses: actions/checkout@v4
+
+      - name: cache cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: cargo-release-app-${{ hashFiles('Cargo.lock') }}
+          restore-keys: cargo-release-app-
+
+      - name: the version
+        run: |
+          v=$(sed -n 's/^version[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' app/Cargo.toml | head -1)
+          echo "VERSION=$v" >> "$GITHUB_ENV"
+
+      # app/build's steps: the frontier's types, the page, then the binary
+      - name: the frontier's types
+        env:
+          TS_RS_EXPORT_DIR: ${{ github.workspace }}/app/ui/src/lib/bindings
+        run: cargo test --release -q -p forkstify-core --features ts export_bindings
+
+      - name: the page
+        working-directory: app/ui
+        run: |
+          npm ci
+          npm run check
+          npm run build
+
+      - name: build
+        run: cargo build --release -p forkstify-app
+
+      - name: package
+        run: |
+          strip target/release/forkstify-app
+          mkdir -p dist
+          cp target/release/forkstify-app LICENSE dist/
+          name="forkstify-app-${VERSION}-x86_64-linux.tar.gz"
+          tar -czf "$name" -C dist forkstify-app LICENSE
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: assets-app
+          path: forkstify-app-*-x86_64-linux.tar.gz
 
   publish:
     name: attach them to the release
-    needs: build
+    needs: [build, app]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: release-assets
+          pattern: assets-*
+          merge-multiple: true
+
+      - name: the checksums, of every archive
+        run: |
+          sha256sum *-x86_64-linux.tar.gz > SHA256SUMS
+          cat SHA256SUMS
 
       - name: the release
         env:
@@ -120,7 +186,7 @@ jobs:
             --repo "$GITHUB_REPOSITORY" \
             --title "$GITHUB_REF_NAME" \
             "${notes[@]}" \
-            forkstify-*-x86_64-linux.tar.gz SHA256SUMS \
+            *-x86_64-linux.tar.gz SHA256SUMS \
           || gh release upload "$GITHUB_REF_NAME" \
             --repo "$GITHUB_REPOSITORY" --clobber \
-            forkstify-*-x86_64-linux.tar.gz SHA256SUMS
+            *-x86_64-linux.tar.gz SHA256SUMS

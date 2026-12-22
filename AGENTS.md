@@ -391,7 +391,10 @@ The detail is in `docs/decisions/`. In summary:
   root, `omarchy/` for the widget, the plugin installs and launches the
   binary; and the player publishes real MPRIS metadata, `forkstify:next`
   included
-  ([0021](docs/decisions/0021-the-repository-is-the-omarchy-plugin.md)).
+  ([0021](docs/decisions/0021-the-repository-is-the-omarchy-plugin.md));
+  the binary it installs is the desktop app, released beside the
+  terminal, which stays `install.sh --tui`
+  ([0084](docs/decisions/0084-the-omarchy-plugin-installs-the-app.md)).
 - **Language: everything in this repository is in English**, prose
   included — the documentation, the decisions, the design notes, this file,
   the code (identifiers, comments), the vocabulary on disk (paths,

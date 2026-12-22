@@ -5,8 +5,9 @@ why a thing was done, what was measured, what was left open — lives in
 [`docs/progress.md`](docs/progress.md); this file only says what you would
 notice.
 
-Versions follow the release: a tag `v*` publishes the Linux binary that
-`omarchy/install.sh` and the Arch package fetch, and **the section below
+Versions follow the release: a tag `v*` publishes the Linux binaries —
+the desktop app and the terminal — that `omarchy/install.sh` and the Arch
+package fetch, and **the section below
 becomes that release's notes**. `bin/release` moves `## Unreleased` down to
 the version it cuts, so this file cannot fall behind.
 
@@ -22,6 +23,10 @@ the version it cuts, so this file cannot fall behind.
 
 ### Added
 
+- **The Omarchy plugin installs the desktop app.** "Install" in the bar
+  now puts the app in place, with its entry in the app launcher, and
+  "Launch" opens it; each release carries the app beside the terminal.
+  The terminal interface is `omarchy/install.sh --tui`.
 - **The home's map opens as you zoom in.** Its dots turn into their
   artists, cover and name, as soon as there is room for the name around
   them, and go back to dots when you zoom out.

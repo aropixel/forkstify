@@ -68,13 +68,21 @@ omarchy plugin add https://github.com/aropixel/forkstify.git
 ```
 
 Then **click the forkstify icon in the bar and press "Install"**: that is
-what puts the binary in place. It fetches the released one, checks it
-against the published `SHA256SUMS`, and falls back to a container build
-only if it cannot. Nothing tells you to do this from the terminal, so:
-adding the plugin is not installing forkstify.
+what puts the **desktop app** in place, with its entry in the app
+launcher. It fetches the released one, checks it against the published
+`SHA256SUMS`, and falls back to a container build only if it cannot.
+Nothing tells you to do this from the terminal, so: adding the plugin is
+not installing forkstify. The app's window is WebKitGTK's
+(`webkit2gtk-4.1`); the install says so if it is missing.
 
-**On Arch, as a package**, from a clone — this is the AUR package, served
-from here while AUR registration is closed:
+The terminal interface instead, from the plugin's folder:
+
+```sh
+~/.config/omarchy/plugins/io.github.aropixel.forkstify/omarchy/install.sh --tui
+```
+
+**On Arch, as a package**, from a clone — this is the AUR package of the
+terminal interface, served from here while AUR registration is closed:
 
 ```sh
 git clone https://github.com/aropixel/forkstify.git
