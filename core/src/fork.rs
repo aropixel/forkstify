@@ -988,6 +988,24 @@ pub fn propose_patch(dir: &Path, slug: &str, word: Option<&str>) -> Result<Propo
     send(dir, &origin_url, &upstream_url, title, body, 1 + cards.len(), &branch)
 }
 
+/// The reference's branch, as known locally (`base`): what `forkstify
+/// qualify` builds on.
+pub fn reference_base(dir: &Path) -> Result<String, String> {
+    base(dir)
+}
+
+/// A branch built in memory sent as a pull request on the reference, by
+/// the maintainer's own tools (`forkstify qualify`): pushed to the fork,
+/// then the open pull request updated, or one opened through gh, or the
+/// browser's comparison page. The second value is the pull request opened.
+pub fn send_branch(dir: &Path, title: String, body: String, count: usize, branch: &str) -> Result<(Proposal, Option<Result<String, String>>), String> {
+    let upstream_url = remote_url(dir, "upstream").ok_or("no upstream remote — this catalog is not a fork of the reference")?;
+    let origin_url = remote_url(dir, "origin").ok_or("no origin remote")?;
+    let proposal = send(dir, &origin_url, &upstream_url, title, body, count, branch)?;
+    let opened = (proposal.through_gh && proposal.existing.is_none()).then(|| create_pull_request(&proposal));
+    Ok((proposal, opened))
+}
+
 /// `y` on the proposal: the pull request, through gh.
 pub fn create_pull_request(proposal: &Proposal) -> Result<String, String> {
     gh(&[

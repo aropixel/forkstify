@@ -268,17 +268,29 @@ struct Line {
 pub fn write_vector(dir: &Path, slug: &str, text: &str, vector: &[f32]) -> Result<PathBuf, String> {
     let path = index_path(dir);
     let existing = std::fs::read_to_string(&path).unwrap_or_default();
+    let updated = index_with(&existing, &[(slug.to_string(), text.to_string(), vector.to_vec())])?;
+    write_index(&path, updated.lines())?;
+    Ok(path)
+}
+
+/// An index's text with these vectors put in — `(slug, the text it came
+/// from, the vector)` —, each replacing its slug's line, in slug order:
+/// what `forkstify qualify` commits without touching the working tree.
+pub fn index_with(existing: &str, updates: &[(String, String, Vec<f32>)]) -> Result<String, String> {
     let mut lines: Vec<(String, String)> = Vec::new();
     for text in existing.lines().filter(|l| !l.trim().is_empty()) {
         let parsed: Line = serde_json::from_str(text).map_err(|e| format!("vectors.jsonl unreadable ({e})"))?;
-        if parsed.slug != slug {
+        if !updates.iter().any(|(slug, ..)| *slug == parsed.slug) {
             lines.push((parsed.slug, text.to_string()));
         }
     }
-    lines.push((slug.to_string(), line(slug, &digest(text), vector)));
+    for (slug, text, vector) in updates {
+        lines.push((slug.clone(), line(slug, &digest(text), vector)));
+    }
     lines.sort_by(|a, b| a.0.cmp(&b.0));
-    write_index(&path, lines.iter().map(|(_, l)| l.as_str()))?;
-    Ok(path)
+    let mut text = lines.into_iter().map(|(_, l)| l).collect::<Vec<_>>().join("\n");
+    text.push('\n');
+    Ok(text)
 }
 
 /// Three-way merge of the index, line by slug (0046, 3): a line one side

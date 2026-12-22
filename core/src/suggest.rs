@@ -258,10 +258,26 @@ pub fn agent_on_path() -> bool {
 /// MCP servers out of the call while keeping the login; `--bare` would
 /// too, but only takes an API key (checked on Claude Code 2.1.285).
 pub fn call(prompt: &str) -> Result<Vec<Proposal>, String> {
+    #[derive(Deserialize)]
+    struct Answer {
+        suggestions: Vec<Proposal>,
+    }
+    let answer = ask_claude(prompt, SCHEMA, None)?;
+    serde_json::from_value::<Answer>(answer).map(|a| a.suggestions).map_err(|e| format!("claude's answer does not read ({e})"))
+}
+
+/// Claude Code asked once, with no tool, an answer shaped by `schema`
+/// (`--json-schema`): its `structured_output`. `model` is Claude Code's
+/// default when `None`. Shared by `:suggest` and `forkstify qualify`.
+pub fn ask_claude(prompt: &str, schema: &str, model: Option<&str>) -> Result<serde_json::Value, String> {
     use std::io::Write;
     use std::process::{Command, Stdio};
+    let mut args = vec!["-p", "--safe-mode", "--tools", "", "--output-format", "json", "--json-schema", schema, "--no-session-persistence"];
+    if let Some(model) = model {
+        args.extend(["--model", model]);
+    }
     let mut child = Command::new("claude")
-        .args(["-p", "--safe-mode", "--tools", "", "--output-format", "json", "--json-schema", SCHEMA, "--no-session-persistence"])
+        .args(&args)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -279,25 +295,21 @@ pub fn call(prompt: &str) -> Result<Vec<Proposal>, String> {
 }
 
 /// The answer `claude -p --output-format json` prints: an envelope, the
-/// proposals in `structured_output`.
-fn read_answer(text: &str) -> Result<Vec<Proposal>, String> {
+/// answer in `structured_output`.
+fn read_answer(text: &str) -> Result<serde_json::Value, String> {
     #[derive(Deserialize)]
     struct Envelope {
         #[serde(default)]
         is_error: bool,
         #[serde(default)]
         result: Option<String>,
-        structured_output: Option<Answer>,
-    }
-    #[derive(Deserialize)]
-    struct Answer {
-        suggestions: Vec<Proposal>,
+        structured_output: Option<serde_json::Value>,
     }
     let envelope: Envelope = serde_json::from_str(text.trim()).map_err(|e| format!("claude's answer does not read ({e})"))?;
     if envelope.is_error {
         return Err(format!("claude: {}", envelope.result.unwrap_or_default()));
     }
-    envelope.structured_output.map(|a| a.suggestions).ok_or_else(|| "claude gave no structured answer".to_string())
+    envelope.structured_output.ok_or_else(|| "claude gave no structured answer".to_string())
 }
 
 /// Keep what holds: the target's own, an anchor that was sent, a type the
@@ -437,6 +449,7 @@ mod tests {
     fn the_answer_is_read_from_its_envelope() {
         let ok = r#"{"type":"result","is_error":false,"result":"{}","structured_output":{"suggestions":[{"artist":"experience","anchor":"miossec","type":"scene","proximity":4,"lean":"card","reason":"Raw French indie rock."}]}}"#;
         let got = read_answer(ok).expect("read");
+        let got: Vec<Proposal> = serde_json::from_value(got["suggestions"].clone()).expect("proposals");
         assert_eq!(got.len(), 1);
         assert_eq!(got[0].anchor, "miossec");
         assert_eq!(got[0].kind, "scene");

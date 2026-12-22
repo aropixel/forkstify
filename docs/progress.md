@@ -159,6 +159,27 @@ a fresh card is adopted, then by the warm-up for any raw card. Words on
 screen and docs say MusicBrainz only. 203 core tests, the pipeline tried
 against MusicBrainz (Jacques Brel, born `tags = ["be"]`); Spotify's tops
 not yet tried live — to try: `:generate` an artist, then a journey.
+**`forkstify qualify` coded** (0086, same day): `core/src/qualify.rs`,
+`forkstify qualify [catalog] [--all] [--artist <slug>]… [--limit <n>]
+[--dry-run]`. Reads the cards from the reference's branch, picks the raw
+ones (no genre, no top, or only MusicBrainz's relations) — or every one
+with `--all`, the next ones each pass (`qualified.json` in the state
+directory) —, 25 a pass, 5 a call to `claude -p` (Opus) through
+`suggest::ask_claude`, the generic call `:suggest` now shares;
+MusicBrainz's genre list cached a month (`musicbrainz-genres.txt`).
+The check drops a genre outside the vocabulary, a top outside the
+titles, a malformed link or a MusicBrainz relation repeated; a link's
+artist resolved to a card by name, else written under its future slug.
+The card rewritten: the agent's genres before its country and decade,
+its tops (the card's kept when it gave none), its links in place of the
+services' — MusicBrainz's relations and the links a person wrote, with a
+note, kept. Committed in memory on `qualify/<stamp>` with the vectors
+(`embed::index_with`), never touching the working tree; pushed and
+proposed through `fork::send_branch` (gh, or the browser). The report
+and the widening list in the state directory, the report the pull
+request's body. 211 core tests; a dry run on five real cards (Bélanger,
+DG 307, Rebotini, Peter Kernel, Diabaté) as in the trials, relations
+apart. Next: a real pass (`--all`, 25 cards) for Joel to review.
 
 ## Git users' profiles (H6, 2026-12-21)
 

@@ -75,8 +75,12 @@ struct File {
 /// An artist's releases from the catalog — `None` when the card has no
 /// file yet, or one that does not read.
 pub fn read(catalog: &Path, slug: &str) -> Option<Vec<Release>> {
-    let text = std::fs::read_to_string(path_of(catalog, slug)).ok()?;
-    toml::from_str::<File>(&text).ok().map(|f| f.release)
+    parse(&std::fs::read_to_string(path_of(catalog, slug)).ok()?)
+}
+
+/// A file's releases, from its text — `None` when it does not read.
+pub fn parse(text: &str) -> Option<Vec<Release>> {
+    toml::from_str::<File>(text).ok().map(|f| f.release)
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]

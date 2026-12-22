@@ -28,6 +28,7 @@ use forkstify_core::library;
 use forkstify_core::notice;
 mod listen;
 use forkstify_core::mediakeys;
+use forkstify_core::qualify;
 use forkstify_core::reason;
 use forkstify_core::releases;
 mod profiles;
@@ -547,11 +548,43 @@ fn main() -> anyhow::Result<()> {
                 }
             };
         }
+        // the agent that qualifies the reference's cards (0086): one pass,
+        // one pull request
+        [command, rest @ ..] if command == "qualify" => {
+            let mut options = qualify::Options { all: false, only: Vec::new(), limit: qualify::PASS, dry_run: false };
+            let mut path = None;
+            let mut args = rest.iter();
+            while let Some(arg) = args.next() {
+                match arg.as_str() {
+                    "--all" => options.all = true,
+                    "--dry-run" => options.dry_run = true,
+                    "--artist" => options.only.extend(args.next().cloned()),
+                    "--limit" => match args.next().and_then(|n| n.parse().ok()) {
+                        Some(n) => options.limit = n,
+                        None => {
+                            eprintln!("qualify: --limit wants a number");
+                            std::process::exit(2);
+                        }
+                    },
+                    _ => path = Some(arg),
+                }
+            }
+            if !options.only.is_empty() {
+                options.limit = options.limit.max(options.only.len());
+            }
+            return match qualify::run(&catalog_path(path), &options) {
+                Ok(()) => Ok(()),
+                Err(why) => {
+                    eprintln!("qualify: {why}");
+                    std::process::exit(1);
+                }
+            };
+        }
         // the hub store from the terminal (0045)
         [command, rest @ ..] if command == "hub" => return hub_command(rest),
         [command, target, rest @ ..] => (command.as_str(), target, rest.first()),
         _ => {
-            eprintln!("usage: forkstify [journey|listen|check <seed>] [catalog]\n       forkstify import <catalog url> [catalog]\n       forkstify vectors [catalog] [--texts]\n       forkstify discography [catalog] [--artist <slug>]…\n       forkstify hub sign-in|join <address> · sync · status · sign-out\n       forkstify validate [catalog] [--since <rev>]\n       forkstify merge-learned <base> <ours> <theirs>   (git merge driver)");
+            eprintln!("usage: forkstify [journey|listen|check <seed>] [catalog]\n       forkstify import <catalog url> [catalog]\n       forkstify vectors [catalog] [--texts]\n       forkstify discography [catalog] [--artist <slug>]…\n       forkstify qualify [catalog] [--all] [--artist <slug>]… [--limit <n>] [--dry-run]\n       forkstify hub sign-in|join <address> · sync · status · sign-out\n       forkstify validate [catalog] [--since <rev>]\n       forkstify merge-learned <base> <ours> <theirs>   (git merge driver)");
             std::process::exit(2);
         }
     };
