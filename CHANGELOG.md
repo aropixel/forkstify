@@ -12,6 +12,12 @@ the version it cuts, so this file cannot fall behind.
 
 ## Unreleased
 
+### Fixed
+
+- **`omarchy plugin add` works again.** The repository held three symbolic
+  links (the hub's quality tools), which Omarchy's plugin validator
+  refuses: they are gone.
+
 ### Added
 
 - **Ask MusicBrainz again**, on an artist's card: a release added there

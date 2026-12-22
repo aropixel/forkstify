@@ -151,8 +151,8 @@ RUN sed /tmp/completion.bash \
         -e "s/{{ VERSION }}/1/g"  \
         > /etc/bash_completion.d/console
 
-# Third party tools
-ENV PATH="$PATH:/var/www/tools/bin"
+# Third party tools (no symlinks: the repository is an Omarchy plugin, whose validator refuses them)
+ENV PATH="$PATH:/var/www/tools/php-cs-fixer/vendor/bin:/var/www/tools/phpstan/vendor/bin:/var/www/tools/twig-cs-fixer/vendor/bin"
 
 # We can't rely on \u: the container runs as the host's raw UID, which has no
 # /etc/passwd entry, so bash would print "I have no name!" instead. Show
