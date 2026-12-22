@@ -148,7 +148,7 @@ pub fn pretty(slug: &str) -> String {
 /// A slug reduced to what makes two spellings the same artist: "the" of the
 /// head and the linking words go, separators go — so "gun-club" finds "The
 /// Gun Club" and "j-p-nataf" finds "jp-nataf".
-fn match_key(slug: &str) -> String {
+pub(crate) fn match_key(slug: &str) -> String {
     let mut words: Vec<&str> = slug.split('-').filter(|w| !matches!(*w, "and" | "et")).collect();
     if words.len() > 1 && words[0] == "the" {
         words.remove(0);

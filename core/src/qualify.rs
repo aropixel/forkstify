@@ -15,13 +15,25 @@
 //! resolved to a card by its name; one without a card is written at once
 //! under the slug it will have (0086 §6) and goes to the widening list.
 //!
-//! The cards are read from the reference's branch and committed in memory
-//! on a branch of their own (`git::commit_files_on`): the working tree,
-//! and what is mine in it, are never touched.
+//! A link's artist the cards' names miss is looked for among MusicBrainz's
+//! names for the cards' artists — name, sort name, aliases: "Kanye West" is
+//! the card "Ye". From the maintainer's copy of the dump when its tables
+//! `artist` and `artist_alias` are under `~/.cache/forkstify/mbdump/mbdump/`
+//! (docs/design/musicbrainz-dump.md): read once at the start, only the
+//! cards' artists kept, and an alias another artist bears as its name
+//! leads nowhere ("X" is a Los Angeles band before it is XXXTentacion).
+//! Without the tables, MusicBrainz's search, its answers cached.
+//!
+//! The cards are read from the reference's branch — or, with `--on
+//! <branch>`, from that branch of `origin`, to build on a pull request
+//! still open — and committed in memory on a branch of their own
+//! (`git::commit_files_on`), proposed against the reference: the working
+//! tree, and what is mine in it, are never touched.
 
 use crate::catalog::{genre_tags, Card};
 use serde::Deserialize;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
+use std::io::BufRead;
 use std::path::{Path, PathBuf};
 
 /// Cards per call: measured on 2026-12-22, five keep the agent's attention
@@ -59,6 +71,10 @@ pub struct Options {
     pub passes: usize,
     /// Asked and checked, a report written, nothing committed nor sent.
     pub dry_run: bool,
+    /// A branch of `origin` to start from instead of the reference's — an
+    /// open pull request's: the cards are read there and the new branch
+    /// grows on it, still proposed against the reference.
+    pub on: Option<String>,
 }
 
 const INSTRUCTIONS: &str = "You qualify artist cards of forkstify's reference catalog, a public-domain (CC0) music catalog. Give one answer per ARTIST below, with its slug.
@@ -374,12 +390,125 @@ fn check(answer: &CardAnswer, card: &Card, titles: &[String], vocabulary: &HashM
     (genres, tops, links, relations, dropped)
 }
 
-/// A link's artist the card names do not find, looked for on MusicBrainz:
-/// its name, its sort name or an alias spelled as the agent wrote it, and
-/// one of the MBIDs found is a card's — "Kanye West" is the card "Ye".
-/// The answers are kept in the shared cache, a name asked once.
+/// Where the maintainer keeps the tables taken out of MusicBrainz's dump
+/// (docs/design/musicbrainz-dump.md).
+fn dump_dir() -> PathBuf {
+    crate::profile::shared_cache().join("mbdump").join("mbdump")
+}
+
+/// A field of a dump table, PostgreSQL's COPY text format: `\N` is null,
+/// a backslash escapes a tab, a newline or itself.
+fn copy_field(field: &str) -> Option<String> {
+    if field == "\\N" {
+        return None;
+    }
+    if !field.contains('\\') {
+        return Some(field.to_string());
+    }
+    let mut out = String::with_capacity(field.len());
+    let mut chars = field.chars();
+    while let Some(c) = chars.next() {
+        if c != '\\' {
+            out.push(c);
+            continue;
+        }
+        match chars.next() {
+            Some('t') => out.push('\t'),
+            Some('n') => out.push('\n'),
+            Some('r') => out.push('\r'),
+            Some(other) => out.push(other),
+            None => {}
+        }
+    }
+    Some(out)
+}
+
+/// A name as `generate::mbids_among` compares it: "The Gun Club" and
+/// "gun club" are one.
+fn name_key(name: &str) -> String {
+    crate::generate::match_key(&crate::generate::slugify(name))
+}
+
+/// A row of `artist`: its id, its MBID, its name and sort name.
+fn artist_row(line: &str) -> Option<(&str, &str, Vec<String>)> {
+    let mut fields = line.split('\t');
+    let (id, mbid, name, sort) = (fields.next()?, fields.next()?, fields.next()?, fields.next()?);
+    Some((id, mbid, [name, sort].into_iter().filter_map(copy_field).collect()))
+}
+
+/// A row of `artist_alias`: the artist's id and the alias's name.
+fn alias_row(line: &str) -> Option<(&str, String)> {
+    let mut fields = line.split('\t');
+    let _id = fields.next()?;
+    let artist = fields.next()?;
+    Some((artist, copy_field(fields.next()?)?))
+}
+
+fn rows(path: &Path) -> Option<impl Iterator<Item = String>> {
+    let file = std::fs::File::open(path).ok()?;
+    Some(std::io::BufReader::with_capacity(1 << 20, file).lines().map_while(Result::ok))
+}
+
+/// The names of the cards' artists by MusicBrainz's dump: each key → the
+/// MBIDs it is a name of. Their own names and sort names always; an
+/// alias only when no other artist is called so — the sort name typed as
+/// "Damon Albarn" on an alias of Blur, "Nearly God" on Tricky's, are other
+/// artists'. `None` without the tables.
+fn dump_names(dir: &Path, mbids: &HashSet<&str>) -> Option<HashMap<String, Vec<String>>> {
+    let (artists, aliases) = (dir.join("artist"), dir.join("artist_alias"));
+    let mut ids: HashMap<String, String> = HashMap::new();
+    let mut names: HashMap<String, Vec<String>> = HashMap::new();
+    fn add(names: &mut HashMap<String, Vec<String>>, key: String, mbid: &str) {
+        if key.is_empty() {
+            return;
+        }
+        let found = names.entry(key).or_default();
+        if !found.iter().any(|m| m == mbid) {
+            found.push(mbid.to_string());
+        }
+    }
+    for line in rows(&artists)? {
+        let Some((id, mbid, spelled)) = artist_row(&line) else { continue };
+        if mbids.contains(mbid) {
+            ids.insert(id.to_string(), mbid.to_string());
+            for name in spelled {
+                add(&mut names, name_key(&name), mbid);
+            }
+        }
+    }
+    let mut aliased: HashMap<String, Vec<String>> = HashMap::new();
+    for line in rows(&aliases)? {
+        let Some((artist, name)) = alias_row(&line) else { continue };
+        if let Some(mbid) = ids.get(artist) {
+            add(&mut aliased, name_key(&name), mbid);
+        }
+    }
+    aliased.retain(|key, _| !names.contains_key(key));
+    if !aliased.is_empty() {
+        // a second look at every artist: an alias that is someone's name
+        for line in rows(&artists)? {
+            let Some((id, _, spelled)) = artist_row(&line) else { continue };
+            if ids.contains_key(id) {
+                continue;
+            }
+            if let Some(name) = spelled.first() {
+                aliased.remove(&name_key(name));
+            }
+        }
+    }
+    names.extend(aliased);
+    Some(names)
+}
+
+/// A link's artist the card names do not find, looked for among
+/// MusicBrainz's names: its name, its sort name or an alias spelled as the
+/// agent wrote it, and one of the MBIDs found is a card's — "Kanye West" is
+/// the card "Ye". By the dump when the maintainer has it (`dump_names`);
+/// otherwise by MusicBrainz's search, the answers kept in the shared
+/// cache, a name asked once.
 struct ByMbid {
     cards: HashMap<String, String>,
+    dump: Option<HashMap<String, Vec<String>>>,
     asked: BTreeMap<String, Vec<String>>,
 }
 
@@ -390,13 +519,22 @@ impl ByMbid {
 
     fn of(cards: &BTreeMap<String, (Card, String)>) -> ByMbid {
         let asked = std::fs::read_to_string(Self::path()).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
-        let cards = cards.iter().filter_map(|(slug, (card, _))| card.mbid.clone().map(|m| (m, slug.clone()))).collect();
-        ByMbid { cards, asked }
+        let cards: HashMap<String, String> = cards.iter().filter_map(|(slug, (card, _))| card.mbid.clone().map(|m| (m, slug.clone()))).collect();
+        let mbids: HashSet<&str> = cards.keys().map(String::as_str).collect();
+        let dump = dump_names(&dump_dir(), &mbids);
+        match &dump {
+            Some(names) => println!("  MusicBrainz's dump: {} name(s) of the cards' artists", names.len()),
+            None => println!("  no MusicBrainz dump in {}: names looked for through its search", dump_dir().display()),
+        }
+        ByMbid { cards, dump, asked }
     }
 
     /// The card this name is, by MusicBrainz — `None` when none is, or
     /// MusicBrainz would not say (asked again next time).
     fn card_of(&mut self, name: &str) -> Option<String> {
+        if let Some(names) = &self.dump {
+            return names.get(&name_key(name))?.iter().find_map(|mbid| self.cards.get(mbid).cloned());
+        }
         let key = fold(name);
         if !self.asked.contains_key(&key) {
             let found = crate::generate::mbids_among(name).ok()?;
@@ -562,10 +700,20 @@ fn widening(all: &[Qualified]) -> String {
 // --- the pass ---
 
 /// `forkstify qualify [catalog] [--all] [--artist <slug>]… [--limit <n>]
-/// [--dry-run]`: one pass, one pull request.
+/// [--passes <n>] [--on <branch>] [--dry-run]`: one pull request.
 pub fn run(dir: &Path, options: &Options) -> Result<(), String> {
     crate::fork::fetch_reference(dir)?;
-    let base = crate::fork::reference_base(dir)?;
+    let base = match &options.on {
+        Some(branch) => {
+            crate::git::fetch(dir, "origin").map_err(|why| format!("origin could not be fetched: {why}"))?;
+            let base = format!("origin/{branch}");
+            if crate::git::rev(dir, &base).is_none() {
+                return Err(format!("no branch {branch} on origin"));
+            }
+            base
+        }
+        None => crate::fork::reference_base(dir)?,
+    };
     let mut cards: BTreeMap<String, (Card, String)> = BTreeMap::new();
     for path in crate::git::list(dir, &base, "cards") {
         let Some(slug) = path.strip_prefix("cards/").and_then(|p| p.strip_suffix(".toml")) else { continue };
@@ -936,6 +1084,41 @@ mod tests {
         let list = widening(&[q("A", &["Jean Leloup", "Karkwa"]), q("B", &["Jean Leloup"])]);
         let first = list.lines().nth(2).unwrap_or("");
         assert!(first.starts_with("| Jean Leloup |") && first.ends_with("A, B (2) |"), "{list}");
+    }
+
+    #[test]
+    fn a_dump_row_reads_and_folds() {
+        let artist = "164\t164f0d73-1234-4e2c-8743-d77bf2191051\tYe\tYe\t1977\t6\t8\t\\N\t\\N\t\\N\t1\t222\t1\t\t0\t2024-01-01\tf\t\\N\t\\N";
+        let (id, mbid, names) = artist_row(artist).expect("an artist row");
+        assert_eq!((id, mbid), ("164", "164f0d73-1234-4e2c-8743-d77bf2191051"));
+        assert_eq!(names, vec!["Ye", "Ye"]);
+        let alias = "9\t164\tKanye West\t\\N\t0\t2024-01-01\t1\tWest, Kanye\t\\N\t\\N\t\\N\t\\N\t\\N\t\\N\tf\tf";
+        let (artist, name) = alias_row(alias).expect("an alias row");
+        assert_eq!((artist, name.as_str()), ("164", "Kanye West"));
+        assert_eq!(name_key(&name), "kanyewest");
+        assert_eq!(name_key("The Gun Club"), name_key("gun club"));
+        assert_eq!(name_key("Beyoncé & Jay-Z"), "beyoncejayz");
+        assert_eq!(copy_field("\\N"), None);
+        assert_eq!(copy_field("a\\tb\\\\c").as_deref(), Some("a\tb\\c"));
+    }
+
+    #[test]
+    fn an_alias_another_artist_is_named_leads_nowhere() {
+        let dir = std::env::temp_dir().join(format!("forkstify-dump-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let row = |id: &str, mbid: &str, name: &str| format!("{id}\t{mbid}\t{name}\t{name}\t\\N\n");
+        let artists = [row("1", "ye", "Ye"), row("2", "xxx", "XXXTentacion"), row("3", "x-band", "X"), row("4", "other", "Someone")].concat();
+        std::fs::write(dir.join("artist"), artists).unwrap();
+        std::fs::write(dir.join("artist_alias"), "10\t1\tKanye West\t\\N\n11\t2\tX\t\\N\n12\t4\tYe West\t\\N\n").unwrap();
+        let mbids: HashSet<&str> = ["ye", "xxx"].into();
+        let names = dump_names(&dir, &mbids).expect("the tables read");
+        assert_eq!(names.get("kanyewest"), Some(&vec!["ye".to_string()]));
+        assert_eq!(names.get("xxxtentacion"), Some(&vec!["xxx".to_string()]));
+        assert_eq!(names.get("x"), None, "X is a band's name");
+        assert_eq!(names.get("yewest"), None, "not a card's artist");
+        assert!(dump_names(&dir.join("nowhere"), &mbids).is_none());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

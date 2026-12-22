@@ -551,7 +551,7 @@ fn main() -> anyhow::Result<()> {
         // the agent that qualifies the reference's cards (0086): one pass,
         // one pull request
         [command, rest @ ..] if command == "qualify" => {
-            let mut options = qualify::Options { all: false, only: Vec::new(), limit: qualify::PASS, passes: 1, dry_run: false };
+            let mut options = qualify::Options { all: false, only: Vec::new(), limit: qualify::PASS, passes: 1, dry_run: false, on: None };
             let mut path = None;
             let mut args = rest.iter();
             while let Some(arg) = args.next() {
@@ -559,6 +559,13 @@ fn main() -> anyhow::Result<()> {
                     "--all" => options.all = true,
                     "--dry-run" => options.dry_run = true,
                     "--artist" => options.only.extend(args.next().cloned()),
+                    "--on" => match args.next() {
+                        Some(branch) => options.on = Some(branch.clone()),
+                        None => {
+                            eprintln!("qualify: --on wants a branch of origin");
+                            std::process::exit(2);
+                        }
+                    },
                     "--passes" => match args.next().and_then(|n| n.parse().ok()) {
                         Some(n) => options.passes = n,
                         None => {
@@ -591,7 +598,7 @@ fn main() -> anyhow::Result<()> {
         [command, rest @ ..] if command == "hub" => return hub_command(rest),
         [command, target, rest @ ..] => (command.as_str(), target, rest.first()),
         _ => {
-            eprintln!("usage: forkstify [journey|listen|check <seed>] [catalog]\n       forkstify import <catalog url> [catalog]\n       forkstify vectors [catalog] [--texts]\n       forkstify discography [catalog] [--artist <slug>]…\n       forkstify qualify [catalog] [--all] [--artist <slug>]… [--limit <n>] [--passes <n>] [--dry-run]\n       forkstify hub sign-in|join <address> · sync · status · sign-out\n       forkstify validate [catalog] [--since <rev>]\n       forkstify merge-learned <base> <ours> <theirs>   (git merge driver)");
+            eprintln!("usage: forkstify [journey|listen|check <seed>] [catalog]\n       forkstify import <catalog url> [catalog]\n       forkstify vectors [catalog] [--texts]\n       forkstify discography [catalog] [--artist <slug>]…\n       forkstify qualify [catalog] [--all] [--artist <slug>]… [--limit <n>] [--passes <n>] [--on <branch>] [--dry-run]\n       forkstify hub sign-in|join <address> · sync · status · sign-out\n       forkstify validate [catalog] [--since <rev>]\n       forkstify merge-learned <base> <ours> <theirs>   (git merge driver)");
             std::process::exit(2);
         }
     };
