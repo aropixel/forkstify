@@ -257,6 +257,15 @@ The associations of genres to artists (`artist_tag`, `tag`,
   answered by the direction below, which replaces this bullet if Joel
   takes it.
 
+## The dump kept on the maintainer's machine (2026-12-22)
+
+Joel: keep it — it serves the name → MBID index, the qualify passes and
+the widening. The export of 2026-12-16 lives in
+`~/.cache/forkstify/mbdump/` (`mbdump-20261216.tar.bz2` and its
+`MD5SUMS`), with the tables taken out of it as they are needed under
+`mbdump/` (`artist`, `artist_alias` first). Outside any repository: the
+archive is CC0 but 7.9 GB. Not backed up; downloaded again if lost.
+
 ## Widening the reference — measured on 2026-12-21
 
 Joel: could the dump give the major artists and their discographies, to
