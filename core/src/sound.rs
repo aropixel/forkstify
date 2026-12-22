@@ -68,21 +68,28 @@ pub fn has_credentials() -> bool {
 /// in the application, because "connecting the phone" is part of the
 /// product, not a setup step run once by hand.
 pub async fn discover() -> Result<String, Box<dyn std::error::Error>> {
+    discover_watched(|_| {}).await
+}
+
+/// The same, telling whether the phone reaches this computer as it goes
+/// (0083): seen asking, turned away, or connected.
+pub async fn discover_watched(tell: impl FnMut(crate::reach::Reach)) -> Result<String, Box<dyn std::error::Error>> {
     let config = SessionConfig::default();
     let cache = Cache::new(Some(credentials_dir()), None, None, None)?;
     let mut builder = Discovery::builder(config.device_id.clone(), config.client_id.clone())
         .name(device_name())
         .device_type(DeviceType::Computer)
         .port(DISCOVERY_PORT);
-    if let Some(ip) = lan_ip() {
+    let lan = lan_ip();
+    if let Some(ip) = lan {
         builder = builder.zeroconf_ip(vec![ip]);
     }
     let mut discovery = builder.launch()?;
 
-    let credentials = discovery
-        .next()
-        .await
-        .ok_or("discovery stopped without credentials")?;
+    let credentials = tokio::select! {
+        found = discovery.next() => found.ok_or("discovery stopped without credentials")?,
+        () = crate::reach::watch(DISCOVERY_PORT, lan, tell) => return Err("the watch stopped".into()),
+    };
     discovery.shutdown().await;
 
     // opening the session is what writes the credentials to the cache

@@ -193,6 +193,12 @@ The detail is in `docs/decisions/`. In summary:
   vectors made on each machine, the tokens in a 0600 file, `forkstify
   hub join` to move a git profile
   ([0045](docs/decisions/0045-the-service-store-in-the-core.md)).
+- **Whether the phone reaches this computer, watched**: a device that
+  asks mDNS for Spotify devices and never connects to port 57500 within
+  six seconds was turned away; `Seen`, `Blocked`, `Reached` told to both
+  interfaces, the firewall found (ufw, firewalld) choosing the command
+  shown to copy, never a change made by forkstify; Linux only
+  ([0083](docs/decisions/0083-the-phone-reach-watched.md)).
 - **Repeat loops the track that plays**: a toggle, lapsing when another
   track plays, every pass a listen in the learned layer;
   `Command::Repeat { on }` and `State.repeat`, MPRIS's `LoopStatus`,

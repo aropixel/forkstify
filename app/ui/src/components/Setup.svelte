@@ -20,6 +20,7 @@
   import type { SetupState } from "../lib/bindings/SetupState";
   import type { CatalogChoice } from "../lib/bindings/CatalogChoice";
   import type { Signature } from "../lib/bindings/Signature";
+  import type { Reach } from "../lib/bindings/Reach";
 
   type Step = "welcome" | "sound" | "catalog" | "import" | "playlists" | "comfort" | "coverage" | "ready";
   let { ondone = () => {}, only = null, onback = () => {} }: { ondone?: () => void; only?: Step | null; onback?: () => void } = $props();
@@ -32,6 +33,12 @@
   let sound = $state<"waiting" | "browser" | "hidden" | "failed" | "connected">("waiting");
   let soundWho = $state<string | null>(null);
   let soundWhy = $state<string | null>(null);
+  // does the phone reach this computer, as the core watches it (0083)
+  let reach = $state<Reach | null>(null);
+  let copied = $state(false);
+  function copyCommand(command: string) {
+    navigator.clipboard?.writeText(command).then(() => (copied = true));
+  }
 
   // step 4, the catalog
   let where = $state<"local" | "git" | "hub">("local");
@@ -173,6 +180,8 @@
   function listenForPhone() {
     sound = "waiting";
     soundWhy = null;
+    reach = null;
+    copied = false;
     setupSoundPhone()
       .then((who) => { sound = "connected"; soundWho = who; })
       .catch((why) => {
@@ -379,6 +388,7 @@
     const off = onSetupProgress((p) => {
       if (p === "Fetching") working = "fetching";
       else if (p === "Vectorizing") covState = "vectorizing";
+      else if ("Phone" in p) reach = p.Phone;
       else if ("Browser" in p) { if (step === "catalog") { working = "browser"; browserUrl = p.Browser.url; } }
       else if ("Harvest" in p) {
         if (step === "import") bars = { ...bars, [p.Harvest.source]: { done: p.Harvest.done, total: p.Harvest.total } };
@@ -454,8 +464,24 @@
             <div class="row"><span class="n">1</span><span>{t("Open")} <span class="b">Spotify</span> {t("on your phone")}</span></div>
             <div class="row"><span class="n">2</span><span>{t("Tap the")} <span class="b">{t("devices")}</span> {t("icon")} {@render devices()}</span></div>
             <div class="row"><span class="n">3</span><span>{t("Choose")} <span class="mono b">{setup?.device ?? "forkstify"}</span></span></div>
-            {#if sound === "waiting"}
-              <div class="box" role="status"><h2 class="box-t">{@render pulse()}{t("waiting for your phone…")}</h2>
+            {#if sound === "waiting" && reach && "Blocked" in reach}
+              {@const blocked = reach.Blocked}
+              <div class="box bad" role="alert"><h2 class="box-t">{t("Your phone found forkstify but can't reach it")}</h2>
+                <p class="p">{blocked.firewall === "Ufw" ? t("ufw, this computer's firewall, turns away the device at {from}.", { from: blocked.from })
+                  : blocked.firewall === "Firewalld" ? t("firewalld, this computer's firewall, turns away the device at {from}.", { from: blocked.from })
+                  : t("Something on this computer turns away the device at {from}: a firewall, most likely.", { from: blocked.from })}</p>
+                {#if blocked.command}
+                  <p class="p">{t("Run this once in a terminal: it lets your local network in, on forkstify's port only.")}</p>
+                  <div class="row cmd"><code class="mono grow">{blocked.command}</code><button class="btn" onclick={() => copyCommand(blocked.command ?? "")}>{copied ? t("copied") : t("copy")}</button></div>
+                {:else}
+                  <p class="p">{t("Let TCP port {port} in from your local network, in your firewall's settings.", { port: 57500 })}</p>
+                {/if}
+                <p class="p">{t("forkstify keeps waiting: your phone connects as soon as the way is open. Or skip it, the browser way works without it.")}</p>
+                <div class="row"><button class="btn pri" onclick={soundThroughBrowser}>{t("connect through the browser")}</button></div></div>
+            {:else if sound === "waiting"}
+              <div class="box" role="status"><h2 class="box-t">{@render pulse()}{reach && "Reached" in reach ? t("your phone sees forkstify")
+                  : reach && "Seen" in reach ? t("a device is looking for forkstify…") : t("waiting for your phone…")}</h2>
+                {#if reach && "Reached" in reach}<p class="p">{t("Choose {device} in the list on your phone.", { device: setup?.device ?? "forkstify" })}</p>{/if}
                 <div class="row"><button class="lnk" onclick={() => (sound = "hidden")}>{t("my phone doesn't show forkstify")}</button><button class="lnk" onclick={soundThroughBrowser}>{t("use the browser instead")}</button></div></div>
             {:else if sound === "browser"}
               <div class="box" role="status"><h2 class="box-t">{@render pulse()}{t("waiting for your browser…")}</h2><p class="p">{t("A Spotify page has opened in your browser. Approve it there, then come back here.")}</p>
@@ -739,6 +765,9 @@
   .box.ok .box-t { color: var(--role-playing); }
   .box.bad { border-color: rgba(255, 92, 122, .45); background: var(--role-danger-tint); }
   .box.bad .box-t { color: var(--role-danger); }
+  .cmd { gap: 12px; align-items: center; }
+  .cmd code { padding: 10px 12px; border-radius: var(--radius-s); background: var(--veil-2); border: 1px solid var(--line);
+    font-size: var(--size-meta); user-select: all; overflow-wrap: anywhere; }
   .pulse { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--role-playing); box-shadow: 0 0 0 5px var(--role-playing-tint); animation: pulse 1.2s ease-in-out infinite; }
   @keyframes pulse { 50% { opacity: .3; } }
   @media (prefers-reduced-motion: reduce) { .pulse { animation: none; } }

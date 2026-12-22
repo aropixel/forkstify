@@ -25,6 +25,7 @@ pub mod patch;
 pub mod mediakeys;
 pub mod notice;
 pub mod profile;
+pub mod reach;
 pub mod reason;
 pub mod releases;
 pub mod screens;

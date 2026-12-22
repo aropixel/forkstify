@@ -72,11 +72,12 @@ fn runtime() -> Result<tokio::runtime::Runtime, String> {
 }
 
 /// Step 3, the phone way: this computer announced on the network until the
-/// phone picks it, or until another attempt begins. Who signed in.
-pub fn sound_phone() -> Result<String, String> {
+/// phone picks it, or until another attempt begins. Who signed in. Told
+/// as it goes: whether the phone reaches this computer (0083).
+pub fn sound_phone(progress: impl Fn(SetupProgress)) -> Result<String, String> {
     let mine = begin();
     runtime()?.block_on(async {
-        let discovery = crate::sound::discover();
+        let discovery = crate::sound::discover_watched(|reach| progress(SetupProgress::Phone(reach)));
         tokio::pin!(discovery);
         loop {
             tokio::select! {
@@ -357,6 +358,8 @@ pub enum SetupProgress {
     Card { done: usize, total: usize, failed: Option<String> },
     /// The new cards' vectors are being made.
     Vectorizing,
+    /// The sound's phone way: does the phone reach this computer (0083)?
+    Phone(crate::reach::Reach),
 }
 
 /// What "check access" found of a repository.

@@ -284,38 +284,57 @@ fn accueil(path: Option<&String>, choose: bool) -> anyhow::Result<()> {
         tui.clear();
         let status = home::Status::read();
         if !status.connected() {
-            let rows = home::disconnected_rows(&status, &catalog);
-            let _ = tui.draw_home(&tui::HomeView {
-                status: vec![
-                    (
-                        if status.librespot { "✓ librespot" } else { "⏹ no sound" }.into(),
-                        status.librespot,
-                    ),
-                    (
-                        match &synced {
-                            Ok(word) => format!("⇅ {word}"),
-                            Err(why) => sync::failed(why),
-                        },
-                        synced.is_ok(),
-                    ),
-                ],
-                census: String::new(),
-                rows: &rows,
-                prompt: "[waiting on the local network (mdns) · q]".into(),
-                comfort: comfort.value(),
-            comfort_mode: false,
-                comfort_word: listen::comfort_word(comfort.value()),
-                collection: None,
-                bar: None,
-                finder: None,
-                explore: None,
-                overlay: None,
-                toast: None,
+            // the app announces itself: connecting the phone is part of
+            // the product, not a setup step anymore. The screen is drawn
+            // again as the phone's reach changes (0083)
+            let (told, reaches) = std::sync::mpsc::channel();
+            let phone = (!status.librespot).then(|| {
+                std::thread::spawn(move || {
+                    home::ask_phone(move |reach| {
+                        let _ = told.send(reach);
+                    })
+                })
             });
-            if !status.librespot {
-                // the app announces itself: connecting the phone is part of
-                // the product, not a setup step anymore
-                if home::ask_phone().is_err() {
+            let mut reach = None;
+            loop {
+                let rows = home::disconnected_rows(&status, &catalog, reach.as_ref());
+                let _ = tui.draw_home(&tui::HomeView {
+                    status: vec![
+                        (
+                            if status.librespot { "✓ librespot" } else { "⏹ no sound" }.into(),
+                            status.librespot,
+                        ),
+                        (
+                            match &synced {
+                                Ok(word) => format!("⇅ {word}"),
+                                Err(why) => sync::failed(why),
+                            },
+                            synced.is_ok(),
+                        ),
+                    ],
+                    census: String::new(),
+                    rows: &rows,
+                    prompt: "[waiting on the local network (mdns) · q]".into(),
+                    comfort: comfort.value(),
+                    comfort_mode: false,
+                    comfort_word: listen::comfort_word(comfort.value()),
+                    collection: None,
+                    bar: None,
+                    finder: None,
+                    explore: None,
+                    overlay: None,
+                    toast: None,
+                });
+                if phone.is_none() {
+                    break;
+                }
+                match reaches.recv() {
+                    Ok(told) => reach = Some(told),
+                    Err(_) => break,
+                }
+            }
+            if let Some(phone) = phone {
+                if !matches!(phone.join(), Ok(Ok(_))) {
                     return Ok(());
                 }
                 continue;

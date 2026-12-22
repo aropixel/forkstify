@@ -81,6 +81,24 @@ export const setup: Record<string, string> = {
   "You don't have to fix it: the browser way works without it.": "Inutile de régler le problème : la connexion par le navigateur fonctionne quand même.",
   "connect through the browser": "Se connecter par le navigateur",
   "keep waiting for my phone": "Continuer d'attendre le téléphone",
+  // the phone's reach, as the core watches it (0083)
+  "a device is looking for forkstify…": "Un appareil cherche forkstify…",
+  "your phone sees forkstify": "Votre téléphone voit forkstify",
+  "Choose {device} in the list on your phone.": "Choisissez {device} dans la liste sur votre téléphone.",
+  "Your phone found forkstify but can't reach it": "Votre téléphone a trouvé forkstify mais ne peut pas le joindre",
+  "ufw, this computer's firewall, turns away the device at {from}.":
+    "ufw, le pare-feu de cet ordinateur, refuse l'appareil {from}.",
+  "firewalld, this computer's firewall, turns away the device at {from}.":
+    "firewalld, le pare-feu de cet ordinateur, refuse l'appareil {from}.",
+  "Something on this computer turns away the device at {from}: a firewall, most likely.":
+    "Quelque chose sur cet ordinateur refuse l'appareil {from} : sans doute un pare-feu.",
+  "Run this once in a terminal: it lets your local network in, on forkstify's port only.":
+    "Lancez ceci une fois dans un terminal : votre réseau local pourra entrer, sur le port de forkstify uniquement.",
+  "Let TCP port {port} in from your local network, in your firewall's settings.":
+    "Dans les réglages de votre pare-feu, autorisez le port TCP {port} depuis votre réseau local.",
+  "forkstify keeps waiting: your phone connects as soon as the way is open. Or skip it, the browser way works without it.":
+    "forkstify continue d'attendre : votre téléphone se connecte dès que la voie est libre. Ou passez-vous-en, la connexion par le navigateur fonctionne sans.",
+  "copied": "Copié",
   "Spotify didn't answer": "Spotify n'a pas répondu",
   "Nothing was changed. Check that this computer is online, then try again.":
     "Rien n'a été modifié. Vérifiez que cet ordinateur est connecté à Internet, puis réessayez.",

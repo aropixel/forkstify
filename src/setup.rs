@@ -421,10 +421,15 @@ impl Setup<'_> {
 
     async fn step_connection(&mut self) -> Flow {
         let mut discovering: Option<std::pin::Pin<Box<dyn std::future::Future<Output = Result<String, Box<dyn std::error::Error>>>>>> = None;
+        let (told, mut reaches) = tokio::sync::mpsc::unbounded_channel();
+        let mut reach: Option<forkstify_core::reach::Reach> = None;
         loop {
             let status = crate::home::Status::read();
             if !status.librespot && discovering.is_none() {
-                discovering = Some(Box::pin(crate::sound::discover()));
+                let told = told.clone();
+                discovering = Some(Box::pin(crate::sound::discover_watched(move |r| {
+                    let _ = told.send(r);
+                })));
             }
             let rows = vec![
                 SetupRow::Title("the connection".into()),
@@ -432,9 +437,15 @@ impl Setup<'_> {
                 SetupRow::Blank,
                 SetupRow::Choice { n: 1, label: "librespot — the sound, the tracks, the library".into(), note: String::new(), selected: !status.librespot },
                 SetupRow::Dim(format!("the credentials come from the phone over zeroconf. open spotify on the phone, \"available devices\", then pick \"{}\".", crate::sound::device_name())),
-                SetupRow::Dim(format!("not in the list? a firewall may drop the phone: allow tcp port {} from the local network (ufw: sudo ufw allow from 192.168.0.0/16 to any port {} proto tcp).", crate::sound::DISCOVERY_PORT, crate::sound::DISCOVERY_PORT)),
-                SetupRow::Notice(if status.librespot { "✓ device announced".into() } else { "… waiting for the phone".into() }),
             ];
+            let mut rows = rows;
+            if status.librespot {
+                rows.push(SetupRow::Notice("✓ device announced".into()));
+            } else {
+                for (line, notice) in crate::home::reach_lines(reach.as_ref()) {
+                    rows.push(if notice { SetupRow::Notice(line) } else { SetupRow::Dim(line) });
+                }
+            }
             let prompt = "[⏎ continue · esc skip — steps 4, 5 and 7 skipped · q]";
             self.draw(3, &rows, prompt);
 
@@ -447,6 +458,10 @@ impl Setup<'_> {
                                 Ok(_) => self.say("✓ device announced — the phone handed the credentials"),
                                 Err(why) => self.say(format!("⏹ discovery: {why}")),
                             }
+                            continue;
+                        }
+                        Some(r) = reaches.recv() => {
+                            reach = Some(r);
                             continue;
                         }
                         cmd = self.rx.recv() => cmd.unwrap_or(Cmd::Quit),

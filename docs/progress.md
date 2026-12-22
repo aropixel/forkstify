@@ -1,7 +1,30 @@
 # Progress
 
-Updated on **2026-12-21**. This file is the entry point for picking the work
+Updated on **2026-12-22**. This file is the entry point for picking the work
 back up: what is done, what is waiting on Joel, what comes next.
+
+
+## The phone's reach, watched (2026-12-22)
+
+Joel, connecting the sound again from his phone, did not see forkstify:
+the kernel log showed ufw dropping the phone's connections to port
+57500 — found over mDNS, then turned away; the rule of 2026-11-29 was
+gone (now in chorizo's `INSTALL.md`). [0083](decisions/0083-the-phone-reach-watched.md):
+`core/src/reach.rs` watches beside librespot — a passive socket on the
+mDNS group for the queries asking for Spotify devices, and this
+process's connections to the port in `/proc/net/tcp*` — and tells
+`Seen`, `Blocked` (with the firewall found and its command) or
+`Reached`, through `sound::discover_watched`. The app's sound step
+follows it (a red box with the command and a copy button, the browser
+beside it; French included), and so do the terminal's setup step and
+not-connected home. Found while checking it live: this computer's own
+queries come back from every Docker bridge and from Tailscale, so any
+address the machine can bind to is left out.
+
+Checked: the build, svelte-check, the tests (8 new). **Not walked live
+with the phone**: Joel's to try — the app on the sound step with the
+port still closed should say "can't reach it" within six seconds of the
+device list opening, then connect once the rule is in.
 
 
 ## The showcase online, the hub on MariaDB (2026-12-21)

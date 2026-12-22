@@ -173,8 +173,8 @@ async fn setup_catalog(app: AppHandle, choice: forkstify_core::setup::CatalogCho
 /// The sound, the phone's way: waits until the phone picks this computer,
 /// or another attempt begins (`stopped`).
 #[tauri::command]
-async fn setup_sound_phone() -> Result<String, String> {
-    tauri::async_runtime::spawn_blocking(forkstify_core::setup::sound_phone).await.map_err(|e| e.to_string())?
+async fn setup_sound_phone(app: AppHandle) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || forkstify_core::setup::sound_phone(progress(&app))).await.map_err(|e| e.to_string())?
 }
 
 /// The sound, the browser's way.

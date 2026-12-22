@@ -139,7 +139,7 @@ impl Status {
 
 /// The not-connected screen: the phone has not handed its credentials
 /// over — the one sign-in, which plays and reads (0048).
-pub fn disconnected_rows(status: &Status, catalog: &Catalog) -> Vec<Row> {
+pub fn disconnected_rows(status: &Status, catalog: &Catalog, reach: Option<&forkstify_core::reach::Reach>) -> Vec<Row> {
     let mut rows = Vec::new();
     if !status.librespot {
         rows.push(Row::Rule("first launch".into()));
@@ -155,10 +155,10 @@ pub fn disconnected_rows(status: &Status, catalog: &Catalog) -> Vec<Row> {
             "     open spotify on the phone, \"available devices\",\n     then pick \"{}\" from the list.",
             crate::sound::device_name()
         )));
-        rows.push(Row::Dim(format!(
-            "     not in the list? a firewall may drop the phone: allow tcp port {} from the local network.",
-            crate::sound::DISCOVERY_PORT
-        )));
+        for (line, notice) in reach_lines(reach) {
+            let line = format!("     {}", line.replace('\n', "\n     "));
+            rows.push(if notice { Row::Text(line) } else { Row::Dim(line) });
+        }
     }
     rows.push(Row::Rule("meanwhile".into()));
     rows.push(Row::Dim(format!(
@@ -598,10 +598,40 @@ impl Home {
     }
 }
 
-/// The discovery loop, shown while the not-connected screen waits.
-pub fn ask_phone() -> Result<String, Box<dyn std::error::Error>> {
-    let rt = tokio::runtime::Builder::new_current_thread().enable_all().build()?;
-    rt.block_on(crate::sound::discover())
+/// What the terminal says of the phone's reach while it waits (0083),
+/// each line with whether it stands out. Nothing seen yet: the plain
+/// help, the firewall named as one possible reason.
+pub fn reach_lines(reach: Option<&forkstify_core::reach::Reach>) -> Vec<(String, bool)> {
+    use forkstify_core::reach::{Firewall, Reach};
+    let port = crate::sound::DISCOVERY_PORT;
+    match reach {
+        None => vec![
+            ("… waiting for the phone".into(), true),
+            (format!("not in the list? same wi-fi as this computer? a firewall may also drop the phone: allow tcp port {port} from the local network."), false),
+        ],
+        Some(Reach::Seen { from }) => vec![(format!("… a device is looking ({from}) — waiting for it to connect"), true)],
+        Some(Reach::Reached { from }) => vec![(format!("✓ your phone sees this computer ({from}) — pick \"{}\" in the list", crate::sound::device_name()), true)],
+        Some(Reach::Blocked { from, firewall, command }) => {
+            let which = match firewall {
+                Firewall::Ufw => "ufw, this computer's firewall,",
+                Firewall::Firewalld => "firewalld, this computer's firewall,",
+                Firewall::Unknown => "something on this computer",
+            };
+            let mut lines = vec![(format!("⏹ a device ({from}) found forkstify but cannot reach it: {which} turns it away."), true)];
+            lines.push(match command {
+                Some(command) => (format!("let the local network in, once, in a terminal:\n{command}"), false),
+                None => (format!("let tcp port {port} in from the local network, in your firewall."), false),
+            });
+            lines
+        }
+    }
+}
+
+/// The discovery loop, shown while the not-connected screen waits; the
+/// phone's reach told as it goes.
+pub fn ask_phone(tell: impl FnMut(forkstify_core::reach::Reach)) -> Result<String, String> {
+    let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().map_err(|e| e.to_string())?;
+    rt.block_on(crate::sound::discover_watched(tell)).map_err(|e| e.to_string())
 }
 
 pub fn reader() -> tokio::sync::mpsc::UnboundedReceiver<Cmd> {
