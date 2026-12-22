@@ -6,7 +6,7 @@ default-members = [".", "core"]
 
 [package]
 name = "forkstify"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2021"
 description = "Branch music player for Linux, wired to Spotify"
 

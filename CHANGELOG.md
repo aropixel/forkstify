@@ -13,6 +13,8 @@ the version it cuts, so this file cannot fall behind.
 
 ## Unreleased
 
+## 0.3.0 — 2026-12-22
+
 ### Fixed
 
 - **`omarchy plugin add` works again.** The repository held three symbolic
