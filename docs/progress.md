@@ -1,6 +1,6 @@
 # Progress
 
-Updated on **2026-12-22**. This file is the entry point for picking the work
+Updated on **2026-12-23**. This file is the entry point for picking the work
 back up: what is done, what is waiting on Joel, what comes next.
 
 
@@ -203,6 +203,27 @@ Ludwig von 88):
 [#13](https://github.com/aropixel/forkstify-catalog/pull/13), 123
 qualified, 2 left as they were (Greedy Guts, Jabberwocky), 3 without
 links (Guilhem Valaye, Juste Robert, Khoiba).
+The night of 2026-12-22 to 23, by agents: the whole MusicBrainz core dump
+(export 20261216, MD5 checked) extracted in `~/.cache/forkstify/mbdump/`
+(25 GB, the archive kept). #13 finished — the five cards fixed by hand
+(Jabberwocky now the Poitiers trio, MBID `689c92ea…`), discographies
+for Jabberwocky, Greedy Guts and Khoiba read from the dump (a throwaway
+script following `releases.rs`, identical on five existing files), links
+to a card's artist under another name relinked (Lauryn Hill → Ms. Lauryn
+Hill, Magnetix → The Magnetix, Tyrannosaurus Rex → T. Rex…), vectors
+regenerated. `qualify` resolves a link's artist through the dump's
+`artist` and `artist_alias` when present (an alias leads to a card only
+when no other artist bears that name — rejects X, Nearly God, Damon
+Albarn), the API as fallback, and `--on <branch>` builds on an open pull
+request. The remaining 241 cards in ten passes on #13's branch:
+[#14](https://github.com/aropixel/forkstify-catalog/pull/14), 235
+qualified, 6 unknown (5 fixed by hand: Molodoï, Marietta, Mastu, Saults,
+Txmy; Suikon Blaz AD left). The reference is now qualified whole once #13
+and #14 are merged. The name → MBID index measured (design note,
+recommendation: top 50,000 plus the reference's cards, gzip, about
+9.4 MB with albums without MBIDs), and the widening list built in the
+state directory (`widening-2026-12-23.md` and `.tsv`: 654 artists
+resolved to an MBID with a fame rank, 28 ambiguous names, 4 mislinks).
 
 ## Git users' profiles (H6, 2026-12-21)
 
