@@ -476,9 +476,10 @@ tagged.
     passing the CI are merged automatically.
 12. **The first lists**: which source first (the graph's 428 gaps, the
     canon's top), and how long a list Joel wants to pick from.
-13. **The fork's setting** (0085, 4): on or off by default.
+13. ~~The fork's setting~~ — Joel, 2026-12-22: **on by default**, for
+    raw data only (0085, 4).
 14. **The qualifying agent** (0085, 1 and 5): its cost per card on a
     real batch, its rhythm, its batch size — beside [agent.md](agent.md)
     and point 4.
-15. **The CI on a raw discography**: whether it is checked against
-    MusicBrainz before the automatic merge.
+15. ~~The CI on a raw discography~~ — Joel, 2026-12-22: not checked
+    against MusicBrainz, not for now; the catalog's CI as it is.

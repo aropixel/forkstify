@@ -348,7 +348,7 @@ The detail is in `docs/decisions/`. In summary:
   is no longer read; every new datum comes from MusicBrainz's CC0 data,
   a card born raw (relations as links, no genre, Spotify's tops read on
   the machine) and sent up as it is — a standing pull request from the
-  listener's GitHub fork behind a setting, or the hub's —, pure
+  listener's GitHub fork behind a setting on by default, or the hub's —, pure
   additions merged automatically; an agent qualifies the reference
   (genres, links, tops) by reviewed pull requests, the current cards
   first; the reference widened by Joel's picks; a name → MBID index (and
