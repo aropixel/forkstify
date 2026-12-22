@@ -16,9 +16,12 @@ longer carries a version. `omarchy/install.sh` installs the app by
 default (released, else `app/build`), its launcher entry and icon, says
 when WebKitGTK is missing (exit 3); `--tui` for the terminal. The bar
 launches the app and focuses either window. The showcase's Omarchy card
-follows. **Waiting on Joel**: the push, then a release (0.3.0) — the
-first the plugin can install the app from; the `app` job has not run
-on GitHub yet.
+follows. **Released as 0.3.0** the same day: both jobs passed, the
+release carries both archives and their `SHA256SUMS`; `install.sh`
+checked against it in a throwaway home (the app's glibc floor is 2.39,
+the CI's base being Debian 13 — the "Debian 12" said of the terminal
+is to check). The showcase redeployed, its download page offering the
+app. Left: `bin/release-aur 0.3.0` for the terminal's package.
 
 ## The phone's reach, watched (2026-12-22)
 
