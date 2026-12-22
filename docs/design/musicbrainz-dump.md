@@ -319,6 +319,181 @@ few GB.
   from two cards or more — Fleetwood Mac, James Brown, Future,
   Nightmares on Wax, Sharon Van Etten, Wax Tailor among them.
 
+## The name → MBID index — measured on 2026-12-23
+
+Measured for [0085](../decisions/0085-the-reference-process.md) §6 and
+point 9 below, on the export of 2026-12-16, by a throwaway Python script
+over the extracted tables (two passes, 7 minutes, under 2 GB of memory;
+the script stays out of the repository). Nothing is built into the app:
+the format and the threshold are Joel's call.
+
+**Method.**
+
+- **The fame score** as refined on 2026-12-21: `3·log(1 + official
+  editions of the most-issued record) + log(1 + records with three
+  official editions or more) + log(1 + external links)`. A record is a
+  release group of type album or EP credited to the artist alone, its
+  secondary types within remix and mixtape/street (no soundtrack, live,
+  compilation…); an edition is a release with the status *official*; the
+  links are the artist's `l_artist_url` rows. 2,200,680 artists have a
+  score above zero. The ranking reproduces the 2026-12-21 one — the top
+  Springsteen, Miles Davis, Lady Gaga, Kate Bush, Carole King, The
+  Beatles…, Coltrane 29th, Merzbow 132nd, Muslimgauze 863rd, Aya Nakamura
+  4,601st —, with Ennio Morricone at 11,790 (his soundtracks no longer
+  count) and Flavien Berger at 39,440. The reference's median rank comes
+  out at 5,380 (4,859 on 2026-12-21: the definition of an edition or a
+  record differed slightly then, unrecorded).
+- **One line per artist**, tab-separated, the fields of 0085 §6: MBID,
+  name, aliases (joined by `|`), disambiguation, country (ISO code, the
+  area climbed through "part of" up to a country), type (one letter),
+  first year, Spotify id (from `l_artist_url`, 479,510 artists have
+  one), score (one decimal). No sort name.
+- **Aliases**, four variants: *v0* the primary name only; *v1* plus the
+  aliases of type *artist name* (or untyped) **in Latin script**; *v2*
+  plus those in any script; *v3* v2 plus the *search hints*. Legal names
+  are never kept (a person's civil name, noise for a search). An alias
+  whose folded form (case, accents, punctuation) equals the name or an
+  alias already kept is dropped.
+- **Albums**: per indexed artist, its release groups album or EP
+  credited to it alone, secondary types within soundtrack and remix
+  (0029, 0064), with at least one official edition; per line the title,
+  the artist's line number in the artist index, the type, the first
+  year — with or without the release group's MBID.
+- **With the cards**: the reference's 517 cards (all found in the dump)
+  added to the top when they fall outside it.
+- **Coverage**: the reference's cards, and the 685 artists named
+  without a card in the four widening lists of 2026-12-22
+  (`qualify-*.md`), resolved by name or alias, homonyms broken by the
+  country the list gives then by the score — 684 resolved, 78 of them
+  among homonyms, one not found (Miss Kittin: MusicBrainz now calls her
+  *Kittin*, "fka Miss Kittin" in the disambiguation only, no alias).
+- Sizes in MB (10⁶ bytes); gzip `-9` (Python), zstd `-19`.
+
+**The artist index**, the top N only:
+
+| Top N | score ≥ | names v0 → v3 | v0 raw / gz / zst | v1 raw / gz / zst | v2 zst | v3 zst |
+|---:|---:|---|---|---|---:|---:|
+| 10,000 | 9.64 | 10,000 → 20,949 → 23,926 → 26,711 | 1.00 / 0.61 / 0.55 | 1.17 / 0.68 / 0.62 | 0.66 | 0.67 |
+| 25,000 | 7.80 | 25,000 → 44,471 → 48,951 → 53,527 | 2.44 / 1.49 / 1.33 | 2.74 / 1.63 / 1.45 | 1.50 | 1.53 |
+| 50,000 | 6.24 | 50,000 → 79,095 → 85,257 → 91,693 | 4.71 / 2.85 / 2.50 | 5.15 / 3.06 / 2.69 | 2.76 | 2.79 |
+| 100,000 | 5.09 | 100,000 → 143,318 → 151,893 → 161,576 | 9.26 / 5.61 / 4.86 | 9.90 / 5.93 / 5.13 | 5.23 | 5.28 |
+| 200,000 | 4.16 | 200,000 → 263,754 → 275,829 → 289,852 | 18.1 / 10.9 / 9.35 | 19.0 / 11.4 / 9.75 | 9.89 | 9.97 |
+| 500,000 | 2.77 | 500,000 → 594,383 → 611,081 → 632,197 | 41.7 / 24.4 / 20.6 | 43.1 / 25.1 / 21.2 | 21.4 | 21.6 |
+
+The cards outside the top cost next to nothing: 212 cards added to the
+top 10,000 (v1 0.63 MB zst instead of 0.62), 126 to 25,000, 79 to
+50,000, 53 to 100,000, 30 to 200,000, 11 to 500,000. An entry costs
+about 42 bytes compressed, most of it the MBID and the Spotify id, which
+do not compress.
+
+**The albums index**, for the same artists (cards included):
+
+| Top N | albums and EPs | with MBIDs raw / gz / zst | without MBIDs raw / gz / zst |
+|---:|---:|---|---|
+| 10,000 | 184,679 | 13.0 / 7.07 / 5.87 | 6.12 / 2.49 / 1.93 |
+| 25,000 | 319,421 | 22.2 / 12.1 / 10.0 | 10.4 / 4.25 / 3.24 |
+| 50,000 | 475,611 | 32.9 / 18.0 / 14.9 | 15.3 / 6.29 / 4.77 |
+| 100,000 | 744,366 | 51.2 / 28.1 / 23.2 | 23.7 / 9.79 / 7.39 |
+| 200,000 | 1,072,638 | 73.9 / 40.5 / 33.4 | 34.2 / 14.1 / 10.7 |
+| 500,000 | 1,678,573 | 115 / 63.5 / 52.4 | 53.4 / 22.3 / 16.9 |
+
+(The "without" counts are the top's alone, a few hundred lower.)
+
+**Coverage**:
+
+| Top N | cards inside (of 517) | widening names inside (of 684) | with a Spotify id |
+|---:|---:|---:|---:|
+| 10,000 | 305 (59 %) | 474 (69 %) | 9,564 |
+| 25,000 | 391 (76 %) | 574 (84 %) | 22,229 |
+| 50,000 | 438 (85 %) | 611 (89 %) | 37,922 |
+| 100,000 | 464 (90 %) | 645 (94 %) | 72,250 |
+| 200,000 | 487 (94 %) | 663 (97 %) | 130,630 |
+| 500,000 | 506 (98 %) | 677 (99 %) | 206,823 |
+
+At the boundaries (rank in brackets):
+
+- **10,000** — the top's own edge: Collin Walcott, Kenny Drew, Flatsch!;
+  cards just in: Andrea Laszlo De Simone (9,678), Georges Moustaki
+  (9,960); just out: Laurent Voulzy (10,082), Massilia Sound System
+  (10,165), Roméo Elvis (10,208); widening names just in: Ariane Moffatt
+  (9,866), Zakir Hussain (9,959); just out: Ghinzu (10,064), Jean Leloup
+  (10,083).
+- **25,000** — Frontliner, Sho Baraka, Carolina Liar; cards in: Eyedress
+  (24,242), Frustration (24,982); out: Babx (25,523), Cheveu (25,567),
+  Cabadzi (25,637); names in: State of Bengal, The Blasters (24,651); out:
+  Jacco Gardner (25,068), Arcángel (25,431).
+- **50,000** — Death of Giants, YO1YO, Frog Concert; cards in: Radio
+  Elvis (48,347), Adèle Castillon (48,510), Nerez (48,698); out: TV Girl
+  (50,836), Cyril Cyril (51,188), Star Feminine Band (52,528); names in:
+  Métal Urbain, Mister V (48,298); out: Desorden Público (50,368),
+  Louis-Jean Cormier (51,847).
+- **100,000** — Kepone, Alianza, Kirk MacDonald; cards in: Spook & the
+  Guay (98,957); out: Priessnitz (100,379), The Magnetix, Usé (103,152);
+  names in: Kojaque, Dabin (98,269); out: Alan Braxe (107,694), Marie et
+  les Garçons, Allain Leprest (118,873).
+- **200,000** — Ondo Fudd, Hans-Joachim Kulenkampff; cards in: DG 307,
+  Maceo & the Macks (194,059); out: Saults (202,891), Akwid (213,963);
+  names out: Delta 5 (213,796), Pannalal Ghosh.
+- **500,000** — Гетьман, The Misanthropic Apathy; cards in: 0800
+  (490,666); out: Dalle Béton, Suikon Blaz AD, Hope Sandoval (609,095);
+  one card has no score at all (Guilhem Valaye: no album, EP nor link in
+  MusicBrainz).
+
+**The other thresholds of point 9**: *every artist with a Spotify link*
+is 479,510 artists — all of them scored, but only 206,823 in the top
+500,000, so it is a long tail of its own (estimated ~20 MB zst at 42
+bytes an entry, not written out); 68 of the reference's cards and 43 of
+the 684 widening names have no Spotify link in MusicBrainz, so it is no
+coverage criterion. *Every artist* is 3,072,060, about 130 MB zst by the same
+rate (estimated): out of the question.
+
+**Recommendation** (Joel's call):
+
+- **The top 50,000 by fame, the reference's cards always added**, names
+  v1 (primary name + Latin-script artist names): **2.7 MB with zstd,
+  3.1 MB with gzip**. It holds 85 % of the cards and 89 % of the artists
+  the qualify passes named — what a listener of this reference is likely
+  to type. Each doubling beyond buys about five points of coverage for
+  twice the size (100,000: 90 % / 94 % for 5.1 MB); below, 25,000 loses
+  nine points of cards for 1.4 MB saved. What the index misses
+  still goes to the free search on MusicBrainz (0049), so a miss is a
+  slower answer, not a dead end.
+- **Aliases v1**: the Latin-script artist names (+58 % of names for +7 %
+  of size) are what a European keyboard types — the transliteration
+  of a name in another script, a former name, another spelling. The
+  other scripts (v2) and the search hints (v3) add 3 % and 1 % of size,
+  little either way: take them if the search is meant to serve Cyrillic or
+  Japanese keyboards.
+- **gzip rather than zstd**: `flate2` is already in the workspace, zstd
+  would be a new dependency for 12 % less on the artists, 24 % on the
+  albums; sobriety says gzip.
+- **Albums: without their MBIDs**, title → artist line. 0085 §6 already
+  reads an artist's discography from the API once it is picked, which
+  gives the release group's MBID; carrying it triples the albums' size.
+  At the same top 50,000 that is **4.8 MB zst / 6.3 MB gzip** for
+  475,000 albums and EPs, against 14.9 / 18.0 with MBIDs. The albums
+  then cost about twice the artists: the whole asset ~9.4 MB gzip at
+  50,000, ~5.9 MB at 25,000.
+- **The index carries the country and the disambiguation**: they are
+  what broke 78 of the 684 homonyms here, and what a list in the search
+  shows to choose between two *Her*.
+
+**Still to settle**:
+
+1. The threshold (the recommendation above) and whether it is written
+   as a count (a stable size) or as a score (6.2 for the top 50,000 — a
+   stable membership, the count drifting with each dump).
+2. Albums in the same asset or a second one fetched apart, and whether
+   their threshold is the artists' (one rule) or lower.
+3. The line format itself — this TSV was a measuring device, not a
+   proposal; a binary MBID (16 bytes) would save little once compressed.
+4. A renamed artist with no alias, like Kittin: whether the
+   disambiguation is searched too.
+5. The bias the score keeps (point 3 and *the biases* above): the
+   streaming era ranks low, which the cards and the qualify passes'
+   names partly make up for — Flavien Berger (39,440) is inside, TV Girl
+   (50,836) just outside.
+
 ## Direction — three sources to widen the reference
 
 1. **The graph's gaps first**: the artists the reference already links
@@ -569,8 +744,9 @@ tagged.
    limit, the server's inodes, the fallback, the change lists, the
    search by album, the names index's updates).
 9. **The name → MBID index's threshold**: the artists with a Spotify
-   link, every artist kept, or above a fame score — and its real size,
-   to measure.
+   link, every artist kept, or above a fame score — measured on
+   2026-12-23 (*the name → MBID index*, above): the top 50,000 by fame
+   with the cards, ~3 MB gzip, recommended; Joel's call.
 10. **The search in memory**, tried on real queries once the reference
     has grown — accents, typos, homonyms; whether cards need aliases.
 11. ~~The pull requests of discographies~~ — 0085: pure additions
