@@ -224,6 +224,13 @@ recommendation: top 50,000 plus the reference's cards, gzip, about
 9.4 MB with albums without MBIDs), and the widening list built in the
 state directory (`widening-2026-12-23.md` and `.tsv`: 654 artists
 resolved to an MBID with a fame rank, 28 ambiguous names, 4 mislinks).
+The morning after, #13 conflicted in `vectors/vectors.jsonl` with the
+index the reference's `index` workflow regenerates on main after each
+merge — and its CI refuses a proposal carrying the index (#10 and #11
+had failed that check unnoticed). Both branches merged with main and
+the index set back to main's; `qualify` no longer commits the vectors,
+its pull requests carry cards (and discographies) only — 0086 §4's
+"the vectors regenerated" is the reference's workflow, after the merge.
 
 ## Git users' profiles (H6, 2026-12-21)
 
