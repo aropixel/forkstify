@@ -259,6 +259,18 @@ tests. Then *add* in the app's search: a `+` beside an artist not added
 (the `Add` gesture), and beside one without a card (`MakeCard`, a card
 made here being added); `Artist.added` in the collection.
 
+**The widening by fame, lot 1** (same day): a list of 2,600 in the state
+directory (`widening-lot1-2026-12-23.tsv`) — the 2,000 most known artists
+the reference lacked (fame score from the dump, composers born before
+1880 out), the artists its cards name, then 600 French-speaking ones
+ranked with their compilations counted (the fame score misses chanson).
+Joel struck what no one around him would play; the artists one link from
+one he added were kept, the horizon only seeing cards that exist. 1,251
+kept: raw cards and 1,250 discographies made from the dump, pure
+additions, aropixel/forkstify-catalog#15, check green. Next: merge, then
+`forkstify qualify` in passes of 250 (about $70), then re-measure the
+horizon (0087 §7) before any second lot.
+
 ## Git users' profiles (H6, 2026-12-21)
 
 A light account (0076, 1): an account created on the hub as any other,
