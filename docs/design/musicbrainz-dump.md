@@ -319,6 +319,19 @@ few GB.
   from two cards or more — Fleetwood Mac, James Brown, Future,
   Nightmares on Wax, Sharon Van Etten, Wax Tailor among them.
 
+## Decided — the names index (0088, Joel, 2026-12-23)
+
+The recommendation below, taken whole: the top 50,000 by fame as a count
+and every card; the name and the Latin-script artist names, the
+disambiguation searched too; the albums in the same file, same
+threshold, without MBIDs; gzip; built by `forkstify index` (Rust, in
+`core/src/names.rs`), uploaded to the release `names` of the reference,
+fetched into the shared cache once a week when the asset changed. The
+search lists the index's artists without a card under the cards, their
+card made from the MBID; the free search asks the index for artists,
+albums and Spotify ids before MusicBrainz. Points 1 to 4 of *still to
+settle* below are settled; the score's bias (5) stays.
+
 ## The name → MBID index — measured on 2026-12-23
 
 Measured for [0085](../decisions/0085-the-reference-process.md) §6 and
@@ -743,10 +756,8 @@ tagged.
    (*narrowed*, above), and its own questions with it (the asset size
    limit, the server's inodes, the fallback, the change lists, the
    search by album, the names index's updates).
-9. **The name → MBID index's threshold**: the artists with a Spotify
-   link, every artist kept, or above a fame score — measured on
-   2026-12-23 (*the name → MBID index*, above): the top 50,000 by fame
-   with the cards, ~3 MB gzip, recommended; Joel's call.
+9. ~~**The name → MBID index's threshold**~~ — 0088: the top 50,000 by
+   fame and every card, the albums beside, ~9 MB gzip.
 10. **The search in memory**, tried on real queries once the reference
     has grown — accents, typos, homonyms; whether cards need aliases.
 11. ~~The pull requests of discographies~~ — 0085: pure additions

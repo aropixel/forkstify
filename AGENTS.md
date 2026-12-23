@@ -368,6 +368,13 @@ The detail is in `docs/decisions/`. In summary:
   link to an artist without a card written at once; one pull request a
   pass and a widening list beside it
   ([0086](docs/decisions/0086-forkstify-qualify.md)).
+  Its names index: the 50,000 most known artists and every card, their
+  Latin-script aliases, disambiguation, country, year, Spotify id, and
+  their albums without MBIDs, one gzipped file built by `forkstify index`
+  from the dump, the release `names` of the reference, fetched weekly
+  when it changed; the search lists its artists under the cards and the
+  free search asks it before MusicBrainz
+  ([0088](docs/decisions/0088-the-names-index.md)).
 - **Proposing a selection, from "my catalog"**: *changed by me* is the way
   in, across every state; a box per artist, the change in plain words,
   one pull request with the chosen paths only; git store only for now
