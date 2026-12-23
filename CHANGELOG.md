@@ -30,6 +30,11 @@ the version it cuts, so this file cannot fall behind.
 
 ### Added
 
+- **Take an artist out of your forkstify.** An added artist's card shows
+  a ticked *added* button: untick it and the artist goes back to *to
+  discover* — even one from your Spotify library — and the card offers
+  *add to my forkstify* again. A like puts it back.
+
 - **The search knows 50,000 artists and their albums** without asking
   MusicBrainz: the best known of them and every artist of the shared
   catalog, downloaded once and refreshed weekly. An artist with no card

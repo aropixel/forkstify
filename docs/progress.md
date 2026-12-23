@@ -309,6 +309,19 @@ in the app by hand yet. Noticed: the ignored network test
 `a_namesake_with_another_spotify_id_is_passed_over` fails on
 MusicBrainz's answer today — to look at.
 
+**After Joel's first try of the index** (same day): "molchat doma"
+found nothing — the card is named Молчат Дома, and the index skipped
+the artists with a card; the index's alias now brings that card into
+the list. The artist card's top tracks in a window of four rows, as
+Joel's mockup has it (`Sg-Artist`): position, arrows, a fade.
+
+**An added artist taken out** (0089, same day): on Joel's ask, an
+added artist's card shows a ticked *added* button; unticking it sends
+`ArtistGesture::Withdraw`, which writes `withdrawn = true` in
+`learned/` — over the library too — and the card offers *add to my
+forkstify* again. Any adding gesture clears it, a like included. Tested
+in `learned` (222 core tests); not tried in the app by hand yet.
+
 ## Git users' profiles (H6, 2026-12-21)
 
 A light account (0076, 1): an account created on the hub as any other,
