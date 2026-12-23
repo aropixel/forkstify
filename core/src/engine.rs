@@ -1387,6 +1387,8 @@ mod tests {
     fn the_cure() -> Card {
         Card {
             name: "The Cure".into(),
+            latin: None,
+            original: None,
             mbid: None,
             spotify: None,
             tags: vec!["post-punk".into(), "80s".into()],

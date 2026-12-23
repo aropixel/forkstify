@@ -66,6 +66,14 @@ pub struct Door {
 #[derive(Deserialize)]
 pub struct Card {
     pub name: String,
+    /// The name in Latin script, for a `name` written in another one
+    /// (0090): "Mulatu Astatke" for ሙላቱ አስታጥቄ. Laid over `name` when
+    /// the card is read (`Card::read`), the original kept in `original`.
+    pub latin: Option<String>,
+    /// The card's own `name`, when `latin` is shown in its place (0090):
+    /// never on disk, set by `Card::read`.
+    #[serde(skip)]
+    pub original: Option<String>,
     /// The artist's identity (0009) — required by the format, checked by
     /// `validate`; what the discography is harvested by (0027).
     pub mbid: Option<String>,
@@ -87,6 +95,21 @@ pub struct Card {
     pub end: Option<String>,
     pub origin: Option<String>,
     pub description: Option<String>,
+}
+
+impl Card {
+    /// A card as the interfaces show it (0090): its Latin name in place of
+    /// a name in another script, every interface language being written
+    /// in Latin script (English and French). Cards are never written back
+    /// from this struct — edits work on the text — so `name` may be the
+    /// shown one.
+    pub fn read(text: &str) -> Result<Card, toml::de::Error> {
+        let mut card: Card = toml::from_str(text)?;
+        if let Some(latin) = card.latin.clone().filter(|l| !l.trim().is_empty() && *l != card.name) {
+            card.original = Some(std::mem::replace(&mut card.name, latin));
+        }
+        Ok(card)
+    }
 }
 
 pub struct Catalog {
@@ -140,7 +163,7 @@ impl Catalog {
             let file = entry?.path();
             if file.extension().is_some_and(|e| e == "toml") {
                 let slug = file.file_stem().unwrap().to_string_lossy().to_string();
-                let card: Card = toml::from_str(&std::fs::read_to_string(&file)?)
+                let card = Card::read(&std::fs::read_to_string(&file)?)
                     .with_context(|| format!("card unreadable: {}", file.display()))?;
                 cards.insert(slug, card);
             }
@@ -186,8 +209,10 @@ impl Catalog {
             .filter_map(|(slug, card)| {
                 let name = crate::generate::fold_text(&card.name);
                 let file = crate::generate::fold_text(slug);
-                let exact = name == needle || file == needle;
-                (exact || name.contains(&needle) || file.contains(&needle))
+                // the name in its own script too (0090): Молчат Дома
+                let original = card.original.as_deref().map(crate::generate::fold_text).unwrap_or_default();
+                let exact = name == needle || file == needle || original == needle;
+                (exact || name.contains(&needle) || file.contains(&needle) || (!original.is_empty() && original.contains(&needle)))
                     .then_some((slug, &card.name, exact))
             })
             .collect();

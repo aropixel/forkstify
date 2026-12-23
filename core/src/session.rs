@@ -787,7 +787,7 @@ impl Session {
     /// old one goes in the same commit (Joel, 23/09/2026). Returns whether
     /// it did.
     pub fn adopt(&mut self, draft: crate::generate::Draft, vector: Option<Vec<f32>>) -> Result<bool, String> {
-        let card: crate::catalog::Card = toml::from_str(&draft.toml)
+        let card = crate::catalog::Card::read(&draft.toml)
             .map_err(|e| format!("the composed card does not read back ({e})"))?;
         // the text the vector came from, fingerprinted into the index so a
         // later regeneration knows this line is current (2026-09-21)
@@ -2705,7 +2705,7 @@ impl Session {
         let name = self.name_of(slug);
         let path = crate::edit::card_path(&self.catalog_dir, slug);
         let text = std::fs::read_to_string(&path).unwrap_or_default();
-        match toml::from_str::<crate::catalog::Card>(&text) {
+        match crate::catalog::Card::read(&text) {
             Ok(card) => {
                 self.catalog.cards.insert(slug.to_string(), card);
                 self.weave_artist(slug);

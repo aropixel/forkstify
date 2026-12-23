@@ -167,6 +167,7 @@
       <div class="who">
         <span class="sg-kick">{card.excluded ? `${t("excluded|card")} · ` : card.added ? "" : `${t("to discover")} · `}{t("artist card")}{card.origin ? ` · ${card.origin}` : ""}{card.begin ? ` · ${t("since {year}", { year: card.begin.slice(0, 4) })}` : ""}</span>
         <h1 class="sg-h1"><span class="lit">{card.name}</span></h1>
+        {#if card.original}<span class="original" title={t("its name in its own script")}>{card.original}</span>{/if}
         {#if card.tags.length}<div class="tags">{#each card.tags as tag}<span class="sg-chip">{tag}</span>{/each}</div>{/if}
         {#if card.description}<p>{card.description}</p>{/if}
         <span class="ids">
@@ -380,6 +381,8 @@
   /* who: the name lit by the journey's gradient, the top tracks on glass beside */
   .card { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; padding-top: 8px; }
   .who { min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+  /* the name in its own script, under its Latin one (0090) */
+  .original { margin-top: -6px; font-size: 15px; color: var(--ink-quiet); }
   .lit { background: var(--grad-journey); -webkit-background-clip: text; background-clip: text; color: transparent; }
   .tags { display: flex; flex-wrap: wrap; gap: 8px; }
   p { margin: 0; max-width: 68ch; color: var(--ink); }

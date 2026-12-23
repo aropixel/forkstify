@@ -120,7 +120,7 @@ pub fn clone_catalog(cloner: &Cloner, local: bool) -> Result<PathBuf, String> {
 /// `audience` links pointing at it checked (0026), added to the catalog in
 /// memory. Its slug, or why not. The batch commit comes after.
 pub fn adopt_draft(dir: &Path, catalog: &mut crate::catalog::Catalog, draft: crate::generate::Draft) -> Result<String, String> {
-    let card = toml::from_str::<crate::catalog::Card>(&draft.toml).map_err(|e| e.to_string())?;
+    let card = crate::catalog::Card::read(&draft.toml).map_err(|e| e.to_string())?;
     let mut edit = crate::edit::create_card(dir, &draft.slug, &draft.name, &draft.toml, draft.tops, draft.links)?;
     crate::edit::confirm_audience(dir, &mut edit, &draft.slug, &card.tags, &mut catalog.cards)?;
     catalog.cards.insert(draft.slug.clone(), card);

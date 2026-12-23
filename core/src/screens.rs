@@ -390,6 +390,8 @@ pub struct Tie {
 pub struct ArtistCard {
     pub slug: String,
     pub name: String,
+    /// The name in its own script, when `name` is its Latin one (0090).
+    pub original: Option<String>,
     pub tags: Vec<String>,
     pub description: Option<String>,
     pub begin: Option<String>,
@@ -1188,6 +1190,7 @@ impl Session {
         Some(ArtistCard {
             slug: slug.to_string(),
             name: card.name.clone(),
+            original: card.original.clone(),
             tags: card.tags.clone(),
             description: card.description.clone(),
             begin: card.begin.clone(),

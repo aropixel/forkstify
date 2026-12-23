@@ -15,6 +15,11 @@ the version it cuts, so this file cannot fall behind.
 
 ### Changed
 
+- **Artists named in another script show their Latin name.** *Молчат
+  Дома* reads *Molchat Doma*, *ሙላቱ አስታጥቄ* reads *Mulatu Astatke* —
+  in the app, the terminal and the widget —, the original under the name
+  on the artist's card, and the search finds either. A card made from
+  MusicBrainz takes its English (else French) name when it has one.
 - **The map and "my catalog" open faster on a large catalog.** The map
   no longer works out again where every artist it already placed sits —
   only the newcomers move (2.3 s down to about 0.1 s on 1,764 cards);

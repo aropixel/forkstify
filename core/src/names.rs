@@ -395,7 +395,7 @@ fn number(field: &str) -> usize {
 }
 
 /// A name in Latin script only: a European keyboard types it (0088 §2).
-fn latin(name: &str) -> bool {
+pub(crate) fn latin(name: &str) -> bool {
     name.chars().filter(|c| c.is_alphabetic()).all(|c| {
         let c = c as u32;
         c < 0x250 || (0x1E00..0x1F00).contains(&c) || (0x300..0x370).contains(&c)

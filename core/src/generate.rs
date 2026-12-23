@@ -432,6 +432,8 @@ struct Facts {
     end: Option<String>,
     relations: Vec<Relation>,
     spotify: Option<String>,
+    /// The name in Latin script, for a name in another one (0090).
+    latin: Option<String>,
 }
 
 /// MusicBrainz relation → link type of format 1. Anything not listed is not
@@ -459,7 +461,7 @@ fn id_after(url: &str, marker: &str, numeric: bool) -> Option<String> {
 
 /// `Ok(None)`: MusicBrainz does not know this id. `Err`: it would not say.
 fn facts(mbid: &str) -> Result<Option<Facts>, String> {
-    let Some(body) = musicbrainz(&format!("artist/{mbid}?inc=artist-rels+url-rels&fmt=json"))? else {
+    let Some(body) = musicbrainz(&format!("artist/{mbid}?inc=artist-rels+url-rels+aliases&fmt=json"))? else {
         return Ok(None);
     };
 
@@ -484,6 +486,7 @@ fn facts(mbid: &str) -> Result<Option<Facts>, String> {
     let ended = body["life-span"]["ended"].as_bool().unwrap_or(false);
     let Some(name) = body["name"].as_str() else { return Ok(None) };
     Ok(Some(Facts {
+        latin: latin_alias(name, body["aliases"].as_array().map(Vec::as_slice).unwrap_or(&[])),
         name: name.to_string(),
         kind: body["type"].as_str().map(String::from),
         country: body["country"].as_str().map(String::from),
@@ -493,6 +496,23 @@ fn facts(mbid: &str) -> Result<Option<Facts>, String> {
         relations,
         spotify,
     }))
+}
+
+/// A name in another script's Latin one (0090): MusicBrainz's primary
+/// alias for English, else for French — the interfaces' languages —, in
+/// Latin script. None for a name already in it, or when none is primary.
+fn latin_alias(name: &str, aliases: &[serde_json::Value]) -> Option<String> {
+    if crate::names::latin(name) {
+        return None;
+    }
+    ["en", "fr"].iter().find_map(|locale| {
+        aliases
+            .iter()
+            .filter(|a| a["primary"].as_bool() == Some(true) && a["locale"].as_str() == Some(locale))
+            .filter_map(|a| a["name"].as_str())
+            .find(|n| crate::names::latin(n) && !n.trim().is_empty())
+            .map(String::from)
+    })
 }
 
 const COUNTRIES: [(&str, &str); 1] = [("GB", "uk")];
@@ -552,8 +572,11 @@ fn compose(
     let mut lines = vec![
         "format = 1".to_string(),
         format!("name = {}", quoted(name)),
-        format!("mbid = {}", quoted(mbid)),
     ];
+    if let Some(latin) = &facts.latin {
+        lines.push(format!("latin = {}", quoted(latin)));
+    }
+    lines.push(format!("mbid = {}", quoted(mbid)));
     let head: [(&str, Option<&str>); 4] = [
         ("spotify", facts.spotify.as_deref()),
         ("begin", facts.begin.as_deref().and_then(|d| d.get(..4))),
@@ -633,6 +656,7 @@ pub fn draft(
                         end: None,
                         relations: Vec::new(),
                         spotify: None,
+                        latin: None,
                     }
                 }
             };
@@ -836,7 +860,31 @@ mod tests {
             end: None,
             relations: Vec::new(),
             spotify: Some("7bu3H8JO7d0UbMoVzbo70s".to_string()),
+            latin: None,
         }
+    }
+
+    /// A name in another script takes MusicBrainz's primary English alias,
+    /// else its French one; a Latin name takes none (0090).
+    #[test]
+    fn a_name_in_another_script_takes_its_primary_latin_alias() {
+        let aliases: Vec<serde_json::Value> = serde_json::from_str(
+            r#"[{"name": "Mulatu Astatqé & Ethio-Jazz", "locale": null, "primary": null},
+                {"name": "Мулату", "locale": "en", "primary": true},
+                {"name": "Mulatu Astatké", "locale": "fr", "primary": true},
+                {"name": "Mulatu Astatke", "locale": "en", "primary": true}]"#,
+        )
+        .unwrap();
+        assert_eq!(latin_alias("ሙላቱ አስታጥቄ", &aliases).as_deref(), Some("Mulatu Astatke"));
+        assert_eq!(latin_alias("ሙላቱ አስታጥቄ", &aliases[..3]).as_deref(), Some("Mulatu Astatké"));
+        assert_eq!(latin_alias("ሙላቱ አስታጥቄ", &aliases[..1]), None, "no primary alias: none guessed");
+        assert_eq!(latin_alias("Motörhead", &aliases), None);
+        let mut facts = facts_of("Молчат Дома");
+        facts.latin = Some("Molchat Doma".to_string());
+        let text = compose("Молчат Дома", "abc", &facts, &[], &[], &[]);
+        let card = crate::catalog::Card::read(&text).expect("card");
+        assert_eq!((card.name.as_str(), card.original.as_deref()), ("Molchat Doma", Some("Молчат Дома")));
+        assert_eq!(toml::from_str::<crate::catalog::Card>(&text).unwrap().name, "Молчат Дома", "the file keeps its own name");
     }
 
     /// The real risk of writing by hand: producing TOML the catalog loader

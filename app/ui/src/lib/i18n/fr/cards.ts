@@ -114,6 +114,7 @@ export const cards: Record<string, string> = {
   "search them on the web": "Rechercher sur le web",
   "search {name} on the web": "Rechercher {name} sur le web",
   "web": "web",
+  "its name in its own script": "Son nom dans son écriture d'origine",
   "excluded — click to include again": "Exclu : cliquez pour le réintégrer",
   "exclude: out of your forkstify — branches, map, catalog, search": "Exclure : il disparaît des branches, de la carte, du catalogue et de la recherche",
   "include this artist again": "Réintégrer cet artiste",

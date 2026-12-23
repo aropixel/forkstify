@@ -10,7 +10,11 @@ import type { Unmatched } from "./Unmatched";
 /**
  * An artist's card, as the card "C" shows it.
  */
-export type ArtistCard = { slug: string, name: string, tags: Array<string>, description: string | null, begin: string | null, origin: string | null, liked: boolean, 
+export type ArtistCard = { slug: string, name: string, 
+/**
+ * The name in its own script, when `name` is its Latin one (0090).
+ */
+original: string | null, tags: Array<string>, description: string | null, begin: string | null, origin: string | null, liked: boolean, 
 /**
  * Excluded (0052): out of this listener's forkstify.
  */

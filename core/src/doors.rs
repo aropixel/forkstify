@@ -568,6 +568,8 @@ mod tests {
     fn card_of(name: &str) -> Card {
         Card {
             name: name.into(),
+            latin: None,
+            original: None,
             mbid: None,
             spotify: None,
             tags: Vec::new(),
@@ -584,6 +586,8 @@ mod tests {
     fn catalog() -> Catalog {
         let card = |name: &str| Card {
             name: name.into(),
+            latin: None,
+            original: None,
             mbid: None,
             spotify: None,
             tags: Vec::new(),

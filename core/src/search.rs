@@ -164,6 +164,8 @@ mod tests {
     fn card(name: &str, tops: &[&str]) -> Card {
         Card {
             name: name.into(),
+            latin: None,
+            original: None,
             mbid: None,
             spotify: None,
             tags: Vec::new(),

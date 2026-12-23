@@ -79,8 +79,12 @@ pub fn check_card(slug: &str, text: &str, types: &[String], report: &mut Report)
     let name = table.get("name").and_then(|v| v.as_str()).unwrap_or("").trim();
     if name.is_empty() {
         report.errors.push(format!("{slug}: no name"));
-    } else if crate::generate::slugify(name) != slug {
-        report.warnings.push(format!("{slug}: named \"{name}\" — the file would be {}", crate::generate::slugify(name)));
+    } else {
+        // a name in another script is filed by its Latin one (0090)
+        let name = table.get("latin").and_then(|v| v.as_str()).map(str::trim).filter(|l| !l.is_empty()).unwrap_or(name);
+        if crate::generate::slugify(name) != slug {
+            report.warnings.push(format!("{slug}: named \"{name}\" — the file would be {}", crate::generate::slugify(name)));
+        }
     }
     let mbid = table.get("mbid").and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
     if mbid.is_empty() {

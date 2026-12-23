@@ -87,6 +87,11 @@ The format's semantics, clarified when reviewing the first batch:
   through MusicBrainz; with no `tags` and no `links`, the artist floats in
   space; with no `tops`, the engine draws from usage. Prose (description,
   notes) completes the experience, never required.
+- **`latin`**: the name in Latin script when `name` is written in
+  another one — `name = "ሙላቱ አስታጥቄ"`, `latin = "Mulatu Astatke"`;
+  shown in place of `name` by every interface while their languages are
+  written in Latin script, the file named after it
+  ([0090](../decisions/0090-a-latin-name-for-a-name-in-another-script.md)).
 - **`begin` / `end`**: free-precision strings (`"1977"`, `"1960-03-27"`),
   like MusicBrainz. The active period is the pair; no `end` = still active.
   The engine only reads the year.
