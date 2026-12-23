@@ -216,7 +216,13 @@ The detail is in `docs/decisions/`. In summary:
   [0054](docs/decisions/0054-to-discover-weighed-not-filtered.md)); added
   by `aa`, a like, the library import or a card made here; provenance is
   not a state, liked is taste; `added = true` in `learned/`
-  ([0053](docs/decisions/0053-added-to-discover-excluded.md)).
+  ([0053](docs/decisions/0053-added-to-discover-excluded.md));
+  *to discover* only within **the horizon** — two links of an added
+  artist, my links laid over, never through an excluded one, ×0.5 at two
+  links; beyond it a card is never proposed but still found, played and
+  added, so the reference can widen by fame without filling anyone's
+  space to discover
+  ([0087](docs/decisions/0087-the-horizon.md)).
 - **Links are mine**: one kind of link — a strength 1–5, then optionally
   how they are linked (a type) and why (free tokens); the reference's
   links are the defaults, what I change is a private layer in `learned/`,

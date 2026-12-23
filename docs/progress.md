@@ -235,6 +235,14 @@ its pull requests carry cards (and discographies) only — 0086 §4's
 after each: every card of the reference has been through `qualify` once.
 Next: the widening (Joel's picks from `widening-2026-12-23.md`), and the
 name → MBID index to settle (the design note's recommendation).
+**The horizon decided** (0087, same day): *to discover* is a card within
+two links of an added artist; beyond, never proposed, still found and
+added — measured on Joel's fork with the reference widened in simulation
+by 5,000 famous artists: 5,434 cards to discover under 0053, 896 within
+the horizon. Before the widening: the horizon in the core (doors, heads,
+leaps, `fw`, the catalog list), and *add* in the app's search results —
+the "add an artist" button only leads to a search that starts journeys
+(Joel).
 
 ## Git users' profiles (H6, 2026-12-21)
 
