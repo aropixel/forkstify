@@ -276,8 +276,19 @@ cards: they were already in `qualified.json`, so the run went on from
 its local branch (`--on`) rather than afresh, which would have skipped
 them. The reference's CI diffed `base..head`, so the index regenerated
 on main after a merge failed every older pull request (#10, #11, #13,
-#16): `base...head` since #17. Next: re-measure the horizon (0087 §7)
-before any second lot.
+#16): `base...head` since #17. Struck after: Marc Dex, Paul Severs;
+five Spotify ids and MBIDs set right (Lennon and McCartney shared one,
+#22); Robert Wyatt made by hand (#23). The reference: 1,763 cards.
+
+**The horizon re-measured** (0087 §7, same day, on the reference with
+Joel's layer): 438 added (329 by him, the rest the library seed — 50 of
+the new cards matched it, Gwen Stefani, Post Malone, Imagine Dragons…),
+1,322 not added, **1,236 within two links** (1,055 within one), 86
+beyond — metal, pop divas, part of the jazz. The qualified cards carry
+5.5 links each, mostly towards known artists, so with a broad base the
+horizon no longer narrows much: Taylor Swift ← Katy Perry ← Gwen Stefani.
+Links of strength 5 only: 243 within two. Waiting on Joel: clean the
+seed's matches, or weigh by the links' strength (a new decision).
 
 ## Git users' profiles (H6, 2026-12-21)
 
