@@ -303,7 +303,7 @@ search's list adds up to six indexed artists without a card under the
 cards, with their disambiguation, country and year; `+` makes the card
 from the MBID (`MakeCard.mbid`). The free search asks the index for its
 artists, its albums and their Spotify ids before MusicBrainz, which
-stays the way out. Tested: 227 core tests, and the download for real
+stays the way out. Tested: 222 core tests, and the download for real
 (`names::tests::the_release_comes_down`, ignored by default). Not tried
 in the app by hand yet. Noticed: the ignored network test
 `a_namesake_with_another_spotify_id_is_passed_over` fails on
