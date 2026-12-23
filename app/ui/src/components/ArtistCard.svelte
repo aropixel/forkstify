@@ -42,6 +42,19 @@
   function show(v: "map" | "list") { view = v; localStorage.setItem(VIEW, v); }
   /** The last change, and the command that takes it back. */
   let undo = $state<{ what: string; command: Command } | null>(null);
+  /** The top tracks in a window of four rows (Joel's mockup, 2026-12-23:
+   * the qualified cards carry eight to ten): the first row shown, from
+   * the scroll; the arrows move it a row at a time. */
+  const SHOWN = 4;
+  let win = $state<HTMLDivElement | null>(null);
+  let first = $state(0);
+  const rowHeight = () => (win?.firstElementChild as HTMLElement | null)?.offsetHeight ?? 61;
+  function onTopsScroll() {
+    if (win) first = Math.round(win.scrollTop / rowHeight());
+  }
+  function scrollTops(by: number) {
+    win?.scrollTo({ top: (first + by) * rowHeight(), behavior: "smooth" });
+  }
 
   function load() {
     ask({ Artist: { slug } }).then((r) => {
@@ -182,8 +195,18 @@
         </div>
       </div>
       <div class="tops panel">
-        <div class="head"><h2 class="sg-title">{t("top tracks")}</h2><span class="small meta">{t("what plays first")}{card.tops_changed ? ` · ${t("as you changed them, never proposed")}` : ""}</span>
+        <div class="head"><span class="grow"><h2 class="sg-title">{t("top tracks")}</h2><span class="small meta">{t("what plays first")}{card.tops_changed ? ` · ${t("as you changed them, never proposed")}` : ""}</span></span>
+          {#if card.tops.length > SHOWN}
+            <span class="tl-pos"><b>{first + 1}–{Math.min(first + SHOWN, card.tops.length)}</b> {t("of {n}", { n: card.tops.length })}</span>
+            <span class="tl-nav">
+              <button aria-label={t("earlier tracks")} disabled={first === 0} onclick={() => scrollTops(-1)}><Icon name="up" size={16} stroke={1.8} /></button>
+              <button aria-label={t("later tracks")} disabled={first + SHOWN >= card.tops.length} onclick={() => scrollTops(1)}><Icon name="down" size={16} stroke={1.8} /></button>
+            </span>
+          {/if}
           {#if card.tops_changed}<div><button class="link" title={t("forget your changes to the top tracks")} onclick={resetTops}>{t("back to the shared catalog's|tops")}</button></div>{/if}</div>
+        <div class="tl-win" class:scrolls={card.tops.length > SHOWN} class:is-top={card.tops.length > SHOWN && first === 0}
+          class:is-mid={first > 0 && first + SHOWN < card.tops.length} class:is-end={first > 0 && first + SHOWN >= card.tops.length}
+          bind:this={win} onscroll={onTopsScroll}>
         {#each card.tops as top}
           <div class="top-row sg-lr">
             <Cover url={top.cover} name={top.album ?? top.title} size={44} alt="" />
@@ -202,6 +225,10 @@
             </span>
           </div>
         {/each}
+        </div>
+        {#if card.tops.length > SHOWN && first + SHOWN < card.tops.length}
+          <div class="tl-more">{t("{n} more below · scroll, or use the arrows", { n: card.tops.length - first - SHOWN })}</div>
+        {/if}
       </div>
     </section>
 
@@ -374,6 +401,21 @@
   h2 { margin: 0; }
   h3 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: var(--size-name); color: var(--ink); }
   .top-row { grid-template-columns: 44px minmax(0, 1fr) auto; }
+  .head .grow { flex: 1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; min-width: 0; }
+  .head { align-items: center; }
+  /* four rows and half of the fifth, faded where more waits */
+  .tl-win.scrolls { max-height: calc(4.5 * 61px); overflow-y: auto; scrollbar-width: none; overscroll-behavior: contain; }
+  .tl-win.scrolls::-webkit-scrollbar { display: none; }
+  .tl-win.is-top { mask-image: linear-gradient(to bottom, #000 calc(100% - 64px), transparent); }
+  .tl-win.is-end { mask-image: linear-gradient(to top, #000 calc(100% - 64px), transparent); }
+  .tl-win.is-mid { mask-image: linear-gradient(to bottom, transparent, #000 64px, #000 calc(100% - 64px), transparent); }
+  .tl-pos { font-size: var(--size-meta); color: var(--ink-quiet); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .tl-pos b { font-family: var(--font-display); font-weight: 600; color: var(--ink); }
+  .tl-nav { display: inline-flex; border-radius: 999px; border: 1px solid var(--line-strong); overflow: hidden; }
+  .tl-nav button { display: flex; align-items: center; justify-content: center; width: 32px; height: 28px; color: var(--ink); }
+  .tl-nav button + button { border-left: 1px solid var(--line); }
+  .tl-nav button:disabled { color: var(--ink-quiet); cursor: default; }
+  .tl-more { display: flex; justify-content: center; padding-top: 6px; font-size: var(--size-meta); color: var(--ink-quiet); }
   .what { min-width: 0; display: flex; flex-direction: column; }
   .what > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; text-align: left; }
   .t { color: var(--ink); }
