@@ -222,7 +222,11 @@ The detail is in `docs/decisions/`. In summary:
   links; beyond it a card is never proposed but still found, played and
   added, so the reference can widen by fame without filling anyone's
   space to discover
-  ([0087](docs/decisions/0087-the-horizon.md)).
+  ([0087](docs/decisions/0087-the-horizon.md)); an added artist is
+  taken out by unticking *added* on its card — `withdrawn = true` in
+  `learned/`, winning over the library, cleared by any gesture that
+  adds, a like included
+  ([0089](docs/decisions/0089-an-added-artist-taken-out.md)).
 - **Links are mine**: one kind of link — a strength 1–5, then optionally
   how they are linked (a type) and why (free tokens); the reference's
   links are the defaults, what I change is a private layer in `learned/`,
