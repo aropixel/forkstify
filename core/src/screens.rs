@@ -566,14 +566,35 @@ pub struct AlbumTrack {
 }
 
 impl Session {
-    /// The artists of the names index a filter names that have no card
-    /// (0088) — one row per MBID, an excluded one left out (0052).
+    /// What the names index adds to a filter's rows (0088), one row per
+    /// MBID, an excluded artist left out (0052): a card its name missed —
+    /// "molchat doma" for the card named Молчат Дома, found by an alias —,
+    /// then the artists without a card.
     fn indexed(&self, index: &crate::names::Index, filter: &str, rows: &[doors::Artist]) -> Vec<doors::Artist> {
-        let carded: std::collections::HashSet<&str> = self.catalog.cards.values().filter_map(|c| c.mbid.as_deref()).collect();
-        index
-            .artists_matching(filter, 12)
+        let carded: std::collections::HashMap<&str, &str> =
+            self.catalog.cards.iter().filter_map(|(slug, c)| c.mbid.as_deref().map(|m| (m, slug.as_str()))).collect();
+        let matching = index.artists_matching(filter, 12);
+        let mut found: Vec<doors::Artist> = matching
+            .iter()
+            .filter_map(|entry| carded.get(entry.mbid.as_str()))
+            .filter(|slug| !rows.iter().any(|r| r.slug.as_deref() == Some(**slug)) && !self.learned.is_excluded(slug))
+            .map(|slug| {
+                let card = &self.catalog.cards[*slug];
+                doors::Artist {
+                    slug: Some(slug.to_string()),
+                    key: slug.to_string(),
+                    name: card.name.clone(),
+                    familiarity: (self.learned.familiarity01(slug, &card.name) * 5.0).round() as u8,
+                    days: self.learned.days_since(slug),
+                    added: self.learned.is_added(slug, &card.name),
+                    mbid: None,
+                    about: None,
+                }
+            })
+            .collect();
+        let without: Vec<doors::Artist> = matching
             .into_iter()
-            .filter(|entry| !carded.contains(entry.mbid.as_str()))
+            .filter(|entry| !carded.contains_key(entry.mbid.as_str()))
             .map(|entry| (entry, crate::generate::slugify(&entry.name)))
             .filter(|(_, key)| !self.catalog.cards.contains_key(key) && !self.learned.is_excluded(key) && !rows.iter().any(|r| r.slug.is_none() && &r.key == key))
             .take(6)
@@ -587,7 +608,9 @@ impl Session {
                 mbid: Some(entry.mbid.clone()),
                 about: Some(entry.about()).filter(|a| !a.is_empty()),
             })
-            .collect()
+            .collect();
+        found.extend(without);
+        found
     }
 
     /// Answer a screen's question (0033 §3).
