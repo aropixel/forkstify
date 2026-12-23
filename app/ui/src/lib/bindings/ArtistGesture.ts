@@ -3,4 +3,4 @@
 /**
  * What is said of an artist: one scale, more often to excluded.
  */
-export type ArtistGesture = "Like" | "Skip" | "Exclude" | "Include" | "Add" | "Unlike";
+export type ArtistGesture = "Like" | "Skip" | "Exclude" | "Include" | "Add" | "Withdraw" | "Unlike";

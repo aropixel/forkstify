@@ -106,6 +106,7 @@ pub enum Notice {
     ArtistIncluded { artist: String },
     /// Added to my forkstify (0053).
     ArtistAdded { artist: String },
+    ArtistWithdrawn { artist: String },
     /// A card's Spotify id was looked for from its tops, and not found
     /// for sure: its discography cannot be matched until it is set. The
     /// slug, for the app to open its card from the notice.

@@ -94,6 +94,7 @@ export const wording: Record<string, string> = {
   "not set aside: {why}": "Pas mis de côté : {why}",
   "included again, proposed and played again": "réintégré : il sera de nouveau proposé et joué",
   "added to your forkstify": "ajouté à votre forkstify",
+  "out of your forkstify, back to discover": "retiré de votre forkstify, il repasse à découvrir",
   "{name}: no Spotify id found for sure — its albums cannot be matched; paste its Spotify link on its card": "{name} : identifiant Spotify introuvable, ses albums ne peuvent pas être associés. Collez son lien Spotify sur sa fiche.",
   "not a {what} link nor id: {text}": "Ni un lien ni un identifiant {what} : {text}",
   "not a Spotify album link nor id: {text}": "Ni un lien ni un identifiant d'album Spotify : {text}",

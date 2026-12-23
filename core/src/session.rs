@@ -2454,6 +2454,10 @@ impl Session {
                 self.learned.add_artist(&slug);
                 self.tell(Notice::ArtistAdded { artist });
             }
+            ArtistGesture::Withdraw => {
+                self.learned.withdraw_artist(&slug);
+                self.tell(Notice::ArtistWithdrawn { artist });
+            }
             ArtistGesture::Exclude => {
                 self.learned.exclude_artist(&slug);
                 let before = self.timeline.queue.len();

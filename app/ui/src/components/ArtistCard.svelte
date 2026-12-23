@@ -72,7 +72,7 @@
     return () => { off.then((u) => u()); offReady.then((u) => u()); };
   });
 
-  async function gesture(g: "Like" | "Unlike" | "Skip" | "Exclude" | "Include" | "Add") {
+  async function gesture(g: "Like" | "Unlike" | "Skip" | "Exclude" | "Include" | "Add" | "Withdraw") {
     await send({ Artist: { aim: { Card: { slug, name: card!.name } }, gesture: g } });
     load();
   }
@@ -180,6 +180,8 @@
           <button class="sg-btn sg-btn-main" onclick={startHere}><Icon name="go" size={16} /> {t("start a journey from here")}</button>
           {#if !card.added && !card.excluded}
             <button class="sg-btn add" title={t("to discover: neither added nor excluded yet — add it to your forkstify")} onclick={() => gesture("Add")}><Icon name="plus" size={16} /> {t("add to my forkstify")}</button>
+          {:else if card.added}
+            <button class="sg-btn added" aria-pressed="true" title={t("in your forkstify — untick to take it out: back to discover")} onclick={() => gesture("Withdraw")}><Icon name="check" size={16} /> {t("added|artist")}</button>
           {/if}
           <div class="group">
             <button class="sg-ico sg-ico-s heart" class:liked={card.liked} aria-pressed={card.liked}
@@ -389,6 +391,8 @@
   .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding-top: 8px; }
   .group { display: flex; align-items: center; gap: 4px; }
   .sg-btn.add { border-color: var(--role-comfort); color: var(--role-comfort); }
+  .sg-btn.added { border-color: var(--role-comfort); background: var(--role-comfort); color: var(--ink-on-light); }
+  .sg-btn.added:hover { background: transparent; color: var(--role-comfort); }
   .heart { color: var(--ink-quiet); }
   .heart:hover, .heart.liked { color: var(--role-playing); }
   .heart.liked :global(svg path) { fill: currentColor; }

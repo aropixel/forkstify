@@ -280,6 +280,9 @@ pub enum ArtistGesture {
     Include,
     /// Added to my forkstify (0053): out of "to discover".
     Add,
+    /// Taken out of my forkstify (0089): back to "to discover" — the
+    /// added button unticked on its card.
+    Withdraw,
     /// Out of the liked, without the weight a skip also moves (`x` on the
     /// home's collection).
     Unlike,

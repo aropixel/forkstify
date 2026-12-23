@@ -78,6 +78,11 @@ pub struct Artist {
     /// here. The harvested library counts as added without it.
     #[serde(default, skip_serializing_if = "is_false")]
     pub added: bool,
+    /// Taken out of my forkstify, back to "to discover" (0089): explicit,
+    /// like `unliked`, because the harvested library counts as added
+    /// without a flag and would put it back. Adding clears it.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub withdrawn: bool,
     /// The day it was added (0061), for the home's "new in my catalog".
     /// Written from 2026-12-12 on, when a gesture adds an artist that was
     /// not in my forkstify yet: the ones added before have none.
@@ -120,6 +125,7 @@ impl Default for Artist {
             blacklisted: false,
             unliked: false,
             added: false,
+            withdrawn: false,
             added_on: None,
             starts: 0,
             tops: BTreeMap::new(),
@@ -313,7 +319,7 @@ impl Learned {
     /// Anything else in the catalog is "to discover".
     pub fn is_added(&self, slug: &str, name: &str) -> bool {
         let artist = self.artists.get(slug);
-        if artist.is_some_and(|a| a.blacklisted) {
+        if artist.is_some_and(|a| a.blacklisted || a.withdrawn) {
             return false;
         }
         artist.is_some_and(|a| a.added)
@@ -589,6 +595,7 @@ impl Learned {
             artist.added_on = Some(iso(today));
         }
         artist.added = true;
+        artist.withdrawn = false;
         artist
     }
 
@@ -924,6 +931,17 @@ impl Learned {
         self.save(slug);
     }
 
+    /// Out of my forkstify, back to "to discover" (0089) — within the
+    /// horizon, proposed again as any artist to discover; its likes and
+    /// counters stay, a like adds it back.
+    pub fn withdraw_artist(&mut self, slug: &str) {
+        let artist = self.entry(slug);
+        artist.added = false;
+        artist.added_on = None;
+        artist.withdrawn = true;
+        self.save(slug);
+    }
+
     /// Once on each machine (0053 §7): what the map counted as known on
     /// 2026-12-07 — played here, liked, tied by a connection of mine — is
     /// written added; the library needs no flag. Returns how many.
@@ -1067,6 +1085,7 @@ fn merge_artist_at(base: Option<&str>, ours: &str, theirs: &str, today: i64) -> 
     let blacklisted = merge_flag(base.blacklisted, a.blacklisted, b.blacklisted);
     let unliked = merge_flag(base.unliked, a.unliked, b.unliked);
     let added = merge_flag(base.added, a.added, b.added);
+    let withdrawn = merge_flag(base.withdrawn, a.withdrawn, b.withdrawn);
     // the earliest day either side knows: added once is added since then
     let added_on = match (a.added_on.clone(), b.added_on.clone()) {
         (Some(x), Some(y)) => Some(x.min(y)),
@@ -1169,7 +1188,7 @@ fn merge_artist_at(base: Option<&str>, ours: &str, theirs: &str, today: i64) -> 
             .or_insert_with(|| day.clone());
     }
 
-    toml::to_string_pretty(&Artist { plays, last, weight, blacklisted, unliked, added, added_on, starts, tops, albums, links, connections: BTreeMap::new(), declined })
+    toml::to_string_pretty(&Artist { plays, last, weight, blacklisted, unliked, added, withdrawn, added_on, starts, tops, albums, links, connections: BTreeMap::new(), declined })
         .map_err(|e| e.to_string())
 }
 
@@ -1661,6 +1680,17 @@ mod tests {
         assert!(!learned.is_added("low", "Low"), "excluded wins over the library");
         learned.include_artist("low");
         assert!(learned.is_added("low", "Low"));
+        // 0089: taken out, back to discover — over the library too, until
+        // a gesture adds it again, dated anew
+        learned.withdraw_artist("calexico");
+        assert!(!learned.is_added("calexico", "Calexico"), "withdrawn wins over the library");
+        learned.withdraw_artist("sade");
+        assert!(!learned.is_added("sade", "Sade"));
+        learned.like_track("sade", "Smooth Operator");
+        assert!(learned.is_added("sade", "Sade"), "a like adds it back");
+        learned.add_artist("calexico");
+        assert!(learned.is_added("calexico", "Calexico"));
+        assert!(learned.artists["calexico"].added_on.is_some());
     }
 
     /// 0057: my tops over the card's — one taken out, one added — the

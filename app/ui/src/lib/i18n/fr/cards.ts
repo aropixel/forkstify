@@ -105,6 +105,8 @@ export const cards: Record<string, string> = {
   "start a journey from here": "Lancer un parcours avec cet artiste",
   "to discover: neither added nor excluded yet — add it to your forkstify": "À découvrir : vous ne l'avez encore ni ajouté ni exclu. Ajoutez-le à votre forkstify.",
   "add to my forkstify": "Ajouter à mon forkstify",
+  "added|artist": "Ajouté",
+  "in your forkstify — untick to take it out: back to discover": "Dans votre forkstify : décochez pour le retirer, il repasse à découvrir",
   "more often": "plus souvent",
   "remove from the liked": "Retirer des likés",
   "less often": "moins souvent",

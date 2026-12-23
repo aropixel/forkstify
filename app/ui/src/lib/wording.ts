@@ -166,6 +166,7 @@ export function notice(n: Notice): string {
     case "ArtistExcluded": return `${v.artist} — ${plural(v.removed, "excluded: out of your forkstify ({n} track out of the queue)", "excluded: out of your forkstify ({n} tracks out of the queue)")}`;
     case "ArtistIncluded": return `${v.artist} — ${t("included again, proposed and played again")}`;
     case "ArtistAdded": return `${v.artist} — ${t("added to your forkstify")}`;
+    case "ArtistWithdrawn": return `${v.artist} — ${t("out of your forkstify, back to discover")}`;
     case "SpotifyIdNotFound": return t("{name}: no Spotify id found for sure — its albums cannot be matched; paste its Spotify link on its card", { name: v.name });
     case "IdNotUnderstood": return t("not a {what} link nor id: {text}", { what: v.what, text: v.text });
     case "AlbumIdNotUnderstood": return t("not a Spotify album link nor id: {text}", { text: v.text });

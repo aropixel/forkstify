@@ -229,6 +229,7 @@ pub fn notice(notice: &Notice) -> Vec<String> {
         }
         Notice::ArtistIncluded { artist } => vec![format!("\n↺ {artist} — included again, proposed and played again")],
         Notice::ArtistAdded { artist } => vec![format!("\n+ {artist} — added to your forkstify")],
+        Notice::ArtistWithdrawn { artist } => vec![format!("\n- {artist} — out of your forkstify, back to discover")],
         Notice::SpotifyIdNotFound { name, .. } => {
             vec![format!("\n{name}: no Spotify id found for sure — its albums cannot be matched; set it on its card")]
         }
