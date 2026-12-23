@@ -289,6 +289,25 @@ beyond — metal, pop divas, part of the jazz. The qualified cards carry
 horizon no longer narrows much: Taylor Swift ← Katy Perry ← Gwen Stefani.
 Links of strength 5 only: 243 within two. Waiting on Joel: clean the
 seed's matches, or weigh by the links' strength (a new decision).
+Joel: to be watched in use, nothing changed for now.
+
+**The names index** (0088, same day): `core/src/names.rs`. `forkstify
+index [catalog]` reads the dump (32 s, 460 MB at most) and writes
+`names.tsv.gz` — 50,153 artists (153 cards beyond the top 50,000),
+476,283 albums and EPs, 9.3 MB —, uploaded to the release `names` of
+aropixel/forkstify-catalog (`gh release upload names names.tsv.gz
+--clobber`). The app loads it at start on a thread of its own, looks at
+the release through GitHub's API once a week and downloads it when its
+`updated_at` changed (`names.json` beside it in the shared cache). The
+search's list adds up to six indexed artists without a card under the
+cards, with their disambiguation, country and year; `+` makes the card
+from the MBID (`MakeCard.mbid`). The free search asks the index for its
+artists, its albums and their Spotify ids before MusicBrainz, which
+stays the way out. Tested: 227 core tests, and the download for real
+(`names::tests::the_release_comes_down`, ignored by default). Not tried
+in the app by hand yet. Noticed: the ignored network test
+`a_namesake_with_another_spotify_id_is_passed_over` fails on
+MusicBrainz's answer today — to look at.
 
 ## Git users' profiles (H6, 2026-12-21)
 
