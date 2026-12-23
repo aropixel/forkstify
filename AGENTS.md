@@ -379,6 +379,13 @@ The detail is in `docs/decisions/`. In summary:
   when it changed; the search lists its artists under the cards and the
   free search asks it before MusicBrainz
   ([0088](docs/decisions/0088-the-names-index.md)).
+- **A Latin name for a name in another script**: an optional `latin`
+  in the card (*Mulatu Astatke* for ሙላቱ አስታጥቄ), chosen once and
+  reviewed by pull request, filled at birth from MusicBrainz's primary
+  English, else French, alias; shown in place of `name` everywhere while
+  every interface language is written in Latin script, the original under
+  it on the app's card and found by the search; the file named after it
+  ([0090](docs/decisions/0090-a-latin-name-for-a-name-in-another-script.md)).
 - **Proposing a selection, from "my catalog"**: *changed by me* is the way
   in, across every state; a box per artist, the change in plain words,
   one pull request with the chosen paths only; git store only for now
