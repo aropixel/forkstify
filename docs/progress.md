@@ -267,9 +267,17 @@ ranked with their compilations counted (the fame score misses chanson).
 Joel struck what no one around him would play; the artists one link from
 one he added were kept, the horizon only seeing cards that exist. 1,251
 kept: raw cards and 1,250 discographies made from the dump, pure
-additions, aropixel/forkstify-catalog#15, check green. Next: merge, then
-`forkstify qualify` in passes of 250 (about $70), then re-measure the
-horizon (0087 §7) before any second lot.
+additions, aropixel/forkstify-catalog#15, merged. Qualified in five lots
+stacked with `--on` (#16 merged, #18–#21): 1,247 cards, 3 unknown to the
+agent (Juche; Philippe Joumard and Thomas Naszalyi, mass-released
+singles that look like padding — to strike from the reference). The
+second lot's run was stopped by Claude Code for lack of memory after 164
+cards: they were already in `qualified.json`, so the run went on from
+its local branch (`--on`) rather than afresh, which would have skipped
+them. The reference's CI diffed `base..head`, so the index regenerated
+on main after a merge failed every older pull request (#10, #11, #13,
+#16): `base...head` since #17. Next: re-measure the horizon (0087 §7)
+before any second lot.
 
 ## Git users' profiles (H6, 2026-12-21)
 
