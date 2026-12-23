@@ -327,13 +327,24 @@ pub fn five(catalog: &Catalog, learned: &Learned, comfort: Comfort, draw: u64, l
     let new: Vec<Door> = new.into_iter().map(|(slug, days)| door(slug, Why::Added { days })).collect();
 
     // far from your habits: little known, a few links from one known well
-    let far: Vec<Door> = drawn(far_from_habits(catalog, learned, &open, t.far_known, t.far_little, t.far_hops as u8).into_iter().map(|f| (f, 1.0)).collect(), &mut rng)
+    let far: Vec<Door> = drawn(
+        far_from_habits(catalog, learned, &open, t.far_known, t.far_little, t.far_hops as u8)
+            .into_iter()
+            .filter(|(slug, ..)| !crate::horizon::beyond(catalog, slug) || learned.is_added(slug, &catalog.cards[slug].name))
+            .map(|f| (f, 1.0))
+            .collect(),
+        &mut rng,
+    )
         .into_iter()
         .map(|(slug, hops, from)| door(&slug, Why::Far { hops, from: catalog.cards[&from].name.clone() }))
         .collect();
 
-    // to discover: what nobody decided on
-    let mut discover: Vec<(&String, f32)> = open.iter().filter(|(slug, card, _)| !learned.is_added(slug, &card.name)).map(|(s, _, _)| (*s, 1.0)).collect();
+    // to discover: what nobody decided on, within the horizon (0087)
+    let mut discover: Vec<(&String, f32)> = open
+        .iter()
+        .filter(|(slug, card, _)| !learned.is_added(slug, &card.name) && !crate::horizon::beyond(catalog, slug))
+        .map(|(s, _, _)| (*s, 1.0))
+        .collect();
     discover.sort_by(|a, b| a.0.cmp(b.0));
     let discover: Vec<Door> = drawn(discover, &mut rng).into_iter().map(|slug| door(slug, Why::ToDiscover)).collect();
 
@@ -577,6 +588,7 @@ mod tests {
             proximities: HashMap::new(),
             vectors: HashMap::new(),
             replaced: Default::default(),
+            horizon: None,
         }
     }
 
@@ -595,6 +607,7 @@ mod tests {
             proximities: HashMap::new(),
             vectors: HashMap::new(),
             replaced: Default::default(),
+            horizon: None,
         };
         let mut learned = Learned::blank();
         for (slug, plays) in [("the-cure", 20), ("siouxsie", 12), ("joy-division", 6)] {
@@ -651,6 +664,7 @@ mod tests {
             proximities: HashMap::new(),
             vectors: HashMap::new(),
             replaced: Default::default(),
+            horizon: None,
         };
         let mut learned = Learned::blank().with_library(&[("the-cure", 100.0), ("siouxsie", 10.0), ("bauhaus", 5.0), ("drake", 1.0)]);
         learned.add_artist("joy-division");

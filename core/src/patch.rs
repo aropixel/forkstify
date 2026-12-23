@@ -1313,6 +1313,7 @@ strength = 3
             proximities: HashMap::new(),
             vectors: HashMap::new(),
             replaced: Default::default(),
+            horizon: None,
         };
         let mut learned = crate::learned::Learned::blank();
         learned.set_link("b", "c", crate::learned::MyLink { strength: 5, why: vec!["shared drummer".into()], ..Default::default() });

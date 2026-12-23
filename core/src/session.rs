@@ -755,6 +755,7 @@ impl Session {
         for slug in raw {
             session.lay_spotify_tops(&slug);
         }
+        session.refresh_horizon();
         session
     }
 
@@ -2815,6 +2816,25 @@ impl Session {
         }
     }
 
+    /// The horizon (0087) computed again, from the artists added to my
+    /// forkstify and the journey's start, over the catalog as woven: cheap
+    /// (one pass over the links), so done after every command and every
+    /// weave rather than tracked.
+    pub(crate) fn refresh_horizon(&mut self) {
+        let excluded: std::collections::HashSet<String> = self.learned.excluded_artists().cloned().collect();
+        let start = self.rounds.first().and_then(|r| r.artists.first()).cloned();
+        let sources: Vec<&str> = self
+            .catalog
+            .cards
+            .iter()
+            .filter(|(slug, card)| self.learned.is_added(slug, &card.name))
+            .map(|(slug, _)| slug.as_str())
+            .chain(start.as_deref())
+            .collect();
+        let horizon = crate::horizon::of(&self.catalog, sources, &excluded);
+        self.catalog.horizon = Some(horizon);
+    }
+
     /// The catalog woven as it stands: the applied patches, the framed
     /// one if it is not applied (0073), then mine.
     pub fn weave(&self, catalog: &mut Catalog) {
@@ -2899,6 +2919,8 @@ impl Session {
         self.learned.started(&seed);
         crate::journey::begun(&seed);
         self.rounds = vec![Round { artists: vec![seed.clone()], tracks: Vec::new() }];
+        // the journey's start opens the horizon around it (0087)
+        self.refresh_horizon();
         let mut opening = crate::engine::encore(
             &self.catalog,
             &seed,
@@ -3074,6 +3096,13 @@ impl Session {
     /// A background job's answer. `watching`: the artist whose discography
     /// the interface has open — what it shows, it need not be told.
     pub async fn on_job(&mut self, job: Job, watching: Option<String>) -> Option<Answer> {
+        self.refresh_horizon();
+        let answer = self.on_job_inner(job, watching).await;
+        self.refresh_horizon();
+        answer
+    }
+
+    async fn on_job_inner(&mut self, job: Job, watching: Option<String>) -> Option<Answer> {
         match job {
             // answered by the loop, which alone can swap the event channel
             Job::Reconnected(_) => None,

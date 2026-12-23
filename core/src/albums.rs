@@ -214,6 +214,7 @@ mod tests {
             proximities: HashMap::new(),
             vectors: HashMap::new(),
             replaced: Default::default(),
+            horizon: None,
         };
         let mut tail = Tail::blank();
         tail.put(

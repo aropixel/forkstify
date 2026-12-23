@@ -9,6 +9,7 @@ pub mod edit;
 pub mod embed;
 pub mod engine;
 pub mod generate;
+pub mod horizon;
 pub mod git;
 pub mod explore;
 pub mod fork;

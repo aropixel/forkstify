@@ -384,7 +384,17 @@ impl State {
 }
 
 impl Session {
+    /// A command, the horizon (0087) computed again around it: what an
+    /// earlier command or job changed is in force for this one, and what
+    /// this one changes for the next.
     pub async fn handle(&mut self, command: Command) -> Applied {
+        self.refresh_horizon();
+        let applied = self.handle_command(command).await;
+        self.refresh_horizon();
+        applied
+    }
+
+    async fn handle_command(&mut self, command: Command) -> Applied {
         match command {
             Command::TogglePause => self.play_pause().await,
             Command::Play => self.set_paused(false).await,

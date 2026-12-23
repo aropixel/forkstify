@@ -151,9 +151,9 @@
   let fewest = $state<number | null>(null);
   /** Which of an artist's three states (0053) are on the map: the added
    * ones by default; to discover and excluded (0052) on demand. */
-  type Standing = "added" | "to discover" | "excluded";
-  let standings = $state<Record<Standing, boolean>>({ "added": true, "to discover": false, "excluded": false });
-  const standingOf = (r: CatalogRow): Standing => (r.excluded ? "excluded" : r.added ? "added" : "to discover");
+  type Standing = "added" | "to discover" | "excluded" | "beyond";
+  let standings = $state<Record<Standing, boolean>>({ "added": true, "to discover": false, "excluded": false, "beyond": false });
+  const standingOf = (r: CatalogRow): Standing => (r.excluded ? "excluded" : r.added ? "added" : r.beyond ? "beyond" : "to discover");
 
   // `audience` is what a service reports, not a similarity (0026): the
   // map leaves it out, as the vectors do
@@ -164,7 +164,7 @@
   const kept = $derived((rows ?? []).filter((r) => !out.has(r.slug)
     && (standings[standingOf(r)] || r.slug === sel || inJourney.has(r.slug) || (linking && standingOf(r) === "to discover"))));
   const counts = $derived.by(() => {
-    const n: Record<Standing, number> = { "added": 0, "to discover": 0, "excluded": 0 };
+    const n: Record<Standing, number> = { "added": 0, "to discover": 0, "excluded": 0, "beyond": 0 };
     for (const r of rows ?? []) n[standingOf(r)]++;
     return n;
   });

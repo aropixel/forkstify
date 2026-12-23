@@ -30,6 +30,12 @@ excluded: boolean,
  */
 added: boolean, 
 /**
+ * Beyond the horizon (0087): neither added nor excluded, more than two
+ * links from my forkstify — not "to discover", never proposed, still
+ * found by the search.
+ */
+beyond: boolean, 
+/**
  * The first artists it is tied to, either way: the connections
  * (yours) first, then the links, closest first.
  */

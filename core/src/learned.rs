@@ -1701,6 +1701,7 @@ mod tests {
             proximities: HashMap::new(),
             vectors: HashMap::new(),
             replaced: Default::default(),
+            horizon: None,
         };
         let mut learned = Learned::blank();
         learned.set_link("b", "a", MyLink { strength: 5, why: vec!["late-night".into()], ..Default::default() });
@@ -1730,6 +1731,7 @@ mod tests {
             proximities: HashMap::new(),
             vectors: HashMap::new(),
             replaced: Default::default(),
+            horizon: None,
         };
         let patch = |name: &str, links: &str| {
             let text = format!("format = 1\nname = \"{name}\"\nkind = \"style\"\nby = \"me\"\nversion = 1\n\n[artists]\na = \"1\"\nb = \"2\"\nc = \"3\"\n\n{links}");

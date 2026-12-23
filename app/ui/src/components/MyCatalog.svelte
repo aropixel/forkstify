@@ -1,7 +1,7 @@
 <script lang="ts" module>
   // what was asked of the list outlives a visit to a card and back
   const kept = { query: "", state: "added" as Standing, only: [] as Only[], sort: "artist" as Sort, desc: false };
-  type Standing = "added" | "to discover" | "excluded";
+  type Standing = "added" | "to discover" | "excluded" | "beyond";
   type Only = "liked" | "never played" | "changed by me";
   type Sort = "artist" | "familiarity" | "links" | "last played";
 </script>
@@ -103,7 +103,7 @@
   const fold = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
   // an artist's state (0053) picks the list, one at a time; the narrower
   // filters add up inside it — "liked" only means something once added
-  const standingOf = (a: CatalogRow): Standing => (a.excluded ? "excluded" : a.added ? "added" : "to discover");
+  const standingOf = (a: CatalogRow): Standing => (a.excluded ? "excluded" : a.added ? "added" : a.beyond ? "beyond" : "to discover");
   const narrow: Record<Only, (a: CatalogRow) => boolean> = {
     "liked": (a) => a.liked,
     "never played": (a) => a.days === null,
@@ -112,7 +112,7 @@
   const usable = (o: Only) => o !== "liked" || (standing === "added" && !proposing);
   const toggle = (o: Only) => { if (usable(o)) only = only.includes(o) ? only.filter((x) => x !== o) : [...only, o]; };
   const counts = $derived.by(() => {
-    const n: Record<Standing, number> = { "added": 0, "to discover": 0, "excluded": 0 };
+    const n: Record<Standing, number> = { "added": 0, "to discover": 0, "excluded": 0, "beyond": 0 };
     // while proposing, the changed cards in each state
     for (const a of rows ?? []) if (!proposing || changed(a)) n[standingOf(a)]++;
     return n;

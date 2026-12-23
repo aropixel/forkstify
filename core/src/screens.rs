@@ -355,6 +355,10 @@ pub struct CatalogRow {
     /// In my forkstify (0053): the map and the list show only these by
     /// default; neither added nor excluded is "to discover".
     pub added: bool,
+    /// Beyond the horizon (0087): neither added nor excluded, more than two
+    /// links from my forkstify — not "to discover", never proposed, still
+    /// found by the search.
+    pub beyond: bool,
     /// The first artists it is tied to, either way: the connections
     /// (yours) first, then the links, closest first.
     pub ties: Vec<Tie>,
@@ -634,7 +638,7 @@ impl Session {
             upstream: if hub { None } else { crate::git::remote_url(dir, "upstream") },
             hub: hub.then(|| crate::config::Config::load().catalog.hub).filter(|s| !s.is_empty()),
             added,
-            to_discover: rows.len() - added - excluded,
+            to_discover: rows.iter().filter(|r| !r.excluded && !r.added && !r.beyond).count(),
             excluded,
             my_links,
             my_tops,
@@ -712,6 +716,7 @@ impl Session {
                     liked: self.learned.liked(slug, &card.name),
                     excluded: self.learned.is_excluded(slug),
                     added: self.learned.is_added(slug, &card.name),
+                    beyond: crate::horizon::beyond(&self.catalog, slug) && !self.learned.is_added(slug, &card.name) && !self.learned.is_excluded(slug),
                     ties: tied.into_iter().take(SHOWN_TIES).map(|(_, tie)| Tie { cover: cover(&tie.slug), ..tie }).collect(),
                     tied: count,
                     changed: changed.get(slug).map(|added| if *added { "added" } else { "edited" }.to_string()),

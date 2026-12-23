@@ -96,6 +96,10 @@ pub struct Catalog {
     /// The pairs whose cards held a link that one of mine replaced or
     /// removed (0055): what "back to the shared catalog's" can bring back.
     pub replaced: std::collections::HashSet<(String, String)>,
+    /// The horizon (0087): every card within two links of an added artist
+    /// or the journey's start, by its distance. Computed by the session;
+    /// `None` — a bare catalog — leaves every card to discover as before.
+    pub horizon: Option<HashMap<String, u8>>,
 }
 
 /// A pair of artists, in one order whichever way it was asked.
@@ -162,7 +166,7 @@ impl Catalog {
             eprintln!("(no vectors/vectors.jsonl: navigating on the graph alone)");
         }
 
-        Ok(Catalog { cards, proximities, vectors, replaced: Default::default() })
+        Ok(Catalog { cards, proximities, vectors, replaced: Default::default(), horizon: None })
     }
 
     /// Slugs matching the query, **folded**: accents down to ASCII, case
@@ -212,7 +216,7 @@ mod tests {
                 (slug.to_string(), toml::from_str::<Card>(&text).expect("card"))
             })
             .collect();
-        Catalog { cards, proximities: HashMap::new(), vectors: HashMap::new(), replaced: Default::default() }
+        Catalog { cards, proximities: HashMap::new(), vectors: HashMap::new(), replaced: Default::default(), horizon: None }
     }
 
     /// 0026's rule on the two cases that brought it (2026-10-06): Nina

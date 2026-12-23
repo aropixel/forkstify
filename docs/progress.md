@@ -243,6 +243,19 @@ the horizon. Before the widening: the horizon in the core (doors, heads,
 leaps, `fw`, the catalog list), and *add* in the app's search results —
 the "add an artist" button only leads to a search that starts journeys
 (Joel).
+**The horizon coded** (same day): `core/src/horizon.rs` — every card
+within two links of an added artist or the journey's start, both ways,
+never through an excluded one, over the catalog as woven; held in
+`Catalog::horizon`, computed by the session at its start, around every
+command and job, and when a journey starts (one pass over the links).
+The engine halves an artist to discover two links away and leaves out
+the cards beyond from the heads, the leaps, the next hops, `fw`'s far
+ones and a patch's outside artists — a pool left empty is kept whole, so
+a walk never stalls; a patch's own artists keep 0054's weight alone
+(aimed). The home's *to discover* and *far from your habits* doors draw
+within it; `CatalogRow.beyond` keeps those cards out of the catalog
+list's and the map's *to discover*, and the profile's count. 217 core
+tests.
 
 ## Git users' profiles (H6, 2026-12-21)
 

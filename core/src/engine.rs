@@ -415,14 +415,36 @@ impl Comfort {
 }
 
 /// 1 for an artist added to my forkstify, the dial's multiplier for one
-/// to discover (0054) — on top of the lean by familiarity.
+/// to discover (0054) — on top of the lean by familiarity —, halved two
+/// links away from my forkstify (0087).
 fn discovery(catalog: &Catalog, learned: &Learned, comfort: Comfort, slug: &str) -> f32 {
+    aimed_discovery(catalog, learned, comfort, slug) * if added(catalog, learned, slug) { 1.0 } else { crate::horizon::weight(catalog, slug) }
+}
+
+/// 0054's multiplier alone, the horizon aside: inside a patch the
+/// listener framed the journey with (0073), its artists are aimed at.
+fn aimed_discovery(catalog: &Catalog, learned: &Learned, comfort: Comfort, slug: &str) -> f32 {
+    if added(catalog, learned, slug) { 1.0 } else { comfort.discover() }
+}
+
+fn added(catalog: &Catalog, learned: &Learned, slug: &str) -> bool {
     let name = catalog.cards.get(slug).map_or("", |c| c.name.as_str());
-    if learned.is_added(slug, name) {
-        1.0
-    } else {
-        comfort.discover()
+    learned.is_added(slug, name)
+}
+
+/// The horizon (0087): out of a pool the engine proposes from, the cards
+/// beyond it — neither added nor within two links of my forkstify or the
+/// journey's start. When that would leave nothing, the pool stays as it
+/// was: a walk never stalls on the horizon.
+fn within_horizon<T>(catalog: &Catalog, learned: &Learned, pool: &mut Vec<T>, slug: impl Fn(&T) -> &str) {
+    let inside = |item: &T| !crate::horizon::beyond(catalog, slug(item)) || added(catalog, learned, slug(item));
+    if pool.iter().any(inside) {
+        pool.retain(inside);
     }
+}
+
+fn first<A, B>(pair: &(String, A, B)) -> &str {
+    &pair.0
 }
 
 // Weights of the reservoir (0012 §1) — a top is the norm, a liked track
@@ -649,6 +671,7 @@ fn outside_of(
         ring = next;
     }
     let mut pool: Vec<(String, f32)> = found.into_iter().collect();
+    within_horizon(catalog, learned, &mut pool, |p| &p.0);
     pool.sort_by(|a, b| a.0.cmp(&b.0));
     pool
 }
@@ -677,7 +700,7 @@ fn framed_next(
         .into_iter()
         .filter(|(slug, ..)| frame.contains(slug))
         .map(|(slug, proximity, _)| {
-            let weight = (proximity as f32).powi(2) * discovery(catalog, learned, comfort, &slug);
+            let weight = (proximity as f32).powi(2) * aimed_discovery(catalog, learned, comfort, &slug);
             (slug, weight)
         })
         .collect();
@@ -699,7 +722,7 @@ pub fn draw_in(catalog: &Catalog, learned: &Learned, comfort: Comfort, artists: 
             let card = catalog.cards.get(slug)?;
             let weight = comfort.favours(learned.familiarity01(slug, &card.name))
                 * learned.artist_freshness(slug)
-                * discovery(catalog, learned, comfort, slug);
+                * aimed_discovery(catalog, learned, comfort, slug);
             Some((slug.clone(), weight))
         })
         .collect();
@@ -720,7 +743,7 @@ fn free_in(
     let mut pool: Vec<(String, f32)> = frame
         .iter()
         .filter(|slug| slug.as_str() != current && !excluded.contains(*slug) && catalog.cards.contains_key(*slug))
-        .map(|slug| (slug.clone(), 4.0 * discovery(catalog, learned, comfort, slug)))
+        .map(|slug| (slug.clone(), 4.0 * aimed_discovery(catalog, learned, comfort, slug)))
         .collect();
     pool.sort_by(|a, b| a.0.cmp(&b.0));
     pool
@@ -837,6 +860,7 @@ fn walk(
                 })
                 .collect();
         }
+        within_horizon(catalog, learned, &mut nexts, |p| &p.0);
         match draw_weighted(&mut nexts, rng) {
             Some(slug) => artists.push(slug),
             None => break,
@@ -1048,6 +1072,9 @@ pub fn propose_within(
             }
         }
     }
+    if within.is_none() {
+        within_horizon(catalog, learned, &mut graph, first);
+    }
     let in_graph: HashSet<String> = graph.iter().map(|(slug, ..)| slug.clone()).collect();
     // adventurous candidates: outside the graph, close enough in absolute
     // terms, and sharing a genre tag with the branch unless very close
@@ -1055,7 +1082,7 @@ pub fn propose_within(
         .iter()
         .flat_map(|slug| genre_tags(&catalog.cards[slug]))
         .collect();
-    let outside: Vec<(String, f32)> = vector_neighbors_of(catalog, context, visited)
+    let mut outside: Vec<(String, f32)> = vector_neighbors_of(catalog, context, visited)
         .into_iter()
         .filter(|(slug, score)| {
             !in_graph.contains(slug)
@@ -1065,6 +1092,9 @@ pub fn propose_within(
                     || genre_tags(&catalog.cards[slug]).any(|t| context_genres.contains(t)))
         })
         .collect();
+    if within.is_none() {
+        outside.retain(|(slug, _)| !crate::horizon::beyond(catalog, slug) || added(catalog, learned, slug));
+    }
     let graph_slots = if outside.is_empty() { slots } else { slots.saturating_sub(1) };
 
     // draw the heads from a reservoir of good candidates (0012 again)
@@ -1194,6 +1224,7 @@ pub fn wander(
             // far is what the adventurous branch refuses: under the dial's
             // floor. Farthest first — the exact opposite of a branch; if
             // nothing is under the floor, the farthest there is will do
+            within_horizon(catalog, learned, &mut far, |p| &p.0);
             far.sort_by(|a, b| a.1.total_cmp(&b.1));
             let under: Vec<(String, f32)> =
                 far.iter().filter(|(_, score)| *score < comfort.floor()).cloned().collect();
@@ -1281,6 +1312,7 @@ mod tests {
                 ("fela-kuti".to_string(), vec![0.0, 1.0]),
             ]),
             replaced: Default::default(),
+            horizon: None,
         };
         let learned = Learned::blank();
         let context = vec!["the-cure".to_string()];
@@ -1333,6 +1365,7 @@ mod tests {
                 ("cesaria".to_string(), vec![0.2, 0.98]),
             ]),
             replaced: Default::default(),
+            horizon: None,
         };
         let learned = Learned::blank();
         let context = vec!["the-cure".to_string()];
@@ -1391,6 +1424,7 @@ mod tests {
             proximities: HashMap::from([("similar".to_string(), 4)]),
             vectors: HashMap::new(),
             replaced: Default::default(),
+            horizon: None,
         };
 
         // the neighbor that has a card stays a real branch…
@@ -1413,7 +1447,7 @@ mod tests {
     /// without panicking (2026-10-07).
     #[test]
     fn nothing_playing_proposes_nothing() {
-        let catalog = Catalog { cards: HashMap::new(), proximities: HashMap::new(), vectors: HashMap::new(), replaced: Default::default() };
+        let catalog = Catalog { cards: HashMap::new(), proximities: HashMap::new(), vectors: HashMap::new(), replaced: Default::default(), horizon: None };
         let mut rng = rand::rngs::StdRng::seed_from_u64(1);
         let branches = propose(&catalog, &[], &[], &Learned::blank(), &no_tail(), Comfort::new(3), &HashSet::new(), &HashSet::new(), 3, &mut rng);
         assert!(branches.is_empty());
@@ -1443,6 +1477,7 @@ mod tests {
             proximities: HashMap::from([("similar".to_string(), 4)]),
             vectors: HashMap::new(),
             replaced: Default::default(),
+            horizon: None,
         };
         let learned = Learned::blank();
         let mut rng = rand::rngs::StdRng::seed_from_u64(1);
@@ -1516,6 +1551,7 @@ mod tests {
             proximities: HashMap::from([("member".to_string(), 5), ("similar".to_string(), 4)]),
             vectors: HashMap::new(),
             replaced: Default::default(),
+            horizon: None,
         };
         let learned = Learned::blank();
         let context = vec!["the-beatles".to_string()];
@@ -1568,6 +1604,7 @@ mod tests {
             proximities: HashMap::from([("similar".to_string(), 4)]),
             vectors: HashMap::new(),
             replaced: Default::default(),
+            horizon: None,
         };
         let frame: HashSet<String> = inside.iter().cloned().collect();
         let learned = Learned::blank();
@@ -1607,6 +1644,7 @@ mod tests {
             proximities: HashMap::new(),
             vectors: HashMap::new(),
             replaced: Default::default(),
+            horizon: None,
         };
         let excluded = HashSet::from(["georges-moustaki".to_string()]);
         assert!(missing_neighbors(&catalog, &["jacques-brel".to_string()], &excluded).is_empty());
@@ -1758,13 +1796,43 @@ mod tests {
     /// 0012 §4: comfort sets the depth of the draw. In the cocoon the tail
     /// weighs nothing; wide open, it takes over.
     #[test]
-    fn an_artist_to_discover_is_weighed_by_the_dial_never_filtered() {
+    fn an_artist_to_discover_is_weighed_by_the_dial() {
         // 0054: ×1 wide open, ×0.5 at the cocoon by default, in between
         // it slides — and never zero
         assert!((Comfort::new(0).discover() - 1.0).abs() < 1e-6);
         assert!((Comfort::new(5).discover() - 0.5).abs() < 1e-6);
         let middle = Comfort::new(3).discover();
         assert!(middle > 0.5 && middle < 1.0, "{middle}");
+    }
+
+    #[test]
+    fn beyond_the_horizon_is_never_proposed_unless_nothing_else_is() {
+        // 0087: a → b → c → d, the horizon from a reaches c
+        let card = |slug: &str, to: Option<&str>| {
+            let links = to.map(|t| format!("{{ to = \"{t}\", type = \"similar\" }}")).unwrap_or_default();
+            (slug.to_string(), toml::from_str::<Card>(&format!("format = 1\nname = \"{slug}\"\nmbid = \"x\"\nlinks = [{links}]\n")).unwrap())
+        };
+        let mut catalog = Catalog {
+            cards: HashMap::from([card("a", Some("b")), card("b", Some("c")), card("c", Some("d")), card("d", None)]),
+            proximities: HashMap::new(),
+            vectors: HashMap::new(),
+            replaced: Default::default(),
+            horizon: None,
+        };
+        catalog.horizon = Some(crate::horizon::of(&catalog, ["a"], &HashSet::new()));
+        let learned = Learned::blank();
+        let mut pool = vec![("c".to_string(), 1.0), ("d".to_string(), 1.0)];
+        within_horizon(&catalog, &learned, &mut pool, |p| &p.0);
+        assert_eq!(pool, vec![("c".to_string(), 1.0)]);
+        // a walk that has wandered out never stalls on the horizon
+        let mut pool = vec![("d".to_string(), 1.0)];
+        within_horizon(&catalog, &learned, &mut pool, |p| &p.0);
+        assert_eq!(pool.len(), 1);
+        // two links away weighs half, beyond nothing, a patch's aimed weight untouched
+        let open = Comfort::new(0);
+        assert!((discovery(&catalog, &learned, open, "c") - 0.5).abs() < 1e-6);
+        assert_eq!(discovery(&catalog, &learned, open, "d"), 0.0);
+        assert!((aimed_discovery(&catalog, &learned, open, "d") - 1.0).abs() < 1e-6);
     }
 
     #[test]
@@ -1834,6 +1902,7 @@ mod tests {
             proximities: HashMap::new(),
             vectors: HashMap::new(),
             replaced: Default::default(),
+            horizon: None,
         };
         let mut tail = Tail::blank();
         tail.keep(
@@ -1900,6 +1969,7 @@ mod tests {
                 ("the-xx".to_string(), vec![0.0, 1.0]),
             ]),
             replaced: Default::default(),
+            horizon: None,
         };
         // three artists at the start, three where we ended up: two branches
         let universe: Vec<String> = [
