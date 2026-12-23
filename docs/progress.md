@@ -4,6 +4,24 @@ Updated on **2026-12-23**. This file is the entry point for picking the work
 back up: what is done, what is waiting on Joel, what comes next.
 
 
+## Melancholic French rap in the reference (2026-12-23)
+
+Joel, sketching a patch "Spleen" (set aside for now: 16 artists in three
+poles — nocturnal, introspective, melodic street — drafted in the
+conversation, not written), asked for the cards the reference lacked.
+Josman, Laylow, Damso, SCH and Népal were there; **11 made**: PNL, Ninho,
+Werenoi, Dinos, Djadja & Dinaz, Jok'Air, Zamdane, ISHA, Tiakola, Luv
+Resval, So La Lune — MBIDs from the names index (Luv Resval and So La
+Lune, outside its top 50,000, from the dump's light extract), raw cards
+by `generate::draft` with the Spotify id and the discographies by
+`releases::harvest`, through a throwaway example not kept.
+[aropixel/forkstify-catalog#24](https://github.com/aropixel/forkstify-catalog/pull/24)
+(pure additions, validate clean), then `forkstify qualify --on
+rap-melancholic-raw`: [#25](https://github.com/aropixel/forkstify-catalog/pull/25),
+11 qualified, 16 links to artists without a card (SDM, Niska, Gazo, Leto,
+Freeze Corleone, Kekra…) — the next widening's candidates. Waiting on
+Joel: review and merge #24 then #25.
+
 ## The map and "my catalog", faster on 1,764 cards (2026-12-23)
 
 Joel found both slower since the reference widened (432 → 1,764 cards).
