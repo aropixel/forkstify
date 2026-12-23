@@ -19,8 +19,28 @@ by `generate::draft` with the Spotify id and the discographies by
 (pure additions, validate clean), then `forkstify qualify --on
 rap-melancholic-raw`: [#25](https://github.com/aropixel/forkstify-catalog/pull/25),
 11 qualified, 16 links to artists without a card (SDM, Niska, Gazo, Leto,
-Freeze Corleone, Kekra…) — the next widening's candidates. Waiting on
-Joel: review and merge #24 then #25.
+Freeze Corleone, Kekra…) — the next widening's candidates. Then those
+14 too (Joel): raw cards in [#26](https://github.com/aropixel/forkstify-catalog/pull/26)
+(Leto the PSO Thug one; Joke is Ateyaba now, Jok'Air's link relinked),
+qualified in [#27](https://github.com/aropixel/forkstify-catalog/pull/27) —
+which names some thirty more without a card, left for later. Waiting on
+Joel: review and merge #24, #25, #26, #27 in that order.
+
+## A Latin name for a name in another script (2026-12-23)
+
+Joel: *ሙላቱ አስታጥቄ* should read in Latin script, as the search already
+finds Molchat Doma. [0090](decisions/0090-a-latin-name-for-a-name-in-another-script.md)
+(Joel chose the card's field over the index's aliases, and everywhere):
+`latin` in the card, `Card::read` lays it over `name` and keeps
+`original` — the loader, a card adopted or edited by hand —, so every
+interface shows it; the app's card shows the original under the name,
+`search_names` finds it; `generate` asks MusicBrainz for the aliases and
+writes the primary English, else French, one; `validate` files the card
+by it. The reference's four cards (Molchat Doma, Mulatu Astatke, Mahmoud
+Ahmed, Bulat Okudzhava) in [#28](https://github.com/aropixel/forkstify-catalog/pull/28).
+223 core tests, svelte-check clean (in the app's container:
+`app/ui/node_modules/.vite-temp` is root's, from a container run). Left:
+the hub's pages still read `name`; not tried in the app by hand.
 
 ## The map and "my catalog", faster on 1,764 cards (2026-12-23)
 
