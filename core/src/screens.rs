@@ -566,12 +566,41 @@ pub struct AlbumTrack {
 }
 
 impl Session {
+    /// The artists of the names index a filter names that have no card
+    /// (0088) — one row per MBID, an excluded one left out (0052).
+    fn indexed(&self, index: &crate::names::Index, filter: &str, rows: &[doors::Artist]) -> Vec<doors::Artist> {
+        let carded: std::collections::HashSet<&str> = self.catalog.cards.values().filter_map(|c| c.mbid.as_deref()).collect();
+        index
+            .artists_matching(filter, 12)
+            .into_iter()
+            .filter(|entry| !carded.contains(entry.mbid.as_str()))
+            .map(|entry| (entry, crate::generate::slugify(&entry.name)))
+            .filter(|(_, key)| !self.catalog.cards.contains_key(key) && !self.learned.is_excluded(key) && !rows.iter().any(|r| r.slug.is_none() && &r.key == key))
+            .take(6)
+            .map(|(entry, key)| doors::Artist {
+                slug: None,
+                key,
+                name: entry.name.clone(),
+                familiarity: 0,
+                days: None,
+                added: false,
+                mbid: Some(entry.mbid.clone()),
+                about: Some(entry.about()).filter(|a| !a.is_empty()),
+            })
+            .collect()
+    }
+
     /// Answer a screen's question (0033 §3).
     pub fn ask(&mut self, question: Question) -> Reply {
         match question {
             Question::Home => Reply::Home(self.home()),
             Question::Collection { filter } => {
-                Reply::Collection(doors::collection(&self.catalog, &self.learned, doors::Order::Familiarity, false, &filter))
+                let mut rows = doors::collection(&self.catalog, &self.learned, doors::Order::Familiarity, false, &filter);
+                if let Some(index) = crate::names::current() {
+                    rows.truncate(10);
+                    rows.extend(self.indexed(&index, &filter, &rows));
+                }
+                Reply::Collection(rows)
             }
             Question::Catalog => Reply::Catalog(self.my_catalog()),
             Question::Preview { slug } => {

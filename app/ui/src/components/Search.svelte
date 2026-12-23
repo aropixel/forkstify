@@ -55,9 +55,9 @@
   }
   /** A card for an artist that has none (0016), then: play this track,
    * or open the card. The app moves on its own once it is made. */
-  async function makeCard(name: string, spotifyId: string | null, play: [string, string] | null) {
+  async function makeCard(name: string, spotifyId: string | null, play: [string, string] | null, mbid: string | null = null) {
     making = name;
-    await send({ MakeCard: { name, spotify: spotifyId, play } });
+    await send({ MakeCard: { name, mbid, spotify: spotifyId, play } });
     making = null;
     done();
   }
@@ -73,7 +73,7 @@
       await send({ Artist: { aim: { Card: { slug: artist.slug, name: artist.name } }, gesture: "Add" } });
       found = found.map((a) => (a.key === artist.key ? { ...a, added: true } : a));
     } else {
-      await makeCard(artist.name, null, null);
+      await makeCard(artist.name, null, null, artist.mbid);
     }
   }
   function card(slug: string, hint?: string) {
@@ -110,8 +110,9 @@
                   <button class="sg-ico sg-ico-s go" aria-label={t("start a journey from {name}", { name: artist.name })} title={t("start a journey from {name}", { name: artist.name })} onclick={() => start({ Artist: artist.slug! })}><Icon name="go" size={18} stroke={1.8} /></button>
                 </span>
               {:else}
-                <button class="sg-name name dim" title={t("no card yet: look at it before keeping it")}
+                <span class="what"><button class="sg-name name dim" title={t("no card yet: look at it before keeping it")}
                   onclick={() => card(artist.key, artist.name)}>{artist.name}</button>
+                  {#if artist.about}<span class="small meta">{artist.about}</span>{/if}</span>
                 <span class="acts">
                   <span class="small meta">{t("no card yet")}</span>
                   <button class="sg-ico sg-ico-s" disabled={making === artist.name} aria-busy={making === artist.name}

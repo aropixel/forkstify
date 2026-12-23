@@ -697,10 +697,16 @@ impl Reader {
         if let Some(known) = reader.lock().await.by_mbid.get(mbid) {
             return Ok(known.clone());
         }
-        let (owned, who) = (mbid.to_string(), name.to_string());
-        let found = tokio::task::spawn_blocking(move || crate::generate::spotify_id(Some(&owned), &who))
-            .await
-            .map_err(|e| e.to_string())??;
+        // the index carries MusicBrainz's link (0088): no call for it
+        let found = match crate::names::current().and_then(|index| index.spotify_of(mbid)) {
+            Some(found) => found,
+            None => {
+                let (owned, who) = (mbid.to_string(), name.to_string());
+                tokio::task::spawn_blocking(move || crate::generate::spotify_id(Some(&owned), &who))
+                    .await
+                    .map_err(|e| e.to_string())??
+            }
+        };
         let checked = match found {
             Some(id) => {
                 let session = reader.lock().await.session().await?;
@@ -726,10 +732,16 @@ impl Reader {
         query: &str,
         latest: &dyn Fn() -> bool,
     ) -> Result<Vec<SearchHit>, String> {
-        let asked = query.to_string();
-        let artists = tokio::task::spawn_blocking(move || crate::generate::search_artists(&asked))
-            .await
-            .map_err(|e| e.to_string())??;
+        // the names index first (0088), MusicBrainz when it names nobody
+        let indexed = crate::names::current().map(|index| index.search_artists(query)).unwrap_or_default();
+        let artists = if indexed.is_empty() {
+            let asked = query.to_string();
+            tokio::task::spawn_blocking(move || crate::generate::search_artists(&asked))
+                .await
+                .map_err(|e| e.to_string())??
+        } else {
+            indexed
+        };
         let mut hits = Vec::new();
         if !artists.is_empty() {
             for (mbid, name, rest) in artists.into_iter().take(3) {
@@ -765,10 +777,15 @@ impl Reader {
                 return Ok(hits);
             }
         }
-        let asked = query.to_string();
-        let albums = tokio::task::spawn_blocking(move || crate::generate::search_albums(&asked))
-            .await
-            .map_err(|e| e.to_string())??;
+        let indexed = crate::names::current().map(|index| index.search_albums(query)).unwrap_or_default();
+        let albums = if indexed.is_empty() {
+            let asked = query.to_string();
+            tokio::task::spawn_blocking(move || crate::generate::search_albums(&asked))
+                .await
+                .map_err(|e| e.to_string())??
+        } else {
+            indexed
+        };
         for (release, mbid, name) in albums.into_iter().take(3) {
             if !latest() {
                 break;

@@ -481,6 +481,10 @@ pub struct Artist {
     pub days: Option<i64>,
     /// In my forkstify (0053): the search offers to add it when it is not.
     pub added: bool,
+    /// An artist of the names index without a card (0088): its MBID —
+    /// what its card is made from — and what tells it from a homonym.
+    pub mbid: Option<String>,
+    pub about: Option<String>,
 }
 
 /// The whole collection: the catalog **and** the ranking, together —
@@ -499,6 +503,8 @@ pub fn collection(catalog: &Catalog, learned: &Learned, order: Order, liked_only
             familiarity: (learned.familiarity01(slug, &card.name) * 5.0).round() as u8,
             days: learned.days_since(slug),
             added: learned.is_added(slug, &card.name),
+            mbid: None,
+            about: None,
         });
     }
     for name in learned.ranked_names() {
@@ -515,6 +521,8 @@ pub fn collection(catalog: &Catalog, learned: &Learned, order: Order, liked_only
             familiarity: (learned.familiarity01("", name) * 5.0).round() as u8,
             days: None,
             added: learned.is_added("", name),
+            mbid: None,
+            about: None,
         });
     }
     // an excluded artist is out of my forkstify (0052), card or not

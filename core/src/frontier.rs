@@ -121,7 +121,14 @@ pub enum Command {
     SpotifyAlbum { row: Option<usize> },
     /// Make the card of an artist with none (0016) — then play this track
     /// of theirs (`play`: title and Spotify address), or open the card.
-    MakeCard { name: String, spotify: Option<String>, play: Option<(String, String)> },
+    /// `mbid`: the artist's, when the names index gave it (0088).
+    MakeCard {
+        name: String,
+        #[serde(default)]
+        mbid: Option<String>,
+        spotify: Option<String>,
+        play: Option<(String, String)>,
+    },
     /// Make the card of an artist by name, MusicBrainz id and Spotify id
     /// optional — over an existing card only with an id.
     Generate { name: String, mbid: Option<String>, spotify: Option<String> },
@@ -543,12 +550,12 @@ impl Session {
                     return Applied::Refused;
                 }
             }
-            Command::MakeCard { name, spotify, play } => {
+            Command::MakeCard { name, mbid, spotify, play } => {
                 let after = match play {
                     Some((title, uri)) => crate::session::After::Play { title: Some(title), uri: Some(uri) },
                     None => crate::session::After::Explore,
                 };
-                self.generate(&crate::generate::slugify(&name), Some(&name), None, spotify.as_deref(), after);
+                self.generate(&crate::generate::slugify(&name), Some(&name), mbid.as_deref(), spotify.as_deref(), after);
             }
             Command::Queue { stops, place } => {
                 let next = matches!(place, Place::Next);

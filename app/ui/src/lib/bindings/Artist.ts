@@ -24,4 +24,9 @@ days: number | null,
 /**
  * In my forkstify (0053): the search offers to add it when it is not.
  */
-added: boolean, };
+added: boolean, 
+/**
+ * An artist of the names index without a card (0088): its MBID —
+ * what its card is made from — and what tells it from a homonym.
+ */
+mbid: string | null, about: string | null, };

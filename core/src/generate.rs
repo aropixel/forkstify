@@ -352,7 +352,7 @@ pub fn spotify_id(mbid: Option<&str>, name: &str) -> Result<Option<String>, Stri
 }
 
 /// The words of a query, folded.
-fn words(text: &str) -> Vec<String> {
+pub(crate) fn words(text: &str) -> Vec<String> {
     text.split_whitespace().map(fold_text).filter(|w| !w.is_empty()).collect()
 }
 

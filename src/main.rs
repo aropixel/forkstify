@@ -594,11 +594,43 @@ fn main() -> anyhow::Result<()> {
                 }
             };
         }
+        // the names index, built from the maintainer's dump (0088)
+        [command, rest @ ..] if command == "index" => {
+            let (mut path, mut top, mut out) = (None, forkstify_core::names::TOP, std::path::PathBuf::from(forkstify_core::names::ASSET));
+            let mut args = rest.iter();
+            while let Some(arg) = args.next() {
+                match arg.as_str() {
+                    "--top" => match args.next().and_then(|n| n.parse().ok()) {
+                        Some(n) => top = n,
+                        None => {
+                            eprintln!("index: --top wants a number");
+                            std::process::exit(2);
+                        }
+                    },
+                    "--out" => match args.next() {
+                        Some(file) => out = file.into(),
+                        None => {
+                            eprintln!("index: --out wants a file");
+                            std::process::exit(2);
+                        }
+                    },
+                    _ => path = Some(arg),
+                }
+            }
+            let catalog = Catalog::load(&catalog_path(path))?;
+            return match forkstify_core::names::run(&catalog, top, &out) {
+                Ok(()) => Ok(()),
+                Err(why) => {
+                    eprintln!("index: {why}");
+                    std::process::exit(1);
+                }
+            };
+        }
         // the hub store from the terminal (0045)
         [command, rest @ ..] if command == "hub" => return hub_command(rest),
         [command, target, rest @ ..] => (command.as_str(), target, rest.first()),
         _ => {
-            eprintln!("usage: forkstify [journey|listen|check <seed>] [catalog]\n       forkstify import <catalog url> [catalog]\n       forkstify vectors [catalog] [--texts]\n       forkstify discography [catalog] [--artist <slug>]…\n       forkstify qualify [catalog] [--all] [--artist <slug>]… [--limit <n>] [--passes <n>] [--on <branch>] [--dry-run]\n       forkstify hub sign-in|join <address> · sync · status · sign-out\n       forkstify validate [catalog] [--since <rev>]\n       forkstify merge-learned <base> <ours> <theirs>   (git merge driver)");
+            eprintln!("usage: forkstify [journey|listen|check <seed>] [catalog]\n       forkstify import <catalog url> [catalog]\n       forkstify vectors [catalog] [--texts]\n       forkstify discography [catalog] [--artist <slug>]…\n       forkstify qualify [catalog] [--all] [--artist <slug>]… [--limit <n>] [--passes <n>] [--on <branch>] [--dry-run]\n       forkstify index [catalog] [--top <n>] [--out <file>]\n       forkstify hub sign-in|join <address> · sync · status · sign-out\n       forkstify validate [catalog] [--since <rev>]\n       forkstify merge-learned <base> <ours> <theirs>   (git merge driver)");
             std::process::exit(2);
         }
     };

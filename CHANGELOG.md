@@ -30,6 +30,12 @@ the version it cuts, so this file cannot fall behind.
 
 ### Added
 
+- **The search knows 50,000 artists and their albums** without asking
+  MusicBrainz: the best known of them and every artist of the shared
+  catalog, downloaded once and refreshed weekly. An artist with no card
+  shows under the cards, with what tells them from a namesake, and `+`
+  makes their card from the right artist.
+
 - **Add an artist from the search.** A `+` beside an artist in the
   results adds it to your forkstify; for an artist without a card, it
   makes the card, which adds it.

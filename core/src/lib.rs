@@ -21,6 +21,7 @@ pub mod discography;
 pub mod doors;
 pub mod learned;
 pub mod library;
+pub mod names;
 pub mod patch;
 #[cfg(target_os = "linux")]
 pub mod mediakeys;

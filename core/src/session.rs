@@ -756,6 +756,11 @@ impl Session {
             session.lay_spotify_tops(&slug);
         }
         session.refresh_horizon();
+        // the names index, loaded and refreshed behind (0088) — never in
+        // the tests, which would reach GitHub
+        if !cfg!(test) {
+            crate::names::start();
+        }
         session
     }
 
