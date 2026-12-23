@@ -711,14 +711,29 @@ impl Session {
     pub(crate) fn artist_cover(&self, slug: &str) -> Option<String> {
         let tail = self.tail.of(slug);
         let card = self.catalog.cards.get(slug)?;
+        if tail.is_empty() {
+            return None;
+        }
+        // `find` for each top, the tail's titles normalized once: a full
+        // list asks this for thousands of artists
+        let keys: Vec<String> = tail.iter().map(|t| crate::discography::normalize(&t.title)).collect();
         card.tops
             .iter()
-            .find_map(|title| find(tail, title).and_then(|t| t.cover.clone()))
+            .find_map(|title| {
+                let wanted = crate::discography::normalize(title);
+                let matching: Vec<TailTrack> =
+                    tail.iter().zip(&keys).filter(|(_, k)| **k == wanted).map(|(t, _)| t.clone()).collect();
+                find(&matching, title).and_then(|t| t.cover.clone())
+            })
             .or_else(|| tail.iter().find_map(|t| t.cover.clone()))
     }
 
     fn my_catalog(&self) -> Vec<CatalogRow> {
-        let cover = |slug: &str| self.artist_cover(slug);
+        // each artist's cover found once, though it shows on its row and
+        // beside the artists tied to it
+        let covers: std::collections::HashMap<&str, Option<String>> =
+            self.catalog.cards.keys().map(|slug| (slug.as_str(), self.artist_cover(slug))).collect();
+        let cover = |slug: &str| covers.get(slug).cloned().flatten();
         // the ties, either way, one per other artist: what this card says
         // of them wins over what theirs says of it
         let mut ties: std::collections::HashMap<&str, Vec<(&str, &crate::catalog::Link)>> = std::collections::HashMap::new();

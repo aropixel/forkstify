@@ -32,18 +32,43 @@ export function layout(slugs: string[], ties: [string, string][], known: Map<str
   if (free === 0) return new Map(slugs.map((s, i) => [s, { x: x[i], y: y[i] }]));
   const edges = ties.map(([a, b]) => [index.get(a), index.get(b)]).filter(([a, b]) => a !== undefined && b !== undefined && a !== b) as [number, number][];
   const dx = new Float64Array(n), dy = new Float64Array(n);
+  const moving = Array.from({ length: n }, (_, i) => i).filter((i) => !pinned[i]);
+  // the push reaches CUT and no further: a grid of that size finds every
+  // pair within reach in the nine cells around, and only what moves is
+  // pushed — two pinned artists' push on each other went nowhere, yet it
+  // was most of the work (2.2 s a load on 1,764 cards, 2026-12-23)
+  const CUT = 4 * SPAN;
+  // a cell as one number: columns far enough apart never meet
+  const key = (gx: number, gy: number) => gx * 1_000_003 + gy;
   const rounds = 300;
   for (let round = 0; round < rounds; round++) {
     const step = SPAN * 0.5 * (1 - round / rounds) + 1;
     dx.fill(0); dy.fill(0);
+    const grid = new Map<number, number[]>();
     for (let i = 0; i < n; i++) {
-      for (let j = i + 1; j < n; j++) {
-        let ex = x[i] - x[j], ey = y[i] - y[j];
-        let d2 = ex * ex + ey * ey;
-        if (d2 < 0.01) { ex = 0.1 * ((i % 3) - 1) + 0.05; ey = 0.1; d2 = 0.0125; }
-        if (d2 > 16 * SPAN * SPAN) continue;
-        const f = (SPAN * SPAN) / d2;
-        dx[i] += ex * f; dy[i] += ey * f; dx[j] -= ex * f; dy[j] -= ey * f;
+      const c = key(Math.floor(x[i] / CUT), Math.floor(y[i] / CUT));
+      const cell = grid.get(c);
+      if (cell) cell.push(i); else grid.set(c, [i]);
+    }
+    for (const i of moving) {
+      const cx = Math.floor(x[i] / CUT), cy = Math.floor(y[i] / CUT);
+      for (let gx = cx - 1; gx <= cx + 1; gx++) {
+        for (let gy = cy - 1; gy <= cy + 1; gy++) {
+          const cell = grid.get(key(gx, gy));
+          if (!cell) continue;
+          for (const j of cell) {
+            // two that move: the pair once, from its lower index, as it
+            // always was; one pinned: only the push on the other
+            if (j === i || (j < i && !pinned[j])) continue;
+            const a = Math.min(i, j), b = Math.max(i, j);
+            let ex = x[a] - x[b], ey = y[a] - y[b];
+            let d2 = ex * ex + ey * ey;
+            if (d2 < 0.01) { ex = 0.1 * ((a % 3) - 1) + 0.05; ey = 0.1; d2 = 0.0125; }
+            if (d2 > CUT * CUT) continue;
+            const f = (SPAN * SPAN) / d2;
+            dx[a] += ex * f; dy[a] += ey * f; dx[b] -= ex * f; dy[b] -= ey * f;
+          }
+        }
       }
     }
     for (const [a, b] of edges) {

@@ -429,6 +429,9 @@
   .row.excl .name { color: var(--ink-quiet); text-decoration: line-through; }
   .sg-btn.add { border-color: var(--role-comfort); color: var(--role-comfort); }
   .row { grid-template-columns: 44px minmax(0, 1.4fr) 96px 160px 110px minmax(150px, auto); }
+  /* a row off screen is neither laid out nor painted: a state may hold
+     well over a thousand artists since the reference widened */
+  .row { content-visibility: auto; contain-intrinsic-size: auto 61px; }
   .row.boxed { grid-template-columns: 20px 44px minmax(0, 1.4fr) 96px 160px 110px minmax(150px, auto); }
   .pic { display: flex; border-radius: 50%; }
   .pic:hover { opacity: .75; }

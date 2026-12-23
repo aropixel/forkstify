@@ -4,6 +4,25 @@ Updated on **2026-12-23**. This file is the entry point for picking the work
 back up: what is done, what is waiting on Joel, what comes next.
 
 
+## The map and "my catalog", faster on 1,764 cards (2026-12-23)
+
+Joel found both slower since the reference widened (432 → 1,764 cards).
+Measured on his catalog: the map's force layout (`app/ui/src/lib/layout.ts`)
+ran 300 rounds over every pair of artists on every load — 2.3 s in node —,
+because the artists without a tie are never pinned, so some always move,
+and the pinned ones still pushed each other for nothing. Now a grid of the
+push's reach (4 × `SPAN`, the cutoff it already had) and only the pairs
+with one that moves: **0.13 s** on a reload. A first placing with nothing
+saved stays about 2.7 s (the map is dense: most pairs are within reach).
+The core's `my_catalog` — asked twice by the home, once by "my catalog",
+the connections and the profile page — looked each cover up for the row
+and again for every tie, normalizing the artist's whole tail for each top
+(~2.5 M normalizations): now the tail's titles are normalized once per
+artist and each cover found once per list (not timed in Rust). "My
+catalog"'s rows take `content-visibility: auto` (WebKitGTK 2.54 has it).
+Checked: the core's tests, svelte-check. **Not felt live yet**: Joel's to
+try in the app.
+
 ## The Omarchy plugin installs the app (2026-12-22)
 
 Joel wanted the showcase's Omarchy command to install the app, not the

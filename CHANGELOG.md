@@ -15,6 +15,11 @@ the version it cuts, so this file cannot fall behind.
 
 ### Changed
 
+- **The map and "my catalog" open faster on a large catalog.** The map
+  no longer works out again where every artist it already placed sits —
+  only the newcomers move (2.3 s down to about 0.1 s on 1,764 cards);
+  each artist's cover is looked up once for the list, and the rows off
+  screen are left undrawn until you scroll to them.
 - **A card made here comes from MusicBrainz alone.** forkstify no longer
   asks Deezer: a new artist's card holds its name, dates, origin,
   country and its MusicBrainz relations, without genres, top tracks or
