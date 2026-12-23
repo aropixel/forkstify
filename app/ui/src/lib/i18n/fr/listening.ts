@@ -6,6 +6,8 @@ export const listening: Record<string, string> = {
   "next": "Suivant",
   "start from an artist or a track": "partir d'un artiste ou d'un titre",
   "start a journey from {name}": "lancer un parcours depuis {name}",
+  "add {name} to my forkstify": "ajouter {name} à mon forkstify",
+  "make {name}'s card and add it to my forkstify": "créer la fiche de {name} et l'ajouter à mon forkstify",
   "no card yet: look at it before keeping it": "pas encore de fiche : regardez-le avant de le garder",
   "no card yet": "pas encore de fiche",
   "no card yet: one will be made": "pas encore de fiche : elle sera créée",

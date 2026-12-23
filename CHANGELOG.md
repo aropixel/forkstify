@@ -21,6 +21,18 @@ the version it cuts, so this file cannot fall behind.
   neighbours — those come later from the reference. Until then it plays
   the artist's top tracks on Spotify, read on your computer and kept
   there, and it can be proposed in the branches like any other.
+- **"To discover" stays near what you listen to.** An artist is proposed
+  to discover only when it is at most two links from an artist in your
+  forkstify, or from the artist your journey started with. The rest of
+  the shared catalog is never proposed, but you can still search for it,
+  start from it and add it — so the shared catalog can grow without
+  flooding your discoveries.
+
+### Added
+
+- **Add an artist from the search.** A `+` beside an artist in the
+  results adds it to your forkstify; for an artist without a card, it
+  makes the card, which adds it.
 
 ## 0.3.0 — 2026-12-22
 

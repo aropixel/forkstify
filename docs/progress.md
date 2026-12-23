@@ -255,7 +255,9 @@ a walk never stalls; a patch's own artists keep 0054's weight alone
 (aimed). The home's *to discover* and *far from your habits* doors draw
 within it; `CatalogRow.beyond` keeps those cards out of the catalog
 list's and the map's *to discover*, and the profile's count. 217 core
-tests.
+tests. Then *add* in the app's search: a `+` beside an artist not added
+(the `Add` gesture), and beside one without a card (`MakeCard`, a card
+made here being added); `Artist.added` in the collection.
 
 ## Git users' profiles (H6, 2026-12-21)
 

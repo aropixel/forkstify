@@ -1,8 +1,10 @@
 <script lang="ts">
   // The search, in the header on every screen (0061): the catalog first,
   // then what the session finds on Spotify (0048, 0049). An artist opens
-  // its card or starts a journey; a track plays; an artist without a card
-  // gets one first (0016). `/` comes here from anywhere.
+  // its card, starts a journey or is added to my forkstify (0053) — beyond
+  // the horizon too (0087), the search is how one steps there; a track
+  // plays; an artist without a card gets one first (0016), and a card made
+  // here is added. `/` comes here from anywhere.
   import { onMount } from "svelte";
   import { ask, onSearched, send } from "../lib/frontier";
   import type { Found } from "../lib/bindings/Found";
@@ -65,6 +67,15 @@
     if (tr.slug) start({ Track: { slug: tr.slug, title: tr.title, uri: tr.uri || null } });
     else makeCard(tr.artist, tr.spotify, [tr.title, tr.uri]);
   }
+  /** Into my forkstify (0053): the row stays, its "add" gone. */
+  async function add(artist: Artist) {
+    if (artist.slug) {
+      await send({ Artist: { aim: { Card: { slug: artist.slug, name: artist.name } }, gesture: "Add" } });
+      found = found.map((a) => (a.key === artist.key ? { ...a, added: true } : a));
+    } else {
+      await makeCard(artist.name, null, null);
+    }
+  }
   function card(slug: string, hint?: string) {
     done();
     go(hint ? { name: "artist", slug, hint } : { name: "artist", slug });
@@ -92,11 +103,21 @@
             <div class="line">
               {#if artist.slug}
                 <button class="sg-name name" onclick={() => card(artist.slug!)}>{artist.name}</button>
-                <button class="sg-ico sg-ico-s go" aria-label={t("start a journey from {name}", { name: artist.name })} title={t("start a journey from {name}", { name: artist.name })} onclick={() => start({ Artist: artist.slug! })}><Icon name="go" size={18} stroke={1.8} /></button>
+                <span class="acts">
+                  {#if !artist.added}
+                    <button class="sg-ico sg-ico-s" aria-label={t("add {name} to my forkstify", { name: artist.name })} title={t("add {name} to my forkstify", { name: artist.name })} onclick={() => add(artist)}><Icon name="plus" size={18} stroke={1.8} /></button>
+                  {/if}
+                  <button class="sg-ico sg-ico-s go" aria-label={t("start a journey from {name}", { name: artist.name })} title={t("start a journey from {name}", { name: artist.name })} onclick={() => start({ Artist: artist.slug! })}><Icon name="go" size={18} stroke={1.8} /></button>
+                </span>
               {:else}
                 <button class="sg-name name dim" title={t("no card yet: look at it before keeping it")}
                   onclick={() => card(artist.key, artist.name)}>{artist.name}</button>
-                <span class="small meta">{t("no card yet")}</span>
+                <span class="acts">
+                  <span class="small meta">{t("no card yet")}</span>
+                  <button class="sg-ico sg-ico-s" disabled={making === artist.name} aria-busy={making === artist.name}
+                    aria-label={t("make {name}'s card and add it to my forkstify", { name: artist.name })} title={t("make {name}'s card and add it to my forkstify", { name: artist.name })}
+                    onclick={() => add(artist)}>{#if making === artist.name}<span class="sg-spin"></span>{:else}<Icon name="plus" size={18} stroke={1.8} />{/if}</button>
+                </span>
               {/if}
             </div>
           {/each}
@@ -135,6 +156,7 @@
   .results { position: absolute; z-index: 20; top: calc(100% + 6px); left: 0; width: 470px; max-width: calc(100vw - 96px);
     max-height: 70vh; overflow-y: auto; }
   .found { display: flex; flex-direction: column; }
+  .acts { display: inline-flex; align-items: center; gap: 6px; }
   .note { padding: 8px 10px 4px; }
   .line { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 12px; min-height: 40px; padding: 4px 10px; border-radius: 10px; }
   .line:hover { background: var(--veil-2); }

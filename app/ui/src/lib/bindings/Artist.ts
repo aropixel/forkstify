@@ -20,4 +20,8 @@ familiarity: number,
 /**
  * Days since it last played, if it ever did.
  */
-days: number | null, };
+days: number | null, 
+/**
+ * In my forkstify (0053): the search offers to add it when it is not.
+ */
+added: boolean, };

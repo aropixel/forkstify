@@ -479,6 +479,8 @@ pub struct Artist {
     /// Days since it last played, if it ever did.
     #[cfg_attr(feature = "ts", ts(type = "number | null"))]
     pub days: Option<i64>,
+    /// In my forkstify (0053): the search offers to add it when it is not.
+    pub added: bool,
 }
 
 /// The whole collection: the catalog **and** the ranking, together —
@@ -496,6 +498,7 @@ pub fn collection(catalog: &Catalog, learned: &Learned, order: Order, liked_only
             name: card.name.clone(),
             familiarity: (learned.familiarity01(slug, &card.name) * 5.0).round() as u8,
             days: learned.days_since(slug),
+            added: learned.is_added(slug, &card.name),
         });
     }
     for name in learned.ranked_names() {
@@ -511,6 +514,7 @@ pub fn collection(catalog: &Catalog, learned: &Learned, order: Order, liked_only
             name: name.clone(),
             familiarity: (learned.familiarity01("", name) * 5.0).round() as u8,
             days: None,
+            added: learned.is_added("", name),
         });
     }
     // an excluded artist is out of my forkstify (0052), card or not
