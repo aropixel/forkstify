@@ -55,6 +55,12 @@ the version it cuts, so this file cannot fall behind.
   results adds it to your forkstify; for an artist without a card, it
   makes the card, which adds it.
 
+### Fixed
+
+- **The link dialog on an artist's card acts again.** Opened on a
+  proposed, guessed or existing link, its *dismiss*, *remove for me*,
+  *shared catalog's* and *open its card* did nothing; they work.
+
 ## 0.3.0 — 2026-12-22
 
 ### Fixed

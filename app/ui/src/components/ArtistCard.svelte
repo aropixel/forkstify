@@ -149,8 +149,9 @@
     if (o.what === "guess") return { mark: "sug", type: t("guessed"), slug: o.guess.slug, name: o.guess.name, carded: true, mine: false, note: why(o.guess) };
     return null;
   }
-  /** An action from the dialog closes it. */
-  const closing = (f: () => unknown) => () => { open = null; f(); };
+  /** An action from the dialog closes it — after reading what it acts on:
+   *  the dialog's `{@const}`s follow `open`, and are null once it closes. */
+  const closing = (f: () => unknown) => () => { f(); open = null; };
   function counts(c: ArtistCard) {
     const mine = c.links.filter((l) => l.mine).length;
     const sug = c.guessed.length + c.proposed.length;
