@@ -524,7 +524,18 @@ Each card still needs what the dump does not hold: its top tracks and
 neighbours (Deezer, one call per artist), its tags (the agent, by pull
 request, 0080), its vector. The waves are sized by what can be reviewed.
 
-## Set aside — a light MusicBrainz on the hub (Joel, 2026-12-21; set aside 2026-12-22)
+## A light MusicBrainz on the hub (Joel, 2026-12-21; set aside 2026-12-22; decided 2026-12-24, 0091)
+
+**Decided by [0091](../decisions/0091-musicbrainz-read-from-the-hub.md)**
+after a friend's first run (only liked tracks, some thirty artists
+added, MusicBrainz *busy* on every call): static files by key, a fourth
+kind beside the three below — `name/<key>.json`, the artists a
+normalized name stands for (name, sort name, aliases through the core's
+`match_key`), the homonyms side by side —, so that the name search
+`draft` falls back on today needs no query either. A copy of the
+PostgreSQL database was weighed and refused: it answers no more cases.
+The text below is the study as it was written.
+
 
 Joel's idea: the hub holds a light copy of MusicBrainz, and the app asks
 the hub instead of MusicBrainz and its limit.
@@ -752,10 +763,20 @@ tagged.
 7. **How often**: every dump, or once a week. The export directory
    listed two exports, on 2026-12-15 and 2026-12-16: the rhythm is to
    be confirmed.
-8. ~~The light MusicBrainz on the hub~~ — set aside on 2026-12-22
-   (*narrowed*, above), and its own questions with it (the asset size
-   limit, the server's inodes, the fallback, the change lists, the
-   search by album, the names index's updates).
+8. ~~The light MusicBrainz on the hub~~ — set aside on 2026-12-22,
+   decided on 2026-12-24 by
+   [0091](../decisions/0091-musicbrainz-read-from-the-hub.md). Its own
+   questions come back: the release assets' size limit (2 GiB a file,
+   from memory, to verify), the hosting's inodes and the unpacking time,
+   the size of `name/` (every artist under every key of its names), the
+   path and sharding on the hub.
+18. **An artist MusicBrainz does not know**: no store answers. A card
+    without an MBID (against 0009), or the listener sent to add it on
+    MusicBrainz?
+19. **Homonyms with no Spotify link**: break the tie by comparing each
+    candidate's `discography/<mbid>.json` with the albums the app reads
+    on Spotify through the session — a direction, more reliable than
+    today's "identified by name alone, to review".
 9. ~~**The name → MBID index's threshold**~~ — 0088: the top 50,000 by
    fame and every card, the albums beside, ~9 MB gzip.
 10. **The search in memory**, tried on real queries once the reference

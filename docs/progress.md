@@ -1,8 +1,30 @@
 # Progress
 
-Updated on **2026-12-23**. This file is the entry point for picking the work
+Updated on **2026-12-24**. This file is the entry point for picking the work
 back up: what is done, what is waiting on Joel, what comes next.
 
+
+## MusicBrainz read from the hub (2026-12-24)
+
+A friend's first run went badly: no playlist, only liked tracks; the
+import ended with some thirty artists added, and every MusicBrainz call
+answered *busy*. Read in the code, two filters add to the outage: an
+artist counts as added only with a card, and step 8 proposes a card
+only from a score of 5 (`COVERAGE_FLOOR`, a liked track = 1), 30 at most
+(`COVERAGE_CAP`) — so a liker's artists at 1 to 4 tracks are never
+proposed — and each card made reads MusicBrainz. Not confirmed on his
+data.
+Decided: [0091](decisions/0091-musicbrainz-read-from-the-hub.md) —
+the light MusicBrainz on the hub set aside on 12-22 comes back, as
+static files by key (`artist/`, `spotify/`, `name/`, then
+`discography/`), built by a scheduled workflow from the dump, fetched
+by the hub; a copy of the PostgreSQL database weighed and refused.
+`name/` answers the case with no id: a Spotify artist MusicBrainz has no
+link for is looked up by its normalized name, as `draft` does today.
+Next: the import for a liker — every liked artist *added* (0053), its
+raw card born from the names index without a network call — to check
+in the code, then decide; then the build (the core reading the dump into
+files), measuring `name/` and the hosting's inodes.
 
 ## Melancholic French rap in the reference (2026-12-23)
 

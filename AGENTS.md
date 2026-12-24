@@ -379,6 +379,13 @@ The detail is in `docs/decisions/`. In summary:
   when it changed; the search lists its artists under the cards and the
   free search asks it before MusicBrainz
   ([0088](docs/decisions/0088-the-names-index.md)).
+  When they do not know an artist, the app reads **MusicBrainz from the
+  hub** before the API: static files by key under `/mb/` — `artist/`,
+  `spotify/`, `name/` (the homonyms of a normalized name), then
+  `discography/` —, built from the dump's CC0 core by a scheduled GitHub
+  Actions workflow, fetched by the hub's scheduler, a list of what changed
+  per build that is also the new-release watch; no database, no account
+  ([0091](docs/decisions/0091-musicbrainz-read-from-the-hub.md)).
 - **A Latin name for a name in another script**: an optional `latin`
   in the card (*Mulatu Astatke* for ሙላቱ አስታጥቄ), chosen once and
   reviewed by pull request, filled at birth from MusicBrainz's primary
