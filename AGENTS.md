@@ -365,6 +365,9 @@ The detail is in `docs/decisions/`. In summary:
   albums if light) carried by the app as a release asset; what a
   listener adds stays in `learned/`; `audience` goes
   ([0085](docs/decisions/0085-the-reference-process.md)).
+  A raw card goes up only complete — its MBID and its discography file —,
+  on both paths; an artist with no release kept stays in the listener's
+  catalog ([0092](docs/decisions/0092-a-raw-card-goes-up-complete.md)).
   Its agent is `forkstify qualify`: `claude -p` with no tools, Opus in
   batches of 5, MusicBrainz facts and the genre vocabulary in, nothing
   from Deezer nor any list of the catalog's artists; genres, tops from

@@ -1,6 +1,6 @@
 # Progress
 
-Updated on **2026-12-24**. This file is the entry point for picking the work
+Updated on **2026-12-25**. This file is the entry point for picking the work
 back up: what is done, what is waiting on Joel, what comes next.
 
 
@@ -25,6 +25,20 @@ Next: the import for a liker — every liked artist *added* (0053), its
 raw card born from the names index without a network call — to check
 in the code, then decide; then the build (the core reading the dump into
 files), measuring `name/` and the hosting's inodes.
+Checked in the code the next day: every library artist is already
+*added* (`is_added` counts the library); what the friend missed is
+cards — an artist without one is nowhere. Joel: the hub first, since
+without it the discographies of hundreds of artists cost hours of
+MusicBrainz; and a raw card goes up only complete,
+[0092](decisions/0092-a-raw-card-goes-up-complete.md) — its MBID and its
+discography file. Found on the way: **0085 §4 is not written** — no
+standing pull request from the fork, and the hub proposes
+discographies only; 0092 is to be written with them.
+Order agreed: measure the build on the local dump (file count, `name/`'s
+size) while Joel checks the hosting's inode and space limits; step 1 of
+the build (`artist/`, `spotify/`, `name/`) served by the dev hub; the
+app's client; `discography/` from the dump reusing `releases.rs`'s
+rules; the workflow and the hub's fetch; then the import.
 
 ## Melancholic French rap in the reference (2026-12-23)
 
