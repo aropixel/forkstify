@@ -536,6 +536,34 @@ normalized name stands for (name, sort name, aliases through the core's
 PostgreSQL database was weighed and refused: it answers no more cases.
 The text below is the study as it was written.
 
+**Measured on 2026-12-25** (export of 2026-12-16, a throwaway Python
+pass; the kept artists approximated — album, EP or single, the
+secondary types of the harvest, without the official-release check):
+
+| Kind | Files | Raw | Gzipped as a stream | Average file |
+|---|---|---|---|---|
+| `artist/` | 1,063,947 | 263 MB | 67 MB | 247 B |
+| `spotify/` | 337,595 | 17 MB | 7.5 MB | 51 B |
+| `name/` | 1,499,971 | 217 MB | 59 MB | 144 B |
+| **Total** | **2.9 million** | **497 MB** | **133 MB** | |
+
+- **49,505 artists have a name with no Latin letter** (Молчат Дома):
+  the core's `slugify` gives them an empty key. Their `name/` key must
+  be another fold — Unicode case-folded, letters and digits kept — and
+  Spotify, which shows the original script, asks by it.
+- `name/`: one artist per key at the median, 4 at the 99th percentile,
+  260 at most (`p`); 77,120 keys hold homonyms.
+- 1,374 Spotify ids are linked to more than one MBID: `spotify/<id>`
+  holds a list.
+- **The files' weight on disk is not their size**: on a filesystem with
+  4 KB blocks, 2.9 million files of 50 to 250 bytes take about 12 GB
+  and 2.9 million inodes, for 500 MB of content. Hence a direction:
+  **buckets** — one file per key prefix (`artist/abc.json` holding every
+  MBID beginning `abc`, 4,096 files of about 65 KB, 15 KB gzipped;
+  `name/` by a hash of the key), the app reading the bucket and taking
+  its key. A few thousand files, the same two calls, about 15 KB a
+  lookup. To settle with the hosting's limits.
+
 
 Joel's idea: the hub holds a light copy of MusicBrainz, and the app asks
 the hub instead of MusicBrainz and its limit.

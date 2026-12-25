@@ -39,6 +39,13 @@ size) while Joel checks the hosting's inode and space limits; step 1 of
 the build (`artist/`, `spotify/`, `name/`) served by the dev hub; the
 app's client; `discography/` from the dump reusing `releases.rs`'s
 rules; the workflow and the hub's fetch; then the import.
+Measured the same day (detail in the design note): 2.9 million files,
+497 MB raw, 133 MB gzipped; 49,505 names in no Latin letter, for which
+`slugify` gives no key; 1,374 Spotify ids on several MBIDs. On disk, one
+file per key would take about 12 GB of 4 KB blocks and 2.9 million
+inodes: buckets by key prefix proposed (4,096 files a kind, ~15 KB gzip
+a lookup) — would amend 0091 §1. Waiting on Joel: the call, and the
+hosting's inode and space limits.
 
 ## Melancholic French rap in the reference (2026-12-23)
 
