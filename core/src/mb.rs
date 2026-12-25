@@ -17,7 +17,7 @@
 //! `artist/<mbid>?inc=artist-rels+url-rels+aliases`, cut down to what the
 //! core reads, so that one reading serves both.
 use std::collections::{BTreeMap, HashMap, HashSet};
-use std::io::Write;
+use std::io::{Read, Write};
 use std::path::Path;
 
 use serde_json::{json, Map, Value};
@@ -540,6 +540,157 @@ pub fn run(catalog: &crate::catalog::Catalog, out: &Path, build: Option<String>)
         built.bytes as f64 / 1e6,
         out.join(&build).display()
     );
+    Ok(())
+}
+
+// --- read by the app ---
+
+/// forkstify's own hub, whose files every profile reads by default.
+pub const DEFAULT_FILES: &str = "https://hub.forkstify.app/mb/";
+
+/// A failed `latest.json` is asked again after this long.
+const RETRY: std::time::Duration = std::time::Duration::from_secs(600);
+
+/// The buckets kept in memory, before they are forgotten all at once.
+const KEPT: usize = 512;
+
+/// The files' address (0093 §4): `[musicbrainz] files`, else the
+/// profile's hub's `/mb/`, else forkstify's. None when turned `off`.
+pub fn address() -> Option<String> {
+    let text = std::fs::read_to_string(crate::profile::config_dir().join("config.toml")).unwrap_or_default();
+    let set = toml::from_str::<crate::config::Config>(&text).map(|c| c.musicbrainz.files).unwrap_or_default();
+    let set = set.trim();
+    if set == "off" {
+        return None;
+    }
+    let base = if !set.is_empty() {
+        set.to_string()
+    } else if let crate::store::Store::Hub { address } = crate::store::active() {
+        format!("{address}/mb/")
+    } else {
+        DEFAULT_FILES.to_string()
+    };
+    Some(if base.ends_with('/') { base } else { format!("{base}/") })
+}
+
+#[derive(Default)]
+struct Reader {
+    base: String,
+    /// The current build; None while unknown.
+    build: Option<String>,
+    /// When `latest.json` last failed: the files are not asked until RETRY.
+    failed: Option<std::time::Instant>,
+    buckets: HashMap<String, std::sync::Arc<Map<String, Value>>>,
+}
+
+static READER: std::sync::Mutex<Option<Reader>> = std::sync::Mutex::new(None);
+
+fn fetch(url: &str) -> Option<Vec<u8>> {
+    let response = ureq::get(url)
+        .set("User-Agent", crate::generate::AGENT)
+        .timeout(std::time::Duration::from_secs(10))
+        .call()
+        .ok()?;
+    let mut bytes = Vec::new();
+    std::io::Read::read_to_end(&mut response.into_reader().take(32 << 20), &mut bytes).ok()?;
+    Some(bytes)
+}
+
+
+/// A bucket of the current build: `Some` of its keys when the files
+/// answered — an absent bucket is an empty one —, None when they did not.
+fn bucket(kind: &str, name: &str) -> Option<std::sync::Arc<Map<String, Value>>> {
+    let base = address()?;
+    let mut guard = READER.lock().unwrap_or_else(|e| e.into_inner());
+    let reader = guard.get_or_insert_with(Reader::default);
+    if reader.base != base {
+        *reader = Reader { base: base.clone(), ..Reader::default() };
+    }
+    if reader.failed.is_some_and(|at| at.elapsed() < RETRY) {
+        return None;
+    }
+    if reader.build.is_none() {
+        let latest = fetch(&format!("{base}latest.json"))
+            .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
+            .and_then(|v| v["build"].as_str().map(String::from));
+        match latest {
+            Some(build) => reader.build = Some(build),
+            None => {
+                reader.failed = Some(std::time::Instant::now());
+                return None;
+            }
+        }
+    }
+    let path = format!("{}/{kind}/{name}.json.gz", reader.build.as_deref().unwrap_or_default());
+    if let Some(kept) = reader.buckets.get(&path) {
+        return Some(kept.clone());
+    }
+    let url = format!("{base}{path}");
+    let map = match ureq::get(&url).set("User-Agent", crate::generate::AGENT).timeout(std::time::Duration::from_secs(10)).call() {
+        Ok(response) => {
+            let mut gz = flate2::read::GzDecoder::new(response.into_reader().take(32 << 20));
+            let mut text = String::new();
+            gz.read_to_string(&mut text).ok()?;
+            serde_json::from_str::<Map<String, Value>>(&text).ok()?
+        }
+        // a bucket nobody fell into is not written
+        Err(ureq::Error::Status(404, _)) => Map::new(),
+        Err(_) => {
+            // the build may have gone: read latest.json again next time
+            reader.build = None;
+            return None;
+        }
+    };
+    if reader.buckets.len() >= KEPT {
+        reader.buckets.clear();
+    }
+    let map = std::sync::Arc::new(map);
+    reader.buckets.insert(path, map.clone());
+    Some(map)
+}
+
+/// The artist, in the shape of MusicBrainz's `artist/<mbid>` with its
+/// relations and aliases; None when the files do not answer or do not
+/// hold it.
+pub fn artist(mbid: &str) -> Option<Value> {
+    bucket("artist", artist_bucket(mbid))?.get(mbid).cloned()
+}
+
+/// The MBIDs MusicBrainz links a Spotify artist id to: `Some(empty)`
+/// when the files answered without it, None when they did not answer.
+pub fn linked(spotify: &str) -> Option<Vec<String>> {
+    let map = bucket("spotify", &spotify_bucket(spotify))?;
+    Some(
+        map.get(spotify)
+            .and_then(Value::as_array)
+            .map(|ids| ids.iter().filter_map(|id| id.as_str().map(String::from)).collect())
+            .unwrap_or_default(),
+    )
+}
+
+/// The artists a name stands for — `id`, `name`, `disambiguation`,
+/// `country`, `year`, `type`, `spotify` —: `Some(empty)` when the files
+/// answered without it, None when they did not answer.
+pub fn named(name: &str) -> Option<Vec<Value>> {
+    let Some(key) = name_key(name) else { return Some(Vec::new()) };
+    let map = bucket("name", &name_bucket(&key))?;
+    Some(map.get(&key).and_then(Value::as_array).cloned().unwrap_or_default())
+}
+
+/// `forkstify mb --look <name> [--spotify <id>]`: the card that would
+/// be born, written nowhere, and how many calls MusicBrainz's API took —
+/// the files checked from the app's side.
+pub fn look(catalog: &crate::catalog::Catalog, name: &str, spotify: Option<&str>) -> Result<(), String> {
+    println!("files: {}", address().unwrap_or_else(|| "off".into()));
+    let started = std::time::Instant::now();
+    let known = crate::generate::Known::of(catalog);
+    let draft = crate::generate::draft(&crate::generate::slugify(name), Some(name), None, spotify, &known)?;
+    let calls = crate::generate::MB_CALLS.load(std::sync::atomic::Ordering::Relaxed);
+    println!("{}", draft.toml.trim_end());
+    for caveat in &draft.caveats {
+        println!("! {caveat}");
+    }
+    println!("— {} in {:.1} s, {calls} call(s) to MusicBrainz's API", draft.mbid, started.elapsed().as_secs_f64());
     Ok(())
 }
 

@@ -189,7 +189,12 @@ fn get(url: &str) -> Result<Option<serde_json::Value>, String> {
 /// 2026-12-19).
 static MB_LAST: std::sync::Mutex<Option<std::time::Instant>> = std::sync::Mutex::new(None);
 
+/// How many calls MusicBrainz's API was asked this run: what the hub's
+/// files spare is seen (`forkstify mb --look`).
+pub static MB_CALLS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
 pub fn musicbrainz(path: &str) -> Result<Option<serde_json::Value>, String> {
+    MB_CALLS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let mut last = MB_LAST.lock().unwrap_or_else(|e| e.into_inner());
     if let Some(at) = *last {
         let since = at.elapsed();
@@ -260,6 +265,11 @@ fn parse_spotify(text: &str, kind: &str) -> Option<String> {
 /// when it has one, links back to the artist. `Ok(None)` is an unlinked id
 /// — most small artists —, not an absent artist.
 fn mbid_linked_to(spotify: &str) -> Result<Option<String>, String> {
+    // the hub's files answer for every artist with a record (0091): an id
+    // they do not link is looked for by name, not asked of the API
+    if let Some(mbids) = crate::mb::linked(spotify) {
+        return Ok(mbids.into_iter().next());
+    }
     let resource = format!("https://open.spotify.com/artist/{spotify}");
     let Some(body) = musicbrainz(&format!("url?resource={}&inc=artist-rels&fmt=json", encode(&resource)))?
     else {
@@ -292,20 +302,34 @@ enum Identified {
 fn identify(name: &str, spotify: Option<&str>) -> Result<Identified, String> {
     let candidates = mbids_among(name)?;
     let mut contradicted = false;
+    // the one linked to the id in hand first, else the first not
+    // contradicting it — the hub's names come in no order of fame
+    let mut first: Option<(String, Facts)> = None;
     for mbid in candidates {
         let Some(facts) = facts(&mbid)? else { continue };
         match (spotify, facts.spotify.as_deref()) {
-            (Some(held), Some(linked)) if held != linked => contradicted = true,
-            _ => return Ok(Identified::Found(mbid, facts)),
+            (Some(held), Some(linked)) if held == linked => return Ok(Identified::Found(mbid, facts)),
+            (Some(_), Some(_)) => contradicted = true,
+            _ if first.is_none() => first = Some((mbid, facts)),
+            _ => {}
         }
     }
-    Ok(if contradicted { Identified::Contradicted } else { Identified::Nobody })
+    Ok(match first {
+        Some((mbid, facts)) => Identified::Found(mbid, facts),
+        None if contradicted => Identified::Contradicted,
+        None => Identified::Nobody,
+    })
 }
 
 /// One MusicBrainz search: the ids of the hits that are this name, best
 /// first. The score alone is not enough — "destinys child" must land on
 /// "Destiny's Child" — so the slugs are compared too.
 pub fn mbids_among(name: &str) -> Result<Vec<String>, String> {
+    // the hub's names, keyed as this function compares (0091): a name they
+    // do not hold may be spelled otherwise, which the API's search finds
+    if let Some(found) = crate::mb::named(name).filter(|f| !f.is_empty()) {
+        return Ok(found.iter().filter_map(|e| e["id"].as_str().map(String::from)).collect());
+    }
     let Some(body) = musicbrainz(&format!("artist?query={}&limit=5&fmt=json", encode(name)))? else {
         return Ok(Vec::new());
     };
@@ -339,8 +363,12 @@ pub fn spotify_id(mbid: Option<&str>, name: &str) -> Result<Option<String>, Stri
             _ => return Ok(None),
         },
     };
-    let Some(body) = musicbrainz(&format!("artist/{mbid}?inc=url-rels&fmt=json"))? else {
-        return Ok(None);
+    let body = match crate::mb::artist(&mbid) {
+        Some(body) => body,
+        None => match musicbrainz(&format!("artist/{mbid}?inc=url-rels&fmt=json"))? {
+            Some(body) => body,
+            None => return Ok(None),
+        },
     };
     Ok(body["relations"]
         .as_array()
@@ -460,11 +488,20 @@ fn id_after(url: &str, marker: &str, numeric: bool) -> Option<String> {
 }
 
 /// `Ok(None)`: MusicBrainz does not know this id. `Err`: it would not say.
+/// The hub's files first (0091), MusicBrainz's API when they do not hold
+/// the artist: the same shape either way.
 fn facts(mbid: &str) -> Result<Option<Facts>, String> {
+    if let Some(body) = crate::mb::artist(mbid) {
+        return Ok(facts_of_body(&body));
+    }
     let Some(body) = musicbrainz(&format!("artist/{mbid}?inc=artist-rels+url-rels+aliases&fmt=json"))? else {
         return Ok(None);
     };
+    Ok(facts_of_body(&body))
+}
 
+/// An artist as MusicBrainz's API — or the hub's files — gives it.
+fn facts_of_body(body: &serde_json::Value) -> Option<Facts> {
     let (mut relations, mut spotify) = (Vec::new(), None);
     for relation in body["relations"].as_array().map(Vec::as_slice).unwrap_or(&[]) {
         let url = relation["url"]["resource"].as_str().unwrap_or("");
@@ -484,8 +521,8 @@ fn facts(mbid: &str) -> Result<Option<Facts>, String> {
     }
 
     let ended = body["life-span"]["ended"].as_bool().unwrap_or(false);
-    let Some(name) = body["name"].as_str() else { return Ok(None) };
-    Ok(Some(Facts {
+    let name = body["name"].as_str()?;
+    Some(Facts {
         latin: latin_alias(name, body["aliases"].as_array().map(Vec::as_slice).unwrap_or(&[])),
         name: name.to_string(),
         kind: body["type"].as_str().map(String::from),
@@ -495,7 +532,7 @@ fn facts(mbid: &str) -> Result<Option<Facts>, String> {
         end: ended.then(|| body["life-span"]["end"].as_str().map(String::from)).flatten(),
         relations,
         spotify,
-    }))
+    })
 }
 
 /// A name in another script's Latin one (0090): MusicBrainz's primary

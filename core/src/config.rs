@@ -22,6 +22,18 @@ pub struct Config {
     /// The desktop app's own settings (0058): its language.
     #[serde(default)]
     pub interface: Interface,
+    /// Where MusicBrainz is read (0091, 0093).
+    #[serde(default)]
+    pub musicbrainz: MusicBrainz,
+}
+
+/// `[musicbrainz]`: the address of the hub's MusicBrainz files (0093 §4).
+#[derive(Deserialize, Default)]
+pub struct MusicBrainz {
+    /// Empty = the profile's hub's `/mb/`, else forkstify's hub's;
+    /// `off` = MusicBrainz's API only.
+    #[serde(default)]
+    pub files: String,
 }
 
 /// `[interface]`: what only the desktop app reads.
@@ -405,6 +417,13 @@ comfort = 3
 # writes both.
 # store = \"git\"
 # hub = \"https://…\"
+
+[musicbrainz]
+# Where MusicBrainz is read before its own API, whose limit is one call a
+# second: the static files a forkstify hub serves. Empty = your hub's
+# /mb/ with the hub store, else https://hub.forkstify.app/mb/. \"off\" =
+# MusicBrainz's API only.
+# files = \"https://…/mb/\"
 
 [tuning]
 # Every number the engine reasons with. Taking back the algorithm goes

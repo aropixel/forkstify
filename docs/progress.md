@@ -57,8 +57,27 @@ so that any web server, object store or CDN will do.
 gzipped; `spotify/` by a hash after a first try by the id's first two
 characters gave 485 buckets. Checked by hand: `air` (13 homonyms),
 `cure`, `молчатдома` and its alias `molchatdoma`, `odezenne`.
-Next: serve a build from the dev hub, then the app's client (the
-reference, the index, the hub, then MusicBrainz).
+Then **served by the dev hub** (`hub/application/public/mb/`, ignored
+by git; the stack on 18080/18443 with `PROJECT_HTTP_PORT` and friends
+when another project holds 80 and 443; `castor build` needs
+`COMPOSE_PROGRESS=plain` when the shell sets it to `tty`), and **the
+app's client** (`mb::artist`, `mb::linked`, `mb::named`; a bucket cache
+in memory, `latest.json` asked again ten minutes after a failure; the
+address in `[musicbrainz] files`, else the profile's hub's `/mb/`, else
+`https://hub.forkstify.app/mb/`, `off` for the API only). `generate`
+reads the files before the API at each step: the artist, the Spotify
+id → MBID (an id the files do not link goes to the name, not to the
+API), the name (a name they do not hold goes to the API's search), the
+Spotify link of a card; `identify` now prefers the candidate linked to
+the Spotify id in hand. `forkstify mb --look <name> [--spotify <id>]`
+shows the card that would be born and the API calls it took: Молчат
+Дома, Air, Odezenne, Joy Division — **0 calls, under 0.1 s, while
+MusicBrainz answered busy** that evening. Found: with an id linked to
+nobody, the homonyms come in no order — "Air" with a wrong id fell on a
+dance producer, not the French band; the files' names want a fame score,
+or the tie broken by the discography (point 19 of the note).
+Next: `discography/` from the dump (step 2), then the workflow and the
+hub's fetch, then the import for a liker.
 
 ## Melancholic French rap in the reference (2026-12-23)
 
