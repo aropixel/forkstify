@@ -128,7 +128,16 @@ change lists; tested with GitHub mocked (four tests); the private
 deploy keeps `public/mb/`. On the way: `bin/signal` run — the hub's copy
 of `layout.ts` had fallen behind the app's (its exports unchanged) and
 held the hub's tests back; the hub's `vendor/` reinstalled.
-Next: run the workflow once by hand, then the import for a liker.
+Run by hand the same evening (Joel): **success in 52 minutes** — 37 to
+stream and take out the tables (19 GB, the SHA256 matching MetaBrainz's),
+5 for the build, the rest the toolchain; the release
+[`mb-20261216`](https://github.com/aropixel/forkstify/releases/tag/mb-20261216)
+holds `artist.tar` 171 MB, `name.tar` 178 MB, `spotify.tar` 17 MB,
+`discography.tar` 803 MB, the manifest 75 MB; `v0.3.0` stays the latest
+release. The dev hub's `app:mb:fetch` took it in 5 min 23 s (downloaded,
+checked, unpacked), served at once; run again, it says it is up to
+date. The workflow runs on its own on Mondays and Thursdays from now on.
+Next: the import for a liker.
 
 ## Melancholic French rap in the reference (2026-12-23)
 
