@@ -1,0 +1,143 @@
+# The hub's MusicBrainz files (0091, 0093), built from MusicBrainz's
+# latest full export and published as the assets of a release `mb-<date>`
+# — never the latest release, which stays the application's. The hubs
+# fetch them on their own schedule (`app:mb:fetch`). Nothing runs on the
+# maintainer's machine, and no secret is needed but the run's own token.
+name: musicbrainz files
+
+on:
+  schedule:
+    # MetaBrainz publishes its full export twice a week at most
+    - cron: "17 5 * * 1,4"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Build again an export already built"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: musicbrainz-files
+
+env:
+  EXPORTS: https://data.metabrainz.org/pub/musicbrainz/data/fullexport
+  GH_TOKEN: ${{ github.token }}
+  # how many builds keep their release
+  KEEP: 4
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    defaults:
+      run:
+        # -eo pipefail: a broken download fails the step
+        shell: bash
+    steps:
+      - name: the latest export, and whether it is built already
+        id: export
+        run: |
+          latest=$(curl -fsS "$EXPORTS/LATEST")
+          build="${latest%%-*}"
+          echo "latest export $latest, build $build"
+          echo "latest=$latest" >> "$GITHUB_OUTPUT"
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+          if gh release view "mb-$build" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 && [ "${{ inputs.force }}" != "true" ]; then
+            echo "mb-$build is published already"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+          previous=$(gh release list -R "$GITHUB_REPOSITORY" --limit 100 --json tagName \
+            --jq "[.[].tagName | select(startswith(\"mb-\")) | select(. != \"mb-$build\")] | sort | last // empty")
+          echo "previous build: ${previous:-none}"
+          echo "previous=$previous" >> "$GITHUB_OUTPUT"
+
+      # the tables taken out of the archive weigh about 17 GB
+      - name: room on the disk
+        if: steps.export.outputs.skip != 'true'
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - uses: actions/checkout@v4
+        if: steps.export.outputs.skip != 'true'
+
+      - name: build dependencies
+        if: steps.export.outputs.skip != 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends pkg-config libasound2-dev lbzip2
+
+      - uses: dtolnay/rust-toolchain@stable
+        if: steps.export.outputs.skip != 'true'
+
+      - uses: Swatinem/rust-cache@v2
+        if: steps.export.outputs.skip != 'true'
+
+      - name: build forkstify
+        if: steps.export.outputs.skip != 'true'
+        run: cargo build --release --bin forkstify
+
+      - name: the reference's cards
+        if: steps.export.outputs.skip != 'true'
+        run: git clone --depth 1 https://github.com/aropixel/forkstify-catalog catalog
+
+      # read as a stream: the archive is checked as it comes down and never
+      # written, only the tables the build reads are taken out
+      - name: the export's tables
+        if: steps.export.outputs.skip != 'true'
+        run: |
+          dir="$RUNNER_TEMP/cache/forkstify/mbdump"
+          mkdir -p "$dir"
+          url="$EXPORTS/${{ steps.export.outputs.latest }}"
+          want=$(curl -fsS "$url/SHA256SUMS" | awk '$2 == "*mbdump.tar.bz2" { print $1 }')
+          mapfile -t members < <(target/release/forkstify mb --tables | sed 's#^#mbdump/#')
+          curl -fsSL "$url/mbdump.tar.bz2" \
+            | tee >(sha256sum | cut -d' ' -f1 > "$RUNNER_TEMP/got") \
+            | lbzip2 -dc | tar -x -C "$dir" "${members[@]}"
+          wait $!
+          got=$(cat "$RUNNER_TEMP/got")
+          echo "sha256 $got"
+          [ -n "$want" ] && [ "$got" = "$want" ] || { echo "checksum: expected $want, got $got" >&2; exit 1; }
+          du -sh "$dir/mbdump"
+
+      - name: the previous build's manifest
+        if: steps.export.outputs.skip != 'true' && steps.export.outputs.previous != ''
+        run: gh release download "${{ steps.export.outputs.previous }}" -R "$GITHUB_REPOSITORY" -p manifest.tsv.gz -D previous
+
+      - name: the files
+        if: steps.export.outputs.skip != 'true'
+        run: |
+          previous=()
+          [ -f previous/manifest.tsv.gz ] && previous=(--previous previous/manifest.tsv.gz)
+          XDG_CACHE_HOME="$RUNNER_TEMP/cache" target/release/forkstify mb catalog \
+            --out out --build "${{ steps.export.outputs.build }}" "${previous[@]}"
+
+      # one asset per kind: under GitHub's size limit, and fetched apart
+      - name: the assets
+        if: steps.export.outputs.skip != 'true'
+        run: |
+          build="${{ steps.export.outputs.build }}"
+          mkdir assets
+          for kind in artist name spotify discography; do
+            tar -cf "assets/$kind.tar" -C "out/$build" "$kind"
+          done
+          cp "out/$build/manifest.tsv.gz" assets/
+          if [ -f "out/changes/$build.json" ]; then cp "out/changes/$build.json" assets/changes.json; fi
+          (cd assets && sha256sum -- * > SHA256SUMS)
+          ls -la assets
+
+      - name: the release
+        if: steps.export.outputs.skip != 'true'
+        run: |
+          build="${{ steps.export.outputs.build }}"
+          gh release delete "mb-$build" -R "$GITHUB_REPOSITORY" --cleanup-tag --yes 2>/dev/null || true
+          gh release create "mb-$build" assets/* -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest=false \
+            --title "MusicBrainz files $build" \
+            --notes "The hub's MusicBrainz files (0091, 0093), built from the export ${{ steps.export.outputs.latest }} of MusicBrainz's CC0 data. Fetched by the hubs; not the application."
+          # the oldest builds go
+          gh release list -R "$GITHUB_REPOSITORY" --limit 100 --json tagName \
+            --jq '[.[].tagName | select(startswith("mb-"))] | sort | reverse | .[env.KEEP|tonumber:] | .[]' \
+            | while read -r tag; do gh release delete "$tag" -R "$GITHUB_REPOSITORY" --cleanup-tag --yes; done

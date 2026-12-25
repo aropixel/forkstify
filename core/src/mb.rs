@@ -100,6 +100,37 @@ fn date(f: &[&str], at: usize) -> Option<String> {
     })
 }
 
+/// The dump's tables a build reads — `Countries` included —, for the
+/// workflow to take out of the archive and no more
+/// (`forkstify mb --tables`).
+pub const TABLES: &[&str] = &[
+    "area",
+    "artist",
+    "artist_alias",
+    "artist_alias_type",
+    "artist_credit_name",
+    "artist_gid_redirect",
+    "artist_type",
+    "iso_3166_1",
+    "l_area_area",
+    "l_artist_artist",
+    "l_artist_url",
+    "l_release_group_url",
+    "l_release_url",
+    "link",
+    "link_type",
+    "medium",
+    "medium_format",
+    "recording",
+    "release",
+    "release_country",
+    "release_group",
+    "release_group_secondary_type_join",
+    "release_unknown_country",
+    "track",
+    "url",
+];
+
 /// What a build wrote.
 pub struct Built {
     pub artists: usize,
@@ -108,6 +139,8 @@ pub struct Built {
     pub discographies: usize,
     pub files: usize,
     pub bytes: u64,
+    /// The keys changed since the previous build, when one was given.
+    pub changed: Option<usize>,
 }
 
 /// One artist kept, as read.
@@ -195,7 +228,7 @@ fn uuid_text(id: u128) -> String {
 /// on an album or an EP — 0029, 0064), and the cards' (`cards`, MBIDs).
 /// Their discographies (0091 §6): those with a Spotify link, and the
 /// cards'.
-pub fn build(dump: &Path, cards: &HashSet<String>, out: &Path, build: &str) -> Result<Built, String> {
+pub fn build(dump: &Path, cards: &HashSet<String>, out: &Path, build: &str, previous: Option<&Path>) -> Result<Built, String> {
     let table = |name: &str| rows(&dump.join(name));
     let say = |what: &str| println!("  {what}");
 
@@ -743,6 +776,7 @@ pub fn build(dump: &Path, cards: &HashSet<String>, out: &Path, build: &str) -> R
         }
     }
     let artists_count = artists.len();
+    let mbid_of: HashMap<u32, String> = artists.iter().map(|(&id, a)| (id, a.mbid.clone())).collect();
     drop(artists);
     for (bucket, entries) in artist_buckets {
         write(&dir.join("artist").join(format!("{bucket}.json.gz")), &object(entries))?;
@@ -770,7 +804,48 @@ pub fn build(dump: &Path, cards: &HashSet<String>, out: &Path, build: &str) -> R
         write(&dir.join("spotify").join(format!("{bucket}.json.gz")), &object(entries))?;
     }
     manifest.sort();
-    write(&dir.join("manifest.tsv.gz"), &(manifest.join("\n") + "\n"))?;
+    write(&dir.join("manifest.tsv.gz"), &format!("{MANIFEST} {build}\n{}\n", manifest.join("\n")))?;
+
+    // what changed since the previous build (0091 §5)
+    let mut changed_count = None;
+    if let Some(previous) = previous {
+        say("changes");
+        let (from, before) = read_manifest(previous)?;
+        let mut changed: BTreeMap<String, Vec<String>> = BTreeMap::new();
+        let mut now: HashSet<(&str, &str)> = HashSet::new();
+        for line in &manifest {
+            let f: Vec<&str> = line.split('\t').collect();
+            now.insert((f[0], f[1]));
+            if before.get(&(f[0].to_string(), f[1].to_string())).map(String::as_str) != Some(f[2]) {
+                changed.entry(f[0].to_string()).or_default().push(f[1].to_string());
+            }
+        }
+        let mut removed: HashSet<String> = HashSet::new();
+        for (kind, key) in before.keys() {
+            if !now.contains(&(kind.as_str(), key.as_str())) {
+                if kind == "artist" {
+                    removed.insert(key.clone());
+                } else {
+                    changed.entry(kind.clone()).or_default().push(key.clone());
+                }
+            }
+        }
+        // an artist gone: merged into another, whose MBID it now answers to
+        let mut gone: BTreeMap<String, Value> = removed.iter().map(|k| (k.clone(), Value::Null)).collect();
+        for line in table("artist_gid_redirect")? {
+            let f: Vec<&str> = line.splitn(3, '\t').collect();
+            if f.len() >= 2 && removed.contains(f[0]) {
+                if let Some(mbid) = mbid_of.get(&(number(f[1]) as u32)) {
+                    gone.insert(f[0].to_string(), json!(mbid));
+                }
+            }
+        }
+        changed_count = Some(changed.values().map(Vec::len).sum::<usize>() + gone.len());
+        let text = json!({ "from": from, "to": build, "changed": changed, "gone": gone }).to_string();
+        let path = out.join("changes").join(format!("{build}.json"));
+        std::fs::create_dir_all(path.parent().unwrap()).map_err(|e| e.to_string())?;
+        std::fs::write(&path, text + "\n").map_err(|e| format!("{}: {e}", path.display()))?;
+    }
 
     // latest.json: this build first, the one before kept (0093 §2)
     let latest = out.join("latest.json");
@@ -795,14 +870,39 @@ pub fn build(dump: &Path, cards: &HashSet<String>, out: &Path, build: &str) -> R
         discographies,
         files,
         bytes,
+        changed: changed_count,
     })
+}
+
+/// The first line of a manifest, before the build's name.
+const MANIFEST: &str = "# forkstify mb";
+
+/// A previous build's manifest: its build's name, and each key's hash.
+fn read_manifest(path: &Path) -> Result<(String, HashMap<(String, String), String>), String> {
+    let file = std::fs::File::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let mut text = String::new();
+    flate2::read::GzDecoder::new(file).read_to_string(&mut text).map_err(|e| format!("{}: {e}", path.display()))?;
+    let mut lines = text.lines();
+    let build = lines
+        .next()
+        .and_then(|head| head.strip_prefix(MANIFEST))
+        .map(|b| b.trim().to_string())
+        .ok_or_else(|| format!("{}: not a manifest of the hub's files", path.display()))?;
+    let mut keys = HashMap::new();
+    for line in lines {
+        let f: Vec<&str> = line.split('\t').collect();
+        if f.len() == 3 {
+            keys.insert((f[0].to_string(), f[1].to_string()), f[2].to_string());
+        }
+    }
+    Ok((build, keys))
 }
 
 /// `forkstify mb [catalog] [--out <dir>] [--build <name>]`: the hub's
 /// files built from the maintainer's dump, the catalog's cards kept
 /// whatever their records. The build is named by the dump's date
 /// (`mbdump-<date>.tar.bz2` beside the tables) unless given.
-pub fn run(catalog: &crate::catalog::Catalog, out: &Path, build: Option<String>) -> Result<(), String> {
+pub fn run(catalog: &crate::catalog::Catalog, out: &Path, build: Option<String>, previous: Option<&Path>) -> Result<(), String> {
     let root = crate::profile::shared_cache().join("mbdump");
     let dump = root.join("mbdump");
     if !dump.join("artist").exists() {
@@ -819,7 +919,7 @@ pub fn run(catalog: &crate::catalog::Catalog, out: &Path, build: Option<String>)
     };
     let cards: HashSet<String> = catalog.cards.values().filter_map(|c| c.mbid.clone()).collect();
     println!("Building the hub's MusicBrainz files, build {build}, from {}", dump.display());
-    let built = self::build(&dump, &cards, out, &build)?;
+    let built = self::build(&dump, &cards, out, &build, previous)?;
     println!(
         "✓ {} artists, {} name keys, {} Spotify ids, {} discographies — {} files, {:.1} MB, in {}",
         built.artists,
@@ -830,6 +930,9 @@ pub fn run(catalog: &crate::catalog::Catalog, out: &Path, build: Option<String>)
         built.bytes as f64 / 1e6,
         out.join(&build).display()
     );
+    if let Some(changed) = built.changed {
+        println!("  {changed} keys changed since the previous build — {}", out.join("changes").join(format!("{build}.json")).display());
+    }
     Ok(())
 }
 
@@ -1036,6 +1139,19 @@ mod tests {
         assert_eq!(fnv32(""), 0x811c_9dc5);
         assert_eq!(fnv32("a"), 0xe40c_292c);
         assert_eq!(name_bucket("cure").len(), 4);
+    }
+
+    /// Every table the build opens is one the workflow takes out.
+    #[test]
+    fn the_tables_read_are_listed() {
+        let source = include_str!("mb.rs");
+        for part in source.split("table(\"").skip(1) {
+            let name = part.split('"').next().unwrap();
+            assert!(TABLES.contains(&name), "{name} is read but not in TABLES");
+        }
+        for name in ["release_country", "release_unknown_country", "link", "l_area_area", "iso_3166_1"] {
+            assert!(TABLES.contains(&name), "{name}");
+        }
     }
 
     #[test]

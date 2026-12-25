@@ -105,8 +105,30 @@ those discographies cost a few API calls each, behind — the card is
 born complete without them, and goes up only once its discography came
 (0092). The import must queue them in the background and try again
 later, never wait on them.
-Next: then the workflow and the hub's fetch, then the import for a
-liker.
+Then **the workflow and the hub's fetch** (2026-12-25):
+`.github/workflows/mb.yml`, twice a week and by hand — the latest
+export's name from MetaBrainz's `LATEST`, nothing done when its
+`mb-<date>` release exists; the disk cleared of the runner's toolchains,
+the archive streamed and checked against its SHA256 as it comes down,
+only the tables the build reads taken out (`forkstify mb --tables`, a
+test keeps the list true to the code); the previous build's manifest
+fetched; `forkstify mb catalog --out out --build <date> --previous …`;
+one tar per kind, the manifest, the change list and `SHA256SUMS` as
+the assets of a release `mb-<date>`, never the latest one; four builds
+kept. Not run yet. The change list (0091 §5): the manifest now names
+its build; `--previous <manifest>` writes `changes/<build>.json` — the
+keys changed by kind, and the artists gone with the MBID they were
+merged into (`artist_gid_redirect`); tried on a doctored manifest:
+Odezenne's discography, the name `odezenne`, an old MBID of Joy
+Division's, an unknown one gone with none. The hub: `app:mb:fetch`
+every six hours (`App\MusicBrainz\Builds`, `MB_REPOSITORY`) — the
+newest `mb-` release, each asset checked, unpacked beside the others,
+`latest.json` written last with the two builds kept and the twelve
+change lists; tested with GitHub mocked (four tests); the private
+deploy keeps `public/mb/`. On the way: `bin/signal` run — the hub's copy
+of `layout.ts` had fallen behind the app's (its exports unchanged) and
+held the hub's tests back; the hub's `vendor/` reinstalled.
+Next: run the workflow once by hand, then the import for a liker.
 
 ## Melancholic French rap in the reference (2026-12-23)
 

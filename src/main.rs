@@ -595,16 +595,21 @@ fn main() -> anyhow::Result<()> {
             };
         }
         // the hub's MusicBrainz files, built from the maintainer's dump (0091, 0093)
+        [command, flag] if command == "mb" && flag == "--tables" => {
+            println!("{}", forkstify_core::mb::TABLES.join("\n"));
+            return Ok(());
+        }
         [command, rest @ ..] if command == "mb" => {
             let (mut path, mut out, mut build) = (None, std::path::PathBuf::from("mb"), None);
-            let (mut look, mut spotify) = (None, None);
+            let (mut look, mut spotify, mut previous) = (None, None, None);
             let mut args = rest.iter();
             while let Some(arg) = args.next() {
                 match arg.as_str() {
-                    "--out" | "--build" | "--look" | "--spotify" => match args.next() {
+                    "--out" | "--build" | "--look" | "--spotify" | "--previous" => match args.next() {
                         Some(value) if arg == "--out" => out = value.into(),
                         Some(value) if arg == "--look" => look = Some(value.clone()),
                         Some(value) if arg == "--spotify" => spotify = Some(value.clone()),
+                        Some(value) if arg == "--previous" => previous = Some(std::path::PathBuf::from(value)),
                         Some(value) => build = Some(value.clone()),
                         None => {
                             eprintln!("mb: {arg} wants a value");
@@ -617,7 +622,7 @@ fn main() -> anyhow::Result<()> {
             let catalog = Catalog::load(&catalog_path(path))?;
             let done = match &look {
                 Some(name) => forkstify_core::mb::look(&catalog, name, spotify.as_deref()),
-                None => forkstify_core::mb::run(&catalog, &out, build),
+                None => forkstify_core::mb::run(&catalog, &out, build, previous.as_deref()),
             };
             return match done {
                 Ok(()) => Ok(()),
@@ -663,7 +668,7 @@ fn main() -> anyhow::Result<()> {
         [command, rest @ ..] if command == "hub" => return hub_command(rest),
         [command, target, rest @ ..] => (command.as_str(), target, rest.first()),
         _ => {
-            eprintln!("usage: forkstify [journey|listen|check <seed>] [catalog]\n       forkstify import <catalog url> [catalog]\n       forkstify vectors [catalog] [--texts]\n       forkstify discography [catalog] [--artist <slug>]…\n       forkstify qualify [catalog] [--all] [--artist <slug>]… [--limit <n>] [--passes <n>] [--on <branch>] [--dry-run]\n       forkstify index [catalog] [--top <n>] [--out <file>]\n       forkstify mb [catalog] [--out <dir>] [--build <name>] · --look <name> [--spotify <id>]\n       forkstify hub sign-in|join <address> · sync · status · sign-out\n       forkstify validate [catalog] [--since <rev>]\n       forkstify merge-learned <base> <ours> <theirs>   (git merge driver)");
+            eprintln!("usage: forkstify [journey|listen|check <seed>] [catalog]\n       forkstify import <catalog url> [catalog]\n       forkstify vectors [catalog] [--texts]\n       forkstify discography [catalog] [--artist <slug>]…\n       forkstify qualify [catalog] [--all] [--artist <slug>]… [--limit <n>] [--passes <n>] [--on <branch>] [--dry-run]\n       forkstify index [catalog] [--top <n>] [--out <file>]\n       forkstify mb [catalog] [--out <dir>] [--build <name>] [--previous <manifest>] · --look <name> [--spotify <id>] · --tables\n       forkstify hub sign-in|join <address> · sync · status · sign-out\n       forkstify validate [catalog] [--since <rev>]\n       forkstify merge-learned <base> <ours> <theirs>   (git merge driver)");
             std::process::exit(2);
         }
     };

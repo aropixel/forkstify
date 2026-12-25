@@ -9,7 +9,7 @@ use Symfony\Component\Console\Tester\CommandTester;
 /** The hub's scheduled commands, all on the one schedule a worker runs (0082). */
 final class ScheduleTest extends KernelTestCase
 {
-    public function testTheFourCommandsAreScheduled(): void
+    public function testTheFiveCommandsAreScheduled(): void
     {
         $console = new Application(self::bootKernel());
         $tester = new CommandTester($console->find('debug:scheduler'));
@@ -21,6 +21,7 @@ final class ScheduleTest extends KernelTestCase
             'app:reference:propose' => 'every 1 hour',
             'app:forks:read' => 'every 1 day',
             'app:accounts:inactive' => 'every 1 day',
+            'app:mb:fetch' => 'every 6 hours',
         ] as $command => $trigger) {
             self::assertMatchesRegularExpression('/'.preg_quote($trigger, '/').'\s+\S+RunCommandMessage \('.preg_quote($command, '/').'\)/', $output);
         }
