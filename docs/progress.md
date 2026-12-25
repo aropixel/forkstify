@@ -97,9 +97,14 @@ MusicBrainz, so no discography in the files, and the harvest fell back
 on the API — busy. The small artists a newcomer brings are those
 without a link. Building every kept artist's discography (1.01 million)
 was tried and stopped: this machine (15 GB) ran out of memory while
-writing. Waiting on Joel: widen to every artist (0091 §6 to supersede;
-the build's memory to cut first — the tracks' titles held as strings)
-or keep the Spotify-linked ones.
+writing. Weighed with Joel: widening would cost about +0.5 GB a build
+(~1.2 GB of discographies, ~19 KB a lookup) and the build's memory cut
+first; measured on Joel's library (522 artists), **14 % have no Spotify
+link** in MusicBrainz, at every score alike. **0091 §6 stays** (Joel):
+those discographies cost a few API calls each, behind — the card is
+born complete without them, and goes up only once its discography came
+(0092). The import must queue them in the background and try again
+later, never wait on them.
 Next: then the workflow and the hub's fetch, then the import for a
 liker.
 
