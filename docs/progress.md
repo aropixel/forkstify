@@ -76,8 +76,32 @@ MusicBrainz answered busy** that evening. Found: with an id linked to
 nobody, the homonyms come in no order — "Air" with a wrong id fell on a
 dance producer, not the French band; the files' names want a fame score,
 or the tie broken by the discography (point 19 of the note).
-Next: `discography/` from the dump (step 2), then the workflow and the
-hub's fetch, then the import for a liker.
+Then **step 2, the discographies** (2026-12-25, Joel: and a fame
+score): `forkstify mb` now reads the releases, their dates, media,
+tracks and recordings, and the Spotify album links, and writes
+`discography/<4 hex>.json.gz` with the harvest's rules — 321,191
+discographies (the artists with a Spotify link and the cards, 0091 §6),
+719 MB, 200,199 files in all; 7 min 18 s, 7.8 GB of memory at the peak.
+Compared with the reference's 1,626 files harvested from the API:
+99.95 % of their releases found (the 587 more are records entered since
+or remix records from before 0064), 99.9 % of the dates once a missing
+month or day counts as later — as MusicBrainz reckons a first date —,
+97.3 % the same edition (the rest, editions of one day, singles mostly:
+a tie the API broke otherwise). `releases::harvest` reads the files
+first — the artist, its projects, their discographies —, the API for
+what they lack. `name/` entries carry the fame score of the names index
+(`names::fame`, one formula for both), the best known first.
+`forkstify mb --look` shows the discography too: Odezenne's 28 records,
+0 API calls. **The gap**: Michel Cloup has no Spotify link in
+MusicBrainz, so no discography in the files, and the harvest fell back
+on the API — busy. The small artists a newcomer brings are those
+without a link. Building every kept artist's discography (1.01 million)
+was tried and stopped: this machine (15 GB) ran out of memory while
+writing. Waiting on Joel: widen to every artist (0091 §6 to supersede;
+the build's memory to cut first — the tracks' titles held as strings)
+or keep the Spotify-linked ones.
+Next: then the workflow and the hub's fetch, then the import for a
+liker.
 
 ## Melancholic French rap in the reference (2026-12-23)
 
