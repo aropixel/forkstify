@@ -16,7 +16,7 @@
 //!
 //! Everything here blocks, at MusicBrainz's one request per second.
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -33,19 +33,19 @@ const ALLOWED_ON_RECORDS: &str = "Remix";
 
 /// A medium that is not a disc of music: the bonus DVD of a deluxe edition
 /// is not part of the album.
-const VIDEO_FORMATS: [&str; 4] = ["DVD", "Blu-ray", "VHS", "Video"];
+pub(crate) const VIDEO_FORMATS: [&str; 4] = ["DVD", "Blu-ray", "VHS", "Video"];
 
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 pub struct Track {
     /// Only on a release with more than one disc (0028 §1).
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub disc: Option<u32>,
     pub n: u32,
     pub title: String,
     pub mbid: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 pub struct Release {
     /// The release group's.
     pub mbid: String,
@@ -54,11 +54,11 @@ pub struct Release {
     #[serde(rename = "type")]
     pub kind: String,
     /// The group's first release date, as precise as MusicBrainz has it.
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "String::is_empty")]
     pub date: String,
     /// A Spotify album id: MusicBrainz's link, or one pasted by hand
     /// (0059) — which a harvest never takes away (`keep_albums`).
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub spotify: Option<String>,
     #[serde(default)]
     pub tracks: Vec<Track>,
@@ -98,7 +98,7 @@ pub fn path_of(catalog: &Path, slug: &str) -> PathBuf {
 /// The bands an artist is a member of whose name begins with the
 /// artist's — *Michel Cloup Duo* for Michel Cloup (0029 §3). From an
 /// `artist/{mbid}?inc=artist-rels` lookup.
-fn projects(artist: &Value) -> Vec<(String, String)> {
+pub(crate) fn projects(artist: &Value) -> Vec<(String, String)> {
     let own = crate::generate::fold_text(artist["name"].as_str().unwrap_or(""));
     if own.is_empty() {
         return Vec::new();
@@ -190,7 +190,7 @@ fn spotify_of_groups(pages: &[Value], kept: &HashMap<String, usize>) -> HashMap<
 }
 
 /// `https://open.spotify.com/album/<id>?si=…` → `<id>`.
-fn spotify_album(url: &str) -> Option<String> {
+pub(crate) fn spotify_album(url: &str) -> Option<String> {
     let id = url.split("open.spotify.com/album/").nth(1)?;
     let id = id.split(['?', '/', '#']).next()?;
     crate::generate::is_spotify_id(id).then(|| id.to_string())
@@ -274,14 +274,24 @@ fn browse(path: &str, key: &str, count: &str) -> Result<Vec<Value>, String> {
 /// `Err` is a server that would not answer: nothing is written, the next
 /// harvest tries again.
 pub fn harvest(mbid: &str) -> Result<Discography, String> {
-    let Some(artist) = crate::generate::musicbrainz(&format!("artist/{mbid}?inc=artist-rels&fmt=json"))? else {
-        return Ok(Discography::default());
+    // the hub's files first (0091): the artist, its projects, their
+    // discographies; the API for what they do not hold
+    let artist = match crate::mb::artist(mbid) {
+        Some(artist) => artist,
+        None => match crate::generate::musicbrainz(&format!("artist/{mbid}?inc=artist-rels&fmt=json"))? {
+            Some(artist) => artist,
+            None => return Ok(Discography::default()),
+        },
     };
     let mut artists = vec![(mbid.to_string(), artist["name"].as_str().unwrap_or("").to_string())];
     artists.extend(projects(&artist));
 
     let mut releases: Vec<Release> = Vec::new();
     for (id, _) in &artists {
+        if let Some(theirs) = crate::mb::discography(id) {
+            releases.extend(theirs.into_iter().filter(|g| !releases.iter().any(|r| r.mbid == g.mbid)).collect::<Vec<_>>());
+            continue;
+        }
         let groups = browse(
             &format!("release-group?artist={id}&type=album|ep|single&inc=url-rels"),
             "release-groups",
@@ -320,7 +330,7 @@ pub fn harvest(mbid: &str) -> Result<Discography, String> {
 }
 
 /// 0027 §5: by date, then title — so two forks write the same lines.
-fn sort(releases: &mut [Release]) {
+pub(crate) fn sort(releases: &mut [Release]) {
     releases.sort_by(|a, b| {
         date_key(&a.date)
             .cmp(&date_key(&b.date))

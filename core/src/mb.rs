@@ -10,6 +10,7 @@
 //! <build>/artist/<4 hex>.json.gz  MBID → the artist, in the API's shape
 //! <build>/name/<4 hex>.json.gz    name key → the artists it stands for
 //! <build>/spotify/<3 hex>.json.gz Spotify artist id → MBIDs
+//! <build>/discography/<4 hex>.json.gz MBID → its releases, as the harvest keeps them
 //! <build>/manifest.tsv.gz         kind, key, hash — what the next build diffs
 //! ```
 //!
@@ -104,6 +105,7 @@ pub struct Built {
     pub artists: usize,
     pub names: usize,
     pub spotify: usize,
+    pub discographies: usize,
     pub files: usize,
     pub bytes: u64,
 }
@@ -124,6 +126,66 @@ struct Artist {
     alias_names: Vec<String>,
     relations: Vec<Value>,
     spotify: Vec<String>,
+    links: u32,
+}
+
+/// A release group of the dump: album (1), single (2) or EP (3).
+struct Group {
+    gid: String,
+    title: String,
+    credit: u32,
+    kind: u8,
+    secondary: Vec<u8>,
+    /// The earliest date of any of its releases: the API's
+    /// `first-release-date`.
+    first: String,
+    /// How many official releases, and the earliest of them (date, id).
+    editions: u16,
+    chosen: Option<(String, u32)>,
+    /// Its own Spotify album link, else its earliest official release's.
+    own_spotify: Option<String>,
+    release_spotify: Option<(String, String)>,
+}
+
+impl Group {
+    /// Kept by the harvest (0027, 0029, 0064): no secondary type but
+    /// soundtrack (2), or remix (7) on an album or an EP.
+    fn harvested(&self) -> bool {
+        self.secondary.iter().all(|&t| t == 2 || (t == 7 && self.kind != 2))
+    }
+
+    /// A record for fame (0088): an album or an EP, no secondary type but
+    /// remix (7) or mixtape (9).
+    fn famed(&self) -> bool {
+        self.kind != 2 && self.secondary.iter().all(|&t| t == 7 || t == 9)
+    }
+}
+
+/// A date that sorts as the harvest sorts it: an undated one last.
+fn earlier(date: &str, than: &str) -> bool {
+    (date.is_empty(), date) < (than.is_empty(), than)
+}
+
+/// A date earlier as MusicBrainz reckons a release's and a group's first
+/// date: a missing month or day counts as later — 1997-05-21 before 1997.
+fn sooner(date: &str, than: &str) -> bool {
+    let pad = |d: &str| {
+        let mut parts: Vec<String> = d.split('-').map(String::from).collect();
+        while parts.len() < 3 {
+            parts.push("99".into());
+        }
+        parts.join("-")
+    };
+    (date.is_empty(), pad(date)) < (than.is_empty(), pad(than))
+}
+
+fn uuid(text: &str) -> u128 {
+    u128::from_str_radix(&text.replace('-', ""), 16).unwrap_or(0)
+}
+
+fn uuid_text(id: u128) -> String {
+    let h = format!("{id:032x}");
+    format!("{}-{}-{}-{}-{}", &h[..8], &h[8..12], &h[12..16], &h[16..20], &h[20..])
 }
 
 /// Build the files of `build` from the dump's tables in `dump` into
@@ -131,13 +193,14 @@ struct Artist {
 /// those credited on a record the harvest keeps (album, EP or single
 /// with an official release; no secondary type but soundtrack, or remix
 /// on an album or an EP — 0029, 0064), and the cards' (`cards`, MBIDs).
+/// Their discographies (0091 §6): those with a Spotify link, and the
+/// cards'.
 pub fn build(dump: &Path, cards: &HashSet<String>, out: &Path, build: &str) -> Result<Built, String> {
     let table = |name: &str| rows(&dump.join(name));
     let say = |what: &str| println!("  {what}");
 
     say("release groups");
-    // id → (artist credit, primary type)
-    let mut groups: HashMap<u32, (u32, u8)> = HashMap::new();
+    let mut groups: HashMap<u32, Group> = HashMap::new();
     for line in table("release_group")? {
         let f: Vec<&str> = line.split('\t').collect();
         if f.len() < 5 {
@@ -149,50 +212,110 @@ pub fn build(dump: &Path, cards: &HashSet<String>, out: &Path, build: &str) -> R
             "3" => 3,
             _ => continue,
         };
-        groups.insert(number(f[0]) as u32, (number(f[3]) as u32, kind));
+        groups.insert(
+            number(f[0]) as u32,
+            Group {
+                gid: f[1].to_string(),
+                title: field(f[2]).unwrap_or_default(),
+                credit: number(f[3]) as u32,
+                kind,
+                secondary: Vec::new(),
+                first: String::new(),
+                editions: 0,
+                chosen: None,
+                own_spotify: None,
+                release_spotify: None,
+            },
+        );
     }
     for line in table("release_group_secondary_type_join")? {
         let f: Vec<&str> = line.split('\t').collect();
-        let id = number(f[0]) as u32;
-        let Some(&(_, kind)) = groups.get(&id) else { continue };
-        // 2 soundtrack; 7 remix, on an album (1) or an EP (3)
-        let kept = match f.get(1).copied() {
-            Some("2") => true,
-            Some("7") => kind != 2,
-            _ => false,
-        };
-        if !kept {
-            groups.remove(&id);
+        if let (Some(g), Ok(t)) = (groups.get_mut(&(number(f[0]) as u32)), f.get(1).unwrap_or(&"").parse::<u8>()) {
+            g.secondary.push(t);
         }
     }
-    say("official releases");
-    let mut credits: HashSet<u32> = HashSet::new();
+    groups.retain(|_, g| g.harvested() || g.famed());
+
+    say("releases");
+    // release → (its group, official)
+    let mut releases: HashMap<u32, (u32, bool)> = HashMap::new();
     for line in table("release")? {
         let f: Vec<&str> = line.split('\t').collect();
-        if f.len() >= 6 && f[5] == "1" {
-            if let Some(&(credit, _)) = groups.get(&(number(f[4]) as u32)) {
-                credits.insert(credit);
+        if f.len() < 6 {
+            continue;
+        }
+        let group = number(f[4]) as u32;
+        if let Some(g) = groups.get_mut(&group) {
+            let official = f[5] == "1";
+            if official {
+                g.editions = g.editions.saturating_add(1);
+            }
+            releases.insert(number(f[0]) as u32, (group, official));
+        }
+    }
+    let mut dated: HashMap<u32, String> = HashMap::new();
+    for (name, at) in [("release_country", 2), ("release_unknown_country", 1)] {
+        for line in table(name)? {
+            let f: Vec<&str> = line.split('\t').collect();
+            let release = number(f[0]) as u32;
+            if !releases.contains_key(&release) {
+                continue;
+            }
+            let Some(date) = date(&f, at) else { continue };
+            let best = dated.entry(release).or_default();
+            if sooner(&date, best) {
+                *best = date;
             }
         }
     }
-    drop(groups);
-    let mut kept: HashSet<u32> = HashSet::new();
-    for line in table("artist_credit_name")? {
-        let f: Vec<&str> = line.splitn(4, '\t').collect();
-        if f.len() >= 3 && credits.contains(&(number(f[0]) as u32)) {
-            kept.insert(number(f[2]) as u32);
+    // each group's first date, and its earliest official release (the
+    // lowest id between two of the same day: one answer, build after build)
+    let mut ordered: Vec<(&u32, &(u32, bool))> = releases.iter().collect();
+    ordered.sort_by_key(|(id, _)| **id);
+    for (id, &(group, official)) in ordered {
+        let date = dated.get(id).cloned().unwrap_or_default();
+        let Some(g) = groups.get_mut(&group) else { continue };
+        if sooner(&date, &g.first) {
+            g.first = date.clone();
+        }
+        if official && g.chosen.as_ref().is_none_or(|(best, _)| earlier(&date, best)) {
+            g.chosen = Some((date, *id));
         }
     }
-    drop(credits);
+
+    say("credits");
+    let wanted_credits: HashSet<u32> = groups.values().map(|g| g.credit).collect();
+    let mut credited: HashMap<u32, Vec<u32>> = HashMap::new();
+    for line in table("artist_credit_name")? {
+        let f: Vec<&str> = line.splitn(4, '\t').collect();
+        if f.len() >= 3 && wanted_credits.contains(&(number(f[0]) as u32)) {
+            credited.entry(number(f[0]) as u32).or_default().push(number(f[2]) as u32);
+        }
+    }
+    drop(wanted_credits);
+    // the artists kept, and each one's records for fame
+    let mut kept: HashSet<u32> = HashSet::new();
+    let mut most: HashMap<u32, (u16, u32)> = HashMap::new();
+    for g in groups.values() {
+        let Some(artists) = credited.get(&g.credit) else { continue };
+        if g.harvested() && g.chosen.is_some() {
+            kept.extend(artists);
+        }
+        if let ([alone], true) = (artists.as_slice(), g.famed()) {
+            let (max, reissued) = most.entry(*alone).or_insert((0, 0));
+            *max = (*max).max(g.editions);
+            if g.editions >= 3 {
+                *reissued += 1;
+            }
+        }
+    }
 
     say("relations");
     let mut kinds: HashMap<String, String> = HashMap::new();
     for line in table("link_type")? {
         let f: Vec<&str> = line.split('\t').collect();
-        if f.len() >= 7 && f[4] == "artist" && f[5] == "artist" {
-            if crate::generate::relation_kind(f[6]).is_some() {
-                kinds.insert(f[0].to_string(), f[6].to_string());
-            }
+        if f.len() >= 7 && f[4] == "artist" && f[5] == "artist" && crate::generate::relation_kind(f[6]).is_some() {
+            kinds.insert(f[0].to_string(), f[6].to_string());
         }
     }
     // link → (its type's name, begin, end)
@@ -244,8 +367,7 @@ pub fn build(dump: &Path, cards: &HashSet<String>, out: &Path, build: &str) -> R
             continue;
         }
         let id = number(f[0]) as u32;
-        let card = cards.contains(f[1]);
-        if card {
+        if cards.contains(f[1]) {
             kept.insert(id);
         }
         let name = field(f[2]).unwrap_or_default();
@@ -272,6 +394,7 @@ pub fn build(dump: &Path, cards: &HashSet<String>, out: &Path, build: &str) -> R
                 alias_names: Vec::new(),
                 relations: Vec::new(),
                 spotify: Vec::new(),
+                links: 0,
             },
         );
     }
@@ -329,11 +452,19 @@ pub fn build(dump: &Path, cards: &HashSet<String>, out: &Path, build: &str) -> R
     }
 
     say("Spotify links");
-    let mut urls: HashMap<u32, String> = HashMap::new();
+    let mut artist_urls: HashMap<u32, String> = HashMap::new();
+    let mut album_urls: HashMap<u32, String> = HashMap::new();
     for line in table("url")? {
         let f: Vec<&str> = line.splitn(4, '\t').collect();
-        if let Some(id) = f.get(2).filter(|u| u.contains("open.spotify.com/artist/")).and_then(|u| crate::generate::parse_spotify_artist(u)) {
-            urls.insert(number(f[0]) as u32, id);
+        let Some(url) = f.get(2) else { continue };
+        if url.contains("open.spotify.com/artist/") {
+            if let Some(id) = crate::generate::parse_spotify_artist(url) {
+                artist_urls.insert(number(f[0]) as u32, id);
+            }
+        } else if url.contains("open.spotify.com/album/") {
+            if let Some(id) = crate::releases::spotify_album(url) {
+                album_urls.insert(number(f[0]) as u32, id);
+            }
         }
     }
     let mut spotify: BTreeMap<String, Vec<String>> = BTreeMap::new();
@@ -342,15 +473,185 @@ pub fn build(dump: &Path, cards: &HashSet<String>, out: &Path, build: &str) -> R
         if f.len() < 4 {
             continue;
         }
-        let (Some(id), Some(a)) = (urls.get(&(number(f[3]) as u32)), artists.get_mut(&(number(f[2]) as u32))) else {
-            continue;
-        };
-        if !a.spotify.contains(id) {
-            a.spotify.push(id.clone());
-            spotify.entry(id.clone()).or_default().push(a.mbid.clone());
+        let Some(a) = artists.get_mut(&(number(f[2]) as u32)) else { continue };
+        a.links += 1;
+        if let Some(id) = artist_urls.get(&(number(f[3]) as u32)) {
+            if !a.spotify.contains(id) {
+                a.spotify.push(id.clone());
+                spotify.entry(id.clone()).or_default().push(a.mbid.clone());
+            }
         }
     }
-    drop(urls);
+    drop(artist_urls);
+    for line in table("l_release_group_url")? {
+        let f: Vec<&str> = line.splitn(5, '\t').collect();
+        if f.len() < 4 {
+            continue;
+        }
+        if let (Some(g), Some(id)) = (groups.get_mut(&(number(f[2]) as u32)), album_urls.get(&(number(f[3]) as u32))) {
+            g.own_spotify.get_or_insert_with(|| id.clone());
+        }
+    }
+    for line in table("l_release_url")? {
+        let f: Vec<&str> = line.splitn(5, '\t').collect();
+        if f.len() < 4 {
+            continue;
+        }
+        let release = number(f[2]) as u32;
+        let (Some(&(group, true)), Some(id)) = (releases.get(&release), album_urls.get(&(number(f[3]) as u32))) else {
+            continue;
+        };
+        let date = dated.get(&release).cloned().unwrap_or_default();
+        if let Some(g) = groups.get_mut(&group) {
+            if g.release_spotify.as_ref().is_none_or(|(best, _)| earlier(&date, best)) {
+                g.release_spotify = Some((date, id.clone()));
+            }
+        }
+    }
+    drop(album_urls);
+    drop(releases);
+    drop(dated);
+
+    say("tracks");
+    // the discographies written: the artists with a Spotify link, and the cards
+    let mut by_artist: HashMap<u32, Vec<u32>> = HashMap::new();
+    for (&id, g) in &groups {
+        if !g.harvested() || g.chosen.is_none() {
+            continue;
+        }
+        for artist in credited.get(&g.credit).map(Vec::as_slice).unwrap_or(&[]) {
+            if artists.get(artist).is_some_and(|a| !a.spotify.is_empty() || cards.contains(&a.mbid)) {
+                by_artist.entry(*artist).or_default().push(id);
+            }
+        }
+    }
+    drop(credited);
+    let chosen: HashSet<u32> =
+        by_artist.values().flatten().filter_map(|g| groups[g].chosen.as_ref().map(|(_, r)| *r)).collect();
+    let mut video: HashSet<String> = HashSet::new();
+    for line in table("medium_format")? {
+        let f: Vec<&str> = line.split('\t').collect();
+        if f.len() >= 2 && crate::releases::VIDEO_FORMATS.iter().any(|v| f[1].contains(v)) {
+            video.insert(f[0].to_string());
+        }
+    }
+    // medium → (release, position)
+    let mut media: HashMap<u32, (u32, u32)> = HashMap::new();
+    for line in table("medium")? {
+        let f: Vec<&str> = line.splitn(6, '\t').collect();
+        if f.len() >= 4 && chosen.contains(&(number(f[1]) as u32)) && !video.contains(f[3]) {
+            media.insert(number(f[0]) as u32, (number(f[1]) as u32, number(f[2]) as u32));
+        }
+    }
+    drop(chosen);
+    // medium → its tracks (position, title, recording)
+    let mut tracks: HashMap<u32, Vec<(u32, String, u32)>> = HashMap::new();
+    let mut recordings: HashMap<u32, u128> = HashMap::new();
+    for line in table("track")? {
+        let f: Vec<&str> = line.splitn(8, '\t').collect();
+        if f.len() < 7 {
+            continue;
+        }
+        let medium = number(f[3]) as u32;
+        if !media.contains_key(&medium) {
+            continue;
+        }
+        let recording = number(f[2]) as u32;
+        recordings.insert(recording, 0);
+        tracks.entry(medium).or_default().push((number(f[4]) as u32, field(f[6]).unwrap_or_default(), recording));
+    }
+    for line in table("recording")? {
+        let f: Vec<&str> = line.splitn(3, '\t').collect();
+        if f.len() >= 2 {
+            if let Some(gid) = recordings.get_mut(&(number(f[0]) as u32)) {
+                *gid = uuid(f[1]);
+            }
+        }
+    }
+    // release → its media in order: a disc number only when several
+    let mut discs: HashMap<u32, Vec<(u32, u32)>> = HashMap::new();
+    for (&medium, &(release, position)) in &media {
+        discs.entry(release).or_default().push((position, medium));
+    }
+    for list in discs.values_mut() {
+        list.sort();
+    }
+    drop(media);
+
+    say("writing");
+    let dir = out.join(build);
+    if dir.exists() {
+        std::fs::remove_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    }
+    let mut manifest: Vec<String> = Vec::new();
+    let mut files = 0;
+    let mut bytes = 0u64;
+    let mut write = |path: &Path, text: &str| -> Result<(), String> {
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
+        }
+        let file = std::fs::File::create(path).map_err(|e| format!("{}: {e}", path.display()))?;
+        let mut gz = flate2::write::GzEncoder::new(file, flate2::Compression::best());
+        gz.write_all(text.as_bytes()).map_err(|e| e.to_string())?;
+        gz.finish().map_err(|e| e.to_string())?;
+        files += 1;
+        bytes += std::fs::metadata(path).map(|m| m.len()).unwrap_or(0);
+        Ok(())
+    };
+    let object = |entries: Vec<(String, String)>| {
+        let inner: Vec<String> = entries.into_iter().map(|(k, v)| format!("{}:{v}", Value::String(k))).collect();
+        format!("{{{}}}", inner.join(","))
+    };
+
+    // the discographies, as the harvest writes them
+    let mut discography_buckets: BTreeMap<String, Vec<(String, String)>> = BTreeMap::new();
+    let discographies = by_artist.len();
+    for (artist, ids) in by_artist {
+        let mbid = artists[&artist].mbid.clone();
+        let mut list: Vec<crate::releases::Release> = Vec::new();
+        for id in ids {
+            let g = &groups[&id];
+            let Some((_, release)) = g.chosen else { continue };
+            let media = discs.get(&release).map(Vec::as_slice).unwrap_or(&[]);
+            let several = media.len() > 1;
+            let mut own: Vec<crate::releases::Track> = Vec::new();
+            for (index, (_, medium)) in media.iter().enumerate() {
+                for (n, title, recording) in tracks.get(medium).map(Vec::as_slice).unwrap_or(&[]) {
+                    own.push(crate::releases::Track {
+                        disc: several.then_some(index as u32 + 1),
+                        n: *n,
+                        title: title.clone(),
+                        mbid: uuid_text(recordings.get(recording).copied().unwrap_or(0)),
+                    });
+                }
+            }
+            list.push(crate::releases::Release {
+                mbid: g.gid.clone(),
+                title: g.title.clone(),
+                kind: match g.kind {
+                    1 => "album",
+                    3 => "ep",
+                    _ => "single",
+                }
+                .to_string(),
+                date: g.first.clone(),
+                spotify: g.own_spotify.clone().or_else(|| g.release_spotify.as_ref().map(|(_, id)| id.clone())),
+                tracks: own,
+            });
+        }
+        crate::releases::sort(&mut list);
+        let text = serde_json::to_string(&list).map_err(|e| e.to_string())?;
+        manifest.push(format!("discography\t{mbid}\t{:016x}", fnv64(&text)));
+        discography_buckets.entry(artist_bucket(&mbid).to_string()).or_default().push((mbid, text));
+    }
+    drop(tracks);
+    drop(recordings);
+    drop(discs);
+    drop(groups);
+    for (bucket, mut entries) in discography_buckets {
+        entries.sort();
+        write(&dir.join("discography").join(format!("{bucket}.json.gz")), &object(entries))?;
+    }
 
     say("areas");
     let countries = Countries::read(dump)?;
@@ -364,14 +665,9 @@ pub fn build(dump: &Path, cards: &HashSet<String>, out: &Path, build: &str) -> R
         }
     }
 
-    say("writing");
-    let dir = out.join(build);
-    if dir.exists() {
-        std::fs::remove_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-    }
-    let mut manifest: Vec<String> = Vec::new();
+    say("artists and names");
     let mut artist_buckets: BTreeMap<String, Vec<(String, String)>> = BTreeMap::new();
-    let mut names: BTreeMap<String, Vec<Value>> = BTreeMap::new();
+    let mut names: BTreeMap<String, Vec<(f32, Value)>> = BTreeMap::new();
     let mut ids: Vec<&u32> = artists.keys().collect();
     ids.sort_by(|a, b| artists[a].mbid.cmp(&artists[b].mbid));
     for id in ids {
@@ -418,8 +714,10 @@ pub fn build(dump: &Path, cards: &HashSet<String>, out: &Path, build: &str) -> R
         manifest.push(format!("artist\t{}\t{:016x}", a.mbid, fnv64(&text)));
         artist_buckets.entry(artist_bucket(&a.mbid).to_string()).or_default().push((a.mbid.clone(), text));
 
-        // the names: what tells homonyms apart, and the Spotify link
-        let mut entry = json!({ "id": a.mbid, "name": a.name });
+        // the names: what tells homonyms apart, the Spotify link, the fame
+        let (max, reissued) = most.get(id).copied().unwrap_or((0, 0));
+        let score = (crate::names::fame(max, reissued, a.links) * 10.0).round() / 10.0;
+        let mut entry = json!({ "id": a.mbid, "name": a.name, "score": score });
         if !a.disambiguation.is_empty() {
             entry["disambiguation"] = json!(a.disambiguation);
         }
@@ -441,37 +739,20 @@ pub fn build(dump: &Path, cards: &HashSet<String>, out: &Path, build: &str) -> R
             .filter_map(|n| name_key(n))
             .collect();
         for key in keys {
-            names.entry(key).or_default().push(entry.clone());
+            names.entry(key).or_default().push((score, entry.clone()));
         }
     }
     let artists_count = artists.len();
     drop(artists);
-
-    let mut files = 0;
-    let mut bytes = 0u64;
-    let mut write = |path: &Path, text: &str| -> Result<(), String> {
-        if let Some(parent) = path.parent() {
-            std::fs::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
-        }
-        let file = std::fs::File::create(path).map_err(|e| format!("{}: {e}", path.display()))?;
-        let mut gz = flate2::write::GzEncoder::new(file, flate2::Compression::best());
-        gz.write_all(text.as_bytes()).map_err(|e| e.to_string())?;
-        gz.finish().map_err(|e| e.to_string())?;
-        files += 1;
-        bytes += std::fs::metadata(path).map(|m| m.len()).unwrap_or(0);
-        Ok(())
-    };
-    let object = |entries: Vec<(String, String)>| {
-        let inner: Vec<String> = entries.into_iter().map(|(k, v)| format!("{}:{v}", Value::String(k))).collect();
-        format!("{{{}}}", inner.join(","))
-    };
     for (bucket, entries) in artist_buckets {
         write(&dir.join("artist").join(format!("{bucket}.json.gz")), &object(entries))?;
     }
     let names_count = names.len();
     let mut name_buckets: BTreeMap<String, Vec<(String, String)>> = BTreeMap::new();
-    for (key, entries) in names {
-        let text = Value::Array(entries).to_string();
+    for (key, mut entries) in names {
+        // the best known first: a homonym is drawn in that order
+        entries.sort_by(|a, b| b.0.total_cmp(&a.0).then_with(|| a.1["id"].as_str().cmp(&b.1["id"].as_str())));
+        let text = Value::Array(entries.into_iter().map(|(_, e)| e).collect()).to_string();
         manifest.push(format!("name\t{key}\t{:016x}", fnv64(&text)));
         name_buckets.entry(name_bucket(&key)).or_default().push((key, text));
     }
@@ -488,6 +769,7 @@ pub fn build(dump: &Path, cards: &HashSet<String>, out: &Path, build: &str) -> R
     for (bucket, entries) in spotify_buckets {
         write(&dir.join("spotify").join(format!("{bucket}.json.gz")), &object(entries))?;
     }
+    manifest.sort();
     write(&dir.join("manifest.tsv.gz"), &(manifest.join("\n") + "\n"))?;
 
     // latest.json: this build first, the one before kept (0093 §2)
@@ -506,7 +788,14 @@ pub fn build(dump: &Path, cards: &HashSet<String>, out: &Path, build: &str) -> R
     let text = json!({ "build": build, "builds": builds }).to_string();
     std::fs::write(&latest, text + "\n").map_err(|e| format!("{}: {e}", latest.display()))?;
 
-    Ok(Built { artists: artists_count, names: names_count, spotify: spotify_count, files, bytes })
+    Ok(Built {
+        artists: artists_count,
+        names: names_count,
+        spotify: spotify_count,
+        discographies,
+        files,
+        bytes,
+    })
 }
 
 /// `forkstify mb [catalog] [--out <dir>] [--build <name>]`: the hub's
@@ -532,10 +821,11 @@ pub fn run(catalog: &crate::catalog::Catalog, out: &Path, build: Option<String>)
     println!("Building the hub's MusicBrainz files, build {build}, from {}", dump.display());
     let built = self::build(&dump, &cards, out, &build)?;
     println!(
-        "✓ {} artists, {} name keys, {} Spotify ids — {} files, {:.1} MB, in {}",
+        "✓ {} artists, {} name keys, {} Spotify ids, {} discographies — {} files, {:.1} MB, in {}",
         built.artists,
         built.names,
         built.spotify,
+        built.discographies,
         built.files,
         built.bytes as f64 / 1e6,
         out.join(&build).display()
@@ -677,6 +967,15 @@ pub fn named(name: &str) -> Option<Vec<Value>> {
     Some(map.get(&key).and_then(Value::as_array).cloned().unwrap_or_default())
 }
 
+/// An artist's releases as the harvest keeps them: `Some` when the files
+/// hold its discography — written for every artist with a Spotify link
+/// and every card (0091 §6) —, None when they do not answer or do not
+/// hold it, and the API is asked.
+pub fn discography(mbid: &str) -> Option<Vec<crate::releases::Release>> {
+    let value = bucket("discography", artist_bucket(mbid))?.get(mbid).cloned()?;
+    serde_json::from_value(value).ok()
+}
+
 /// `forkstify mb --look <name> [--spotify <id>]`: the card that would
 /// be born, written nowhere, and how many calls MusicBrainz's API took —
 /// the files checked from the app's side.
@@ -691,6 +990,22 @@ pub fn look(catalog: &crate::catalog::Catalog, name: &str, spotify: Option<&str>
         println!("! {caveat}");
     }
     println!("— {} in {:.1} s, {calls} call(s) to MusicBrainz's API", draft.mbid, started.elapsed().as_secs_f64());
+    let started = std::time::Instant::now();
+    let discography = crate::releases::harvest(&draft.mbid)?;
+    let calls = crate::generate::MB_CALLS.load(std::sync::atomic::Ordering::Relaxed) - calls;
+    for release in &discography.releases {
+        let spotify = if release.spotify.is_some() { " · spotify" } else { "" };
+        println!("  {} {} ({}, {} tracks{spotify})", release.date, release.title, release.kind, release.tracks.len());
+    }
+    let projects = crate::releases::projects_of(&discography);
+    if !projects.is_empty() {
+        println!("  with {}", projects.join(", "));
+    }
+    println!(
+        "— {} release(s) in {:.1} s, {calls} call(s) to MusicBrainz's API",
+        discography.releases.len(),
+        started.elapsed().as_secs_f64()
+    );
     Ok(())
 }
 
@@ -721,6 +1036,14 @@ mod tests {
         assert_eq!(fnv32(""), 0x811c_9dc5);
         assert_eq!(fnv32("a"), 0xe40c_292c);
         assert_eq!(name_bucket("cure").len(), 4);
+    }
+
+    #[test]
+    fn a_precise_date_comes_before_a_bare_year() {
+        assert!(sooner("1997-05-21", "1997"));
+        assert!(sooner("1996", "1997-01-01"));
+        assert!(sooner("1997", ""));
+        assert!(earlier("1997", "1997-05-21"), "the edition is chosen as the API harvest does");
     }
 
     #[test]

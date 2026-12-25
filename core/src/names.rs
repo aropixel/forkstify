@@ -402,6 +402,15 @@ pub(crate) fn latin(name: &str) -> bool {
     })
 }
 
+/// An artist's fame (0088 §1): 3·ln(1 + editions of its most-issued
+/// record) + ln(1 + records issued three times or more) + ln(1 + external
+/// links) — its records being its albums and EPs credited to it alone,
+/// no secondary type but remix or mixtape. The hub's names use it too
+/// (0093), to order homonyms.
+pub(crate) fn fame(most_issued: u16, reissued: u32, links: u32) -> f32 {
+    3.0 * (most_issued as f32).ln_1p() + (reissued as f32).ln_1p() + (links as f32).ln_1p()
+}
+
 /// The areas climbed up to a country: an artist's area may be a city.
 pub(crate) struct Countries {
     part_of: HashMap<u32, u32>,
@@ -580,9 +589,9 @@ pub fn build(dump: &Path, cards: &HashSet<String>, top: usize, out: &Path) -> Re
             *reissued += 1;
         }
     }
-    let mut score: HashMap<u32, f32> = links.iter().map(|(&a, &n)| (a, (n as f32).ln_1p())).collect();
+    let mut score: HashMap<u32, f32> = links.iter().map(|(&a, &n)| (a, fame(0, 0, n))).collect();
     for (&a, &(max, reissued)) in &most {
-        *score.entry(a).or_insert(0.0) += 3.0 * (max as f32).ln_1p() + (reissued as f32).ln_1p();
+        *score.entry(a).or_insert(0.0) += fame(max, reissued, 0);
     }
     drop(most);
     drop(links);
