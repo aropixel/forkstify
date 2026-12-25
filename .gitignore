@@ -14,3 +14,4 @@ spikes/desktop/src-tauri/gen/
 app/ui/node_modules/
 app/ui/dist/
 app/gen/
+/mb/

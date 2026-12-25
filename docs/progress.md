@@ -44,8 +44,21 @@ Measured the same day (detail in the design note): 2.9 million files,
 `slugify` gives no key; 1,374 Spotify ids on several MBIDs. On disk, one
 file per key would take about 12 GB of 4 KB blocks and 2.9 million
 inodes: buckets by key prefix proposed (4,096 files a kind, ~15 KB gzip
-a lookup) — would amend 0091 §1. Waiting on Joel: the call, and the
-hosting's inode and space limits.
+a lookup) — would amend 0091 §1. The hosting surveyed with Joel
+(details kept private): files of 200 bytes do take 4 KB each there.
+Decided: [0093](decisions/0093-the-hub-files-in-buckets-by-build.md) —
+buckets of 4 hex characters, each build under its own path with
+`latest.json`, gzipped files the app inflates, their address a setting,
+so that any web server, object store or CDN will do.
+**Step 1 of the build written**: `forkstify mb [catalog] [--out <dir>]
+[--build <name>]` (`core/src/mb.rs`, the countries shared with
+`names.rs`), on the local dump in 66 seconds — 1.01 million artists,
+1.53 million name keys, 332,511 Spotify ids, 135,169 files, 318 MB
+gzipped; `spotify/` by a hash after a first try by the id's first two
+characters gave 485 buckets. Checked by hand: `air` (13 homonyms),
+`cure`, `молчатдома` and its alias `molchatdoma`, `odezenne`.
+Next: serve a build from the dev hub, then the app's client (the
+reference, the index, the hub, then MusicBrainz).
 
 ## Melancholic French rap in the reference (2026-12-23)
 

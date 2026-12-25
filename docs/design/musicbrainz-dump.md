@@ -564,6 +564,22 @@ secondary types of the harvest, without the official-release check):
   its key. A few thousand files, the same two calls, about 15 KB a
   lookup. To settle with the hosting's limits.
 
+**Settled by [0093](../decisions/0093-the-hub-files-in-buckets-by-build.md)**
+(2026-12-25): buckets of 4 hexadecimal characters (3 for `spotify/`,
+by a hash), each build under its own path with `latest.json`, gzipped
+files the app inflates, their address a setting — so that a web server,
+an object store or a CDN all do. **Step 1 built** by `forkstify mb`
+(`core/src/mb.rs`) on the export of 2026-12-16: 1,011,652 artists (the
+official-release check now applied), 1,534,457 name keys, 332,511
+Spotify ids; 135,169 files, 318 MB gzipped, 593 MB on disk; **66
+seconds** on the extracted tables, the download and the extraction
+aside. An artist is written in the shape of the API's
+`artist/<mbid>?inc=artist-rels+url-rels+aliases` (the relations the
+format knows, the Spotify link as a `free streaming` URL), so that
+`generate::facts` can read either. `name/` entries carry no fame score
+yet: whether the app needs one to order homonyms is to see with the
+client.
+
 
 Joel's idea: the hub holds a light copy of MusicBrainz, and the app asks
 the hub instead of MusicBrainz and its limit.

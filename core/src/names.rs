@@ -376,7 +376,7 @@ fn refresh() -> Result<Option<Index>, String> {
 
 // --- built from the dump, by the maintainer ---
 
-fn rows(path: &Path) -> Result<impl Iterator<Item = String>, String> {
+pub(crate) fn rows(path: &Path) -> Result<impl Iterator<Item = String>, String> {
     let file = std::fs::File::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
     Ok(std::io::BufReader::with_capacity(1 << 20, file).lines().map_while(Result::ok))
 }
@@ -390,7 +390,7 @@ fn clean(field: &str) -> String {
     field.replace("\\t", " ").replace("\\n", " ").replace("\\\\", "\\").replace(['\t', '\n', '|'], " ")
 }
 
-fn number(field: &str) -> usize {
+pub(crate) fn number(field: &str) -> usize {
     field.parse().unwrap_or(0)
 }
 
@@ -400,6 +400,54 @@ pub(crate) fn latin(name: &str) -> bool {
         let c = c as u32;
         c < 0x250 || (0x1E00..0x1F00).contains(&c) || (0x300..0x370).contains(&c)
     })
+}
+
+/// The areas climbed up to a country: an artist's area may be a city.
+pub(crate) struct Countries {
+    part_of: HashMap<u32, u32>,
+    iso: HashMap<u32, String>,
+}
+
+impl Countries {
+    pub(crate) fn read(dump: &Path) -> Result<Countries, String> {
+        let table = |name: &str| rows(&dump.join(name));
+        let mut part_of: HashMap<u32, u32> = HashMap::new();
+        // link type 356: an area part of another
+        let part_links: HashSet<String> = table("link")?
+            .filter_map(|line| {
+                let f: Vec<&str> = line.splitn(3, '\t').collect();
+                (f.get(1) == Some(&"356")).then(|| f[0].to_string())
+            })
+            .collect();
+        for line in table("l_area_area")? {
+            let f: Vec<&str> = line.splitn(5, '\t').collect();
+            if f.len() >= 4 && part_links.contains(f[1]) {
+                part_of.insert(number(f[3]) as u32, number(f[2]) as u32);
+            }
+        }
+        let mut iso: HashMap<u32, String> = HashMap::new();
+        for line in table("iso_3166_1")? {
+            let f: Vec<&str> = line.split('\t').collect();
+            if f.len() >= 2 {
+                iso.insert(number(f[0]) as u32, f[1].to_lowercase());
+            }
+        }
+        Ok(Countries { part_of, iso })
+    }
+
+    /// ISO 3166-1, lower case; empty when no country is found.
+    pub(crate) fn of(&self, mut area: u32) -> String {
+        for _ in 0..8 {
+            if let Some(code) = self.iso.get(&area) {
+                return code.clone();
+            }
+            match self.part_of.get(&area) {
+                Some(&up) => area = up,
+                None => break,
+            }
+        }
+        String::new()
+    }
 }
 
 /// What the build wrote.
@@ -609,38 +657,8 @@ pub fn build(dump: &Path, cards: &HashSet<String>, top: usize, out: &Path) -> Re
 
     // their countries: the area climbed up to one
     say("countries");
-    let mut part_of: HashMap<u32, u32> = HashMap::new();
-    let part_links: HashSet<String> = table("link")?
-        .filter_map(|line| {
-            let f: Vec<&str> = line.splitn(3, '\t').collect();
-            (f.get(1) == Some(&"356")).then(|| f[0].to_string())
-        })
-        .collect();
-    for line in table("l_area_area")? {
-        let f: Vec<&str> = line.splitn(5, '\t').collect();
-        if f.len() >= 4 && part_links.contains(f[1]) {
-            part_of.insert(number(f[3]) as u32, number(f[2]) as u32);
-        }
-    }
-    let mut iso: HashMap<u32, String> = HashMap::new();
-    for line in table("iso_3166_1")? {
-        let f: Vec<&str> = line.split('\t').collect();
-        if f.len() >= 2 {
-            iso.insert(number(f[0]) as u32, f[1].to_lowercase());
-        }
-    }
-    let country = |mut area: u32| -> String {
-        for _ in 0..8 {
-            if let Some(code) = iso.get(&area) {
-                return code.clone();
-            }
-            match part_of.get(&area) {
-                Some(&up) => area = up,
-                None => break,
-            }
-        }
-        String::new()
-    };
+    let countries = Countries::read(dump)?;
+    let country = |area: u32| countries.of(area);
 
     // the albums of the chosen, by artist
     let mut albums: HashMap<u32, Vec<&Group>> = HashMap::new();

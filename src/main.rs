@@ -594,6 +594,32 @@ fn main() -> anyhow::Result<()> {
                 }
             };
         }
+        // the hub's MusicBrainz files, built from the maintainer's dump (0091, 0093)
+        [command, rest @ ..] if command == "mb" => {
+            let (mut path, mut out, mut build) = (None, std::path::PathBuf::from("mb"), None);
+            let mut args = rest.iter();
+            while let Some(arg) = args.next() {
+                match arg.as_str() {
+                    "--out" | "--build" => match args.next() {
+                        Some(value) if arg == "--out" => out = value.into(),
+                        Some(value) => build = Some(value.clone()),
+                        None => {
+                            eprintln!("mb: {arg} wants a value");
+                            std::process::exit(2);
+                        }
+                    },
+                    _ => path = Some(arg),
+                }
+            }
+            let catalog = Catalog::load(&catalog_path(path))?;
+            return match forkstify_core::mb::run(&catalog, &out, build) {
+                Ok(()) => Ok(()),
+                Err(why) => {
+                    eprintln!("mb: {why}");
+                    std::process::exit(1);
+                }
+            };
+        }
         // the names index, built from the maintainer's dump (0088)
         [command, rest @ ..] if command == "index" => {
             let (mut path, mut top, mut out) = (None, forkstify_core::names::TOP, std::path::PathBuf::from(forkstify_core::names::ASSET));
@@ -630,7 +656,7 @@ fn main() -> anyhow::Result<()> {
         [command, rest @ ..] if command == "hub" => return hub_command(rest),
         [command, target, rest @ ..] => (command.as_str(), target, rest.first()),
         _ => {
-            eprintln!("usage: forkstify [journey|listen|check <seed>] [catalog]\n       forkstify import <catalog url> [catalog]\n       forkstify vectors [catalog] [--texts]\n       forkstify discography [catalog] [--artist <slug>]…\n       forkstify qualify [catalog] [--all] [--artist <slug>]… [--limit <n>] [--passes <n>] [--on <branch>] [--dry-run]\n       forkstify index [catalog] [--top <n>] [--out <file>]\n       forkstify hub sign-in|join <address> · sync · status · sign-out\n       forkstify validate [catalog] [--since <rev>]\n       forkstify merge-learned <base> <ours> <theirs>   (git merge driver)");
+            eprintln!("usage: forkstify [journey|listen|check <seed>] [catalog]\n       forkstify import <catalog url> [catalog]\n       forkstify vectors [catalog] [--texts]\n       forkstify discography [catalog] [--artist <slug>]…\n       forkstify qualify [catalog] [--all] [--artist <slug>]… [--limit <n>] [--passes <n>] [--on <branch>] [--dry-run]\n       forkstify index [catalog] [--top <n>] [--out <file>]\n       forkstify mb [catalog] [--out <dir>] [--build <name>]\n       forkstify hub sign-in|join <address> · sync · status · sign-out\n       forkstify validate [catalog] [--since <rev>]\n       forkstify merge-learned <base> <ours> <theirs>   (git merge driver)");
             std::process::exit(2);
         }
     };

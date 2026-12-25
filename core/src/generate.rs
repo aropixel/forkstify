@@ -438,7 +438,7 @@ struct Facts {
 
 /// MusicBrainz relation → link type of format 1. Anything not listed is not
 /// a kinship the format knows how to say.
-fn relation_kind(kind: &str) -> Option<&'static str> {
+pub(crate) fn relation_kind(kind: &str) -> Option<&'static str> {
     Some(match kind {
         "member of band" | "founder" => "member",
         "collaboration" | "supporting musician" => "collab",
