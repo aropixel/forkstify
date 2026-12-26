@@ -27,3 +27,5 @@ config/jwt/*.pem
 public/assets
 public/build
 public/bundles
+# the MusicBrainz files: each hub fetches its own (app:mb:fetch, 0093)
+public/mb
