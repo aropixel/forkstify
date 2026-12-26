@@ -368,6 +368,12 @@ The detail is in `docs/decisions/`. In summary:
   A raw card goes up only complete — its MBID and its discography file —,
   on both paths; an artist with no release kept stays in the listener's
   catalog ([0092](docs/decisions/0092-a-raw-card-goes-up-complete.md)).
+  A card whose Spotify id MusicBrainz does not confirm goes up with its
+  evidence (its releases matched on that Spotify artist) and waits for
+  Joel's review, never merged automatically; merged, the card's
+  `spotify` is the link, read by the hub's build beside MusicBrainz's
+  and winning over it; giving it back to MusicBrainz is Joel's gesture
+  ([0095](docs/decisions/0095-a-spotify-link-contributed-and-reviewed.md)).
   Its agent is `forkstify qualify`: `claude -p` with no tools, Opus in
   batches of 5, MusicBrainz facts and the genre vocabulary in, nothing
   from Deezer nor any list of the catalog's artists; genres, tops from
@@ -400,6 +406,12 @@ The detail is in `docs/decisions/`. In summary:
   every interface language is written in Latin script, the original under
   it on the app's card and found by the search; the file named after it
   ([0090](docs/decisions/0090-a-latin-name-for-a-name-in-another-script.md)).
+- **Every artist of the library gets a card**: the setup's coverage
+  without threshold nor ceiling, a card born from the hub's files only;
+  a discography or an artist they lack queued in the state directory and
+  fetched in the background at MusicBrainz's pace, tried again when it
+  is busy; one still unknown listed to identify by hand
+  ([0094](docs/decisions/0094-every-library-artist-gets-a-card.md)).
 - **Proposing a selection, from "my catalog"**: *changed by me* is the way
   in, across every state; a box per artist, the change in plain words,
   one pull request with the chosen paths only; git store only for now

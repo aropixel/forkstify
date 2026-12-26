@@ -821,6 +821,10 @@ tagged.
     candidate's `discography/<mbid>.json` with the albums the app reads
     on Spotify through the session — a direction, more reliable than
     today's "identified by name alone, to review".
+20. **Giving a Spotify link back to MusicBrainz** (0095, 5): whether
+    MusicBrainz's artist edit form can be seeded with a URL and its type
+    from a link, so that Joel's gesture is one click per merged pair;
+    not verified.
 9. ~~**The name → MBID index's threshold**~~ — 0088: the top 50,000 by
    fame and every card, the albums beside, ~9 MB gzip.
 10. **The search in memory**, tried on real queries once the reference

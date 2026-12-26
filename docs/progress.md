@@ -137,7 +137,17 @@ holds `artist.tar` 171 MB, `name.tar` 178 MB, `spotify.tar` 17 MB,
 release. The dev hub's `app:mb:fetch` took it in 5 min 23 s (downloaded,
 checked, unpacked), served at once; run again, it says it is up to
 date. The workflow runs on its own on Mondays and Thursdays from now on.
-Next: the import for a liker.
+**0094 and 0095** (2026-12-26). Tried first over Joel's library as a
+newcomer would have it — the 194 artists without a card in the
+reference, 145 at score 1: 182 cards from the hub's files with no API
+call (0.1 s each), 143 with their discography too; about 40
+discographies wanted the API (37 artists without a Spotify link in
+MusicBrainz, 3 projects), 12 artists had no card (9 not found by name,
+3 with another Spotify id). Joel: every library artist gets a card, the
+gaps queued in the background (0094); widening the files is not needed
+if a card's Spotify link can be contributed with its evidence and
+reviewed by him (0095).
+Next: 0094 in the code.
 
 ## Melancholic French rap in the reference (2026-12-23)
 
