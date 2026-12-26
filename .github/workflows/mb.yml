@@ -135,7 +135,9 @@ jobs:
         run: |
           build="${{ steps.export.outputs.build }}"
           gh release delete "mb-$build" -R "$GITHUB_REPOSITORY" --cleanup-tag --yes 2>/dev/null || true
-          gh release create "mb-$build" assets/* -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest=false \
+          # the tag on the default branch's head: on an older commit whose
+          # workflow differs, the run's token may not create it (HTTP 403)
+          gh release create "mb-$build" assets/* -R "$GITHUB_REPOSITORY" --latest=false \
             --title "MusicBrainz files $build" \
             --notes "The hub's MusicBrainz files (0091, 0093), built from the export ${{ steps.export.outputs.latest }} of MusicBrainz's CC0 data. Fetched by the hubs; not the application."
           # the oldest builds go
