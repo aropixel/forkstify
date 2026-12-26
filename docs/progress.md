@@ -229,6 +229,24 @@ Joel chose both (**0098**). The build now keeps every artist credited on
 any release group, and every artist linked to Spotify (the links read
 once, before the artists). The discographies are unchanged. The workflow
 was run again with force to rebuild `mb-20261226`.
+That run (51987352833) built the files — 1,302,293 artists, 1,959,194
+name keys, 494,017 Spotify ids, the same 1,015,962 discographies, 1.8 GB,
+1,636,218 keys changed — but its release step was refused (HTTP 403,
+"Resource not accessible by integration") after deleting the old
+release: the run had started from an older commit whose workflow
+differed from `main`'s, and the run's token may then not create the tag.
+The release now tags the default branch's head; run 52002790563 published
+`mb-20261226` again (artist 186 MB, name 202, spotify 23, discography
+1353). The workflow now runs once a week, on Mondays (Joel).
+
+**The hub in production** (2026-12-26): deployed from
+`forkstify-private`'s `hub/bin/deploy` — the production image leaves
+out `public/mb`, which each hub fetches itself —, the scheduler fetching
+`app:mb:fetch`; the files are live at `https://hub.forkstify.app/mb/`,
+the 0098 build fetched by hand (20 minutes) and checked against the
+release's SHA256SUMS. Adriana Paz, Mazouni and Chasing Mirrors, missing
+before, are found. The profile map zooms again (its buttons, a pinch,
+ctrl + wheel).
 
 ## Melancholic French rap in the reference (2026-12-23)
 
