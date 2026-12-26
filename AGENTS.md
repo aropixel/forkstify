@@ -399,6 +399,11 @@ The detail is in `docs/decisions/`. In summary:
   path with `latest.json`, gzipped files the app inflates, their address
   a setting — any web server, object store or CDN will do
   ([0093](docs/decisions/0093-the-hub-files-in-buckets-by-build.md)).
+  **The application no longer calls MusicBrainz's API** — too often
+  "busy" to be of use: the files hold every artist's discography, the
+  free search reads the names index then the files' `name/`, the backlog
+  asks the files again at each new build
+  ([0096](docs/decisions/0096-the-application-no-longer-calls-musicbrainzs-api.md)).
 - **A Latin name for a name in another script**: an optional `latin`
   in the card (*Mulatu Astatke* for ሙላቱ አስታጥቄ), chosen once and
   reviewed by pull request, filled at birth from MusicBrainz's primary
