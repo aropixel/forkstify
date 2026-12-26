@@ -804,11 +804,10 @@ impl Setup<'_> {
             let mut rows = vec![
                 SetupRow::Title("the coverage".into()),
                 SetupRow::Text(format!(
-                    "{} of your {} most present artists have a card. lower, it thins out: {} artist(s) above score {} have none.",
+                    "{} of your {} most present artists have a card; {} artist(s) of your library have none.",
                     coverage.top.0,
                     coverage.top.1,
-                    coverage.missing_total,
-                    library::COVERAGE_FLOOR
+                    coverage.missing.len(),
                 )),
                 SetupRow::Blank,
             ];
@@ -820,7 +819,7 @@ impl Setup<'_> {
         };
         if coverage.missing.is_empty() {
             let mut rows = base_rows(&coverage);
-            rows.push(SetupRow::Notice(format!("✓ everything above score {} has a card", library::COVERAGE_FLOOR)));
+            rows.push(SetupRow::Notice("✓ every artist of your library has a card".into()));
             loop {
                 self.draw(7, &rows, "[⏎ continue · q]");
                 match self.key().await {
@@ -834,16 +833,11 @@ impl Setup<'_> {
         loop {
             let mut rows = base_rows(&coverage);
             rows.push(SetupRow::Text(format!(
-                "generate {n} to cover everything with a score ≥ {}? (~3 s each — {} s · musicbrainz · one commit)",
-                library::COVERAGE_FLOOR,
-                n * 3
+                "generate {n} to cover your whole library? (from the hub's files, a fraction of a second each · one commit)"
             )));
             rows.push(SetupRow::Names(coverage.missing.iter().map(|(name, _, _)| name.clone()).collect()));
-            if coverage.missing_total > n {
-                rows.push(SetupRow::Dim(format!("{} more above the floor, for a later :library", coverage.missing_total - n)));
-            }
             rows.push(SetupRow::Blank);
-            rows.push(SetupRow::Dim("they are born with their vectors, one commit each — and Cp will propose them to the reference one day.".into()));
+            rows.push(SetupRow::Dim("they are born with their vectors; what the hub's files lack is fetched from musicbrainz behind, once forkstify is open.".into()));
             self.draw(7, &rows, "[o generate · esc later — :library proposes it again · q]");
             match self.key().await {
                 Cmd::Open => break,
@@ -853,26 +847,28 @@ impl Setup<'_> {
             }
         }
 
-        // the generation: one card after the other in the background —
-        // MusicBrainz asks for its second between two — each written as it
-        // comes, the vectors and the one commit at the end
+        // the generation (0094): one card after the other in the
+        // background, from the hub's files, each written as it comes with
+        // its discography when the files hold it; the vectors and the
+        // commits at the end, what is missing to the backlog
         let names: Vec<String> = coverage.missing.iter().map(|(name, _, _)| name.clone()).collect();
         let known = std::sync::Arc::new(crate::generate::Known::of(&catalog));
-        let (progress_tx, mut progress_rx) = tokio::sync::mpsc::unbounded_channel::<(usize, String, Result<crate::generate::Draft, String>)>();
+        let mut backlog = forkstify_core::backlog::Backlog::load();
+        let mut discographies: Vec<String> = Vec::new();
+        let (progress_tx, mut progress_rx) = tokio::sync::mpsc::unbounded_channel::<(usize, String, String, Result<install::Covering, String>)>();
         // the library holds each artist's Spotify id: the card is
         // identified by it, not by the name alone (23/09/2026)
         let asked: Vec<(String, String)> =
             coverage.missing.iter().map(|(name, _, spotify)| (name.clone(), spotify.clone())).collect();
         let task = tokio::task::spawn_local(async move {
             for (i, (name, spotify)) in asked.iter().enumerate() {
-                let (slug, hint, known) = (crate::generate::slugify(name), name.clone(), known.clone());
-                let spotify = (!spotify.is_empty()).then(|| spotify.clone());
+                let (hint, known, id) = (name.clone(), known.clone(), spotify.clone());
                 let result = tokio::task::spawn_blocking(move || {
-                    crate::generate::draft(&slug, Some(&hint), None, spotify.as_deref(), &known)
+                    install::draft_for_coverage(&hint, (!id.is_empty()).then_some(id.as_str()), &known)
                 })
                     .await
                     .unwrap_or_else(|e| Err(format!("interrupted ({e})")));
-                if progress_tx.send((i, name.clone(), result)).is_err() {
+                if progress_tx.send((i, name.clone(), spotify.clone(), result)).is_err() {
                     return;
                 }
             }
@@ -895,12 +891,15 @@ impl Setup<'_> {
             }
             tokio::select! {
                 progress = progress_rx.recv() => {
-                    let Some((i, name, result)) = progress else { break };
+                    let Some((i, name, spotify, result)) = progress else { break };
                     done = i + 1;
                     current = names.get(i + 1).cloned().unwrap_or_default();
-                    match result.and_then(|draft| install::adopt_draft(&dir, &mut catalog, draft)) {
+                    match result.and_then(|covering| install::adopt_covering(&dir, &mut catalog, covering, &mut backlog, &mut discographies)) {
                         Ok(slug) => written.push(slug),
-                        Err(why) => failed.push(format!("{name} — {why}")),
+                        Err(why) => {
+                            backlog.add(forkstify_core::backlog::Item::Artist { name: name.clone(), spotify });
+                            failed.push(format!("{name} — {why} · fetched behind"));
+                        }
                     }
                 }
                 cmd = self.rx.recv() => match cmd.unwrap_or(Cmd::Quit) {
@@ -909,6 +908,9 @@ impl Setup<'_> {
                     _ => {}
                 },
             }
+        }
+        if let Err(why) = backlog.save() {
+            self.say(format!("⏹ what is left to fetch was not kept: {why}"));
         }
         if written.is_empty() {
             self.say("(no card generated)");
@@ -921,7 +923,8 @@ impl Setup<'_> {
         let texts = install::texts_of(&catalog, &written);
         let (dir_for_task, written_for_task) = (dir.clone(), written.clone());
         let (vectorized, vectors_failed, commit) = tokio::task::spawn_blocking(move || {
-            install::vectorize_and_commit(&dir_for_task, &written_for_task, &texts)
+            let (vectorized, failed, commit) = install::vectorize_and_commit(&dir_for_task, &written_for_task, &texts);
+            (vectorized, failed, commit.and(install::commit_discographies(&dir_for_task, &discographies)))
         })
         .await
         .unwrap_or_else(|e| (0, Some(format!("interrupted ({e})")), Err("not committed".to_string())));
@@ -929,7 +932,11 @@ impl Setup<'_> {
             self.say(format!("⏹ vectors: {why} — forkstify vectors will catch up"));
         }
         match commit {
-            Ok(_) => self.say(format!("✓ {} card(s) generated, {vectorized} vectorized · one commit", written.len())),
+            Ok(_) => self.say(format!(
+                "✓ {} card(s) generated, {vectorized} vectorized · {} to fetch behind",
+                written.len(),
+                backlog.waiting()
+            )),
             Err(why) => self.say(format!("⏹ commit: {why}")),
         }
         self.generated = written.len();
@@ -1013,7 +1020,7 @@ impl Setup<'_> {
             let (global_name, global_mail) = identity(None);
             let comfort = crate::config::comfort_at_start();
             let missing = match (crate::catalog::Catalog::load(&dir), &library) {
-                (Ok(catalog), Some(library)) => library::coverage(library, library::card_finder(&catalog)).missing_total,
+                (Ok(catalog), Some(library)) => library::coverage(library, library::card_finder(&catalog)).missing.len(),
                 _ => 0,
             };
             let date = std::fs::read_to_string(setup_date_file()).ok().map(|d| d.trim().to_string()).filter(|d| !d.is_empty());
@@ -1056,9 +1063,9 @@ impl Setup<'_> {
                 (
                     missing == 0,
                     if missing == 0 {
-                        format!("the coverage — everything above score {} has a card", library::COVERAGE_FLOOR)
+                        "the coverage — every artist of your library has a card".to_string()
                     } else {
-                        format!("the coverage — {missing} artist(s) ≥ {} without a card", library::COVERAGE_FLOOR)
+                        format!("the coverage — {missing} artist(s) without a card")
                     },
                     if missing == 0 { String::new() } else { "to do".into() },
                 ),

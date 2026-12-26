@@ -208,6 +208,9 @@ pub enum After {
     /// but the journey is **not** started — it would wipe the current
     /// list. Instead a lingering toast offers it (Joel, 11/09/2026).
     Offer,
+    /// An artist of the library the backlog found behind (0094, 4):
+    /// nobody waits on it — the card joins the catalog without a word.
+    Behind,
 }
 
 /// What a background task hands back to the session.
@@ -222,6 +225,8 @@ pub enum Job {
     /// The tail, complete or not, and whether Spotify plays none of it.
     Harvested { slug: String, result: Result<(Vec<crate::discography::TailTrack>, bool, bool), String>, quiet: bool },
     Generated { slug: String, after: After, result: Result<crate::generate::Draft, String> },
+    /// One item of the backlog fetched behind (0094, 4), or why not.
+    Backfilled { item: crate::backlog::Item, result: Result<crate::backlog::Backfill, String> },
     /// `ad` on a card with no `discography/` file: what MusicBrainz says
     /// the artist released (0029 §4), to write and commit.
     Released { slug: String, result: Result<crate::releases::Discography, String> },
@@ -462,6 +467,10 @@ pub struct Session {
     /// player itself asked Spotify — the warm-up stays out of its way.
     pub(crate) warming: Option<String>,
     pub(crate) warm_next: std::time::Instant,
+    /// The backlog (0094): whether an item is being fetched, and when to
+    /// look at it next.
+    pub(crate) backfilling: bool,
+    pub(crate) backfill_next: std::time::Instant,
     pub(crate) spotify_used: std::cell::Cell<std::time::Instant>,
     /// The free search's last query, by number: a search behind stops
     /// when another was typed since.
@@ -745,6 +754,8 @@ impl Session {
             repeat: None,
             warming: None,
             warm_next: std::time::Instant::now() + std::time::Duration::from_secs(60),
+            backfilling: false,
+            backfill_next: std::time::Instant::now() + std::time::Duration::from_secs(20),
             spotify_used: std::cell::Cell::new(std::time::Instant::now()),
             searching: Arc::new(std::sync::atomic::AtomicU64::new(0)),
             spotify_tops: crate::spotify_tops::SpotifyTops::load(),
@@ -1838,6 +1849,92 @@ impl Session {
         if matches!(self.harvest(&slug, true), Ok(_)) && self.harvesting.contains_key(&slug) {
             self.warming = Some(slug);
         }
+    }
+
+    /// The backlog, on the second's tick (0094, 4): one item at a time —
+    /// an artist the hub's files did not identify, a discography they did
+    /// not hold —, asked of MusicBrainz's API behind, never while the
+    /// listener's own generations or harvests wait on MusicBrainz. What
+    /// MusicBrainz turns away is tried again later, a longer wait each
+    /// time; an artist it does not know is kept to identify by hand.
+    pub fn backfill(&mut self) {
+        let now = std::time::Instant::now();
+        if self.backfilling || now < self.backfill_next {
+            return;
+        }
+        if !self.generating.is_empty() || !self.releasing.is_empty() {
+            self.backfill_next = now + std::time::Duration::from_secs(10);
+            return;
+        }
+        let mut backlog = crate::backlog::Backlog::load();
+        let at = crate::backlog::now();
+        let item = loop {
+            let Some(item) = backlog.due(at) else {
+                // nothing due: look again when the next one is, within ten minutes
+                let wait = backlog.next_due().map_or(600, |next| next.saturating_sub(at).clamp(1, 600));
+                self.backfill_next = now + std::time::Duration::from_secs(wait);
+                return;
+            };
+            // what was done meanwhile, by a gesture or a harvest: no longer wanted
+            let settled = match &item {
+                crate::backlog::Item::Discography { slug } => {
+                    !self.catalog.cards.get(slug).is_some_and(|c| c.mbid.is_some())
+                        || crate::releases::path_of(&self.catalog_dir, slug).exists()
+                }
+                crate::backlog::Item::Artist { name, .. } => crate::library::card_finder(&self.catalog)(name),
+            };
+            if !settled {
+                break item;
+            }
+            backlog.done(&item);
+            let _ = backlog.save();
+        };
+        let mbid = match &item {
+            crate::backlog::Item::Discography { slug } => self.catalog.cards.get(slug).and_then(|c| c.mbid.clone()),
+            crate::backlog::Item::Artist { .. } => None,
+        };
+        let known = crate::generate::Known::of(&self.catalog);
+        self.backfilling = true;
+        let tx = self.jobs_tx.clone();
+        tokio::task::spawn_local(async move {
+            let asked = item.clone();
+            let result = tokio::task::spawn_blocking(move || crate::backlog::fetch(&asked, mbid.as_deref(), &known))
+                .await
+                .unwrap_or_else(|e| Err(format!("interrupted ({e})")));
+            let _ = tx.send(Job::Backfilled { item, result });
+        });
+    }
+
+    /// An item of the backlog back: written and taken off the list, or put
+    /// back for later.
+    fn backfilled(&mut self, item: crate::backlog::Item, result: Result<crate::backlog::Backfill, String>) {
+        self.backfilling = false;
+        self.backfill_next = std::time::Instant::now() + std::time::Duration::from_secs(2);
+        let mut backlog = crate::backlog::Backlog::load();
+        match result {
+            Ok(crate::backlog::Backfill::Discography(d)) => {
+                if let crate::backlog::Item::Discography { slug } = &item {
+                    match crate::releases::commit_one(&self.catalog_dir, slug, &d) {
+                        Ok(_) => backlog.done(&item),
+                        Err(why) => backlog.later(&item, &why, crate::backlog::now()),
+                    }
+                }
+            }
+            // a card of that slug came meanwhile, or is another artist's:
+            // never written over from behind
+            Ok(crate::backlog::Backfill::Card(draft)) if self.catalog.cards.contains_key(&draft.slug) => backlog.done(&item),
+            Ok(crate::backlog::Backfill::Card(draft)) => {
+                backlog.done(&item);
+                if draft.discography.is_none() {
+                    backlog.add(crate::backlog::Item::Discography { slug: draft.slug.clone() });
+                }
+                // born as a card asked for is, without a word
+                let _ = self.jobs_tx.send(Job::Generated { slug: draft.slug.clone(), after: After::Behind, result: Ok(draft) });
+            }
+            Err(why) if crate::backlog::is_final(&why) => backlog.unknown(&item, &why),
+            Err(why) => backlog.later(&item, &why, crate::backlog::now()),
+        }
+        let _ = backlog.save();
     }
 
     /// A card with no `discography/` file: harvest it from MusicBrainz
@@ -3352,16 +3449,18 @@ impl Session {
                 // the card now exists for the engine: the link that asked
                 // for it is no longer a gap
                 self.missing.retain(|m| m.slug != slug);
-                self.tell(Notice::CardGenerated {
-                    name: name.clone(),
-                    was,
-                    tops,
-                    links,
-                    releases,
-                    caveats,
-                    no_vector,
-                    learned_dropped,
-                });
+                if !matches!(after, After::Behind) {
+                    self.tell(Notice::CardGenerated {
+                        name: name.clone(),
+                        was,
+                        tops,
+                        links,
+                        releases,
+                        caveats,
+                        no_vector,
+                        learned_dropped,
+                    });
+                }
                 // what is already on the axis for this artist — a track
                 // inserted off-catalog, maybe playing right now — joins its
                 // card: the measures finally have somewhere to write
@@ -3458,6 +3557,10 @@ impl Session {
                     }
                 }
             }
+            Job::Backfilled { item, result } => {
+                self.backfilled(item, result);
+                None
+            }
             Job::Released { slug, result } => {
                 self.releasing.remove(&slug);
                 let name = self.name_of(&slug);
@@ -3512,6 +3615,7 @@ impl Session {
                 }
                 self.refresh_gaps(slug);
             }
+            After::Behind => {}
             after => return Some(Answer::CardReady { slug: slug.to_string(), name: name.to_string(), after }),
         }
         None

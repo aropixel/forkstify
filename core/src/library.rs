@@ -21,10 +21,6 @@ const LIKED_TRACK: u32 = 1;
 const LIKED_ALBUM: u32 = 3;
 const FOLLOWED: u32 = 8;
 const PLAYLIST_TRACK: u32 = 1;
-/// The coverage step (7): the score from which an artist without a card is
-/// worth generating, and how many at most in one go.
-pub const COVERAGE_FLOOR: u32 = 5;
-pub const COVERAGE_CAP: usize = 30;
 
 #[derive(Serialize, Deserialize, Clone, Default)]
 pub struct Library {
@@ -274,11 +270,10 @@ pub struct Coverage {
     pub tiers: Vec<(String, usize, usize)>,
     /// The fifty most present: how many have a card.
     pub top: (usize, usize),
-    /// Score ≥ `COVERAGE_FLOOR` without a card, best first, capped: the
-    /// name, the score, and the Spotify id the card is identified by.
+    /// Every artist of the library without a card, best first — no floor,
+    /// no ceiling since the hub's files (0094, 1): the name, the score,
+    /// and the Spotify id the card is identified by.
     pub missing: Vec<(String, u32, String)>,
-    /// How many were above the floor without a card, before the cap.
-    pub missing_total: usize,
 }
 
 pub fn coverage(library: &Library, has_card: impl Fn(&str) -> bool) -> Coverage {
@@ -298,20 +293,18 @@ pub fn coverage(library: &Library, has_card: impl Fn(&str) -> bool) -> Coverage 
         let tier = match artist.score {
             s if s >= 20 => Some(0),
             s if s >= 10 => Some(1),
-            s if s >= COVERAGE_FLOOR => Some(2),
+            s if s >= 5 => Some(2),
             _ => None,
         };
         if let Some(tier) = tier {
             tiers[tier].2 += 1;
             tiers[tier].1 += usize::from(known);
-            if !known {
-                missing.push((artist.name.clone(), artist.score, artist.spotify.clone()));
-            }
+        }
+        if !known {
+            missing.push((artist.name.clone(), artist.score, artist.spotify.clone()));
         }
     }
-    let missing_total = missing.len();
-    missing.truncate(COVERAGE_CAP);
-    Coverage { tiers, top, missing, missing_total }
+    Coverage { tiers, top, missing }
 }
 
 /// The name → slug rule the catalog and the seed share, plus the names the
@@ -407,18 +400,20 @@ mod tests {
         assert_eq!(back.harvested, "2026-09-20");
     }
 
-    /// Coverage: the tiers, the top fifty, and who is worth generating —
-    /// above the floor, without a card, best first.
+    /// Coverage: the tiers, the top fifty, and who is to generate —
+    /// every artist without a card, best first (0094).
     #[test]
     fn coverage_names_who_to_generate() {
-        let library = library();
+        let mut library = library();
+        // one liked track: below the old floor of 5, covered all the same
+        library.entry("4", "Moondai").liked_tracks = 1;
+        library.rescore();
         let coverage = coverage(&library, |name| name == "Calexico");
-        assert_eq!(coverage.top, (1, 3));
+        assert_eq!(coverage.top, (1, 4));
         assert_eq!(coverage.tiers[0], ("score ≥ 20".to_string(), 1, 2));
         assert_eq!(coverage.tiers[2], ("score 5–9".to_string(), 0, 1));
         let missing: Vec<(&str, u32)> = coverage.missing.iter().map(|(n, s, _)| (n.as_str(), *s)).collect();
-        assert_eq!(missing, vec![("Odezenne", 71), ("Guilhem Valayé", 8)]);
+        assert_eq!(missing, [("Odezenne", 71), ("Guilhem Valayé", 8), ("Moondai", 1)]);
         assert_eq!(coverage.missing[0].2, library.artists.iter().find(|a| a.name == "Odezenne").unwrap().spotify);
-        assert_eq!(coverage.missing_total, 2);
     }
 }

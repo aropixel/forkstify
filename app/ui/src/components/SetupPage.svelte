@@ -76,10 +76,10 @@
         { key: "comfort", title: t("Set your comfort zone"), done: true,
           line: `${comfort} · ${t(COMFORT[comfort])}`, action: t("change"), blocked: null,
           detail: t("How far from what you know forkstify may go when it chooses for you, from 5, {cocoon}, to 0, {exploration}. You can change it at any moment while listening, in the header.", { cocoon: t(COMFORT[5]), exploration: t(COMFORT[0]) }) },
-        { key: "coverage", title: t("Cover the artists you play most"), done: !!cov && n === 0,
-          line: cov ? t("{with} of your {top} most present artists have a card", { with: cov.top_with, top: cov.top }) + (n > 0 ? t(" · {n} more would cover the rest", { n }) : "") : t("A card for each artist you play often."),
+        { key: "coverage", title: t("A card for every artist of your library"), done: !!cov && n === 0,
+          line: cov ? t("{with} of your {top} most present artists have a card", { with: cov.top_with, top: cov.top }) + (n > 0 ? t(" · {n} more would cover the rest", { n }) : "") : t("A card for each artist of your library."),
           action: n > 0 ? plural(n, "create {n} card", "create {n} cards") : t("check again"), blocked: s.harvested ? null : needs("import your Spotify library"),
-          detail: t("A branch can only start from an artist that has a card. About 3 seconds each. You can stop at any time: what is created is kept.") },
+          detail: t("A branch can only start from an artist that has a card. You can stop at any time: what is created is kept, and what the hub lacks is fetched behind.") },
       ] },
     ];
   });

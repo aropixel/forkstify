@@ -235,10 +235,8 @@ pub struct CoverageView {
     /// Of the fifty most present artists, how many have a card.
     pub top_with: usize,
     pub top: usize,
-    /// The artists above the floor with no card, best first, capped.
+    /// Every artist of the library with no card, best first (0094, 1).
     pub missing: Vec<String>,
-    /// How many more above the floor, past the cap.
-    pub more: usize,
     /// The vectorizing model is on this computer already (241 MB if not).
     pub model_cached: bool,
 }
@@ -255,7 +253,6 @@ pub fn coverage() -> Result<CoverageView, String> {
     Ok(CoverageView {
         top_with: coverage.top.0,
         top: coverage.top.1,
-        more: coverage.missing_total - coverage.missing.len(),
         missing: coverage.missing.into_iter().map(|(name, _, _)| name).collect(),
         model_cached: crate::embed::model_cached(),
     })
@@ -267,23 +264,31 @@ pub fn coverage() -> Result<CoverageView, String> {
 pub struct Covered {
     /// The cards made.
     pub made: usize,
+    /// What the hub's files could not give — an artist, a discography —,
+    /// fetched behind once forkstify is open (0094, 3–4).
+    pub queued: usize,
     /// Stopped before the end: the cards made are kept.
     pub stopped: bool,
     /// What went wrong after: the vectors, the commit.
     pub note: Option<String>,
 }
 
-/// Step 8: a card for each artist proposed, one after the other
-/// (MusicBrainz's pace, about three seconds each), born with its vector,
-/// one commit for the batch (0019). Another attempt stops it after the
-/// card being made; what is made is kept.
+/// Step 8: a card for every artist of the library (0094), one after the
+/// other, from the hub's files — a tenth of a second each, no call to
+/// MusicBrainz's API —, with its discography when the files hold it;
+/// what they lack goes to the backlog the session empties behind. The
+/// cards born with their vectors in one commit (0019), their
+/// discographies in another. Another attempt stops it after the card
+/// being made; what is made is kept.
 pub fn cover(progress: impl Fn(SetupProgress)) -> Result<Covered, String> {
     let mine = begin();
     let dir = catalog_dir();
     let (mut catalog, coverage) = missing_cards()?;
     let known = crate::generate::Known::of(&catalog);
     let total = coverage.missing.len();
+    let mut backlog = crate::backlog::Backlog::load();
     let mut written = Vec::new();
+    let mut discographies = Vec::new();
     let mut stopped = false;
     progress(SetupProgress::Card { done: 0, total, failed: None });
     for (i, (name, _, spotify)) in coverage.missing.iter().enumerate() {
@@ -292,29 +297,34 @@ pub fn cover(progress: impl Fn(SetupProgress)) -> Result<Covered, String> {
             break;
         }
         let spotify = (!spotify.is_empty()).then_some(spotify.as_str());
-        let made = crate::generate::draft(&crate::generate::slugify(name), Some(name), None, spotify, &known)
-            .and_then(|draft| install::adopt_draft(&dir, &mut catalog, draft));
+        let made = install::draft_for_coverage(name, spotify, &known)
+            .and_then(|covering| install::adopt_covering(&dir, &mut catalog, covering, &mut backlog, &mut discographies));
         let failed = match made {
             Ok(slug) => {
                 written.push(slug);
                 None
             }
-            Err(why) => Some(format!("{name} — {why}")),
+            Err(why) => {
+                // not a failure of the step: fetched behind (0094, 3)
+                backlog.add(crate::backlog::Item::Artist { name: name.clone(), spotify: spotify.unwrap_or_default().to_string() });
+                Some(format!("{name} — {why}"))
+            }
         };
         progress(SetupProgress::Card { done: i + 1, total, failed });
     }
-    let mut note = None;
+    let mut note = backlog.save().err().map(|why| format!("what is left to fetch was not kept ({why})"));
     if !written.is_empty() {
         progress(SetupProgress::Vectorizing);
         let texts = install::texts_of(&catalog, &written);
         let (_, vectors, commit) = install::vectorize_and_commit(&dir, &written, &texts);
-        note = match (vectors, commit) {
+        let discography_commit = install::commit_discographies(&dir, &discographies);
+        note = match (vectors, commit.and(discography_commit)) {
             (_, Err(why)) => Some(format!("the cards are written but not committed ({why})")),
             (Some(why), _) => Some(format!("the vectors were not made ({why}) — forkstify vectors will catch up")),
-            _ => None,
+            _ => note,
         };
     }
-    Ok(Covered { made: written.len(), stopped, note })
+    Ok(Covered { made: written.len(), queued: backlog.waiting(), stopped, note })
 }
 
 /// The catalog step's three ways (and the git one's two).
@@ -526,5 +536,70 @@ mod tests {
         assert!(matches!(check(&work.display().to_string(), None), Ok(Access::Catalog)));
         assert!(check(&root.join("nowhere").display().to_string(), None).unwrap_err().starts_with("no access"));
         let _ = std::fs::remove_dir_all(&root);
+    }
+}
+
+/// Step 8 run whole on the profile the environment names — a trial, by
+/// hand, of 0094 on a real library (`--ignored`, the XDG directories set).
+#[cfg(test)]
+mod trial {
+    #[test]
+    #[ignore]
+    fn cover_the_library() {
+        crate::profile::set_active(&crate::profile::last_used().expect("a profile named in last-profile"));
+        let started = std::time::Instant::now();
+        let covered = super::cover(|p| {
+            if let super::SetupProgress::Card { failed: Some(why), .. } = p {
+                println!("queued: {why}");
+            }
+        })
+        .expect("step 8");
+        let calls = crate::generate::MB_CALLS.load(std::sync::atomic::Ordering::Relaxed);
+        println!("{covered:?} in {:.1} s, {calls} call(s) to MusicBrainz's API", started.elapsed().as_secs_f64());
+    }
+
+    /// The backlog step 8 left, emptied as the session would (0094, 4),
+    /// through MusicBrainz's API: what each item gave, nothing written.
+    #[test]
+    #[ignore]
+    fn empty_the_backlog() {
+        crate::profile::set_active(&crate::profile::last_used().expect("a profile named in last-profile"));
+        let catalog = crate::catalog::Catalog::load(&super::catalog_dir()).expect("the catalog");
+        let known = crate::generate::Known::of(&catalog);
+        let backlog = crate::backlog::Backlog::load();
+        let items: Vec<crate::backlog::Item> = backlog
+            .discographies
+            .iter()
+            .map(|w| crate::backlog::Item::Discography { slug: w.key.clone() })
+            .chain(backlog.artists.iter().map(|w| crate::backlog::Item::Artist { name: w.key.clone(), spotify: w.spotify.clone() }))
+            .collect();
+        let (mut found, mut later, mut unknown) = (0, 0, 0);
+        for item in &items {
+            let mbid = match item {
+                crate::backlog::Item::Discography { slug } => catalog.cards.get(slug).and_then(|c| c.mbid.clone()),
+                _ => None,
+            };
+            let started = std::time::Instant::now();
+            let what = match crate::backlog::fetch(item, mbid.as_deref(), &known) {
+                Ok(crate::backlog::Backfill::Discography(d)) => {
+                    found += 1;
+                    format!("{} release(s)", d.releases.len())
+                }
+                Ok(crate::backlog::Backfill::Card(draft)) => {
+                    found += 1;
+                    format!("card {} · discography {}", draft.mbid, draft.discography.map_or("to fetch".into(), |d| d.releases.len().to_string()))
+                }
+                Err(why) if crate::backlog::is_final(&why) => {
+                    unknown += 1;
+                    format!("to identify by hand — {why}")
+                }
+                Err(why) => {
+                    later += 1;
+                    format!("later — {why}")
+                }
+            };
+            println!("{item:?}: {what} ({:.1} s)", started.elapsed().as_secs_f64());
+        }
+        println!("{} items: {found} found, {later} for later, {unknown} to identify by hand", items.len());
     }
 }

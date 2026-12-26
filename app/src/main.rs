@@ -549,6 +549,7 @@ fn session_thread(app: AppHandle, mut requests: mpsc::UnboundedReceiver<Request>
                 _ = tick.tick() => {
                     session.watch_sound();
                     session.warm();
+                    session.backfill();
                 }
             }
             session.fetch_art();

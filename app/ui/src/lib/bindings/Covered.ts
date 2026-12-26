@@ -9,6 +9,11 @@ export type Covered = {
  */
 made: number, 
 /**
+ * What the hub's files could not give — an artist, a discography —,
+ * fetched behind once forkstify is open (0094, 3–4).
+ */
+queued: number, 
+/**
  * Stopped before the end: the cards made are kept.
  */
 stopped: boolean, 

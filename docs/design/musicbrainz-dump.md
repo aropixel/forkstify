@@ -824,7 +824,15 @@ tagged.
 20. **Giving a Spotify link back to MusicBrainz** (0095, 5): whether
     MusicBrainz's artist edit form can be seeded with a URL and its type
     from a link, so that Joel's gesture is one click per merged pair;
-    not verified.
+    not verified. Read 2026-12-26 in MusicBrainz's list of external
+    resources: **SAMBL** (sambl.lioncat6.com) shows which of a streaming
+    artist's releases MusicBrainz links — the same evidence as 0095's, a
+    check for the reviewer —; **Harmony** (harmony.pulsewidth.org.uk, open
+    source) and **a-tisket** seed a *release* from its Spotify address;
+    whether Harmony also offers the artist's link, to check. The same
+    list points to the **Live Data Feed** (replication packets), which
+    could replace the full export the workflow downloads twice a week —
+    its terms not read.
 9. ~~**The name → MBID index's threshold**~~ — 0088: the top 50,000 by
    fame and every card, the albums beside, ~9 MB gzip.
 10. **The search in memory**, tried on real queries once the reference

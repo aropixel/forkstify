@@ -3,6 +3,7 @@
 //! Its modules stay public while the slices of 0033 move to the
 //! frontier; the frontier then becomes its only public surface (0032).
 pub mod albums;
+pub mod backlog;
 pub mod catalog;
 pub mod config;
 pub mod edit;

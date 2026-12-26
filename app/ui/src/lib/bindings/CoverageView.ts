@@ -10,13 +10,9 @@ export type CoverageView = {
  */
 top_with: number, top: number, 
 /**
- * The artists above the floor with no card, best first, capped.
+ * Every artist of the library with no card, best first (0094, 1).
  */
 missing: Array<string>, 
-/**
- * How many more above the floor, past the cap.
- */
-more: number, 
 /**
  * The vectorizing model is on this computer already (241 MB if not).
  */

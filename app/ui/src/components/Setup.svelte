@@ -363,7 +363,7 @@
       { label: t("catalog"), value: done ?? t("ready"), off: false },
       { label: t("what you know"), value: sk(5) ?? (artists !== null ? fill(plural(artists, "{count} artist", "{count} artists"), { count: fmt(artists) }) + (counted !== null ? " · " + plural(counted, "{n} playlist", "{n} playlists") : "") : t("nothing imported")), off: !!skipped[5] || artists === null },
       { label: t("comfort zone"), value: `${comfort} · ${t(COMFORT[comfort])}`, off: false },
-      { label: t("coverage"), value: sk(8) ?? (covered ? plural(covered.made, "{n} card created for your most played artists", "{n} cards created for your most played artists") : cov && cov.missing.length === 0 ? t("every artist you play often has a card") : t("nothing created")), off: !!skipped[8] || !covered },
+      { label: t("coverage"), value: sk(8) ?? (covered ? plural(covered.made, "{n} card created for your library", "{n} cards created for your library") : cov && cov.missing.length === 0 ? t("every artist of your library has a card") : t("nothing created")), off: !!skipped[8] || !covered },
     ];
   });
 
@@ -633,7 +633,7 @@
         </div>
 
       {:else if step === "coverage"}
-        <h1 class="h">{t("cover the artists you play most")}</h1>
+        <h1 class="h">{t("a card for every artist of your library")}</h1>
         {#if !harvested}
           <div class="box"><p class="p">{t("Import your library first (step 5): the cards to make come from it.")}</p></div>
         {:else if covState === "loading" || covState === "idle"}
@@ -645,11 +645,10 @@
         {:else if cov}
           {@const n = cov.missing.length}
           <p class="p">{t("A branch can only start from an artist that has a card.")} <span class="b">{t("{with} of your {top} most present artists already have one.", { with: cov.top_with, top: cov.top })}</span>
-            {#if n > 0}{plural(n, "forkstify can create {n} more card to cover the rest, about 3 seconds each.", "forkstify can create {n} more cards to cover the rest, about 3 seconds each.")}{/if}</p>
+            {#if n > 0}{plural(n, "forkstify can create the {n} card still missing, in a moment.", "forkstify can create the {n} cards still missing, in a moment.")}{/if}</p>
           {#if n === 0}
-            <div class="box ok" role="status"><h2 class="box-t">✓ {t("every artist you play often has a card")}</h2></div>
+            <div class="box ok" role="status"><h2 class="box-t">✓ {t("every artist of your library has a card")}</h2></div>
           {:else if covState === "ready"}
-            {#if cov.more > 0}<p class="p small meta">{t("{n} more after these, for another time.", { n: cov.more })}</p>{/if}
             <div class="row"><button class="btn pri" onclick={makeCards}>{plural(n, "create {n} card", "create {n} cards")}</button></div>
           {:else}
             <div class="box">
@@ -670,6 +669,7 @@
                 <div class="row"><button class="btn" onclick={makeCards}>{t("create the rest")}</button><span class="meta">{t("or continue: you can do it later from setup, in the header")}</span></div>
               {/if}
               {#each covFailed as f}<p class="p small meta">✕ {f.why}</p>{/each}
+              {#if covered && covered.queued > 0}<p class="p small meta">{plural(covered.queued, "{n} more thing to fetch from MusicBrainz: forkstify does it behind, once open.", "{n} more things to fetch from MusicBrainz: forkstify does them behind, once open.")}</p>{/if}
               {#if covered?.note}<p class="p small warn">{covered.note}</p>{/if}
               {#if covWhy}<p class="p small warn">{covWhy}</p>{/if}
             </div>

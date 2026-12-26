@@ -209,18 +209,21 @@ export const setup: Record<string, string> = {
   "It stays inside what you already know.": "Uniquement ce que vous connaissez déjà.",
 
   // the coverage
-  "cover the artists you play most": "Créer les fiches de vos artistes préférés",
+  "a card for every artist of your library": "Une fiche pour chaque artiste de votre bibliothèque",
   "Import your library first (step 5): the cards to make come from it.":
     "Importez d'abord votre bibliothèque (étape 5) : c'est d'elle que viennent les fiches à créer.",
   "looking at your catalog…": "Analyse de votre catalogue…",
   "A branch can only start from an artist that has a card.": "Une branche ne peut partir que d'un artiste qui a une fiche.",
   "{with} of your {top} most present artists already have one.": "{with} de vos {top} artistes les plus écoutés en ont déjà une.",
-  "forkstify can create {n} more card to cover the rest, about 3 seconds each.":
-    "forkstify peut créer la fiche manquante, en 3 secondes environ.",
-  "forkstify can create {n} more cards to cover the rest, about 3 seconds each.":
-    "forkstify peut créer les {n} fiches manquantes, environ 3 secondes chacune.",
-  "every artist you play often has a card": "Tous vos artistes les plus écoutés ont une fiche",
-  "{n} more after these, for another time.": "Encore {n} après celles-ci, pour une prochaine fois.",
+  "forkstify can create the {n} card still missing, in a moment.":
+    "forkstify peut créer la fiche manquante, en un instant.",
+  "forkstify can create the {n} cards still missing, in a moment.":
+    "forkstify peut créer les {n} fiches manquantes, en quelques instants.",
+  "every artist of your library has a card": "Tous les artistes de votre bibliothèque ont une fiche",
+  "{n} more thing to fetch from MusicBrainz: forkstify does it behind, once open.":
+    "Encore un élément à chercher sur MusicBrainz : forkstify s'en charge en arrière-plan, une fois ouvert.",
+  "{n} more things to fetch from MusicBrainz: forkstify does them behind, once open.":
+    "Encore {n} éléments à chercher sur MusicBrainz : forkstify s'en charge en arrière-plan, une fois ouvert.",
   "create {n} card": "Créer {n} fiche",
   "create {n} cards": "Créer {n} fiches",
   "creating cards…": "Création des fiches…",
@@ -248,8 +251,8 @@ export const setup: Record<string, string> = {
   "{n} playlist": "{n} playlist",
   "{n} playlists": "{n} playlists",
   "nothing imported": "Rien d'importé",
-  "{n} card created for your most played artists": "{n} fiche créée pour vos artistes les plus écoutés",
-  "{n} cards created for your most played artists": "{n} fiches créées pour vos artistes les plus écoutés",
+  "{n} card created for your library": "{n} fiche créée pour votre bibliothèque",
+  "{n} cards created for your library": "{n} fiches créées pour votre bibliothèque",
   "nothing created": "Aucune fiche créée",
   "open forkstify": "Ouvrir forkstify",
   "Then pick an artist on the home page, or let forkstify draw one.":
@@ -298,11 +301,11 @@ export const setup: Record<string, string> = {
   "change": "Modifier",
   "How far from what you know forkstify may go when it chooses for you, from 5, {cocoon}, to 0, {exploration}. You can change it at any moment while listening, in the header.":
     "Jusqu'où forkstify peut s'éloigner de ce que vous connaissez quand il choisit pour vous, de 5, {cocoon}, à 0, {exploration}. Vous pouvez la changer à tout moment pendant l'écoute, dans l'en-tête.",
-  "Cover the artists you play most": "Créer les fiches de vos artistes préférés",
+  "A card for every artist of your library": "Une fiche pour chaque artiste de votre bibliothèque",
   "{with} of your {top} most present artists have a card": "{with} de vos {top} artistes les plus écoutés ont une fiche",
   " · {n} more would cover the rest": " · {n} fiche(s) manquante(s)",
-  "A card for each artist you play often.": "Une fiche pour chaque artiste que vous écoutez souvent.",
+  "A card for each artist of your library.": "Une fiche pour chaque artiste de votre bibliothèque.",
   "check again": "Vérifier à nouveau",
-  "A branch can only start from an artist that has a card. About 3 seconds each. You can stop at any time: what is created is kept.":
-    "Une branche ne peut partir que d'un artiste qui a une fiche. Environ 3 secondes par fiche. Vous pouvez arrêter à tout moment : les fiches créées sont conservées.",
+  "A branch can only start from an artist that has a card. You can stop at any time: what is created is kept, and what the hub lacks is fetched behind.":
+    "Une branche ne peut partir que d'un artiste qui a une fiche. Vous pouvez arrêter à tout moment : les fiches créées sont conservées, et ce qui manque au hub est cherché en arrière-plan.",
 };

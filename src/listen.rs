@@ -203,6 +203,7 @@ async fn async_run(
                 // a lost session is opened again by itself, off the loop
                 live.session.watch_sound();
                 live.session.warm();
+                live.session.backfill();
                 if live.session.progress().as_ref().is_some_and(|p| p.running) || live.toast_active() {
                     live.paint();
                 }

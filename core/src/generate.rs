@@ -193,7 +193,28 @@ static MB_LAST: std::sync::Mutex<Option<std::time::Instant>> = std::sync::Mutex:
 /// files spare is seen (`forkstify mb --look`).
 pub static MB_CALLS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
+thread_local! {
+    /// Set by `files_only`: this thread asks MusicBrainz's API nothing.
+    static FILES_ONLY: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// What a call to the API answers inside `files_only`.
+pub const NOT_IN_FILES: &str = "not in the hub's files";
+
+/// Run `work` on the hub's files alone (0094, 2): every call it would make
+/// to MusicBrainz's API fails at once with `NOT_IN_FILES`, so the setup's
+/// cards never wait on MusicBrainz's mood; what fails is queued.
+pub fn files_only<T>(work: impl FnOnce() -> T) -> T {
+    let before = FILES_ONLY.with(|f| f.replace(true));
+    let out = work();
+    FILES_ONLY.with(|f| f.set(before));
+    out
+}
+
 pub fn musicbrainz(path: &str) -> Result<Option<serde_json::Value>, String> {
+    if FILES_ONLY.with(|f| f.get()) {
+        return Err(NOT_IN_FILES.to_string());
+    }
     MB_CALLS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let mut last = MB_LAST.lock().unwrap_or_else(|e| e.into_inner());
     if let Some(at) = *last {

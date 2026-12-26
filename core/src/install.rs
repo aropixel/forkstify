@@ -116,6 +116,62 @@ pub fn clone_catalog(cloner: &Cloner, local: bool) -> Result<PathBuf, String> {
     Ok(target)
 }
 
+/// A card of the library's coverage, drafted (0094, 2): from the hub's
+/// files alone when they are reachable — no call to MusicBrainz's API, so
+/// the step never waits on it —, with its discography when the files hold
+/// it. `discography` is `None` when it is to be fetched behind. Without
+/// the hub's files the card comes from the API, as before 0094, and its
+/// discography is left to the backlog. Blocking.
+pub struct Covering {
+    pub draft: crate::generate::Draft,
+    pub discography: Option<crate::releases::Discography>,
+}
+
+pub fn draft_for_coverage(name: &str, spotify: Option<&str>, known: &crate::generate::Known) -> Result<Covering, String> {
+    let slug = crate::generate::slugify(name);
+    if crate::mb::address().is_none() {
+        let draft = crate::generate::draft(&slug, Some(name), None, spotify, known)?;
+        return Ok(Covering { draft, discography: None });
+    }
+    crate::generate::files_only(|| {
+        let draft = crate::generate::draft(&slug, Some(name), None, spotify, known)?;
+        let discography = crate::releases::harvest(&draft.mbid).ok();
+        Ok(Covering { draft, discography })
+    })
+}
+
+/// A coverage card taken in (`adopt_draft`), its discography written when
+/// it came — the slug pushed to `discographies`, for their commit — or
+/// queued in the backlog when it did not (0094, 3). An empty discography
+/// writes no file (0028 §4).
+pub fn adopt_covering(
+    dir: &Path,
+    catalog: &mut crate::catalog::Catalog,
+    covering: Covering,
+    backlog: &mut crate::backlog::Backlog,
+    discographies: &mut Vec<String>,
+) -> Result<String, String> {
+    let slug = adopt_draft(dir, catalog, covering.draft)?;
+    match covering.discography {
+        Some(d) if d.releases.is_empty() => {}
+        Some(d) => match crate::releases::write_file(dir, &slug, &d) {
+            Ok(_) => discographies.push(slug.clone()),
+            Err(_) => backlog.add(crate::backlog::Item::Discography { slug: slug.clone() }),
+        },
+        None => backlog.add(crate::backlog::Item::Discography { slug: slug.clone() }),
+    }
+    Ok(slug)
+}
+
+/// The coverage's discographies, in one commit beside the cards'.
+pub fn commit_discographies(dir: &Path, slugs: &[String]) -> Result<(), String> {
+    if slugs.is_empty() {
+        return Ok(());
+    }
+    let subject = format!("library: {} discographies from the hub's files", slugs.len());
+    crate::sync::commit_folder(dir, "discography", &subject, Some(&slugs.join("\n")), "discography").map(|_| ())
+}
+
 /// A card generated for the library's coverage, taken in: written, the
 /// `audience` links pointing at it checked (0026), added to the catalog in
 /// memory. Its slug, or why not. The batch commit comes after.

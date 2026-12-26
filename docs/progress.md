@@ -147,7 +147,30 @@ MusicBrainz, 3 projects), 12 artists had no card (9 not found by name,
 gaps queued in the background (0094); widening the files is not needed
 if a card's Spotify link can be contributed with its evidence and
 reviewed by him (0095).
-Next: 0094 in the code.
+**0094 in the code** (2026-12-26). The coverage step covers the whole
+library — no floor, no ceiling (`library::coverage`); a card is drafted
+from the hub's files alone (`generate::files_only`: every call to the
+API fails at once inside it), with its discography when they hold it
+(`install::draft_for_coverage`, `adopt_covering`), the cards and their
+vectors in one commit, the discographies in another; what is missing
+goes to `backlog.toml` in the state directory (`core/src/backlog.rs`:
+artists and discographies, a wait doubling from a minute to six hours,
+an artist MusicBrainz does not know kept *to identify by hand*). The
+session empties it on the second's tick (`Session::backfill`, one item
+at a time, never while a generation or a harvest of the listener's waits
+on MusicBrainz; a card found is born `After::Behind`, without a word,
+never over a card of the same slug). The app's and the terminal's
+step 8 say it. Tried on a scratch profile, the reference cloned and
+Joel's library: **175 cards in 8.5 s, vectors included, no call to the
+API**, 141 discographies from the files; 51 items queued (17 artists,
+34 discographies). The backlog emptied through the API that evening:
+19 found, **23 turned away "busy"** — calls of 30 to 60 s —, 9 to
+identify by hand (the API did find two artists the files had not:
+Adriana Paz, Chasing Mirrors). Joel: MusicBrainz's API limits make it
+unusable. Still to do for 0094: listing the artists to identify by hand
+in the interfaces.
+Next: Joel's call on not calling the API any more (0096 proposed: the
+discographies of every artist in the hub's files).
 
 ## Melancholic French rap in the reference (2026-12-23)
 
