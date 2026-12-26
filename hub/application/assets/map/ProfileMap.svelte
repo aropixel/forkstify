@@ -3,7 +3,8 @@
   // ground, the artists as discs sized by familiarity, the links as
   // lines, blue the shared catalog's, yellow the owner's, thicker the
   // closer — and its layout (layout.ts, copied from the app). Read only:
-  // drag to move, ctrl + wheel or the buttons to zoom, click an artist.
+  // drag to move, ctrl + wheel, a pinch or the buttons to zoom, click an
+  // artist.
   import { onMount } from "svelte";
   import { layout, type Point } from "./layout";
 
@@ -99,30 +100,68 @@
     if (hit) { sel = hit.slug; frame(hit.slug); }
   }
 
-  // the ground moves with the pointer; a short press on an artist picks it
+  // the ground moves with the pointer; a short press on an artist picks it;
+  // two fingers pinch to zoom (Joel, 2026-12-26: no way to zoom on a phone)
   let press: { x: number; y: number; vx: number; vy: number; moved: boolean } | null = null;
+  const fingers = new Map<number, { x: number; y: number }>();
+  let pinch: { d: number } | null = null;
+  const spread = () => { const [a, b] = [...fingers.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
   function down(e: PointerEvent) {
-    if (e.button !== 0) return;
-    press = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y, moved: false };
+    // the zoom buttons take their own clicks: a capture would swallow them
+    if (e.button !== 0 || (e.target as HTMLElement).closest(".pm-zoom")) return;
+    fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     box?.setPointerCapture(e.pointerId);
+    if (fingers.size === 2) {
+      pinch = { d: spread() };
+      press = null;
+      return;
+    }
+    press = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y, moved: false };
   }
   function move(e: PointerEvent) {
+    if (fingers.has(e.pointerId)) fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinch && fingers.size === 2) {
+      const d = spread();
+      const [a, b] = [...fingers.values()];
+      const r = box!.getBoundingClientRect();
+      if (pinch.d > 0) zoomAt((a.x + b.x) / 2 - r.left, (a.y + b.y) / 2 - r.top, d / pinch.d);
+      pinch.d = d;
+      return;
+    }
     if (!press) return;
     const dx = e.clientX - press.x, dy = e.clientY - press.y;
     if (Math.abs(dx) + Math.abs(dy) > 4) press.moved = true;
     if (press.moved) view = { ...view, x: press.vx + dx, y: press.vy + dy };
   }
   function up(e: PointerEvent) {
+    fingers.delete(e.pointerId);
+    if (pinch) {
+      if (fingers.size < 2) pinch = null;
+      return;
+    }
     if (press && !press.moved) {
       const slug = (document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null)?.closest<HTMLElement>("[data-slug]")?.dataset.slug ?? null;
       pick(slug);
     }
     press = null;
   }
+  function cancel(e: PointerEvent) {
+    fingers.delete(e.pointerId);
+    pinch = null;
+    press = null;
+  }
+  // the wheel alone scrolls the page: a moment's word says how to zoom
+  let told = $state(false);
+  let telling: ReturnType<typeof setTimeout> | undefined;
   function wheel(e: WheelEvent) {
-    // the page scrolls; ctrl (or a pinch) zooms
-    if (!e.ctrlKey && !e.metaKey) return;
+    if (!e.ctrlKey && !e.metaKey) {
+      told = true;
+      clearTimeout(telling);
+      telling = setTimeout(() => (told = false), 1500);
+      return;
+    }
     e.preventDefault();
+    told = false;
     const r = box!.getBoundingClientRect();
     zoomAt(e.clientX - r.left, e.clientY - r.top, Math.exp(-e.deltaY * 0.0015));
   }
@@ -147,7 +186,7 @@
 
   <div class="pm-body" class:open={sel !== null}>
     <div class="pm-map" class:deep={sel !== null} bind:this={box} bind:clientWidth={width} bind:clientHeight={height}
-      onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={() => (press = null)} onwheel={wheel} role="application" aria-label={words.hint}>
+      onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={cancel} onwheel={wheel} role="application" aria-label={words.hint}>
       <div class="pm-world" style="transform: translate({view.x}px, {view.y}px) scale({view.k})">
         <svg class="pm-edges" viewBox="-20000 -20000 40000 40000" aria-hidden="true">
           {#each links as l}
@@ -171,6 +210,7 @@
           {/if}
         {/each}
       </div>
+      {#if told}<p class="pm-told" role="status">{words.wheel}</p>{/if}
       <div class="pm-zoom">
         <button type="button" class="sg-btn sg-btn-s" aria-label={words.closer} onclick={() => zoomAt(width / 2, height / 2, 1.4)}>+</button>
         <button type="button" class="sg-btn sg-btn-s" aria-label={words.farther} onclick={() => zoomAt(width / 2, height / 2, 1 / 1.4)}>−</button>
@@ -240,6 +280,8 @@
   .pm-node.sel .label { font-weight: 700; }
   /* a name over the discs around it */
   .pm-node.named, .pm-node.sel { z-index: 2; }
+  .pm-told { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); margin: 0; padding: 10px 18px; border-radius: var(--radius-pill);
+    background: rgba(8, 10, 18, .8); backdrop-filter: blur(6px); color: var(--ink); pointer-events: none; }
   .pm-zoom { position: absolute; right: 14px; bottom: 14px; display: flex; gap: 6px; }
   .pm-zoom button { background: rgba(8, 10, 18, .7); backdrop-filter: blur(6px); }
   .pm-panel { position: relative; padding: 22px; }
