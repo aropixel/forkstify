@@ -65,6 +65,20 @@ final class BuildsTest extends TestCase
         self::assertFileDoesNotExist($this->root.'/public/mb/latest.json');
     }
 
+    public function testABuildPublishedAgainUnderItsNameIsFetchedAgain(): void
+    {
+        $builds = $this->builds();
+        $published = ['build' => '20261216', 'assets' => $this->publish('20261216')];
+        self::assertFalse($builds->served($published));
+        $builds->install('20261216', $published['assets']);
+        self::assertTrue($builds->served($published));
+
+        // the workflow's force: the same name, other files
+        $this->served[$published['assets']['SHA256SUMS']] = 'other sums';
+        self::assertFalse($builds->served($published));
+        self::assertTrue($builds->served(['build' => '20261209', 'assets' => []]), 'an older build is never taken');
+    }
+
     public function testTwoBuildsAreKept(): void
     {
         $builds = $this->builds();

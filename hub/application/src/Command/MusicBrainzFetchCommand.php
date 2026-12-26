@@ -28,9 +28,8 @@ final class MusicBrainzFetchCommand
 
             return 0;
         }
-        $current = $this->builds->current();
-        if (null !== $current && $current >= $published['build']) {
-            $io->note(\sprintf('The MusicBrainz files are at %s already.', $current));
+        if ($this->builds->served($published)) {
+            $io->note(\sprintf('The MusicBrainz files are at %s already.', $this->builds->current()));
 
             return 0;
         }

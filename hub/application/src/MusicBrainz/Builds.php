@@ -57,6 +57,31 @@ class Builds
         return $found;
     }
 
+    /**
+     * Whether the build published is served already: a newer one is, or
+     * this one with the same checksums — a build published again under its
+     * name (the workflow's `force`) is fetched again.
+     *
+     * @param array{build: string, assets: array<string, string>} $published
+     */
+    public function served(array $published): bool
+    {
+        $current = $this->current();
+        if (null === $current || $current < $published['build']) {
+            return false;
+        }
+        if ($current > $published['build']) {
+            return true;
+        }
+        $kept = @file_get_contents(\sprintf('%s/%s/SHA256SUMS', $this->directory, $current));
+        $url = $published['assets']['SHA256SUMS'] ?? null;
+        if (false === $kept || null === $url) {
+            return false;
+        }
+
+        return $kept === $this->http->request('GET', $url, ['headers' => ['User-Agent' => 'forkstify-hub']])->getContent();
+    }
+
     /** The build the apps are told of, if any. */
     public function current(): ?string
     {
@@ -81,7 +106,8 @@ class Builds
         }
         $this->mkdir($this->incoming);
         $this->mkdir($this->directory.'/changes');
-        $sums = $this->checksums($this->http->request('GET', $assets['SHA256SUMS'], ['headers' => ['User-Agent' => 'forkstify-hub']])->getContent());
+        $sumsText = $this->http->request('GET', $assets['SHA256SUMS'], ['headers' => ['User-Agent' => 'forkstify-hub']])->getContent();
+        $sums = $this->checksums($sumsText);
 
         $partial = \sprintf('%s/.%s.partial', $this->directory, $build);
         $this->remove($partial);
@@ -106,6 +132,8 @@ class Builds
                     unlink($file);
                 }
             }
+            // kept to tell a build published again under its name
+            file_put_contents($partial.'/SHA256SUMS', $sumsText);
             $final = $this->directory.'/'.$build;
             $this->remove($final);
             rename($partial, $final);
