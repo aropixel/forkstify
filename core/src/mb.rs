@@ -63,6 +63,30 @@ pub fn name_key(name: &str) -> Option<String> {
     (!key.is_empty()).then_some(key)
 }
 
+/// What a name found without its article loses in the names' order: it
+/// comes after every artist named so exactly, whatever their fame.
+const BARE: f32 = 1000.0;
+
+/// The articles a name may open with, in the languages of the catalog's
+/// artists; "the" is already left out of the key itself.
+const ARTICLES: &[&str] = &["les", "le", "la", "l'", "l’", "los", "las", "el", "il", "lo", "gli", "die", "der", "das", "de", "het", "os", "as", "a", "an"];
+
+/// A name without its leading article, when it opens with one and goes
+/// on: "Les Frères Misère" gives "Frères Misère", "L'Impératrice"
+/// "Impératrice".
+fn without_article(name: &str) -> Option<String> {
+    ARTICLES.iter().find_map(|article| {
+        let at = name.char_indices().nth(article.chars().count()).map_or(name.len(), |(i, _)| i);
+        if name[..at].to_lowercase() != *article {
+            return None;
+        }
+        let elided = article.ends_with('\'') || article.ends_with('’');
+        let rest = if elided { &name[at..] } else { name[at..].strip_prefix(' ')? };
+        let rest = rest.trim();
+        (!rest.is_empty()).then(|| rest.to_string())
+    })
+}
+
 /// A field of the dump, PostgreSQL's COPY text unescaped; `\N` is None.
 fn field(raw: &str) -> Option<String> {
     if raw == "\\N" {
@@ -792,8 +816,19 @@ pub fn build(dump: &Path, cards: &HashSet<String>, out: &Path, build: &str, prev
             .chain(a.alias_names.iter())
             .filter_map(|n| name_key(n))
             .collect();
+        // the name without its leading article too — Les Frères Misère
+        // for "Frères Misère" —, behind every artist really named so
+        let bare: HashSet<String> = std::iter::once(&a.name)
+            .chain(a.alias_names.iter())
+            .filter_map(|n| without_article(n))
+            .filter_map(|n| name_key(&n))
+            .filter(|k| !keys.contains(k))
+            .collect();
         for key in keys {
             names.entry(key).or_default().push((score, entry.clone()));
+        }
+        for key in bare {
+            names.entry(key).or_default().push((score - BARE, entry.clone()));
         }
     }
     let artists_count = artists.len();
@@ -1167,6 +1202,11 @@ mod tests {
         assert_eq!(name_key("Молчат Дома").as_deref(), Some("молчатдома"));
         assert_eq!(name_key("DJ Молот").as_deref(), Some("djмолот"));
         assert_eq!(name_key("!!!"), None);
+        assert_eq!(without_article("Les Frères Misère").as_deref(), Some("Frères Misère"));
+        assert_eq!(without_article("L’Impératrice").as_deref(), Some("Impératrice"));
+        assert_eq!(without_article("La"), None);
+        assert_eq!(without_article("Lady Gaga"), None);
+        assert_eq!(without_article("Ana Moura"), None);
     }
 
     #[test]

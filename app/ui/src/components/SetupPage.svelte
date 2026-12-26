@@ -10,6 +10,7 @@
   import { t, plural, fill } from "../lib/i18n/index.svelte";
   import Icon from "./Icon.svelte";
   import SettingsNav from "./SettingsNav.svelte";
+  import ToIdentify from "./ToIdentify.svelte";
   import type { SetupState } from "../lib/bindings/SetupState";
   import type { CoverageView } from "../lib/bindings/CoverageView";
 
@@ -113,6 +114,7 @@
                 onclick={() => { if (i.key !== "catalog") doing = i.key; }}>{i.blocked ?? i.action}</button>
             {:else}<span></span>{/if}
             {#if open === i.key}<p class="more meta small">{i.detail}</p>{/if}
+            {#if i.key === "coverage" && setup?.harvested}<div class="more"><ToIdentify onchange={refresh} /></div>{/if}
           </div>
         {/each}
       </section>

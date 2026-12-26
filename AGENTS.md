@@ -416,7 +416,13 @@ The detail is in `docs/decisions/`. In summary:
   a discography or an artist they lack queued in the state directory and
   fetched in the background at MusicBrainz's pace, tried again when it
   is busy; one still unknown listed to identify by hand
-  ([0094](docs/decisions/0094-every-library-artist-gets-a-card.md)).
+  ([0094](docs/decisions/0094-every-library-artist-gets-a-card.md));
+  that list is shown — under the setup page's coverage in the app, with
+  `:generate` in the terminal —, an artist identified by pasting its
+  MusicBrainz page (kept and asked again at the files' next build when
+  they lack it) or set aside, no card wanted, no longer counted missing;
+  the names index also holds each name without its leading article
+  ([0097](docs/decisions/0097-the-artists-to-identify-by-hand.md)).
 - **Proposing a selection, from "my catalog"**: *changed by me* is the way
   in, across every state; a box per artist, the change in plain words,
   one pull request with the chosen paths only; git store only for now

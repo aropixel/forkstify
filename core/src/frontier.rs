@@ -132,6 +132,13 @@ pub enum Command {
     /// Make the card of an artist by name, MusicBrainz id and Spotify id
     /// optional — over an existing card only with an id.
     Generate { name: String, mbid: Option<String>, spotify: Option<String> },
+    /// An artist of the library the hub's files did not identify, named
+    /// by hand (0097, 2): its MusicBrainz page or bare MBID pasted, the
+    /// library's Spotify id kept unless another is pasted.
+    Identify { name: String, musicbrainz: String, spotify: Option<String> },
+    /// An artist of the library set aside — no card wanted —, or taken
+    /// back (0097, 3).
+    SetAside { name: String, aside: bool },
     /// Put tracks in the queue.
     Queue { stops: Vec<Stop>, place: Place },
     /// A new journey from a seed.
@@ -548,6 +555,8 @@ impl Session {
             Command::ProposeSelection { slugs, word } => self.propose_selection(slugs, word),
             Command::FetchReference => self.fetch_reference(),
             Command::Generate { name, mbid, spotify } => self.generate_named(&name, mbid, spotify),
+            Command::Identify { name, musicbrainz, spotify } => self.identify(&name, &musicbrainz, spotify.as_deref()),
+            Command::SetAside { name, aside } => self.set_aside(&name, aside),
             Command::SpotifyAlbum { row } => {
                 if !self.spotify_album(row) {
                     return Applied::Refused;

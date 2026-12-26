@@ -199,8 +199,31 @@ the four track passes 6 minutes on the runner, the whole build 7.5. Its
 change list counts 730,798 keys (26 MB), once: every discography the
 previous build lacked. v0.3.0 stays the latest release. The dev hub took
 it in 2 min 17 s, the two builds 3.6 GB on disk.
-Still to do for 0094: listing the artists to identify by hand in the
-interfaces.
+
+**The artists to identify by hand, in the interfaces (0097, 2026-12-26).**
+The trial profile's 17 artists were checked one by one against the dump:
+- collaborations (*Nikl Petr & Lakome Barky*, *The Ex + Tom Cora*);
+- artists MusicBrainz lacks (*Djmarkie*, *Typhillosion*…);
+- a leading article (*Les Frères Misère*);
+- Spotify duplicates (*Lo’Jo*);
+- and three MusicBrainz has but the files leave out, being credited on
+  no record the harvest keeps (*Adriana Paz*, *Mazouni*, *Chasing
+  Mirrors*).
+
+Done:
+- the list under the setup page's coverage, with Spotify, MusicBrainz's
+  search, *identify* (paste the MusicBrainz page) and *set aside*;
+- the terminal lists the names with `:generate`;
+- the names index holds names without their leading article, from the
+  hub's next build.
+
+Tried on the scratch profile: *Frères Misère* with its MBID pasted gives
+its card and discography. *Adriana Paz* answers "not in the files yet".
+That stays true until the build keeps such artists: **a question for
+Joel**. MusicBrainz has 479,579 artists linked to Spotify, the files hold
+334,229. Keeping every artist credited on any release group would add
+about 135,000 artists (1.15 M against 1.01 M); keeping those linked to
+Spotify would add the 145,789 credited on none.
 
 ## Melancholic French rap in the reference (2026-12-23)
 

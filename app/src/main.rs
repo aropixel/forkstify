@@ -101,6 +101,10 @@ fn open_artist(service: String, id: String) -> Result<(), String> {
     let url = match service.as_str() {
         "musicbrainz" if forkstify_core::generate::is_mbid(&id) => format!("https://musicbrainz.org/artist/{id}"),
         "spotify" if forkstify_core::generate::is_spotify_id(&id) => format!("https://open.spotify.com/artist/{id}"),
+        // an artist to identify by hand (0097): MusicBrainz's search on its name
+        "musicbrainz-search" if !id.trim().is_empty() => {
+            format!("https://musicbrainz.org/search?type=artist&query={}", forkstify_core::spotify::encode(id.trim()))
+        }
         _ => return Err(format!("not an artist of {service}: {id}")),
     };
     open_in_browser(&url)
@@ -211,6 +215,12 @@ async fn setup_count_playlists(app: AppHandle, chosen: Vec<forkstify_core::setup
 #[tauri::command]
 fn setup_comfort(value: u8) {
     forkstify_core::setup::set_comfort(value);
+}
+
+/// The artists to identify by hand, and those set aside (0097).
+#[tauri::command]
+async fn setup_to_identify() -> Result<Vec<forkstify_core::backlog::ToIdentify>, String> {
+    tauri::async_runtime::spawn_blocking(forkstify_core::setup::to_identify).await.map_err(|e| e.to_string())
 }
 
 /// Step 8: what it would cover.
@@ -601,7 +611,7 @@ fn main() {
                 });
             }
         })
-        .invoke_handler(tauri::generate_handler![send, ask, profile_name, search_web, open_artist, setup_state, setup_check, setup_catalog, setup_done, setup_reopen, setup_sound_phone, setup_sound_browser, setup_cancel, setup_import, setup_playlists, setup_count_playlists, setup_comfort, setup_coverage, setup_cover, language, set_language, sync_now, switch_profile])
+        .invoke_handler(tauri::generate_handler![send, ask, profile_name, search_web, open_artist, setup_state, setup_check, setup_catalog, setup_done, setup_reopen, setup_sound_phone, setup_sound_browser, setup_cancel, setup_import, setup_playlists, setup_count_playlists, setup_comfort, setup_coverage, setup_to_identify, setup_cover, language, set_language, sync_now, switch_profile])
         .run(tauri::generate_context!())
         .expect("the window did not start");
 }

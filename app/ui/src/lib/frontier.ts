@@ -21,6 +21,7 @@ import type { Imported } from "./bindings/Imported";
 import type { PlaylistChoice } from "./bindings/PlaylistChoice";
 import type { CoverageView } from "./bindings/CoverageView";
 import type { Covered } from "./bindings/Covered";
+import type { ToIdentify } from "./bindings/ToIdentify";
 
 /** A command the session could not take — not understood by a binary
  * older than its page, or the session gone — says so as a failure
@@ -123,8 +124,9 @@ export function searchWeb(query: string): Promise<void> {
   return invoke<void>("search_web", { query });
 }
 
-/** An artist's page on MusicBrainz or Spotify, in the browser. */
-export function openArtist(service: "musicbrainz" | "spotify", id: string): Promise<void> {
+/** An artist's page on MusicBrainz or Spotify, in the browser — or
+ * MusicBrainz's search on a name, for an artist to identify (0097). */
+export function openArtist(service: "musicbrainz" | "spotify" | "musicbrainz-search", id: string): Promise<void> {
   return invoke<void>("open_artist", { service, id });
 }
 
@@ -196,6 +198,11 @@ export function setupComfort(value: number): Promise<void> {
 /** Step 8: what it would cover. */
 export function setupCoverage(): Promise<CoverageView> {
   return invoke<CoverageView>("setup_coverage");
+}
+
+/** The artists of the library to identify by hand, and those set aside (0097). */
+export function setupToIdentify(): Promise<ToIdentify[]> {
+  return invoke<ToIdentify[]>("setup_to_identify");
 }
 
 /** Step 8: the cards made; `setupCancel` stops after the one being made. */

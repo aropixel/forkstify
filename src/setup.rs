@@ -799,7 +799,13 @@ impl Setup<'_> {
                 return Flow::Skip;
             }
         };
-        let coverage = library::coverage(&library, library::card_finder(&catalog));
+        let mut coverage = library::coverage(&library, library::card_finder(&catalog));
+        // an artist set aside wants no card (0097, 3); those the files did
+        // not identify are listed with the way to name them (0097, 1)
+        let held = forkstify_core::backlog::Backlog::load();
+        let aside = held.ignored();
+        coverage.missing.retain(|(name, _, _)| !aside.contains(name));
+        let unidentified: Vec<String> = held.to_identify().into_iter().filter(|a| !a.ignored).map(|a| a.name).collect();
         let base_rows = |coverage: &library::Coverage| {
             let mut rows = vec![
                 SetupRow::Title("the coverage".into()),
@@ -815,6 +821,14 @@ impl Setup<'_> {
                 rows.push(SetupRow::Bar { label: label.clone(), done: *with, total: *total, note: "with a card".into() });
             }
             rows.push(SetupRow::Blank);
+            if !unidentified.is_empty() {
+                rows.push(SetupRow::Text(format!(
+                    "{} artist(s) the hub's files did not recognize — :generate <name> <mbid> with the id of their page on musicbrainz.org; the app can also set them aside:",
+                    unidentified.len()
+                )));
+                rows.push(SetupRow::Names(unidentified.clone()));
+                rows.push(SetupRow::Blank);
+            }
             rows
         };
         if coverage.missing.is_empty() {

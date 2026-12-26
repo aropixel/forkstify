@@ -244,8 +244,17 @@ pub struct CoverageView {
 fn missing_cards() -> Result<(crate::catalog::Catalog, crate::library::Coverage), String> {
     let library = library_here()?;
     let catalog = crate::catalog::Catalog::load(&catalog_dir()).map_err(|e| format!("the catalog does not read ({e})"))?;
-    let coverage = crate::library::coverage(&library, crate::library::card_finder(&catalog));
+    let mut coverage = crate::library::coverage(&library, crate::library::card_finder(&catalog));
+    // an artist set aside wants no card (0097, 3)
+    let aside = crate::backlog::Backlog::load().ignored();
+    coverage.missing.retain(|(name, _, _)| !aside.contains(name));
     Ok((catalog, coverage))
+}
+
+/// The artists of the library the hub's files did not identify, to
+/// identify by hand, and those set aside (0097, 1).
+pub fn to_identify() -> Vec<crate::backlog::ToIdentify> {
+    crate::backlog::Backlog::load().to_identify()
 }
 
 pub fn coverage() -> Result<CoverageView, String> {
@@ -577,7 +586,7 @@ mod trial {
         for item in &items {
             let mbid = match item {
                 crate::backlog::Item::Discography { slug } => catalog.cards.get(slug).and_then(|c| c.mbid.clone()),
-                _ => None,
+                crate::backlog::Item::Artist { name, .. } => backlog.mbid_of(name),
             };
             let started = std::time::Instant::now();
             let what = match crate::backlog::fetch(item, mbid.as_deref(), &known) {

@@ -471,6 +471,9 @@ pub struct Session {
     /// look at it next.
     pub(crate) backfilling: bool,
     pub(crate) backfill_next: std::time::Instant,
+    /// The artists named by hand this session (0097, 2): their outcome is
+    /// told, where the backlog's own finds join without a word.
+    pub(crate) identifying: HashSet<String>,
     pub(crate) spotify_used: std::cell::Cell<std::time::Instant>,
     /// The free search's last query, by number: a search behind stops
     /// when another was typed since.
@@ -755,6 +758,7 @@ impl Session {
             warming: None,
             warm_next: std::time::Instant::now() + std::time::Duration::from_secs(60),
             backfilling: false,
+            identifying: HashSet::new(),
             backfill_next: std::time::Instant::now() + std::time::Duration::from_secs(20),
             spotify_used: std::cell::Cell::new(std::time::Instant::now()),
             searching: Arc::new(std::sync::atomic::AtomicU64::new(0)),
@@ -1892,7 +1896,8 @@ impl Session {
         };
         let mbid = match &item {
             crate::backlog::Item::Discography { slug } => self.catalog.cards.get(slug).and_then(|c| c.mbid.clone()),
-            crate::backlog::Item::Artist { .. } => None,
+            // the MBID given by hand, if any (0097, 2)
+            crate::backlog::Item::Artist { name, .. } => backlog.mbid_of(name),
         };
         let known = crate::generate::Known::of(&self.catalog);
         self.backfilling = true;
@@ -1912,6 +1917,11 @@ impl Session {
         self.backfilling = false;
         self.backfill_next = std::time::Instant::now() + std::time::Duration::from_secs(2);
         let mut backlog = crate::backlog::Backlog::load();
+        // named by hand this session: what comes of it is told (0097, 2)
+        let told = match &item {
+            crate::backlog::Item::Artist { name, .. } if self.identifying.remove(name) => Some(name.clone()),
+            _ => None,
+        };
         match result {
             Ok(crate::backlog::Backfill::Discography(d)) => {
                 if let crate::backlog::Item::Discography { slug } = &item {
@@ -1929,11 +1939,22 @@ impl Session {
                 if draft.discography.is_none() {
                     backlog.add(crate::backlog::Item::Discography { slug: draft.slug.clone() });
                 }
-                // born as a card asked for is, without a word
-                let _ = self.jobs_tx.send(Job::Generated { slug: draft.slug.clone(), after: After::Behind, result: Ok(draft) });
+                // born as a card asked for is, without a word unless named
+                // by hand
+                let after = if told.is_some() { After::Card } else { After::Behind };
+                self.mark_pending();
+                let _ = self.jobs_tx.send(Job::Generated { slug: draft.slug.clone(), after, result: Ok(draft) });
             }
-            Err(why) if crate::backlog::is_final(&why) => backlog.unknown(&item, &why, crate::backlog::now()),
-            Err(why) => backlog.later(&item, &why, crate::backlog::now()),
+            Err(why) => {
+                if let Some(name) = told {
+                    self.tell(Notice::GenerationFailed { name, why: why.clone() });
+                }
+                if crate::backlog::is_final(&why) {
+                    backlog.unknown(&item, &why, crate::backlog::now());
+                } else {
+                    backlog.later(&item, &why, crate::backlog::now());
+                }
+            }
         }
         let _ = backlog.save();
     }
@@ -2859,6 +2880,49 @@ impl Session {
         });
     }
 
+    /// An artist of the library named by hand (0097, 2): its MBID kept in
+    /// the backlog and asked of the hub's files at once — the card born
+    /// as the backlog's are, and told; an MBID the files do not hold yet
+    /// asked again at their next build.
+    pub fn identify(&mut self, name: &str, musicbrainz: &str, spotify: Option<&str>) {
+        let Some(mbid) = crate::generate::parse_mbid(musicbrainz.trim()) else {
+            self.tell(Notice::IdNotUnderstood { what: "MusicBrainz".to_string(), text: musicbrainz.to_string() });
+            return;
+        };
+        let spotify = match spotify.map(str::trim).filter(|t| !t.is_empty()) {
+            None => String::new(),
+            Some(text) => match crate::generate::parse_spotify_artist(text) {
+                Some(id) => id,
+                None => {
+                    self.tell(Notice::IdNotUnderstood { what: "Spotify".to_string(), text: text.to_string() });
+                    return;
+                }
+            },
+        };
+        let mut backlog = crate::backlog::Backlog::load();
+        backlog.identified(name, &spotify, &mbid);
+        if let Err(why) = backlog.save() {
+            self.tell(Notice::GenerationFailed { name: name.to_string(), why: format!("the backlog was not written ({why})") });
+            return;
+        }
+        self.identifying.insert(name.to_string());
+        self.tell(Notice::GeneratingCard { name: name.to_string(), was: None });
+        self.backfill_next = std::time::Instant::now();
+        self.backfill();
+    }
+
+    /// An artist of the library set aside, or taken back (0097, 3).
+    pub fn set_aside(&mut self, name: &str, aside: bool) {
+        let mut backlog = crate::backlog::Backlog::load();
+        backlog.ignore(name, aside);
+        if let Err(why) = backlog.save() {
+            self.tell(Notice::Failed { why: format!("the backlog was not written ({why})") });
+        }
+        if !aside {
+            self.backfill_next = std::time::Instant::now();
+        }
+    }
+
     /// `:generate <name> [mbid] [spotify-id]`: what was meant for the
     /// artist once the card exists — the gap's branch if it was one, the
     /// seed offered over a running list, the journey otherwise.
@@ -3434,6 +3498,7 @@ impl Session {
                     }
                     self.tops_asked.insert(slug.clone());
                 }
+                let born = draft.mbid.clone();
                 let learned_dropped = match self.adopt(draft, vector) {
                     Ok(dropped) => dropped,
                     Err(why) => {
@@ -3442,6 +3507,14 @@ impl Session {
                         return None;
                     }
                 };
+                // the library's artist it was wanted for leaves the
+                // backlog, however the card came (0097, 2)
+                let mut backlog = crate::backlog::Backlog::load();
+                let before = backlog.artists.len();
+                backlog.carded(&slug, &born);
+                if backlog.artists.len() != before {
+                    let _ = backlog.save();
+                }
                 // a card made here is an artist added (0053); a
                 // regeneration leaves its state alone
                 if was.is_none() {

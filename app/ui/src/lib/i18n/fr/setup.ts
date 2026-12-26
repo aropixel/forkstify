@@ -308,4 +308,21 @@ export const setup: Record<string, string> = {
   "check again": "Vérifier à nouveau",
   "A branch can only start from an artist that has a card. You can stop at any time: what is created is kept, and what the hub lacks is fetched behind.":
     "Une branche ne peut partir que d'un artiste qui a une fiche. Vous pouvez arrêter à tout moment : les fiches créées sont conservées, et ce qui manque au hub est cherché en arrière-plan.",
+  // the artists to identify by hand (0097)
+  "{n} artist to identify by hand": "{n} artiste à identifier à la main",
+  "{n} artists to identify by hand": "{n} artistes à identifier à la main",
+  "{n} set aside": "{n} mis de côté",
+  "The hub's files did not recognize them. Find the artist on MusicBrainz and paste the link to their page: the card is made from it. If MusicBrainz does not know them, anyone can add them there — forkstify finds them at the hub's next build.":
+    "Les fichiers du hub ne les ont pas reconnus. Trouvez l'artiste sur MusicBrainz et collez le lien de sa page : la fiche est créée à partir de lui. Si MusicBrainz ne le connaît pas, tout le monde peut l'y ajouter — forkstify le trouvera au prochain build du hub.",
+  "no artist of that name on MusicBrainz": "aucun artiste de ce nom sur MusicBrainz",
+  "MusicBrainz's artist of that name is another Spotify artist": "l'artiste de ce nom sur MusicBrainz est un autre artiste Spotify",
+  "its MusicBrainz id is not in the hub's files yet — tried again at their next build": "son identifiant MusicBrainz n'est pas encore dans les fichiers du hub — nouvel essai à leur prochain build",
+  "not identified": "non identifié",
+  "set aside: no card": "mis de côté : pas de fiche",
+  "search them on MusicBrainz": "le chercher sur MusicBrainz",
+  "take back": "Reprendre",
+  "identify": "Identifier",
+  "set aside|artist": "Mettre de côté",
+  "no card for this one: no longer counted missing": "pas de fiche pour celui-ci : il n'est plus compté comme manquant",
+  "its card is made from the MusicBrainz artist pasted — the Spotify id kept unless you paste another": "sa fiche est créée à partir de l'artiste MusicBrainz collé — l'identifiant Spotify est gardé si vous n'en collez pas un autre",
 };

@@ -42,6 +42,45 @@ pub struct Wanted {
     /// Why the last try failed.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub why: String,
+    /// The MBID the listener gave by hand (0097, 2): the artist is drafted
+    /// from it, and asked again with it while the files lack it.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub mbid: String,
+    /// Set aside by the listener (0097, 3): no card wanted — never fetched,
+    /// never counted missing, until taken back.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub ignored: bool,
+}
+
+/// An artist to identify by hand, as the interfaces list it (0097).
+#[derive(Serialize, Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub struct ToIdentify {
+    /// The name in the library.
+    pub name: String,
+    /// The library's Spotify id, when it has one.
+    pub spotify: Option<String>,
+    pub why: Unidentified,
+    /// The MBID given by hand, still waiting for the files.
+    pub mbid: Option<String>,
+    /// Set aside: no card wanted.
+    pub ignored: bool,
+}
+
+/// Why an artist is still to identify, as a code each interface words
+/// (0033).
+#[derive(Serialize, Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub enum Unidentified {
+    /// No artist of that name in the files.
+    NotFound,
+    /// The artists of that name are linked to another Spotify id.
+    SomebodyElse,
+    /// The MBID given is not in the files yet: tried again at their next
+    /// build.
+    NotInFilesYet,
+    /// Set aside before any try, or a failure of another kind.
+    Other,
 }
 
 /// One item to fetch.
@@ -110,12 +149,58 @@ impl Backlog {
         if let Some(w) = self.discographies.iter().find(|w| w.next <= now) {
             return Some(Item::Discography { slug: w.key.clone() });
         }
-        self.artists.iter().find(|w| w.next <= now).map(|w| Item::Artist { name: w.key.clone(), spotify: w.spotify.clone() })
+        self.artists
+            .iter()
+            .find(|w| !w.ignored && w.next <= now)
+            .map(|w| Item::Artist { name: w.key.clone(), spotify: w.spotify.clone() })
     }
 
     /// When the next item is due, if one is waiting.
     pub fn next_due(&self) -> Option<u64> {
-        self.discographies.iter().chain(&self.artists).map(|w| w.next).min()
+        self.discographies.iter().chain(self.artists.iter().filter(|w| !w.ignored)).map(|w| w.next).min()
+    }
+
+    /// The MBID given by hand for an artist, if any.
+    pub fn mbid_of(&self, name: &str) -> Option<String> {
+        self.artists.iter().find(|w| w.key == name && !w.mbid.is_empty()).map(|w| w.mbid.clone())
+    }
+
+    /// The listener named the artist's MBID (0097, 2): kept, and asked at
+    /// once. An artist not in the list comes in.
+    pub fn identified(&mut self, name: &str, spotify: &str, mbid: &str) {
+        self.add(Item::Artist { name: name.to_string(), spotify: spotify.to_string() });
+        if let Some(at) = self.artists.iter().position(|w| w.key == name) {
+            // first in line: the listener waits on it
+            let mut w = self.artists.remove(at);
+            w.mbid = mbid.to_string();
+            if !spotify.is_empty() {
+                w.spotify = spotify.to_string();
+            }
+            w.ignored = false;
+            w.next = 0;
+            self.artists.insert(0, w);
+        }
+    }
+
+    /// Set aside, or taken back (0097, 3).
+    pub fn ignore(&mut self, name: &str, ignored: bool) {
+        if let Some(w) = self.artists.iter_mut().find(|w| w.key == name) {
+            w.ignored = ignored;
+            if !ignored {
+                w.next = 0;
+            }
+        }
+    }
+
+    /// The artists set aside, by name.
+    pub fn ignored(&self) -> std::collections::HashSet<String> {
+        self.artists.iter().filter(|w| w.ignored).map(|w| w.key.clone()).collect()
+    }
+
+    /// A card was born for this MBID, or under this slug: the artist it
+    /// was wanted for is done, however it came.
+    pub fn carded(&mut self, slug: &str, mbid: &str) {
+        self.artists.retain(|w| !(w.mbid == mbid && !mbid.is_empty()) && crate::generate::slugify(&w.key) != slug);
     }
 
     /// The item is done: found, or no longer wanted.
@@ -144,15 +229,36 @@ impl Backlog {
         }
     }
 
-    /// The artists to identify by hand, with why.
-    pub fn to_identify(&self) -> Vec<(String, String)> {
-        self.artists.iter().filter(|w| w.unknown).map(|w| (w.key.clone(), w.why.clone())).collect()
+    /// The artists to identify by hand (0097, 1), those set aside last.
+    pub fn to_identify(&self) -> Vec<ToIdentify> {
+        let mut list: Vec<ToIdentify> = self
+            .artists
+            .iter()
+            .filter(|w| w.unknown || w.ignored)
+            .map(|w| ToIdentify {
+                name: w.key.clone(),
+                spotify: (!w.spotify.is_empty()).then(|| w.spotify.clone()),
+                why: if !w.mbid.is_empty() && w.why.contains("does not know the id") {
+                    Unidentified::NotInFilesYet
+                } else if w.why.contains("is somebody else") {
+                    Unidentified::SomebodyElse
+                } else if w.why.contains("not found on MusicBrainz") {
+                    Unidentified::NotFound
+                } else {
+                    Unidentified::Other
+                },
+                mbid: (!w.mbid.is_empty()).then(|| w.mbid.clone()),
+                ignored: w.ignored,
+            })
+            .collect();
+        list.sort_by_key(|i| i.ignored);
+        list
     }
 
     /// How many items wait to be fetched — the artists to identify by
-    /// hand apart.
+    /// hand, and those set aside, apart.
     pub fn waiting(&self) -> usize {
-        self.discographies.iter().chain(&self.artists).filter(|w| !w.unknown).count()
+        self.discographies.iter().chain(&self.artists).filter(|w| !w.unknown && !w.ignored).count()
     }
 }
 
@@ -175,7 +281,7 @@ pub fn fetch(item: &Item, mbid: Option<&str>, known: &crate::generate::Known) ->
         }
         Item::Artist { name, spotify } => {
             let spotify = (!spotify.is_empty()).then_some(spotify.as_str());
-            let mut draft = crate::generate::draft(&crate::generate::slugify(name), Some(name), None, spotify, known)?;
+            let mut draft = crate::generate::draft(&crate::generate::slugify(name), Some(name), mbid, spotify, known)?;
             if let Ok(d) = crate::releases::harvest(&draft.mbid) {
                 draft.discography = (!d.releases.is_empty()).then_some(d);
             }
@@ -187,7 +293,7 @@ pub fn fetch(item: &Item, mbid: Option<&str>, known: &crate::generate::Known) ->
 /// A failure that waiting will not mend before the files' next build:
 /// they answered, and the artist is not there, or not this one.
 pub fn is_final(why: &str) -> bool {
-    why.contains("not found on MusicBrainz") || why.contains("is somebody else")
+    why.contains("not found on MusicBrainz") || why.contains("is somebody else") || why.contains("does not know the id")
 }
 
 #[cfg(test)]
@@ -237,6 +343,39 @@ mod tests {
         assert_eq!(b.due(LONGEST_WAIT), Some(artist("Moondai")));
         assert_eq!(b.waiting(), 0);
         assert_eq!(b.to_identify().len(), 1);
+    }
+
+    #[test]
+    fn an_artist_set_aside_is_never_due_nor_waiting_until_taken_back() {
+        let mut b = Backlog::default();
+        b.add(artist("Various Artists"));
+        b.ignore("Various Artists", true);
+        assert_eq!(b.due(u64::MAX), None);
+        assert_eq!(b.next_due(), None);
+        assert_eq!(b.waiting(), 0);
+        assert!(b.ignored().contains("Various Artists"));
+        assert_eq!(b.to_identify()[0].ignored, true);
+        b.ignore("Various Artists", false);
+        assert_eq!(b.due(0), Some(artist("Various Artists")));
+    }
+
+    #[test]
+    fn an_mbid_given_by_hand_is_asked_at_once_and_its_card_ends_it() {
+        let mut b = Backlog::default();
+        b.add(artist("Frères Misère"));
+        b.unknown(&artist("Frères Misère"), "\"Frères Misère\" not found on MusicBrainz", 0);
+        assert_eq!(b.to_identify()[0].why, Unidentified::NotFound);
+        let mbid = "26aa023d-e03b-4ed6-92ff-c73279a59065";
+        b.identified("Frères Misère", "x", mbid);
+        assert_eq!(b.due(0), Some(artist("Frères Misère")));
+        assert_eq!(b.mbid_of("Frères Misère").as_deref(), Some(mbid));
+        b.unknown(&artist("Frères Misère"), &format!("MusicBrainz does not know the id {mbid}"), 0);
+        assert_eq!(b.to_identify()[0].why, Unidentified::NotInFilesYet);
+        b.carded("les-freres-misere", mbid);
+        assert!(b.artists.is_empty());
+        b.add(artist("Moondai"));
+        b.carded("moondai", "");
+        assert!(b.artists.is_empty());
     }
 
     #[test]
