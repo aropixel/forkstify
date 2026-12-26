@@ -224,6 +224,10 @@ Joel**. MusicBrainz has 479,579 artists linked to Spotify, the files hold
 334,229. Keeping every artist credited on any release group would add
 about 135,000 artists (1.15 M against 1.01 M); keeping those linked to
 Spotify would add the 145,789 credited on none.
+Joel chose both (**0098**). The build now keeps every artist credited on
+any release group, and every artist linked to Spotify (the links read
+once, before the artists). The discographies are unchanged. The workflow
+was run again with force to rebuild `mb-20261226`.
 
 ## Melancholic French rap in the reference (2026-12-23)
 

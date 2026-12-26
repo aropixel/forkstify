@@ -252,23 +252,27 @@ fn uuid_text(id: u128) -> String {
 }
 
 /// Build the files of `build` from the dump's tables in `dump` into
-/// `out/<build>/`, then name it in `out/latest.json`. The artists kept:
-/// those credited on a record the harvest keeps (album, EP or single
-/// with an official release; no secondary type but soundtrack, or remix
-/// on an album or an EP — 0029, 0064), and the cards' (`cards`, MBIDs).
-/// Their discographies (0091 §6): those with a Spotify link, and the
-/// cards'.
+/// `out/<build>/`, then name it in `out/latest.json`. The artists kept
+/// (0098): those credited on any release group, those linked to a
+/// Spotify artist, and the cards' (`cards`, MBIDs). The discographies
+/// (0096): every artist credited on a record the harvest keeps (album,
+/// EP or single with an official release; no secondary type but
+/// soundtrack, or remix on an album or an EP — 0029, 0064).
 pub fn build(dump: &Path, cards: &HashSet<String>, out: &Path, build: &str, previous: Option<&Path>) -> Result<Built, String> {
     let table = |name: &str| rows(&dump.join(name));
     let say = |what: &str| println!("  {what}");
 
     say("release groups");
     let mut groups: HashMap<u32, Group> = HashMap::new();
+    // every release group's credit, whatever its type: its artists are
+    // kept, with or without a record harvested (0098)
+    let mut every_credit: HashSet<u32> = HashSet::new();
     for line in table("release_group")? {
         let f: Vec<&str> = line.split('\t').collect();
         if f.len() < 5 {
             continue;
         }
+        every_credit.insert(number(f[3]) as u32);
         let kind: u8 = match f[4] {
             "1" => 1,
             "2" => 2,
@@ -349,15 +353,47 @@ pub fn build(dump: &Path, cards: &HashSet<String>, out: &Path, build: &str, prev
     say("credits");
     let wanted_credits: HashSet<u32> = groups.values().map(|g| g.credit).collect();
     let mut credited: HashMap<u32, Vec<u32>> = HashMap::new();
+    // the artists kept, and each one's records for fame
+    let mut kept: HashSet<u32> = HashSet::new();
     for line in table("artist_credit_name")? {
         let f: Vec<&str> = line.splitn(4, '\t').collect();
-        if f.len() >= 3 && wanted_credits.contains(&(number(f[0]) as u32)) {
-            credited.entry(number(f[0]) as u32).or_default().push(number(f[2]) as u32);
+        if f.len() < 3 {
+            continue;
+        }
+        let credit = number(f[0]) as u32;
+        if wanted_credits.contains(&credit) {
+            credited.entry(credit).or_default().push(number(f[2]) as u32);
+        }
+        if every_credit.contains(&credit) {
+            kept.insert(number(f[2]) as u32);
         }
     }
     drop(wanted_credits);
-    // the artists kept, and each one's records for fame
-    let mut kept: HashSet<u32> = HashSet::new();
+    drop(every_credit);
+    // the Spotify links, read once here: an artist linked to Spotify is
+    // kept, credited or not — a featured singer, a producer (0098)
+    say("Spotify links");
+    let mut artist_urls: HashMap<u32, String> = HashMap::new();
+    let mut album_urls: HashMap<u32, String> = HashMap::new();
+    for line in table("url")? {
+        let f: Vec<&str> = line.splitn(4, '\t').collect();
+        let Some(url) = f.get(2) else { continue };
+        if url.contains("open.spotify.com/artist/") {
+            if let Some(id) = crate::generate::parse_spotify_artist(url) {
+                artist_urls.insert(number(f[0]) as u32, id);
+            }
+        } else if url.contains("open.spotify.com/album/") {
+            if let Some(id) = crate::releases::spotify_album(url) {
+                album_urls.insert(number(f[0]) as u32, id);
+            }
+        }
+    }
+    for line in table("l_artist_url")? {
+        let f: Vec<&str> = line.splitn(5, '\t').collect();
+        if f.len() >= 4 && artist_urls.contains_key(&(number(f[3]) as u32)) {
+            kept.insert(number(f[2]) as u32);
+        }
+    }
     let mut most: HashMap<u32, (u16, u32)> = HashMap::new();
     for g in groups.values() {
         let Some(artists) = credited.get(&g.credit) else { continue };
@@ -514,22 +550,7 @@ pub fn build(dump: &Path, cards: &HashSet<String>, out: &Path, build: &str, prev
         }
     }
 
-    say("Spotify links");
-    let mut artist_urls: HashMap<u32, String> = HashMap::new();
-    let mut album_urls: HashMap<u32, String> = HashMap::new();
-    for line in table("url")? {
-        let f: Vec<&str> = line.splitn(4, '\t').collect();
-        let Some(url) = f.get(2) else { continue };
-        if url.contains("open.spotify.com/artist/") {
-            if let Some(id) = crate::generate::parse_spotify_artist(url) {
-                artist_urls.insert(number(f[0]) as u32, id);
-            }
-        } else if url.contains("open.spotify.com/album/") {
-            if let Some(id) = crate::releases::spotify_album(url) {
-                album_urls.insert(number(f[0]) as u32, id);
-            }
-        }
-    }
+    say("artists' links");
     let mut spotify: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for line in table("l_artist_url")? {
         let f: Vec<&str> = line.splitn(5, '\t').collect();

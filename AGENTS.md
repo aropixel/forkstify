@@ -404,6 +404,9 @@ The detail is in `docs/decisions/`. In summary:
   free search reads the names index then the files' `name/`, the backlog
   asks the files again at each new build
   ([0096](docs/decisions/0096-the-application-no-longer-calls-musicbrainzs-api.md)).
+  The files hold every artist credited on any release group or linked to
+  a Spotify artist, the discographies still only for the records kept
+  ([0098](docs/decisions/0098-the-files-hold-every-credited-or-spotify-linked-artist.md)).
 - **A Latin name for a name in another script**: an optional `latin`
   in the card (*Mulatu Astatke* for ሙላቱ አስታጥቄ), chosen once and
   reviewed by pull request, filled at birth from MusicBrainz's primary
