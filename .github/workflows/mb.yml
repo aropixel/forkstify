@@ -7,8 +7,9 @@ name: musicbrainz files
 
 on:
   schedule:
-    # MetaBrainz publishes its full export twice a week at most
-    - cron: "17 5 * * 1,4"
+    # once a week is enough (MetaBrainz publishes its full export twice
+    # a week at most)
+    - cron: "17 5 * * 1"
   workflow_dispatch:
     inputs:
       force:

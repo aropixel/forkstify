@@ -831,7 +831,7 @@ tagged.
     source) and **a-tisket** seed a *release* from its Spotify address;
     whether Harmony also offers the artist's link, to check. The same
     list points to the **Live Data Feed** (replication packets), which
-    could replace the full export the workflow downloads twice a week —
+    could replace the full export the workflow downloads once a week —
     its terms not read.
 9. ~~**The name → MBID index's threshold**~~ — 0088: the top 50,000 by
    fame and every card, the albums beside, ~9 MB gzip.

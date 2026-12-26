@@ -106,7 +106,8 @@ born complete without them, and goes up only once its discography came
 (0092). The import must queue them in the background and try again
 later, never wait on them.
 Then **the workflow and the hub's fetch** (2026-12-25):
-`.github/workflows/mb.yml`, twice a week and by hand — the latest
+`.github/workflows/mb.yml`, once a week (Mondays, 2026-12-26; twice
+a week before) and by hand — the latest
 export's name from MetaBrainz's `LATEST`, nothing done when its
 `mb-<date>` release exists; the disk cleared of the runner's toolchains,
 the archive streamed and checked against its SHA256 as it comes down,
