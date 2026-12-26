@@ -190,8 +190,15 @@ the artists by their MBID's first character (`DISCOGRAPHY_PASSES`):
 here. Tried again on the scratch profile with those files: **175 cards,
 175 discographies, in 15.6 s**, nothing asked of MusicBrainz; 17
 artists to identify by hand (two of which the API's looser search had
-found: Adriana Paz, Chasing Mirrors). The published `mb-20261216` holds
-the old discographies until the workflow runs again.
+found: Adriana Paz, Chasing Mirrors). The workflow ran again on
+2026-12-26 (run 51929256400, 63 minutes, 51 of them for the export's
+tables): MusicBrainz had published a new export, so it made
+**`mb-20261226`** beside `mb-20261216` — 1,015,962 discographies, 200,705
+files, 1.73 GB; `discography.tar` 1353 MB, under GitHub's 2 GB per asset;
+the four track passes 6 minutes on the runner, the whole build 7.5. Its
+change list counts 730,798 keys (26 MB), once: every discography the
+previous build lacked. v0.3.0 stays the latest release. The dev hub took
+it in 2 min 17 s, the two builds 3.6 GB on disk.
 Still to do for 0094: listing the artists to identify by hand in the
 interfaces.
 
