@@ -13,7 +13,6 @@
 //! Everything here blocks (ureq, and MusicBrainz's one-request-per-second):
 //! call it from `spawn_blocking`, never on the reactor.
 
-use std::time::Duration;
 
 /// MusicBrainz asks every client to identify itself and to stay under one
 /// request per second. Both are honoured here — an application that gets
@@ -23,7 +22,6 @@ pub const AGENT: &str = concat!(
     env!("CARGO_PKG_VERSION"),
     " (https://github.com/aropixel/forkstify)"
 );
-const MB_PAUSE: Duration = Duration::from_millis(1100);
 
 /// What the generation produced: the card as text, ready to be written and
 /// committed, plus what a listener should be told about it.
@@ -156,81 +154,6 @@ pub(crate) fn match_key(slug: &str) -> String {
     words.concat()
 }
 
-/// A GET that tells **"no"** from **"not now"**. MusicBrainz answers
-/// 503 as soon as it is pressed — often, for a minute at a time: that is
-/// not an absence, and giving up at once would fail a
-/// generation that is perfectly possible. `Ok(None)` is an answer (404: the
-/// artist is not there); `Err` is the server still busy after half a
-/// minute, or unreachable — worth saying, and worth retrying later.
-fn get(url: &str) -> Result<Option<serde_json::Value>, String> {
-    let host = url.split('/').nth(2).unwrap_or("the server");
-    const ATTEMPTS: u64 = 6;
-    for attempt in 1..=ATTEMPTS {
-        match ureq::get(url).set("User-Agent", AGENT).call() {
-            Ok(response) => return Ok(response.into_json().ok()),
-            Err(ureq::Error::Status(429 | 503, _)) if attempt < ATTEMPTS => {
-                std::thread::sleep(Duration::from_secs(2 * attempt));
-            }
-            Err(ureq::Error::Status(429 | 503, _)) => {
-                return Err(format!("{host} is busy — try again in a moment"));
-            }
-            // 404 and the rest are answers: the artist is not there
-            Err(ureq::Error::Status(..)) => return Ok(None),
-            Err(ureq::Error::Transport(e)) => return Err(format!("{host} unreachable ({e})")),
-        }
-    }
-    Err(format!("{host} is busy — try again in a moment"))
-}
-
-/// When MusicBrainz was last called, by any thread: the calls go one
-/// at a time, a pause apart, however many harvests and generations run
-/// beside each other — each pausing on its own let a branch's worth of
-/// harvests ask at once, and MusicBrainz turn them all away (Joel,
-/// 2026-12-19).
-static MB_LAST: std::sync::Mutex<Option<std::time::Instant>> = std::sync::Mutex::new(None);
-
-/// How many calls MusicBrainz's API was asked this run: what the hub's
-/// files spare is seen (`forkstify mb --look`).
-pub static MB_CALLS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-
-thread_local! {
-    /// Set by `files_only`: this thread asks MusicBrainz's API nothing.
-    static FILES_ONLY: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
-}
-
-/// What a call to the API answers inside `files_only`.
-pub const NOT_IN_FILES: &str = "not in the hub's files";
-
-/// Run `work` on the hub's files alone (0094, 2): every call it would make
-/// to MusicBrainz's API fails at once with `NOT_IN_FILES`, so the setup's
-/// cards never wait on MusicBrainz's mood; what fails is queued.
-pub fn files_only<T>(work: impl FnOnce() -> T) -> T {
-    let before = FILES_ONLY.with(|f| f.replace(true));
-    let out = work();
-    FILES_ONLY.with(|f| f.set(before));
-    out
-}
-
-pub fn musicbrainz(path: &str) -> Result<Option<serde_json::Value>, String> {
-    if FILES_ONLY.with(|f| f.get()) {
-        return Err(NOT_IN_FILES.to_string());
-    }
-    MB_CALLS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let mut last = MB_LAST.lock().unwrap_or_else(|e| e.into_inner());
-    if let Some(at) = *last {
-        let since = at.elapsed();
-        if since < MB_PAUSE {
-            std::thread::sleep(MB_PAUSE - since);
-        }
-    }
-    let answer = get(&format!("https://musicbrainz.org/ws/2/{path}"));
-    *last = Some(std::time::Instant::now());
-    answer
-}
-
-fn encode(text: &str) -> String {
-    crate::spotify::encode(text)
-}
 
 /// A MusicBrainz id as typed: 8-4-4-4-12 hex digits.
 pub fn is_mbid(text: &str) -> bool {
@@ -282,27 +205,11 @@ fn parse_spotify(text: &str, kind: &str) -> Option<String> {
     parts.windows(2).find(|pair| pair[0] == kind && is_spotify_id(pair[1])).map(|pair| pair[1].to_string())
 }
 
-/// Who MusicBrainz says stands behind a Spotify artist id: the url entity,
-/// when it has one, links back to the artist. `Ok(None)` is an unlinked id
-/// — most small artists —, not an absent artist.
+/// Who MusicBrainz says stands behind a Spotify artist id, from the
+/// hub's files (0096): `Ok(None)` is an unlinked id — most small
+/// artists —, not an absent artist.
 fn mbid_linked_to(spotify: &str) -> Result<Option<String>, String> {
-    // the hub's files answer for every artist with a record (0091): an id
-    // they do not link is looked for by name, not asked of the API
-    if let Some(mbids) = crate::mb::linked(spotify) {
-        return Ok(mbids.into_iter().next());
-    }
-    let resource = format!("https://open.spotify.com/artist/{spotify}");
-    let Some(body) = musicbrainz(&format!("url?resource={}&inc=artist-rels&fmt=json", encode(&resource)))?
-    else {
-        return Ok(None);
-    };
-    Ok(body["relations"]
-        .as_array()
-        .map(Vec::as_slice)
-        .unwrap_or(&[])
-        .iter()
-        .find(|r| r["target-type"].as_str() == Some("artist"))
-        .and_then(|r| r["artist"]["id"].as_str().map(String::from)))
+    Ok(crate::mb::linked(spotify)?.into_iter().next())
 }
 
 /// What the search by name came back with.
@@ -342,34 +249,11 @@ fn identify(name: &str, spotify: Option<&str>) -> Result<Identified, String> {
     })
 }
 
-/// One MusicBrainz search: the ids of the hits that are this name, best
-/// first. The score alone is not enough — "destinys child" must land on
-/// "Destiny's Child" — so the slugs are compared too.
+/// The artists a name stands for in the hub's files (0096), the most
+/// known first: keyed as the cards are matched, so "destinys child"
+/// lands on "Destiny's Child".
 pub fn mbids_among(name: &str) -> Result<Vec<String>, String> {
-    // the hub's names, keyed as this function compares (0091): a name they
-    // do not hold may be spelled otherwise, which the API's search finds
-    if let Some(found) = crate::mb::named(name).filter(|f| !f.is_empty()) {
-        return Ok(found.iter().filter_map(|e| e["id"].as_str().map(String::from)).collect());
-    }
-    let Some(body) = musicbrainz(&format!("artist?query={}&limit=5&fmt=json", encode(name)))? else {
-        return Ok(Vec::new());
-    };
-    let wanted = match_key(&slugify(name));
-    let mut found = Vec::new();
-    for hit in body["artists"].as_array().map(Vec::as_slice).unwrap_or(&[]) {
-        if hit["score"].as_u64().unwrap_or(0) < 90 {
-            break;
-        }
-        let Some(name) = hit["name"].as_str() else { continue };
-        let aliases = hit["aliases"].as_array().map(Vec::as_slice).unwrap_or(&[]);
-        let spelled = std::iter::once(name)
-            .chain(hit["sort-name"].as_str())
-            .chain(aliases.iter().filter_map(|a| a["name"].as_str()));
-        if spelled.map(|n| match_key(&slugify(n))).any(|key| key == wanted) {
-            found.extend(hit["id"].as_str().map(String::from));
-        }
-    }
-    Ok(found)
+    Ok(crate::mb::named(name)?.iter().filter_map(|e| e["id"].as_str().map(String::from)).collect())
 }
 
 /// The Spotify id MusicBrainz links an artist to — by its MBID, or by
@@ -384,13 +268,7 @@ pub fn spotify_id(mbid: Option<&str>, name: &str) -> Result<Option<String>, Stri
             _ => return Ok(None),
         },
     };
-    let body = match crate::mb::artist(&mbid) {
-        Some(body) => body,
-        None => match musicbrainz(&format!("artist/{mbid}?inc=url-rels&fmt=json"))? {
-            Some(body) => body,
-            None => return Ok(None),
-        },
-    };
+    let Some(body) = crate::mb::artist(&mbid)? else { return Ok(None) };
     Ok(body["relations"]
         .as_array()
         .map(Vec::as_slice)
@@ -405,64 +283,31 @@ pub(crate) fn words(text: &str) -> Vec<String> {
     text.split_whitespace().map(fold_text).filter(|w| !w.is_empty()).collect()
 }
 
-/// The free search's artists (0048): MusicBrainz's hits whose whole name
-/// the query holds — "genesis owusu gold chains" finds Genesis Owusu —
-/// best first: (MBID, name, the query's other words).
+/// The free search's artists (0048), from the hub's files (0096, 3):
+/// the longest runs of the query's words that are an artist's name —
+/// "genesis owusu gold chains" finds Genesis Owusu —, the most known of
+/// each name first: (MBID, name, the query's other words).
 pub fn search_artists(query: &str) -> Result<Vec<(String, String, Vec<String>)>, String> {
-    let Some(body) = musicbrainz(&format!("artist?query={}&limit=8&fmt=json", encode(query)))? else {
-        return Ok(Vec::new());
-    };
-    let asked = words(query);
-    let mut found = Vec::new();
-    for hit in body["artists"].as_array().map(Vec::as_slice).unwrap_or(&[]) {
-        let (Some(mbid), Some(name)) = (hit["id"].as_str(), hit["name"].as_str()) else { continue };
-        let named = words(name);
-        // every word of the name, in the query
-        if named.is_empty() || !named.iter().all(|w| asked.contains(w)) {
-            continue;
+    // six words at most: twenty-one runs, as many buckets at worst
+    let raw: Vec<&str> = query.split_whitespace().take(6).collect();
+    for length in (1..=raw.len()).rev() {
+        let mut found = Vec::new();
+        for start in 0..=raw.len() - length {
+            let run = raw[start..start + length].join(" ");
+            let Some(best) = crate::mb::named(&run)?.into_iter().next() else { continue };
+            let (Some(mbid), Some(name)) = (best["id"].as_str(), best["name"].as_str()) else { continue };
+            let rest = raw[..start].iter().chain(&raw[start + length..]).map(|w| fold_text(w)).filter(|w| !w.is_empty()).collect();
+            if !found.iter().any(|(m, _, _): &(String, String, Vec<String>)| m == mbid) {
+                found.push((mbid.to_string(), name.to_string(), rest));
+            }
         }
-        let rest = asked.iter().filter(|w| !named.contains(w)).cloned().collect();
-        found.push((mbid.to_string(), name.to_string(), rest));
+        if !found.is_empty() {
+            return Ok(found);
+        }
     }
-    Ok(found)
+    Ok(Vec::new())
 }
 
-/// The free search's albums, when no artist is named (0048): MusicBrainz's
-/// release groups of a good score — an album, an EP or a single — with
-/// their artist: (the release, the artist's MBID, their name).
-pub fn search_albums(query: &str) -> Result<Vec<(crate::releases::Release, String, String)>, String> {
-    let Some(body) = musicbrainz(&format!("release-group?query={}&limit=8&fmt=json", encode(query)))? else {
-        return Ok(Vec::new());
-    };
-    let mut found = Vec::new();
-    for group in body["release-groups"].as_array().map(Vec::as_slice).unwrap_or(&[]) {
-        if group["score"].as_u64().unwrap_or(0) < 90 {
-            break;
-        }
-        let kind = match group["primary-type"].as_str() {
-            Some("Album") => "album",
-            Some("EP") => "ep",
-            Some("Single") => "single",
-            _ => continue,
-        };
-        let artist = &group["artist-credit"][0]["artist"];
-        let (Some(id), Some(title), Some(mbid), Some(name)) =
-            (group["id"].as_str(), group["title"].as_str(), artist["id"].as_str(), artist["name"].as_str())
-        else {
-            continue;
-        };
-        let release = crate::releases::Release {
-            mbid: id.to_string(),
-            title: title.to_string(),
-            kind: kind.to_string(),
-            date: group["first-release-date"].as_str().unwrap_or("").to_string(),
-            spotify: None,
-            tracks: Vec::new(),
-        };
-        found.push((release, mbid.to_string(), name.to_string()));
-    }
-    Ok(found)
-}
 
 /// A typed relation of the format (0010), and who it points at.
 struct Relation {
@@ -508,17 +353,10 @@ fn id_after(url: &str, marker: &str, numeric: bool) -> Option<String> {
     (!id.is_empty()).then_some(id)
 }
 
-/// `Ok(None)`: MusicBrainz does not know this id. `Err`: it would not say.
-/// The hub's files first (0091), MusicBrainz's API when they do not hold
-/// the artist: the same shape either way.
+/// `Ok(None)`: the hub's files do not know this id. `Err`: they would not
+/// say (0096).
 fn facts(mbid: &str) -> Result<Option<Facts>, String> {
-    if let Some(body) = crate::mb::artist(mbid) {
-        return Ok(facts_of_body(&body));
-    }
-    let Some(body) = musicbrainz(&format!("artist/{mbid}?inc=artist-rels+url-rels+aliases&fmt=json"))? else {
-        return Ok(None);
-    };
-    Ok(facts_of_body(&body))
+    Ok(crate::mb::artist(mbid)?.as_ref().and_then(facts_of_body))
 }
 
 /// An artist as MusicBrainz's API — or the hub's files — gives it.

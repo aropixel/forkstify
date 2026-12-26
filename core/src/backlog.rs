@@ -1,10 +1,11 @@
-//! What the hub's files could not give, fetched behind (0094): an artist
-//! of the library they do not identify, a discography they do not hold.
-//! One file in the profile's state directory, `backlog.toml` — a cache of
-//! this machine, like the library it comes from (0030) —, so that a
-//! restart loses nothing. The session takes one item at a time, at
-//! MusicBrainz's pace, and puts back what MusicBrainz turned away,
-//! waiting longer each time.
+//! What the hub's files could not give, asked of them again behind (0094,
+//! 0096): an artist of the library they do not identify, a discography
+//! they could not be read for. One file in the profile's state directory,
+//! `backlog.toml` — a cache of this machine, like the library it comes
+//! from (0030) —, so that a restart loses nothing. The session takes one
+//! item at a time; files that do not answer are asked again later, a
+//! longer wait each time; an artist they do not know is looked up again
+//! every six hours — the files' next build may have it.
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
@@ -34,8 +35,8 @@ pub struct Wanted {
     /// Not before this time (seconds since the epoch).
     #[serde(default)]
     pub next: u64,
-    /// MusicBrainz's API does not know it either: to identify by hand
-    /// (0094, 5), never tried again on its own.
+    /// The files do not know it: listed to identify by hand (0094, 5),
+    /// looked up again every six hours (0096, 4).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub unknown: bool,
     /// Why the last try failed.
@@ -106,18 +107,15 @@ impl Backlog {
     /// are on the map already, waiting for their records —, then the
     /// artists, each list in its order.
     pub fn due(&self, now: u64) -> Option<Item> {
-        if let Some(w) = self.discographies.iter().find(|w| !w.unknown && w.next <= now) {
+        if let Some(w) = self.discographies.iter().find(|w| w.next <= now) {
             return Some(Item::Discography { slug: w.key.clone() });
         }
-        self.artists
-            .iter()
-            .find(|w| !w.unknown && w.next <= now)
-            .map(|w| Item::Artist { name: w.key.clone(), spotify: w.spotify.clone() })
+        self.artists.iter().find(|w| w.next <= now).map(|w| Item::Artist { name: w.key.clone(), spotify: w.spotify.clone() })
     }
 
     /// When the next item is due, if one is waiting.
     pub fn next_due(&self) -> Option<u64> {
-        self.discographies.iter().chain(&self.artists).filter(|w| !w.unknown).map(|w| w.next).min()
+        self.discographies.iter().chain(&self.artists).map(|w| w.next).min()
     }
 
     /// The item is done: found, or no longer wanted.
@@ -136,11 +134,12 @@ impl Backlog {
         }
     }
 
-    /// MusicBrainz does not know it either: kept, listed, not tried again.
-    pub fn unknown(&mut self, item: &Item, why: &str) {
+    /// The files do not know it: listed, looked up again in six hours.
+    pub fn unknown(&mut self, item: &Item, why: &str, now: u64) {
         let (list, key) = self.list(item);
         if let Some(w) = list.iter_mut().find(|w| w.key == key) {
             w.unknown = true;
+            w.next = now + LONGEST_WAIT;
             w.why = why.to_string();
         }
     }
@@ -150,7 +149,8 @@ impl Backlog {
         self.artists.iter().filter(|w| w.unknown).map(|w| (w.key.clone(), w.why.clone())).collect()
     }
 
-    /// How many items wait to be fetched.
+    /// How many items wait to be fetched — the artists to identify by
+    /// hand apart.
     pub fn waiting(&self) -> usize {
         self.discographies.iter().chain(&self.artists).filter(|w| !w.unknown).count()
     }
@@ -165,8 +165,8 @@ pub enum Backfill {
     Discography(crate::releases::Discography),
 }
 
-/// Fetch one item, the hub's files first and MusicBrainz's API behind
-/// them. Blocking: a second or more per call to the API.
+/// Fetch one item from the hub's files (0096). Blocking: a few buckets
+/// read.
 pub fn fetch(item: &Item, mbid: Option<&str>, known: &crate::generate::Known) -> Result<Backfill, String> {
     match item {
         Item::Discography { slug } => {
@@ -184,8 +184,8 @@ pub fn fetch(item: &Item, mbid: Option<&str>, known: &crate::generate::Known) ->
     }
 }
 
-/// A failure that will not mend by waiting: MusicBrainz answered, and the
-/// artist is not there, or not this one.
+/// A failure that waiting will not mend before the files' next build:
+/// they answered, and the artist is not there, or not this one.
 pub fn is_final(why: &str) -> bool {
     why.contains("not found on MusicBrainz") || why.contains("is somebody else")
 }
@@ -226,14 +226,15 @@ mod tests {
     }
 
     #[test]
-    fn discographies_come_first_and_the_unknown_never() {
+    fn discographies_come_first_and_the_unknown_in_six_hours() {
         let mut b = Backlog::default();
         b.add(artist("Moondai"));
         b.add(Item::Discography { slug: "arno".into() });
         assert_eq!(b.due(0), Some(Item::Discography { slug: "arno".into() }));
         b.done(&Item::Discography { slug: "arno".into() });
-        b.unknown(&artist("Moondai"), "\"Moondai\" not found on MusicBrainz");
-        assert_eq!(b.due(u64::MAX), None);
+        b.unknown(&artist("Moondai"), "\"Moondai\" not found on MusicBrainz", 0);
+        assert_eq!(b.due(LONGEST_WAIT - 1), None);
+        assert_eq!(b.due(LONGEST_WAIT), Some(artist("Moondai")));
         assert_eq!(b.waiting(), 0);
         assert_eq!(b.to_identify().len(), 1);
     }

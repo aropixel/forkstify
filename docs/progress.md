@@ -169,8 +169,31 @@ identify by hand (the API did find two artists the files had not:
 Adriana Paz, Chasing Mirrors). Joel: MusicBrainz's API limits make it
 unusable. Still to do for 0094: listing the artists to identify by hand
 in the interfaces.
-Next: Joel's call on not calling the API any more (0096 proposed: the
-discographies of every artist in the hub's files).
+**0096 in the code** (2026-12-26, Joel: "on retire l'API"). The
+application calls MusicBrainz's API nowhere any more: `generate`'s
+`musicbrainz()`, its pause and its retries are gone; the card, the
+identification, the Spotify id and the harvest read the hub's files
+only, whose client now tells "not there" (`Ok(None)`) from "not
+answering" (`Err`: turned off, unreachable) and reads `latest.json`
+again every hour, so that a session open for days follows the builds;
+the free search reads the names index, then the files' `name/` over the
+query's runs of words (six words at most, the longest runs first);
+albums through the names index only. The API's browse in `releases`
+went with its four tests — the harvest's rule now lives in the build
+alone, with a test of its own (`Group::harvested`). The backlog asks
+the files again: an unreachable file with a doubling wait, an artist
+they do not know every six hours, listed to identify by hand.
+The build writes **every artist's discography**, in four passes over
+the artists by their MBID's first character (`DISCOGRAPHY_PASSES`):
+1,011,647 discographies, 1.3 GB of `discography/` (1.65 GB in all),
+**7.0 GB at its peak** — 7.8 before for a third of them —, 11 minutes
+here. Tried again on the scratch profile with those files: **175 cards,
+175 discographies, in 15.6 s**, nothing asked of MusicBrainz; 17
+artists to identify by hand (two of which the API's looser search had
+found: Adriana Paz, Chasing Mirrors). The published `mb-20261216` holds
+the old discographies until the workflow runs again.
+Still to do for 0094: listing the artists to identify by hand in the
+interfaces.
 
 ## Melancholic French rap in the reference (2026-12-23)
 

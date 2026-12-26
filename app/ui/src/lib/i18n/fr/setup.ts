@@ -220,10 +220,10 @@ export const setup: Record<string, string> = {
   "forkstify can create the {n} cards still missing, in a moment.":
     "forkstify peut créer les {n} fiches manquantes, en quelques instants.",
   "every artist of your library has a card": "Tous les artistes de votre bibliothèque ont une fiche",
-  "{n} more thing to fetch from MusicBrainz: forkstify does it behind, once open.":
-    "Encore un élément à chercher sur MusicBrainz : forkstify s'en charge en arrière-plan, une fois ouvert.",
-  "{n} more things to fetch from MusicBrainz: forkstify does them behind, once open.":
-    "Encore {n} éléments à chercher sur MusicBrainz : forkstify s'en charge en arrière-plan, une fois ouvert.",
+  "{n} more thing to look for again: forkstify does it behind, once open.":
+    "Encore un élément à rechercher : forkstify s'en charge en arrière-plan, une fois ouvert.",
+  "{n} more things to look for again: forkstify does them behind, once open.":
+    "Encore {n} éléments à rechercher : forkstify s'en charge en arrière-plan, une fois ouvert.",
   "create {n} card": "Créer {n} fiche",
   "create {n} cards": "Créer {n} fiches",
   "creating cards…": "Création des fiches…",

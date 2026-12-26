@@ -1799,7 +1799,7 @@ impl Session {
         let Some(releases) = releases else {
             let name = card.name.clone();
             self.release(slug, quiet);
-            return if usable { Ok(true) } else { Err(format!("no discography of {name} yet — asking MusicBrainz")) };
+            return if usable { Ok(true) } else { Err(format!("no discography of {name} yet — reading the hub's files")) };
         };
         // an old tail plays on while the new match runs: nobody waits on it
         let quiet = quiet || usable;
@@ -1851,12 +1851,13 @@ impl Session {
         }
     }
 
-    /// The backlog, on the second's tick (0094, 4): one item at a time —
-    /// an artist the hub's files did not identify, a discography they did
-    /// not hold —, asked of MusicBrainz's API behind, never while the
-    /// listener's own generations or harvests wait on MusicBrainz. What
-    /// MusicBrainz turns away is tried again later, a longer wait each
-    /// time; an artist it does not know is kept to identify by hand.
+    /// The backlog, on the second's tick (0094, 4; 0096, 4): one item at a
+    /// time — an artist the hub's files did not identify, a discography
+    /// they could not be read for —, asked of the files again behind,
+    /// never while the listener's own generations or harvests run. Files
+    /// that do not answer are asked again later, a longer wait each time;
+    /// an artist they do not know stays to identify by hand, looked up
+    /// again every six hours.
     pub fn backfill(&mut self) {
         let now = std::time::Instant::now();
         if self.backfilling || now < self.backfill_next {
@@ -1931,7 +1932,7 @@ impl Session {
                 // born as a card asked for is, without a word
                 let _ = self.jobs_tx.send(Job::Generated { slug: draft.slug.clone(), after: After::Behind, result: Ok(draft) });
             }
-            Err(why) if crate::backlog::is_final(&why) => backlog.unknown(&item, &why),
+            Err(why) if crate::backlog::is_final(&why) => backlog.unknown(&item, &why, crate::backlog::now()),
             Err(why) => backlog.later(&item, &why, crate::backlog::now()),
         }
         let _ = backlog.save();

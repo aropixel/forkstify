@@ -837,7 +837,7 @@ impl Setup<'_> {
             )));
             rows.push(SetupRow::Names(coverage.missing.iter().map(|(name, _, _)| name.clone()).collect()));
             rows.push(SetupRow::Blank);
-            rows.push(SetupRow::Dim("they are born with their vectors; what the hub's files lack is fetched from musicbrainz behind, once forkstify is open.".into()));
+            rows.push(SetupRow::Dim("they are born with their vectors; an artist the hub's files do not know is looked for again behind, once forkstify is open.".into()));
             self.draw(7, &rows, "[o generate · esc later — :library proposes it again · q]");
             match self.key().await {
                 Cmd::Open => break,

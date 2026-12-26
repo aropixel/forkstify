@@ -100,6 +100,10 @@ fn date(f: &[&str], at: usize) -> Option<String> {
     })
 }
 
+/// The build's passes over the discographies (0096, 2): its memory, cut
+/// by as much, against as many readings of the track table.
+const DISCOGRAPHY_PASSES: usize = 4;
+
 /// The dump's tables a build reads — `Countries` included —, for the
 /// workflow to take out of the archive and no more
 /// (`forkstify mb --tables`).
@@ -163,6 +167,7 @@ struct Artist {
 }
 
 /// A release group of the dump: album (1), single (2) or EP (3).
+#[derive(Default)]
 struct Group {
     gid: String,
     title: String,
@@ -181,7 +186,8 @@ struct Group {
 }
 
 impl Group {
-    /// Kept by the harvest (0027, 0029, 0064): no secondary type but
+    /// Kept by the harvest (0027, 0029, 0064) — the rule written here
+    /// alone since 0096: no secondary type but
     /// soundtrack (2), or remix (7) on an album or an EP.
     fn harvested(&self) -> bool {
         self.secondary.iter().all(|&t| t == 2 || (t == 7 && self.kind != 2))
@@ -545,22 +551,19 @@ pub fn build(dump: &Path, cards: &HashSet<String>, out: &Path, build: &str, prev
     drop(releases);
     drop(dated);
 
-    say("tracks");
-    // the discographies written: the artists with a Spotify link, and the cards
+    // the discographies (0096, 2): every artist credited on a group kept
     let mut by_artist: HashMap<u32, Vec<u32>> = HashMap::new();
     for (&id, g) in &groups {
         if !g.harvested() || g.chosen.is_none() {
             continue;
         }
         for artist in credited.get(&g.credit).map(Vec::as_slice).unwrap_or(&[]) {
-            if artists.get(artist).is_some_and(|a| !a.spotify.is_empty() || cards.contains(&a.mbid)) {
+            if artists.contains_key(artist) {
                 by_artist.entry(*artist).or_default().push(id);
             }
         }
     }
     drop(credited);
-    let chosen: HashSet<u32> =
-        by_artist.values().flatten().filter_map(|g| groups[g].chosen.as_ref().map(|(_, r)| *r)).collect();
     let mut video: HashSet<String> = HashSet::new();
     for line in table("medium_format")? {
         let f: Vec<&str> = line.split('\t').collect();
@@ -568,50 +571,7 @@ pub fn build(dump: &Path, cards: &HashSet<String>, out: &Path, build: &str, prev
             video.insert(f[0].to_string());
         }
     }
-    // medium → (release, position)
-    let mut media: HashMap<u32, (u32, u32)> = HashMap::new();
-    for line in table("medium")? {
-        let f: Vec<&str> = line.splitn(6, '\t').collect();
-        if f.len() >= 4 && chosen.contains(&(number(f[1]) as u32)) && !video.contains(f[3]) {
-            media.insert(number(f[0]) as u32, (number(f[1]) as u32, number(f[2]) as u32));
-        }
-    }
-    drop(chosen);
-    // medium → its tracks (position, title, recording)
-    let mut tracks: HashMap<u32, Vec<(u32, String, u32)>> = HashMap::new();
-    let mut recordings: HashMap<u32, u128> = HashMap::new();
-    for line in table("track")? {
-        let f: Vec<&str> = line.splitn(8, '\t').collect();
-        if f.len() < 7 {
-            continue;
-        }
-        let medium = number(f[3]) as u32;
-        if !media.contains_key(&medium) {
-            continue;
-        }
-        let recording = number(f[2]) as u32;
-        recordings.insert(recording, 0);
-        tracks.entry(medium).or_default().push((number(f[4]) as u32, field(f[6]).unwrap_or_default(), recording));
-    }
-    for line in table("recording")? {
-        let f: Vec<&str> = line.splitn(3, '\t').collect();
-        if f.len() >= 2 {
-            if let Some(gid) = recordings.get_mut(&(number(f[0]) as u32)) {
-                *gid = uuid(f[1]);
-            }
-        }
-    }
-    // release → its media in order: a disc number only when several
-    let mut discs: HashMap<u32, Vec<(u32, u32)>> = HashMap::new();
-    for (&medium, &(release, position)) in &media {
-        discs.entry(release).or_default().push((position, medium));
-    }
-    for list in discs.values_mut() {
-        list.sort();
-    }
-    drop(media);
 
-    say("writing");
     let dir = out.join(build);
     if dir.exists() {
         std::fs::remove_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
@@ -636,55 +596,116 @@ pub fn build(dump: &Path, cards: &HashSet<String>, out: &Path, build: &str, prev
         format!("{{{}}}", inner.join(","))
     };
 
-    // the discographies, as the harvest writes them
-    let mut discography_buckets: BTreeMap<String, Vec<(String, String)>> = BTreeMap::new();
+    // in passes over the artists by their MBID's first character, a
+    // bucket whole in one pass: the tracks of every discography at once
+    // outgrow a hosted runner's memory
     let discographies = by_artist.len();
-    for (artist, ids) in by_artist {
-        let mbid = artists[&artist].mbid.clone();
-        let mut list: Vec<crate::releases::Release> = Vec::new();
-        for id in ids {
-            let g = &groups[&id];
-            let Some((_, release)) = g.chosen else { continue };
-            let media = discs.get(&release).map(Vec::as_slice).unwrap_or(&[]);
-            let several = media.len() > 1;
-            let mut own: Vec<crate::releases::Track> = Vec::new();
-            for (index, (_, medium)) in media.iter().enumerate() {
-                for (n, title, recording) in tracks.get(medium).map(Vec::as_slice).unwrap_or(&[]) {
-                    own.push(crate::releases::Track {
-                        disc: several.then_some(index as u32 + 1),
-                        n: *n,
-                        title: title.clone(),
-                        mbid: uuid_text(recordings.get(recording).copied().unwrap_or(0)),
-                    });
+    for pass in 0..DISCOGRAPHY_PASSES {
+        say(&format!("tracks, pass {} of {DISCOGRAPHY_PASSES}", pass + 1));
+        let of_pass = |artist: &u32| {
+            let first = artists[artist].mbid.chars().next().and_then(|c| c.to_digit(16)).unwrap_or(0) as usize;
+            first * DISCOGRAPHY_PASSES / 16 == pass
+        };
+        let chosen: HashSet<u32> = by_artist
+            .iter()
+            .filter(|(artist, _)| of_pass(artist))
+            .flat_map(|(_, ids)| ids.iter())
+            .filter_map(|g| groups[g].chosen.as_ref().map(|(_, r)| *r))
+            .collect();
+        // medium → (release, position)
+        let mut media: HashMap<u32, (u32, u32)> = HashMap::new();
+        for line in table("medium")? {
+            let f: Vec<&str> = line.splitn(6, '\t').collect();
+            if f.len() >= 4 && chosen.contains(&(number(f[1]) as u32)) && !video.contains(f[3]) {
+                media.insert(number(f[0]) as u32, (number(f[1]) as u32, number(f[2]) as u32));
+            }
+        }
+        drop(chosen);
+        // medium → its tracks (position, title, recording)
+        let mut tracks: HashMap<u32, Vec<(u32, String, u32)>> = HashMap::new();
+        let mut recordings: HashMap<u32, u128> = HashMap::new();
+        for line in table("track")? {
+            let f: Vec<&str> = line.splitn(8, '\t').collect();
+            if f.len() < 7 {
+                continue;
+            }
+            let medium = number(f[3]) as u32;
+            if !media.contains_key(&medium) {
+                continue;
+            }
+            let recording = number(f[2]) as u32;
+            recordings.insert(recording, 0);
+            tracks.entry(medium).or_default().push((number(f[4]) as u32, field(f[6]).unwrap_or_default(), recording));
+        }
+        for line in table("recording")? {
+            let f: Vec<&str> = line.splitn(3, '\t').collect();
+            if f.len() >= 2 {
+                if let Some(gid) = recordings.get_mut(&(number(f[0]) as u32)) {
+                    *gid = uuid(f[1]);
                 }
             }
-            list.push(crate::releases::Release {
-                mbid: g.gid.clone(),
-                title: g.title.clone(),
-                kind: match g.kind {
-                    1 => "album",
-                    3 => "ep",
-                    _ => "single",
-                }
-                .to_string(),
-                date: g.first.clone(),
-                spotify: g.own_spotify.clone().or_else(|| g.release_spotify.as_ref().map(|(_, id)| id.clone())),
-                tracks: own,
-            });
         }
-        crate::releases::sort(&mut list);
-        let text = serde_json::to_string(&list).map_err(|e| e.to_string())?;
-        manifest.push(format!("discography\t{mbid}\t{:016x}", fnv64(&text)));
-        discography_buckets.entry(artist_bucket(&mbid).to_string()).or_default().push((mbid, text));
+        // release → its media in order: a disc number only when several
+        let mut discs: HashMap<u32, Vec<(u32, u32)>> = HashMap::new();
+        for (&medium, &(release, position)) in &media {
+            discs.entry(release).or_default().push((position, medium));
+        }
+        for list in discs.values_mut() {
+            list.sort();
+        }
+        drop(media);
+
+        // the discographies, as the harvest writes them
+        let mut discography_buckets: BTreeMap<String, Vec<(String, String)>> = BTreeMap::new();
+        for (artist, ids) in by_artist.iter().filter(|(artist, _)| of_pass(artist)) {
+            let mbid = artists[artist].mbid.clone();
+            let mut list: Vec<crate::releases::Release> = Vec::new();
+            for id in ids {
+                let g = &groups[id];
+                let Some((_, release)) = g.chosen else { continue };
+                let media = discs.get(&release).map(Vec::as_slice).unwrap_or(&[]);
+                let several = media.len() > 1;
+                let mut own: Vec<crate::releases::Track> = Vec::new();
+                for (index, (_, medium)) in media.iter().enumerate() {
+                    for (n, title, recording) in tracks.get(medium).map(Vec::as_slice).unwrap_or(&[]) {
+                        own.push(crate::releases::Track {
+                            disc: several.then_some(index as u32 + 1),
+                            n: *n,
+                            title: title.clone(),
+                            mbid: uuid_text(recordings.get(recording).copied().unwrap_or(0)),
+                        });
+                    }
+                }
+                list.push(crate::releases::Release {
+                    mbid: g.gid.clone(),
+                    title: g.title.clone(),
+                    kind: match g.kind {
+                        1 => "album",
+                        3 => "ep",
+                        _ => "single",
+                    }
+                    .to_string(),
+                    date: g.first.clone(),
+                    spotify: g.own_spotify.clone().or_else(|| g.release_spotify.as_ref().map(|(_, id)| id.clone())),
+                    tracks: own,
+                });
+            }
+            crate::releases::sort(&mut list);
+            let text = serde_json::to_string(&list).map_err(|e| e.to_string())?;
+            manifest.push(format!("discography\t{mbid}\t{:016x}", fnv64(&text)));
+            discography_buckets.entry(artist_bucket(&mbid).to_string()).or_default().push((mbid, text));
+        }
+        drop(tracks);
+        drop(recordings);
+        drop(discs);
+        for (bucket, mut entries) in discography_buckets {
+            entries.sort();
+            write(&dir.join("discography").join(format!("{bucket}.json.gz")), &object(entries))?;
+        }
     }
-    drop(tracks);
-    drop(recordings);
-    drop(discs);
+    drop(by_artist);
     drop(groups);
-    for (bucket, mut entries) in discography_buckets {
-        entries.sort();
-        write(&dir.join("discography").join(format!("{bucket}.json.gz")), &object(entries))?;
-    }
+    say("writing");
 
     say("areas");
     let countries = Countries::read(dump)?;
@@ -944,6 +965,14 @@ pub const DEFAULT_FILES: &str = "https://hub.forkstify.app/mb/";
 /// A failed `latest.json` is asked again after this long.
 const RETRY: std::time::Duration = std::time::Duration::from_secs(600);
 
+/// A build known is checked against `latest.json` again after this long:
+/// a session open for days follows the builds.
+const RECHECK: std::time::Duration = std::time::Duration::from_secs(3600);
+
+/// Why nothing came, when the files did not answer (0096, 5).
+pub const OFF: &str = "the MusicBrainz files are turned off ([musicbrainz] files = \"off\")";
+pub const UNREACHABLE: &str = "the hub's MusicBrainz files cannot be reached — try again later";
+
 /// The buckets kept in memory, before they are forgotten all at once.
 const KEPT: usize = 512;
 
@@ -971,6 +1000,10 @@ struct Reader {
     base: String,
     /// The current build; None while unknown.
     build: Option<String>,
+    /// When it was read.
+    read: Option<std::time::Instant>,
+    /// The last build read, kept while `build` is read again.
+    build_seen: Option<String>,
     /// When `latest.json` last failed: the files are not asked until RETRY.
     failed: Option<std::time::Instant>,
     buckets: HashMap<String, std::sync::Arc<Map<String, Value>>>,
@@ -992,46 +1025,57 @@ fn fetch(url: &str) -> Option<Vec<u8>> {
 
 /// A bucket of the current build: `Some` of its keys when the files
 /// answered — an absent bucket is an empty one —, None when they did not.
-fn bucket(kind: &str, name: &str) -> Option<std::sync::Arc<Map<String, Value>>> {
-    let base = address()?;
+fn bucket(kind: &str, name: &str) -> Result<std::sync::Arc<Map<String, Value>>, String> {
+    let base = address().ok_or(OFF)?;
     let mut guard = READER.lock().unwrap_or_else(|e| e.into_inner());
     let reader = guard.get_or_insert_with(Reader::default);
     if reader.base != base {
         *reader = Reader { base: base.clone(), ..Reader::default() };
     }
     if reader.failed.is_some_and(|at| at.elapsed() < RETRY) {
-        return None;
+        return Err(UNREACHABLE.to_string());
+    }
+    if reader.read.is_some_and(|at| at.elapsed() >= RECHECK) {
+        reader.build = None;
     }
     if reader.build.is_none() {
         let latest = fetch(&format!("{base}latest.json"))
             .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
             .and_then(|v| v["build"].as_str().map(String::from));
         match latest {
-            Some(build) => reader.build = Some(build),
+            Some(build) => {
+                if reader.build_seen.as_deref() != Some(build.as_str()) {
+                    reader.buckets.clear();
+                }
+                reader.build_seen = Some(build.clone());
+                reader.build = Some(build);
+                reader.read = Some(std::time::Instant::now());
+                reader.failed = None;
+            }
             None => {
                 reader.failed = Some(std::time::Instant::now());
-                return None;
+                return Err(UNREACHABLE.to_string());
             }
         }
     }
     let path = format!("{}/{kind}/{name}.json.gz", reader.build.as_deref().unwrap_or_default());
     if let Some(kept) = reader.buckets.get(&path) {
-        return Some(kept.clone());
+        return Ok(kept.clone());
     }
     let url = format!("{base}{path}");
     let map = match ureq::get(&url).set("User-Agent", crate::generate::AGENT).timeout(std::time::Duration::from_secs(10)).call() {
         Ok(response) => {
             let mut gz = flate2::read::GzDecoder::new(response.into_reader().take(32 << 20));
             let mut text = String::new();
-            gz.read_to_string(&mut text).ok()?;
-            serde_json::from_str::<Map<String, Value>>(&text).ok()?
+            gz.read_to_string(&mut text).map_err(|_| UNREACHABLE.to_string())?;
+            serde_json::from_str::<Map<String, Value>>(&text).map_err(|_| UNREACHABLE.to_string())?
         }
         // a bucket nobody fell into is not written
         Err(ureq::Error::Status(404, _)) => Map::new(),
         Err(_) => {
             // the build may have gone: read latest.json again next time
             reader.build = None;
-            return None;
+            return Err(UNREACHABLE.to_string());
         }
     };
     if reader.buckets.len() >= KEPT {
@@ -1039,63 +1083,61 @@ fn bucket(kind: &str, name: &str) -> Option<std::sync::Arc<Map<String, Value>>> 
     }
     let map = std::sync::Arc::new(map);
     reader.buckets.insert(path, map.clone());
-    Some(map)
+    Ok(map)
+}
+
+/// The build the files serve now, once they have been read.
+pub fn current_build() -> Option<String> {
+    READER.lock().ok()?.as_ref()?.build_seen.clone()
 }
 
 /// The artist, in the shape of MusicBrainz's `artist/<mbid>` with its
-/// relations and aliases; None when the files do not answer or do not
-/// hold it.
-pub fn artist(mbid: &str) -> Option<Value> {
-    bucket("artist", artist_bucket(mbid))?.get(mbid).cloned()
+/// relations and aliases: `Ok(None)` when the files do not hold it.
+pub fn artist(mbid: &str) -> Result<Option<Value>, String> {
+    Ok(bucket("artist", artist_bucket(mbid))?.get(mbid).cloned())
 }
 
-/// The MBIDs MusicBrainz links a Spotify artist id to: `Some(empty)`
-/// when the files answered without it, None when they did not answer.
-pub fn linked(spotify: &str) -> Option<Vec<String>> {
+/// The MBIDs MusicBrainz links a Spotify artist id to; empty when none.
+pub fn linked(spotify: &str) -> Result<Vec<String>, String> {
     let map = bucket("spotify", &spotify_bucket(spotify))?;
-    Some(
-        map.get(spotify)
-            .and_then(Value::as_array)
-            .map(|ids| ids.iter().filter_map(|id| id.as_str().map(String::from)).collect())
-            .unwrap_or_default(),
-    )
+    Ok(map
+        .get(spotify)
+        .and_then(Value::as_array)
+        .map(|ids| ids.iter().filter_map(|id| id.as_str().map(String::from)).collect())
+        .unwrap_or_default())
 }
 
 /// The artists a name stands for — `id`, `name`, `disambiguation`,
-/// `country`, `year`, `type`, `spotify` —: `Some(empty)` when the files
-/// answered without it, None when they did not answer.
-pub fn named(name: &str) -> Option<Vec<Value>> {
-    let Some(key) = name_key(name) else { return Some(Vec::new()) };
+/// `country`, `year`, `type`, `spotify`, `score` —, the most known first;
+/// empty when none.
+pub fn named(name: &str) -> Result<Vec<Value>, String> {
+    let Some(key) = name_key(name) else { return Ok(Vec::new()) };
     let map = bucket("name", &name_bucket(&key))?;
-    Some(map.get(&key).and_then(Value::as_array).cloned().unwrap_or_default())
+    Ok(map.get(&key).and_then(Value::as_array).cloned().unwrap_or_default())
 }
 
-/// An artist's releases as the harvest keeps them: `Some` when the files
-/// hold its discography — written for every artist with a Spotify link
-/// and every card (0091 §6) —, None when they do not answer or do not
-/// hold it, and the API is asked.
-pub fn discography(mbid: &str) -> Option<Vec<crate::releases::Release>> {
-    let value = bucket("discography", artist_bucket(mbid))?.get(mbid).cloned()?;
-    serde_json::from_value(value).ok()
+/// An artist's releases as the harvest keeps them — written for every
+/// artist with a release kept (0096, 2): `Ok(None)` when it has none.
+pub fn discography(mbid: &str) -> Result<Option<Vec<crate::releases::Release>>, String> {
+    let Some(value) = bucket("discography", artist_bucket(mbid))?.get(mbid).cloned() else { return Ok(None) };
+    serde_json::from_value(value).map(Some).map_err(|e| format!("a discography in the files does not read ({e})"))
 }
 
 /// `forkstify mb --look <name> [--spotify <id>]`: the card that would
-/// be born, written nowhere, and how many calls MusicBrainz's API took —
-/// the files checked from the app's side.
+/// be born and its discography, written nowhere — the files checked from
+/// the app's side.
 pub fn look(catalog: &crate::catalog::Catalog, name: &str, spotify: Option<&str>) -> Result<(), String> {
     println!("files: {}", address().unwrap_or_else(|| "off".into()));
     let started = std::time::Instant::now();
     let known = crate::generate::Known::of(catalog);
     let draft = crate::generate::draft(&crate::generate::slugify(name), Some(name), None, spotify, &known)?;
-    let calls = crate::generate::MB_CALLS.load(std::sync::atomic::Ordering::Relaxed);
     println!("{}", draft.toml.trim_end());
     for caveat in &draft.caveats {
         println!("! {caveat}");
     }
-    println!("— {} in {:.1} s, {calls} call(s) to MusicBrainz's API", draft.mbid, started.elapsed().as_secs_f64());
+    println!("— {} in {:.1} s", draft.mbid, started.elapsed().as_secs_f64());
     let started = std::time::Instant::now();
     let discography = crate::releases::harvest(&draft.mbid)?;
-    let calls = crate::generate::MB_CALLS.load(std::sync::atomic::Ordering::Relaxed) - calls;
     for release in &discography.releases {
         let spotify = if release.spotify.is_some() { " · spotify" } else { "" };
         println!("  {} {} ({}, {} tracks{spotify})", release.date, release.title, release.kind, release.tracks.len());
@@ -1104,11 +1146,7 @@ pub fn look(catalog: &crate::catalog::Catalog, name: &str, spotify: Option<&str>
     if !projects.is_empty() {
         println!("  with {}", projects.join(", "));
     }
-    println!(
-        "— {} release(s) in {:.1} s, {calls} call(s) to MusicBrainz's API",
-        discography.releases.len(),
-        started.elapsed().as_secs_f64()
-    );
+    println!("— {} release(s) in {:.1} s", discography.releases.len(), started.elapsed().as_secs_f64());
     Ok(())
 }
 
@@ -1152,6 +1190,23 @@ mod tests {
         for name in ["release_country", "release_unknown_country", "link", "l_area_area", "iso_3166_1"] {
             assert!(TABLES.contains(&name), "{name}");
         }
+    }
+
+    /// The harvest's rule (0027, 0029, 0064), the files' alone since 0096:
+    /// soundtracks kept, compilations and lives not, a remix record kept
+    /// on an album or an EP, never as a single. Secondary types: 1
+    /// compilation, 2 soundtrack, 6 live, 7 remix.
+    #[test]
+    fn soundtracks_and_remix_records_are_kept_compilations_lives_and_remix_singles_are_not() {
+        let group = |kind: u8, secondary: &[u8]| Group { kind, secondary: secondary.to_vec(), ..Group::default() };
+        assert!(group(1, &[]).harvested());
+        assert!(group(2, &[]).harvested());
+        assert!(group(1, &[2]).harvested());
+        assert!(group(1, &[7]).harvested());
+        assert!(group(3, &[7]).harvested());
+        assert!(!group(2, &[7]).harvested());
+        assert!(!group(1, &[6]).harvested());
+        assert!(!group(1, &[1, 2]).harvested());
     }
 
     #[test]

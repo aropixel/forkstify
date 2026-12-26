@@ -554,12 +554,12 @@ mod trial {
             }
         })
         .expect("step 8");
-        let calls = crate::generate::MB_CALLS.load(std::sync::atomic::Ordering::Relaxed);
-        println!("{covered:?} in {:.1} s, {calls} call(s) to MusicBrainz's API", started.elapsed().as_secs_f64());
+        println!("{covered:?} in {:.1} s", started.elapsed().as_secs_f64());
     }
 
-    /// The backlog step 8 left, emptied as the session would (0094, 4),
-    /// through MusicBrainz's API: what each item gave, nothing written.
+    /// The backlog step 8 left, emptied as the session would (0094, 4;
+    /// 0096, 4), from the hub's files: what each item gave, nothing
+    /// written.
     #[test]
     #[ignore]
     fn empty_the_backlog() {

@@ -1287,7 +1287,7 @@ impl Session {
         } else if self.harvesting.contains_key(slug) {
             (format!("matching {name}'s discography with Spotify…"), true)
         } else if crate::releases::read(&self.catalog_dir, slug).is_none() {
-            (format!("{name}'s discography is not known yet — asking MusicBrainz"), self.releasing.contains(slug))
+            (format!("{name}'s discography is not known yet — reading the hub's files"), self.releasing.contains(slug))
         } else {
             (format!("not in {name}'s discography as matched with Spotify"), false)
         };

@@ -669,7 +669,7 @@
                 <div class="row"><button class="btn" onclick={makeCards}>{t("create the rest")}</button><span class="meta">{t("or continue: you can do it later from setup, in the header")}</span></div>
               {/if}
               {#each covFailed as f}<p class="p small meta">✕ {f.why}</p>{/each}
-              {#if covered && covered.queued > 0}<p class="p small meta">{plural(covered.queued, "{n} more thing to fetch from MusicBrainz: forkstify does it behind, once open.", "{n} more things to fetch from MusicBrainz: forkstify does them behind, once open.")}</p>{/if}
+              {#if covered && covered.queued > 0}<p class="p small meta">{plural(covered.queued, "{n} more thing to look for again: forkstify does it behind, once open.", "{n} more things to look for again: forkstify does them behind, once open.")}</p>{/if}
               {#if covered?.note}<p class="p small warn">{covered.note}</p>{/if}
               {#if covWhy}<p class="p small warn">{covWhy}</p>{/if}
             </div>

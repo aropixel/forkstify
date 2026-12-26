@@ -31,7 +31,7 @@ pub struct Config {
 #[derive(Deserialize, Default)]
 pub struct MusicBrainz {
     /// Empty = the profile's hub's `/mb/`, else forkstify's hub's;
-    /// `off` = MusicBrainz's API only.
+    /// `off` = no MusicBrainz at all: no card drafted (0096, 5).
     #[serde(default)]
     pub files: String,
 }
@@ -419,10 +419,10 @@ comfort = 3
 # hub = \"https://…\"
 
 [musicbrainz]
-# Where MusicBrainz is read before its own API, whose limit is one call a
-# second: the static files a forkstify hub serves. Empty = your hub's
+# Where MusicBrainz is read — forkstify never calls its API: the static
+# files a forkstify hub serves, built from its dump. Empty = your hub's
 # /mb/ with the hub store, else https://hub.forkstify.app/mb/. \"off\" =
-# MusicBrainz's API only.
+# no MusicBrainz: no card nor discography is made.
 # files = \"https://…/mb/\"
 
 [tuning]

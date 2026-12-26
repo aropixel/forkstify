@@ -116,28 +116,18 @@ pub fn clone_catalog(cloner: &Cloner, local: bool) -> Result<PathBuf, String> {
     Ok(target)
 }
 
-/// A card of the library's coverage, drafted (0094, 2): from the hub's
-/// files alone when they are reachable — no call to MusicBrainz's API, so
-/// the step never waits on it —, with its discography when the files hold
-/// it. `discography` is `None` when it is to be fetched behind. Without
-/// the hub's files the card comes from the API, as before 0094, and its
-/// discography is left to the backlog. Blocking.
+/// A card of the library's coverage, drafted from the hub's files
+/// (0094, 2; 0096), with its discography. `discography` is `None` when
+/// the files could not be read for it: it is fetched behind. Blocking.
 pub struct Covering {
     pub draft: crate::generate::Draft,
     pub discography: Option<crate::releases::Discography>,
 }
 
 pub fn draft_for_coverage(name: &str, spotify: Option<&str>, known: &crate::generate::Known) -> Result<Covering, String> {
-    let slug = crate::generate::slugify(name);
-    if crate::mb::address().is_none() {
-        let draft = crate::generate::draft(&slug, Some(name), None, spotify, known)?;
-        return Ok(Covering { draft, discography: None });
-    }
-    crate::generate::files_only(|| {
-        let draft = crate::generate::draft(&slug, Some(name), None, spotify, known)?;
-        let discography = crate::releases::harvest(&draft.mbid).ok();
-        Ok(Covering { draft, discography })
-    })
+    let draft = crate::generate::draft(&crate::generate::slugify(name), Some(name), None, spotify, known)?;
+    let discography = crate::releases::harvest(&draft.mbid).ok();
+    Ok(Covering { draft, discography })
 }
 
 /// A coverage card taken in (`adopt_draft`), its discography written when

@@ -18,18 +18,10 @@
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 /// Artists written per commit (0028 §2).
 const BATCH: usize = 25;
-
-/// The secondary type a kept release group may carry (0029 §1): a
-/// soundtrack is a work; a compilation or a live is a repackaging.
-const ALLOWED_SECONDARY: &str = "Soundtrack";
-/// …and on an album or an EP, a record of reworked versions is listened
-/// to whole (0064); a remix single stays out, it would flood the file.
-const ALLOWED_ON_RECORDS: &str = "Remix";
 
 /// A medium that is not a disc of music: the bonus DVD of a deluxe edition
 /// is not part of the album.
@@ -122,73 +114,6 @@ pub(crate) fn projects(artist: &Value) -> Vec<(String, String)> {
     found
 }
 
-/// The release groups of one browse page that 0027 §2 and 0029 §1 keep,
-/// without their tracks yet.
-fn kept_groups(page: &Value) -> Vec<Release> {
-    page["release-groups"]
-        .as_array()
-        .map(Vec::as_slice)
-        .unwrap_or(&[])
-        .iter()
-        .filter_map(|group| {
-            let kind = match group["primary-type"].as_str()? {
-                "Album" => "album",
-                "EP" => "ep",
-                "Single" => "single",
-                _ => return None,
-            };
-            let secondary = group["secondary-types"].as_array().map(Vec::as_slice).unwrap_or(&[]);
-            let record = kind != "single";
-            if secondary.iter().any(|t| {
-                let t = t.as_str();
-                t != Some(ALLOWED_SECONDARY) && !(record && t == Some(ALLOWED_ON_RECORDS))
-            }) {
-                return None;
-            }
-            let spotify = spotify_link(group);
-            Some(Release {
-                mbid: group["id"].as_str()?.to_string(),
-                title: group["title"].as_str()?.to_string(),
-                kind: kind.to_string(),
-                date: group["first-release-date"].as_str().unwrap_or("").to_string(),
-                spotify,
-                tracks: Vec::new(),
-            })
-        })
-        .collect()
-}
-
-/// The Spotify album an entity's url relations point at, if any.
-fn spotify_link(entity: &Value) -> Option<String> {
-    entity["relations"]
-        .as_array()
-        .map(Vec::as_slice)
-        .unwrap_or(&[])
-        .iter()
-        .filter_map(|r| r["url"]["resource"].as_str())
-        .find_map(spotify_album)
-}
-
-/// MusicBrainz links Spotify to **releases**, rarely to their group
-/// (Fontaines D.C., 2026-10-20: 27 of 70 releases, none of the groups):
-/// a group takes the link of its earliest release that has one.
-fn spotify_of_groups(pages: &[Value], kept: &HashMap<String, usize>) -> HashMap<String, String> {
-    let mut found: HashMap<String, (String, String)> = HashMap::new();
-    for release in pages.iter().flat_map(|p| p["releases"].as_array().map(Vec::as_slice).unwrap_or(&[])) {
-        let (Some(group), Some(link)) = (release["release-group"]["id"].as_str(), spotify_link(release)) else {
-            continue;
-        };
-        if !kept.contains_key(group) {
-            continue;
-        }
-        let date = release["date"].as_str().unwrap_or("").to_string();
-        if found.get(group).map_or(true, |(best, _)| date_key(&date) < date_key(best)) {
-            found.insert(group.to_string(), (date, link));
-        }
-    }
-    found.into_iter().map(|(group, (_, link))| (group, link)).collect()
-}
-
 /// `https://open.spotify.com/album/<id>?si=…` → `<id>`.
 pub(crate) fn spotify_album(url: &str) -> Option<String> {
     let id = url.split("open.spotify.com/album/").nth(1)?;
@@ -196,134 +121,27 @@ pub(crate) fn spotify_album(url: &str) -> Option<String> {
     crate::generate::is_spotify_id(id).then(|| id.to_string())
 }
 
-/// The tracks of one release, its video media left out; a disc number
-/// only when more than one disc of music is left.
-fn tracks_of(release: &Value) -> Vec<Track> {
-    let media: Vec<&Value> = release["media"]
-        .as_array()
-        .map(Vec::as_slice)
-        .unwrap_or(&[])
-        .iter()
-        .filter(|m| {
-            let format = m["format"].as_str().unwrap_or("");
-            !VIDEO_FORMATS.iter().any(|v| format.contains(v))
-        })
-        .collect();
-    let several = media.len() > 1;
-    let mut tracks = Vec::new();
-    for (index, medium) in media.iter().enumerate() {
-        for track in medium["tracks"].as_array().map(Vec::as_slice).unwrap_or(&[]) {
-            let (Some(n), Some(title), Some(mbid)) =
-                (track["position"].as_u64(), track["title"].as_str(), track["recording"]["id"].as_str())
-            else {
-                continue;
-            };
-            tracks.push(Track {
-                disc: several.then_some(index as u32 + 1),
-                n: n as u32,
-                title: title.to_string(),
-                mbid: mbid.to_string(),
-            });
-        }
-    }
-    tracks
-}
-
 /// A date that sorts: an undated release after every dated one.
 fn date_key(date: &str) -> (bool, &str) {
     (date.is_empty(), date)
 }
 
-/// From one page of releases, the earliest official one of each kept
-/// group, against what earlier pages already chose.
-fn choose_earliest<'a>(page: &'a Value, kept: &HashMap<String, usize>, chosen: &mut HashMap<String, (String, &'a Value)>) {
-    for release in page["releases"].as_array().map(Vec::as_slice).unwrap_or(&[]) {
-        let Some(group) = release["release-group"]["id"].as_str() else { continue };
-        if !kept.contains_key(group) {
-            continue;
-        }
-        let date = release["date"].as_str().unwrap_or("").to_string();
-        let earlier = chosen
-            .get(group)
-            .map_or(true, |(best, _)| date_key(&date) < date_key(best));
-        if earlier {
-            chosen.insert(group.to_string(), (date, release));
-        }
-    }
-}
-
-/// Every page of a MusicBrainz browse, `key` naming the list in each.
-fn browse(path: &str, key: &str, count: &str) -> Result<Vec<Value>, String> {
-    let mut pages = Vec::new();
-    let mut offset = 0;
-    loop {
-        let Some(page) = crate::generate::musicbrainz(&format!("{path}&limit=100&offset={offset}&fmt=json"))? else {
-            return Ok(pages);
-        };
-        let got = page[key].as_array().map_or(0, Vec::len) as u64;
-        let total = page[count].as_u64().unwrap_or(0);
-        offset += got;
-        pages.push(page);
-        if got == 0 || offset >= total {
-            return Ok(pages);
-        }
-    }
-}
-
-/// What MusicBrainz says an artist released, their projects gathered.
-/// `Err` is a server that would not answer: nothing is written, the next
-/// harvest tries again.
+/// What MusicBrainz says an artist released, their projects gathered,
+/// read in the hub's files. `Err` is files that would not answer: nothing
+/// is written, the next harvest tries again.
 pub fn harvest(mbid: &str) -> Result<Discography, String> {
-    // the hub's files first (0091): the artist, its projects, their
-    // discographies; the API for what they do not hold
-    let artist = match crate::mb::artist(mbid) {
-        Some(artist) => artist,
-        None => match crate::generate::musicbrainz(&format!("artist/{mbid}?inc=artist-rels&fmt=json"))? {
-            Some(artist) => artist,
-            None => return Ok(Discography::default()),
-        },
-    };
+    // the hub's files alone (0096): the artist, its projects, their
+    // discographies — every artist with a release kept is written there
+    let Some(artist) = crate::mb::artist(mbid)? else { return Ok(Discography::default()) };
     let mut artists = vec![(mbid.to_string(), artist["name"].as_str().unwrap_or("").to_string())];
     artists.extend(projects(&artist));
-
     let mut releases: Vec<Release> = Vec::new();
     for (id, _) in &artists {
-        if let Some(theirs) = crate::mb::discography(id) {
-            releases.extend(theirs.into_iter().filter(|g| !releases.iter().any(|r| r.mbid == g.mbid)).collect::<Vec<_>>());
-            continue;
+        for group in crate::mb::discography(id)?.unwrap_or_default() {
+            if !releases.iter().any(|r| r.mbid == group.mbid) {
+                releases.push(group);
+            }
         }
-        let groups = browse(
-            &format!("release-group?artist={id}&type=album|ep|single&inc=url-rels"),
-            "release-groups",
-            "release-group-count",
-        )?;
-        let mut kept: Vec<Release> = groups
-            .iter()
-            .flat_map(kept_groups)
-            .filter(|g| !releases.iter().any(|r| r.mbid == g.mbid))
-            .collect();
-        if kept.is_empty() {
-            continue;
-        }
-        let index: HashMap<String, usize> = kept.iter().enumerate().map(|(i, g)| (g.mbid.clone(), i)).collect();
-        let pages = browse(
-            &format!("release?artist={id}&status=official&type=album|ep|single&inc=recordings+release-groups+url-rels"),
-            "releases",
-            "release-count",
-        )?;
-        let mut chosen = HashMap::new();
-        for page in &pages {
-            choose_earliest(page, &index, &mut chosen);
-        }
-        for (group, (_, release)) in &chosen {
-            kept[index[group]].tracks = tracks_of(release);
-        }
-        for (group, link) in spotify_of_groups(&pages, &index) {
-            kept[index[&group]].spotify.get_or_insert(link);
-        }
-        // a group with no official release — promos, bootlegs — was
-        // never on sale: no track list to take, nothing Spotify plays
-        releases.extend(kept.into_iter().filter(|g| chosen.contains_key(&g.mbid)));
     }
     sort(&mut releases);
     Ok(Discography { artists, releases })
@@ -541,28 +359,6 @@ mod tests {
     use serde_json::json;
 
     #[test]
-    fn soundtracks_and_remix_records_are_kept_compilations_lives_and_remix_singles_are_not() {
-        let page = json!({ "release-groups": [
-            { "id": "a", "title": "Boom Boom", "primary-type": "Album", "secondary-types": [], "first-release-date": "2023-11-03" },
-            { "id": "b", "title": "Thatcher's Not Dead", "primary-type": "Album", "secondary-types": ["Soundtrack"], "first-release-date": "2023-04-22" },
-            { "id": "c", "title": "Live", "primary-type": "Album", "secondary-types": ["Live"] },
-            { "id": "d", "title": "Best Of", "primary-type": "Album", "secondary-types": ["Compilation", "Soundtrack"] },
-            { "id": "g", "title": "Simple Mind", "primary-type": "Album", "secondary-types": ["Remix"] },
-            { "id": "h", "title": "Look (Simple Mind version)", "primary-type": "Single", "secondary-types": ["Remix"] },
-            { "id": "e", "title": "Chansons rares", "primary-type": "Other", "secondary-types": [] },
-            { "id": "f", "title": "Caravan", "primary-type": "EP", "relations": [
-                { "url": { "resource": "https://www.discogs.com/master/1" } },
-                { "url": { "resource": "https://open.spotify.com/album/4LH4d3cOWNNsVw41Gqt2kv?si=x" } } ] },
-        ]});
-        let kept = kept_groups(&page);
-        let ids: Vec<&str> = kept.iter().map(|r| r.mbid.as_str()).collect();
-        assert_eq!(ids, ["a", "b", "g", "f"]);
-        assert_eq!(kept[3].kind, "ep");
-        assert_eq!(kept[3].spotify.as_deref(), Some("4LH4d3cOWNNsVw41Gqt2kv"));
-        assert_eq!(kept[0].spotify, None);
-    }
-
-    #[test]
     fn a_project_is_a_band_whose_name_begins_with_the_artists() {
         let artist = json!({ "name": "Michel Cloup", "relations": [
             { "type": "member of band", "direction": "forward", "artist": { "id": "duo", "name": "Michel Cloup Duo" } },
@@ -571,53 +367,6 @@ mod tests {
             { "type": "collaboration", "direction": "forward", "artist": { "id": "y", "name": "Michel Cloup & Friends" } },
         ]});
         assert_eq!(projects(&artist), [("duo".to_string(), "Michel Cloup Duo".to_string())]);
-    }
-
-    #[test]
-    fn the_earliest_official_release_gives_the_tracks() {
-        let kept: HashMap<String, usize> = [("g".to_string(), 0)].into();
-        let page = json!({ "releases": [
-            { "date": "2005-04-26", "release-group": { "id": "g" }, "media": [] },
-            { "date": "", "release-group": { "id": "g" }, "media": [] },
-            { "date": "2005-04", "release-group": { "id": "g" }, "media": [{ "tracks": [] }] },
-            { "date": "1999", "release-group": { "id": "other" }, "media": [] },
-        ]});
-        let mut chosen = HashMap::new();
-        choose_earliest(&page, &kept, &mut chosen);
-        assert_eq!(chosen.len(), 1);
-        assert_eq!(chosen["g"].0, "2005-04");
-    }
-
-    #[test]
-    fn a_group_takes_the_spotify_link_of_its_earliest_release_that_has_one() {
-        let kept: HashMap<String, usize> = [("g".to_string(), 0)].into();
-        let link = |id: &str| json!([{ "url": { "resource": format!("https://open.spotify.com/album/{id}") } }]);
-        let pages = [json!({ "releases": [
-            { "date": "2019-04-12", "release-group": { "id": "g" }, "relations": [] },
-            { "date": "2021-01-01", "release-group": { "id": "g" }, "relations": link("2222222222222222222222") },
-            { "date": "2019-04-12", "release-group": { "id": "g" }, "relations": link("1111111111111111111111") },
-            { "date": "2019", "release-group": { "id": "other" }, "relations": link("3333333333333333333333") },
-        ]})];
-        let found = spotify_of_groups(&pages, &kept);
-        assert_eq!(found.len(), 1);
-        assert_eq!(found["g"], "1111111111111111111111");
-    }
-
-    #[test]
-    fn a_disc_number_only_with_several_discs_of_music() {
-        let track = |n: u64, title: &str| json!({ "position": n, "title": title, "recording": { "id": title } });
-        let one = json!({ "media": [
-            { "format": "CD", "tracks": [track(1, "a"), track(2, "b")] },
-            { "format": "DVD-Video", "tracks": [track(1, "clip")] },
-        ]});
-        assert!(tracks_of(&one).iter().all(|t| t.disc.is_none()));
-        assert_eq!(tracks_of(&one).len(), 2);
-        let two = json!({ "media": [
-            { "format": "CD", "tracks": [track(1, "a")] },
-            { "format": "CD", "tracks": [track(1, "b")] },
-        ]});
-        let discs: Vec<Option<u32>> = tracks_of(&two).iter().map(|t| t.disc).collect();
-        assert_eq!(discs, [Some(1), Some(2)]);
     }
 
     fn release(mbid: &str, title: &str, date: &str) -> Release {

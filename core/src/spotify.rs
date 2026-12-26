@@ -732,7 +732,8 @@ impl Reader {
         query: &str,
         latest: &dyn Fn() -> bool,
     ) -> Result<Vec<SearchHit>, String> {
-        // the names index first (0088), MusicBrainz when it names nobody
+        // the names index first (0088), the hub's files when it names
+        // nobody (0096, 3)
         let indexed = crate::names::current().map(|index| index.search_artists(query)).unwrap_or_default();
         let artists = if indexed.is_empty() {
             let asked = query.to_string();
@@ -777,15 +778,8 @@ impl Reader {
                 return Ok(hits);
             }
         }
-        let indexed = crate::names::current().map(|index| index.search_albums(query)).unwrap_or_default();
-        let albums = if indexed.is_empty() {
-            let asked = query.to_string();
-            tokio::task::spawn_blocking(move || crate::generate::search_albums(&asked))
-                .await
-                .map_err(|e| e.to_string())??
-        } else {
-            indexed
-        };
+        // the albums: the names index's alone (0096, 3)
+        let albums = crate::names::current().map(|index| index.search_albums(query)).unwrap_or_default();
         for (release, mbid, name) in albums.into_iter().take(3) {
             if !latest() {
                 break;
