@@ -13,7 +13,7 @@
     setupSoundPhone, setupSoundBrowser, setupCancel, setupImport, setupPlaylists,
     setupCountPlaylists, setupComfort, setupCoverage, setupCover, send } from "../lib/frontier";
   import { COMFORT } from "../lib/wording";
-  import { t, plural, fill } from "../lib/i18n/index.svelte";
+  import { t, plural, fill, lang, LANGUAGES, setLanguage, type Language } from "../lib/i18n/index.svelte";
   import type { PlaylistChoice } from "../lib/bindings/PlaylistChoice";
   import type { CoverageView } from "../lib/bindings/CoverageView";
   import type { Covered } from "../lib/bindings/Covered";
@@ -28,6 +28,13 @@
   let setup = $state<SetupState | null>(null);
   let step = $state<Step>("welcome");
   let skipped = $state<Record<number, boolean>>({});
+
+  // the welcome opens on the language (0058): the steps after it are read in it
+  let langWhy = $state<string | null>(null);
+  function speak(code: Language) {
+    langWhy = null;
+    setLanguage(code).catch((why) => (langWhy = String(why)));
+  }
 
   // step 3, the sound: the phone's way runs as soon as the step shows
   let sound = $state<"waiting" | "browser" | "hidden" | "failed" | "connected">("waiting");
@@ -439,6 +446,14 @@
       {/if}
 
       {#if step === "welcome"}
+        <div class="row">
+          <div class="sg-seg" role="group" aria-label={t("language")}>
+            {#each LANGUAGES as l}
+              <button lang={l.code} aria-pressed={lang.code === l.code} onclick={() => speak(l.code)}>{l.name}</button>
+            {/each}
+          </div>
+          {#if langWhy}<span class="small bad" role="alert">{langWhy}</span>{/if}
+        </div>
         <h1 class="h">{t("let's get forkstify playing")}</h1>
         <p class="p">{t("forkstify plays music")} <span class="b">{t("by branches")}</span>{t(": you start from an artist, it plays a few tracks, then offers several directions. You pick one, or let it pick. Either way it tells you why, in one sentence.")}</p>
         <div class="box"><h2 class="box-t">{t("You need Spotify Premium")}</h2><p class="p">{t("forkstify plays through your own Spotify account. A free account can't be used: better to know now than after ten minutes of setup.")}</p></div>

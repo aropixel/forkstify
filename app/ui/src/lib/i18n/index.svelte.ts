@@ -6,6 +6,11 @@ import { invoke } from "@tauri-apps/api/core";
 import { fr } from "./fr";
 
 export type Language = "en" | "fr";
+/** Each language in its own words, to choose from. */
+export const LANGUAGES: { code: Language; name: string }[] = [
+  { code: "en", name: "English" },
+  { code: "fr", name: "Français" },
+];
 const DICTIONARIES: Record<Language, Record<string, string>> = { en: {}, fr };
 
 export const lang = $state<{ code: Language }>({ code: "en" });

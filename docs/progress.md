@@ -1,8 +1,19 @@
 # Progress
 
-Updated on **2026-12-25**. This file is the entry point for picking the work
+Updated on **2026-12-27**. This file is the entry point for picking the work
 back up: what is done, what is waiting on Joel, what comes next.
 
+
+## Before 0.4.0 (2026-12-27)
+
+Joel went through the app's first launch on a new profile: good, two
+things apart, both done. Spotify's "Various Artists", brought in by a
+liked compilation, had its card and its discography made: left out of the
+library by its Spotify id, at the harvest and when an older `library.toml`
+is read. The language is chosen at the top of the welcome (0058), written
+to the profile's config at once. The changelog's Unreleased section covers
+0094, 0096 and 0097. Next: `bin/release 0.4.0`, on Joel's word, then
+`bin/release-aur 0.4.0`.
 
 ## MusicBrainz read from the hub (2026-12-24)
 

@@ -6,7 +6,7 @@
   import { onMount } from "svelte";
   import { ask, onNotice, switchProfile, syncNow } from "../lib/frontier";
   import { back, go, route } from "../lib/route.svelte";
-  import { lang, setLanguage, t, plural, type Language } from "../lib/i18n/index.svelte";
+  import { lang, LANGUAGES, setLanguage, t, plural, type Language } from "../lib/i18n/index.svelte";
   import { notice as word } from "../lib/wording";
   import SettingsNav from "./SettingsNav.svelte";
   import type { ProfileView } from "../lib/bindings/ProfileView";
@@ -16,7 +16,6 @@
   let syncing = $state(false);
   let leaving = $state<string | null>(null);
   let failed = $state<string | null>(null);
-  const NAMES: Record<string, string> = { en: "English", fr: "Français" };
 
   function read() {
     ask("Profile").then((r) => { if (typeof r === "object" && "Profile" in r) p = r.Profile; });
@@ -59,7 +58,7 @@
       <div class="row">
         <div class="sg-seg" role="group" aria-label={t("language")}>
           {#each p.languages as code}
-            <button class:on={lang.code === code} aria-pressed={lang.code === code} onclick={() => language(code as Language)}>{NAMES[code] ?? code}</button>
+            <button class:on={lang.code === code} aria-pressed={lang.code === code} onclick={() => language(code as Language)}>{LANGUAGES.find((l) => l.code === code)?.name ?? code}</button>
           {/each}
         </div>
         <span class="meta small">{t("the catalog's names, tags and words stay as they are written")}</span>

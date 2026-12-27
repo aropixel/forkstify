@@ -72,8 +72,14 @@ the version it cuts, so this file cannot fall behind.
   results adds it to your forkstify; for an artist without a card, it
   makes the card, which adds it.
 
+- **Choose the language on the first screen.** The first launch opens on
+  English or French, in force at once.
+
 ### Fixed
 
+- **"Various Artists" is no longer an artist of your library.** A liked
+  compilation brought it in: it got a card of its own and one of the
+  longest discographies to fetch.
 - **The link dialog on an artist's card acts again.** Opened on a
   proposed, guessed or existing link, its *dismiss*, *remove for me*,
   *shared catalog's* and *open its card* did nothing; they work.

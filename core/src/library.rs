@@ -78,6 +78,10 @@ impl Artist {
     }
 }
 
+/// Spotify's "Various Artists", credited on compilations: nobody to play,
+/// so never an artist of the library.
+const VARIOUS_ARTISTS: &str = "0LyfQWJT6nXafLPZqxe9Of";
+
 /// Where the harvest lives: this machine's state directory (0030).
 pub fn path() -> PathBuf {
     crate::config::state_dir().join("library.toml")
@@ -118,7 +122,14 @@ impl Library {
 
     fn load_at(file: &Path) -> Option<Library> {
         let text = std::fs::read_to_string(file).ok()?;
-        toml::from_str(&text).ok()
+        let mut library: Library = toml::from_str(&text).ok()?;
+        // a harvest from before it was left out
+        library.drop_various();
+        Some(library)
+    }
+
+    fn drop_various(&mut self) {
+        self.artists.retain(|a| a.spotify != VARIOUS_ARTISTS);
     }
 
     pub fn save(&self) -> Result<(), String> {
@@ -133,8 +144,10 @@ impl Library {
         std::fs::write(file, text).map_err(|e| format!("library.toml not written ({e})"))
     }
 
-    /// Recompute every score and sort, best first.
+    /// Recompute every score and sort, best first — "Various Artists" left
+    /// out.
     pub fn rescore(&mut self) {
+        self.drop_various();
         for artist in &mut self.artists {
             artist.rescore();
         }
@@ -384,6 +397,21 @@ mod tests {
         assert_eq!(library.artists[1].score, 41 + 30);
         assert_eq!(library.artists[2].score, 8);
         assert!(library.artists[2].liked());
+    }
+
+    /// A liked compilation is credited to "Various Artists": not an artist,
+    /// neither harvested nor read back from an older file.
+    #[test]
+    fn various_artists_is_nobody() {
+        let mut library = library();
+        library.entry(VARIOUS_ARTISTS, "Various Artists").liked_albums = 1;
+        let dir = scratch("various");
+        let file = dir.join("library.toml");
+        library.save_at(&file).unwrap();
+        assert_eq!(Library::load_at(&file).unwrap().artists.len(), 3);
+        library.rescore();
+        assert_eq!(library.artists.len(), 3);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
