@@ -14,6 +14,20 @@ account, the language). The showcase and the hub have the same one;
 signed in, the hub keeps the name in the bar. Between 961 and 1100px the
 wide header is closer together, so that French holds on one line.
 
+## 85 artists of a second harvest into Joel's profile (2026-12-27)
+
+A new profile's harvest found artists Joel's own lacked; 85 picked. Two
+had a card. 66 raw cards in aropixel/forkstify-catalog#29; 16 whose
+Spotify id MusicBrainz does not confirm in #30, a draft with its evidence
+(four had been a namesake's or half a duo's); all 82 through `qualify` in
+#31, on top of both, 79 qualified, then eight completed by hand. Rhume,
+Jean and Tokyo are unknown to the agent and still have no link. Michel
+Fugain & Le Big Bazar has no record on MusicBrainz, so its card stays in
+Joel's fork (0092). The qualified branch is merged into the fork already
+and the artists written *added*. The automatic merge did not take #29: it
+found no open pull request for the commit — to look at. **Waiting on Joel:
+review and merge #31** (it holds #29 and #30).
+
 ## Namesakes and second cards (2026-12-27)
 
 [0099](decisions/0099-a-name-alone-proves-nothing.md), after Joel's new
