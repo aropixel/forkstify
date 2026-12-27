@@ -425,7 +425,11 @@ The detail is in `docs/decisions/`. In summary:
   MusicBrainz page (kept and asked again at the files' next build when
   they lack it) or set aside, no card wanted, no longer counted missing;
   the names index also holds each name without its leading article
-  ([0097](docs/decisions/0097-the-artists-to-identify-by-hand.md)).
+  ([0097](docs/decisions/0097-the-artists-to-identify-by-hand.md));
+  an artist identified by its name alone must share titles with the
+  Spotify artist, otherwise it is to identify by hand, and an artist
+  whose Spotify id or MBID has a card gets no second one
+  ([0099](docs/decisions/0099-a-name-alone-proves-nothing.md)).
 - **Proposing a selection, from "my catalog"**: *changed by me* is the way
   in, across every state; a box per artist, the change in plain words,
   one pull request with the chosen paths only; git store only for now

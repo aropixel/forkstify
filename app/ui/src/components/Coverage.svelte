@@ -45,6 +45,7 @@
   const WHY: Record<Unidentified, string> = {
     NotFound: "no artist of that name on MusicBrainz",
     SomebodyElse: "MusicBrainz's artist of that name is another Spotify artist",
+    Unproven: "an artist of that name, but none of their titles on this Spotify page",
     NotInFilesYet: "its MusicBrainz id is not in the hub's files yet — tried again at their next build",
     Other: "not identified",
   };

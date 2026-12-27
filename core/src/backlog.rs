@@ -76,6 +76,9 @@ pub enum Unidentified {
     NotFound,
     /// The artists of that name are linked to another Spotify id.
     SomebodyElse,
+    /// Artists of that name, none proven: MusicBrainz links them to no
+    /// Spotify artist, and they share no title with this one (0099).
+    Unproven,
     /// The MBID given is not in the files yet: tried again at their next
     /// build.
     NotInFilesYet,
@@ -293,6 +296,8 @@ fn why_code(why: &str, named: bool) -> Unidentified {
         Unidentified::NotInFilesYet
     } else if why.contains("is somebody else") {
         Unidentified::SomebodyElse
+    } else if why.contains("shares no title") {
+        Unidentified::Unproven
     } else if why.contains("not found on MusicBrainz") {
         Unidentified::NotFound
     } else {
@@ -311,7 +316,7 @@ pub enum Backfill {
 
 /// Fetch one item from the hub's files (0096). Blocking: a few buckets
 /// read.
-pub fn fetch(item: &Item, mbid: Option<&str>, known: &crate::generate::Known) -> Result<Backfill, String> {
+pub fn fetch(item: &Item, mbid: Option<&str>, known: &crate::generate::Known, heard: crate::generate::Heard) -> Result<Backfill, String> {
     match item {
         Item::Discography { slug } => {
             let mbid = mbid.ok_or_else(|| format!("{slug} has no MBID"))?;
@@ -319,7 +324,7 @@ pub fn fetch(item: &Item, mbid: Option<&str>, known: &crate::generate::Known) ->
         }
         Item::Artist { name, spotify } => {
             let spotify = (!spotify.is_empty()).then_some(spotify.as_str());
-            let mut draft = crate::generate::draft(&crate::generate::slugify(name), Some(name), mbid, spotify, known)?;
+            let mut draft = crate::generate::draft(&crate::generate::slugify(name), Some(name), mbid, spotify, known, Some(heard))?;
             if let Ok(d) = crate::releases::harvest(&draft.mbid) {
                 draft.discography = (!d.releases.is_empty()).then_some(d);
             }
@@ -331,7 +336,7 @@ pub fn fetch(item: &Item, mbid: Option<&str>, known: &crate::generate::Known) ->
 /// A failure that waiting will not mend before the files' next build:
 /// they answered, and the artist is not there, or not this one.
 pub fn is_final(why: &str) -> bool {
-    why.contains("not found on MusicBrainz") || why.contains("is somebody else") || why.contains("does not know the id")
+    why.contains("not found on MusicBrainz") || why.contains("is somebody else") || why.contains("shares no title") || why.contains("does not know the id")
 }
 
 #[cfg(test)]
@@ -359,6 +364,10 @@ mod tests {
         assert_eq!(b.uncovered("Arno", "y", "the hub's files did not answer", 0), Unidentified::Other);
         assert_eq!(b.to_identify().iter().map(|a| a.name.as_str()).collect::<Vec<_>>(), ["BLC"]);
         assert_eq!(b.waiting(), 1);
+        let why = "\"Motivés\" on MusicBrainz shares no title with this Spotify artist";
+        assert_eq!(b.uncovered("Motivés", "z", why, 0), Unidentified::Unproven);
+        let why = "\"Fauve\" could not be compared with Spotify (no session)";
+        assert_eq!(b.uncovered("Fauve", "f", why, 0), Unidentified::Other, "asked again behind");
     }
 
     #[test]

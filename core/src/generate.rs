@@ -218,8 +218,14 @@ enum Identified {
     /// The only candidates carried another Spotify id: somebody else of
     /// the same name (Boo! of South Africa for the Czech Boo, 23/09/2026).
     Contradicted,
+    /// Artists of that name without a Spotify link, none sharing its titles
+    /// with the Spotify artist (0099).
+    Unproven,
     Nobody,
 }
+
+/// A Spotify artist's top titles, read when a name alone is to be proven.
+pub type Heard<'a> = &'a dyn Fn(&str) -> Result<Vec<String>, String>;
 
 /// Find the artist by name. A slug spelled back out lost its apostrophes
 /// and accents — "Lojo" for Lo’Jo —: the hits are compared by their slugs'
@@ -227,26 +233,57 @@ enum Identified {
 /// Spotify id in hand, a candidate whose own link
 /// contradicts it is passed over: a card is not born under a name that is
 /// not yours (Joel, 23/09/2026). `Err` is a server that would not answer.
-fn identify(name: &str, spotify: Option<&str>) -> Result<Identified, String> {
+///
+/// No link at all proves nothing either: "Motivés" folds to Motives, a
+/// band of Cleveland. With `heard`, such a candidate must share titles
+/// with the Spotify artist, and the one that shares most wins (0099).
+fn identify(name: &str, spotify: Option<&str>, heard: Option<Heard>) -> Result<Identified, String> {
     let candidates = mbids_among(name)?;
     let mut contradicted = false;
-    // the one linked to the id in hand first, else the first not
+    // the one linked to the id in hand first, else those not
     // contradicting it — the hub's names come in no order of fame
-    let mut first: Option<(String, Facts)> = None;
+    let mut open: Vec<(String, Facts)> = Vec::new();
     for mbid in candidates {
         let Some(facts) = facts(&mbid)? else { continue };
         match (spotify, facts.spotify.as_deref()) {
             (Some(held), Some(linked)) if held == linked => return Ok(Identified::Found(mbid, facts)),
             (Some(_), Some(_)) => contradicted = true,
-            _ if first.is_none() => first = Some((mbid, facts)),
-            _ => {}
+            _ => open.push((mbid, facts)),
         }
     }
-    Ok(match first {
-        Some((mbid, facts)) => Identified::Found(mbid, facts),
-        None if contradicted => Identified::Contradicted,
-        None => Identified::Nobody,
-    })
+    if open.is_empty() {
+        return Ok(if contradicted { Identified::Contradicted } else { Identified::Nobody });
+    }
+    let (Some(id), Some(heard)) = (spotify, heard) else {
+        let (mbid, facts) = open.remove(0);
+        return Ok(Identified::Found(mbid, facts));
+    };
+    let tops = heard(id).map_err(|why| format!("\"{name}\" could not be compared with Spotify ({why})"))?;
+    let mut best: Option<(usize, String, Facts)> = None;
+    for (mbid, facts) in open {
+        let shared = shared_titles(&tops, &crate::releases::harvest(&mbid)?.releases);
+        if shared.is_some_and(|n| best.as_ref().is_none_or(|(most, _, _)| n > *most)) {
+            best = Some((shared.unwrap_or(0), mbid, facts));
+        }
+    }
+    Ok(best.map_or(Identified::Unproven, |(_, mbid, facts)| Identified::Found(mbid, facts)))
+}
+
+/// How many of a Spotify artist's top titles are among these records —
+/// `None` when too few to tell the artist from a namesake: two, or the
+/// only one when either side has a single title.
+fn shared_titles(tops: &[String], releases: &[crate::releases::Release]) -> Option<usize> {
+    let key = |title: &str| Some(crate::discography::normalize(&fold_text(title))).filter(|k| !k.is_empty());
+    let fold = |title: &str| key(&crate::discography::clean_title(title));
+    let tops: std::collections::HashSet<String> = tops.iter().filter_map(|t| fold(t)).collect();
+    let records: std::collections::HashSet<String> = releases
+        .iter()
+        .flat_map(|r| r.tracks.iter().map(|t| t.title.as_str()).chain([r.title.as_str()]))
+        .filter_map(fold)
+        .collect();
+    let shared = tops.intersection(&records).count();
+    let floor = tops.len().min(records.len()).clamp(1, 2);
+    (shared >= floor).then_some(shared)
 }
 
 /// The artists a name stands for in the hub's files (0096), the most
@@ -530,6 +567,7 @@ pub fn draft(
     mbid: Option<&str>,
     spotify: Option<&str>,
     known: &Known,
+    heard: Option<Heard>,
 ) -> Result<Draft, String> {
     let asked = match hint {
         Some(name) => name.to_string(),
@@ -565,7 +603,7 @@ pub fn draft(
                     facts(&mbid)?.ok_or_else(|| format!("MusicBrainz no longer knows the id {mbid}"))?;
                 (mbid, facts)
             }
-            None => match identify(&asked, spotify)? {
+            None => match identify(&asked, spotify, heard)? {
                 Identified::Found(mbid, facts) => {
                     if spotify.is_some() && facts.spotify.is_none() {
                         caveats.push(
@@ -578,6 +616,11 @@ pub fn draft(
                 Identified::Contradicted => {
                     return Err(format!(
                         "\"{asked}\" on MusicBrainz is somebody else (another Spotify id) — :generate {asked} <mbid> with the right id found by hand"
+                    ))
+                }
+                Identified::Unproven => {
+                    return Err(format!(
+                        "\"{asked}\" on MusicBrainz shares no title with this Spotify artist — :generate {asked} <mbid> with the right id found by hand"
                     ))
                 }
                 Identified::Nobody => {
@@ -649,12 +692,55 @@ mod tests {
 
     use super::*;
 
+    /// Against the hub's files, by hand (`--ignored`): the names a new
+    /// profile got wrong on 2026-12-27, with the titles of their Spotify
+    /// pages.
+    #[test]
+    #[ignore]
+    fn the_namesakes_of_a_real_library() {
+        let ask = |name: &str, tops: &[&str]| {
+            let tops: Vec<String> = tops.iter().map(|t| t.to_string()).collect();
+            match identify(name, Some("an id nobody links"), Some(&|_: &str| Ok(tops.clone()))).expect("the hub's files") {
+                Identified::Found(mbid, _) => mbid,
+                Identified::Contradicted => "contradicted".to_string(),
+                Identified::Unproven => "unproven".to_string(),
+                Identified::Nobody => "nobody".to_string(),
+            }
+        };
+        let motives = ask("Motivés", &["Motivés, le chant des partisans", "Hasta Siempre", "Bella Ciao", "La butte rouge"]);
+        assert_ne!(motives, "032ac18d-8899-4ffa-8f33-22d5c3564603", "a band of Cleveland");
+        assert_ne!(ask("jean", &["DISQUETTES", "rire.mp3", "THCœur", "LOOP", "FALAISE"]), "7f9247c8-4733-46a0-86f6-49f692e8d521", "Carlos Jean");
+        assert_eq!(ask("Fauve", &["INFIRMIÈRE", "BLIZZARD", "NUITS FAUVES", "HAUT LES CŒURS"]), "f9e318ec-3c3f-4f20-9b37-d7bab24224a4");
+        assert_eq!(ask("Sloy", &["Pop", "Idolize", "Exactly", "Game", "First Animal"]), "c51b9192-b327-4bd1-8414-0d36fcf64d14");
+        assert_eq!(ask("Tue-Loup", &["Mon amant de St Jean", "Merlin", "En rasant les murs", "La Purge"]), "4a0280b8-a5b5-4e69-856a-f7a02ff48173");
+        assert_eq!(ask("Astaffort Mods", &["Champignon", "Le shift", "Denis", "Belgica", "Piqueboufigue"]), "ab94692b-e413-4fbc-b42f-41702e741a93");
+    }
+
+    #[test]
+    fn a_namesake_shares_no_title() {
+        let record = |titles: &[&str]| {
+            let tracks = titles.iter().enumerate().map(|(n, t)| format!("{{ n = {}, title = \"{t}\", mbid = \"m\" }}", n + 1));
+            let text = format!(
+                "format = 1\n[[release]]\nmbid = \"r\"\ntitle = \"Record\"\ntype = \"album\"\ntracks = [{}]\n",
+                tracks.collect::<Vec<_>>().join(", ")
+            );
+            crate::releases::parse(&text).unwrap()
+        };
+        let tops: Vec<String> = ["Bella Ciao", "La butte rouge", "Hasta Siempre - Live"].map(String::from).into();
+        assert_eq!(shared_titles(&tops, &record(&["Bella ciao", "La Butte Rouge", "Hasta siempre", "Other"])), Some(3));
+        assert_eq!(shared_titles(&tops, &record(&["The Champion Heart", "Hopeless"])), None);
+        assert_eq!(shared_titles(&tops, &record(&["Bella Ciao", "Hopeless"])), None, "one title in common proves nothing");
+        assert_eq!(shared_titles(&tops, &[]), None);
+        assert_eq!(shared_titles(&tops[..1], &record(&["Bella Ciao", "Other"])), Some(1), "all there is to compare");
+        assert_eq!(shared_titles(&[], &record(&["Bella Ciao"])), None);
+    }
+
     /// Network: "lojo" is a slug spelled back out; Lo'Jo's slug key is
     /// the same, so MusicBrainz's hit is taken when it comes.
     #[test]
     #[ignore]
     fn a_slug_without_its_apostrophe_is_found() {
-        match identify("Lo'Jo", None).expect("MusicBrainz") {
+        match identify("Lo'Jo", None, None).expect("MusicBrainz") {
             Identified::Found(mbid, _) => assert_eq!(mbid, "a1c1fb23-38e0-4d7f-8fed-3c81fef5ad0f"),
             _ => panic!("Lo'Jo not found"),
         }
@@ -667,7 +753,7 @@ mod tests {
     #[ignore]
     fn a_namesake_with_another_spotify_id_is_passed_over() {
         let known = Known(Vec::new());
-        let err = draft("boo", Some("BOO"), None, Some("75aF8TBGAxDZlcFPDEhIIK"), &known)
+        let err = draft("boo", Some("BOO"), None, Some("75aF8TBGAxDZlcFPDEhIIK"), &known, None)
             .err()
             .expect("no card under a namesake");
         assert!(err.contains("somebody else"), "{err}");
@@ -830,7 +916,7 @@ mod tests {
     #[ignore]
     fn the_pipeline_composes_a_raw_card() {
         let known = Known(vec![(match_key("georges-brassens"), "georges-brassens".to_string())]);
-        let draft = draft("jacques-brel", None, None, None, &known).expect("Jacques Brel");
+        let draft = draft("jacques-brel", None, None, None, &known, None).expect("Jacques Brel");
         println!("{}", draft.toml);
         assert_eq!(draft.name, "Jacques Brel");
         let card: crate::catalog::Card = toml::from_str(&draft.toml).expect("readable card");

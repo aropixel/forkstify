@@ -1186,7 +1186,7 @@ pub fn look(catalog: &crate::catalog::Catalog, name: &str, spotify: Option<&str>
     println!("files: {}", address().unwrap_or_else(|| "off".into()));
     let started = std::time::Instant::now();
     let known = crate::generate::Known::of(catalog);
-    let draft = crate::generate::draft(&crate::generate::slugify(name), Some(name), None, spotify, &known)?;
+    let draft = crate::generate::draft(&crate::generate::slugify(name), Some(name), None, spotify, &known, None)?;
     println!("{}", draft.toml.trim_end());
     for caveat in &draft.caveats {
         println!("! {caveat}");

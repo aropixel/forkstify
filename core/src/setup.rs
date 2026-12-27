@@ -331,6 +331,10 @@ pub fn cover(progress: impl Fn(SetupProgress)) -> Result<Covered, String> {
     let dir = catalog_dir();
     let (mut catalog, coverage) = missing_cards()?;
     let known = crate::generate::Known::of(&catalog);
+    // Spotify is only asked about an artist MusicBrainz links to none (0099);
+    // a thread of its own keeps the session alive between two of them
+    let spotify_runtime = tokio::runtime::Builder::new_multi_thread().worker_threads(1).enable_all().build().map_err(|e| e.to_string())?;
+    let heard = crate::spotify::heard(std::sync::Arc::new(tokio::sync::Mutex::new(reader())), spotify_runtime.handle().clone());
     let total = coverage.missing.len();
     let mut written = Vec::new();
     let mut discographies = Vec::new();
@@ -343,19 +347,23 @@ pub fn cover(progress: impl Fn(SetupProgress)) -> Result<Covered, String> {
             break;
         }
         let mbid = crate::backlog::Backlog::load().mbid_of(name);
-        let drafted = install::draft_for_coverage(name, mbid.as_deref(), (!spotify.is_empty()).then_some(spotify.as_str()), &known);
+        let drafted = install::draft_for_coverage(name, mbid.as_deref(), (!spotify.is_empty()).then_some(spotify.as_str()), &known, &heard);
         // written as it goes: an artist named or set aside meanwhile stays so
         let kept = crate::backlog::Backlog::update(|backlog| {
             let made = drafted.and_then(|covering| {
                 let mbid = covering.draft.mbid.clone();
+                // the artist has a card under another spelling: never a second
+                if let Some(slug) = catalog.slug_of_mbid(&mbid) {
+                    return Ok((slug.to_string(), mbid));
+                }
                 let slug = install::adopt_covering(&dir, &mut catalog, covering, backlog, &mut discographies)?;
+                written.push(slug.clone());
                 Ok((slug, mbid))
             });
             match made {
                 Ok((slug, mbid)) => {
                     backlog.done(&crate::backlog::Item::Artist { name: name.clone(), spotify: spotify.clone() });
                     backlog.carded(&slug, &mbid);
-                    written.push(slug);
                     None
                 }
                 // not a failure of the step: fetched behind (0094, 3), or
@@ -639,7 +647,7 @@ mod trial {
                 crate::backlog::Item::Artist { name, .. } => backlog.mbid_of(name),
             };
             let started = std::time::Instant::now();
-            let what = match crate::backlog::fetch(item, mbid.as_deref(), &known) {
+            let what = match crate::backlog::fetch(item, mbid.as_deref(), &known, &|_: &str| Err("no session in this trial".to_string())) {
                 Ok(crate::backlog::Backfill::Discography(d)) => {
                     found += 1;
                     format!("{} release(s)", d.releases.len())

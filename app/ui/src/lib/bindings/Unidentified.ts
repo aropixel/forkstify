@@ -4,4 +4,4 @@
  * Why an artist is still to identify, as a code each interface words
  * (0033).
  */
-export type Unidentified = "NotFound" | "SomebodyElse" | "NotInFilesYet" | "Other";
+export type Unidentified = "NotFound" | "SomebodyElse" | "Unproven" | "NotInFilesYet" | "Other";

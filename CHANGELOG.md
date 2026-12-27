@@ -22,6 +22,14 @@ the version it cuts, so this file cannot fall behind.
   the list as they come: find one by hand or skip it without waiting for
   the end, on the first launch too.
 
+### Fixed
+
+- **No more card of a namesake.** An artist MusicBrainz does not link to
+  Spotify is compared by its titles first; when they do not agree, it is
+  listed for you to identify instead of getting somebody else's card.
+- **No second card for an artist you already have** under another
+  spelling.
+
 ## 0.4.0 — 2026-12-27
 
 ### Changed

@@ -125,8 +125,8 @@ pub struct Covering {
     pub discography: Option<crate::releases::Discography>,
 }
 
-pub fn draft_for_coverage(name: &str, mbid: Option<&str>, spotify: Option<&str>, known: &crate::generate::Known) -> Result<Covering, String> {
-    let draft = crate::generate::draft(&crate::generate::slugify(name), Some(name), mbid, spotify, known)?;
+pub fn draft_for_coverage(name: &str, mbid: Option<&str>, spotify: Option<&str>, known: &crate::generate::Known, heard: crate::generate::Heard) -> Result<Covering, String> {
+    let draft = crate::generate::draft(&crate::generate::slugify(name), Some(name), mbid, spotify, known, Some(heard))?;
     let discography = crate::releases::harvest(&draft.mbid).ok();
     Ok(Covering { draft, discography })
 }

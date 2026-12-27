@@ -289,7 +289,7 @@ pub struct Coverage {
     pub missing: Vec<(String, u32, String)>,
 }
 
-pub fn coverage(library: &Library, has_card: impl Fn(&str) -> bool) -> Coverage {
+pub fn coverage(library: &Library, has_card: impl Fn(&str, &str) -> bool) -> Coverage {
     let mut tiers: Vec<(String, usize, usize)> = vec![
         ("score ≥ 20".to_string(), 0, 0),
         ("score 10–19".to_string(), 0, 0),
@@ -298,7 +298,7 @@ pub fn coverage(library: &Library, has_card: impl Fn(&str) -> bool) -> Coverage 
     let mut missing = Vec::new();
     let mut top = (0, 0);
     for (rank, artist) in library.artists.iter().enumerate() {
-        let known = has_card(&artist.name);
+        let known = has_card(&artist.name, &artist.spotify);
         if rank < 50 {
             top.1 += 1;
             top.0 += usize::from(known);
@@ -322,13 +322,15 @@ pub fn coverage(library: &Library, has_card: impl Fn(&str) -> bool) -> Coverage 
 
 /// The name → slug rule the catalog and the seed share, plus the names the
 /// cards carry: a card whose name moved on ("Ye" at `kanye-west`) still
-/// counts as known under either.
-pub fn card_finder(catalog: &crate::catalog::Catalog) -> impl Fn(&str) -> bool + '_ {
+/// counts as known under either. The Spotify id settles what spelling
+/// hides — "Les VRP" is the card of Les V.R.P.
+pub fn card_finder(catalog: &crate::catalog::Catalog) -> impl Fn(&str, &str) -> bool + '_ {
     let names: HashMap<String, ()> =
         catalog.cards.values().map(|card| (crate::generate::slugify(&card.name), ())).collect();
-    move |name: &str| {
+    let ids: std::collections::HashSet<&str> = catalog.cards.values().filter_map(|card| card.spotify.as_deref()).collect();
+    move |name: &str, spotify: &str| {
         let slug = crate::generate::slugify(name);
-        catalog.cards.contains_key(&slug) || names.contains_key(&slug)
+        (!spotify.is_empty() && ids.contains(spotify)) || catalog.cards.contains_key(&slug) || names.contains_key(&slug)
     }
 }
 
@@ -436,12 +438,29 @@ mod tests {
         // one liked track: below the old floor of 5, covered all the same
         library.entry("4", "Moondai").liked_tracks = 1;
         library.rescore();
-        let coverage = coverage(&library, |name| name == "Calexico");
+        let coverage = coverage(&library, |name, _| name == "Calexico");
         assert_eq!(coverage.top, (1, 4));
         assert_eq!(coverage.tiers[0], ("score ≥ 20".to_string(), 1, 2));
         assert_eq!(coverage.tiers[2], ("score 5–9".to_string(), 0, 1));
         let missing: Vec<(&str, u32)> = coverage.missing.iter().map(|(n, s, _)| (n.as_str(), *s)).collect();
         assert_eq!(missing, [("Odezenne", 71), ("Guilhem Valayé", 8), ("Moondai", 1)]);
         assert_eq!(coverage.missing[0].2, library.artists.iter().find(|a| a.name == "Odezenne").unwrap().spotify);
+    }
+
+    #[test]
+    fn a_card_is_known_by_its_spotify_id_too() {
+        let card = crate::catalog::Card::read("format = 1\nname = \"Les V.R.P.\"\nmbid = \"m\"\nspotify = \"s\"\n").unwrap();
+        let catalog = crate::catalog::Catalog {
+            cards: HashMap::from([("les-v-r-p".to_string(), card)]),
+            proximities: HashMap::new(),
+            vectors: HashMap::new(),
+            replaced: Default::default(),
+            horizon: None,
+        };
+        let known = card_finder(&catalog);
+        assert!(known("Les VRP", "s"));
+        assert!(!known("Les VRP", "") && !known("Les VRP", "other"));
+        assert!(known("Les V.R.P.", ""));
+        assert_eq!(catalog.slug_of_mbid("m"), Some("les-v-r-p"));
     }
 }

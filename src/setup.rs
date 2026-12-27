@@ -874,11 +874,15 @@ impl Setup<'_> {
         // identified by it, not by the name alone (23/09/2026)
         let asked: Vec<(String, String)> =
             coverage.missing.iter().map(|(name, _, spotify)| (name.clone(), spotify.clone())).collect();
+        let reader = std::sync::Arc::new(tokio::sync::Mutex::new(crate::spotify::Reader::new(
+            crate::config::Config::load().playback.prefer_studio,
+        )));
         let task = tokio::task::spawn_local(async move {
             for (i, (name, spotify)) in asked.iter().enumerate() {
                 let (hint, known, id) = (name.clone(), known.clone(), spotify.clone());
+                let heard = crate::spotify::heard(reader.clone(), tokio::runtime::Handle::current());
                 let result = tokio::task::spawn_blocking(move || {
-                    install::draft_for_coverage(&hint, None, (!id.is_empty()).then_some(id.as_str()), &known)
+                    install::draft_for_coverage(&hint, None, (!id.is_empty()).then_some(id.as_str()), &known, &heard)
                 })
                     .await
                     .unwrap_or_else(|e| Err(format!("interrupted ({e})")));
@@ -908,8 +912,14 @@ impl Setup<'_> {
                     let Some((i, name, spotify, result)) = progress else { break };
                     done = i + 1;
                     current = names.get(i + 1).cloned().unwrap_or_default();
-                    match result.and_then(|covering| install::adopt_covering(&dir, &mut catalog, covering, &mut backlog, &mut discographies)) {
-                        Ok(slug) => written.push(slug),
+                    match result.and_then(|covering| {
+                        // it has a card under another spelling: never a second
+                        if catalog.slug_of_mbid(&covering.draft.mbid).is_some() {
+                            return Ok(None);
+                        }
+                        install::adopt_covering(&dir, &mut catalog, covering, &mut backlog, &mut discographies).map(Some)
+                    }) {
+                        Ok(slug) => written.extend(slug),
                         Err(why) => {
                             backlog.add(forkstify_core::backlog::Item::Artist { name: name.clone(), spotify });
                             failed.push(format!("{name} — {why} · fetched behind"));
@@ -977,7 +987,7 @@ impl Setup<'_> {
         let with_card = match (crate::catalog::Catalog::load(&dir), &library) {
             (Ok(catalog), Some(library)) => {
                 let known = library::card_finder(&catalog);
-                library.artists.iter().filter(|a| known(&a.name)).count()
+                library.artists.iter().filter(|a| known(&a.name, &a.spotify)).count()
             }
             _ => 0,
         };

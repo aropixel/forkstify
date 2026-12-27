@@ -154,6 +154,11 @@ struct VectorLine {
 }
 
 impl Catalog {
+    /// The card of this artist, whatever its spelling.
+    pub fn slug_of_mbid(&self, mbid: &str) -> Option<&str> {
+        self.cards.iter().find(|(_, card)| card.mbid.as_deref() == Some(mbid)).map(|(slug, _)| slug.as_str())
+    }
+
     pub fn load(path: &Path) -> anyhow::Result<Catalog> {
         let mut cards = HashMap::new();
         let dir = path.join("cards");

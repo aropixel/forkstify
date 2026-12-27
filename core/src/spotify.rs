@@ -216,6 +216,15 @@ fn title_key(title: &str) -> String {
     crate::generate::fold_text(&crate::discography::clean_title(title))
 }
 
+/// `Reader::top_titles` for a blocking thread: what tells an artist from
+/// its namesakes when a card is drafted (`generate::Heard`, 0099).
+pub fn heard(
+    reader: std::sync::Arc<tokio::sync::Mutex<Reader>>,
+    handle: tokio::runtime::Handle,
+) -> impl Fn(&str) -> Result<Vec<String>, String> {
+    move |id| handle.block_on(async { reader.lock().await.top_titles(id).await })
+}
+
 /// The track to play among an artist's: playable, by the artist — by
 /// the id we hold when any carries it, else by name — of the title asked,
 /// its version noise aside, and studio rather than live when asked. Never

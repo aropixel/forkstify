@@ -14,6 +14,17 @@ account, the language). The showcase and the hub have the same one;
 signed in, the hub keeps the name in the bar. Between 961 and 1100px the
 wide header is closer together, so that French holds on one line.
 
+## Namesakes and second cards (2026-12-27)
+
+[0099](decisions/0099-a-name-alone-proves-nothing.md), after Joel's new
+profile gave *Motivés* and *jean* somebody else's card and *Les VRP* a
+second one: `generate::identify` compares titles (`shared_titles`) through
+`spotify::heard`, `library::card_finder` knows a card by its Spotify id,
+`Catalog::slug_of_mbid`. 236 core tests; the real names checked against the
+hub's files (`the_namesakes_of_a_real_library`, `--ignored`) with titles
+given to the test: the reading through the session not yet seen live in
+the setup.
+
 ## The screen that creates the cards (2026-12-27)
 
 With 377 cards to make, the coverage step listed every name, its alerts

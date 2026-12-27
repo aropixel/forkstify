@@ -352,6 +352,7 @@ export const setup: Record<string, string> = {
     "Les fichiers du hub ne les ont pas reconnus. Trouvez l'artiste sur MusicBrainz et collez le lien de sa page : la fiche est créée à partir de lui. Si MusicBrainz ne le connaît pas, tout le monde peut l'y ajouter — forkstify le trouvera au prochain build du hub.",
   "no artist of that name on MusicBrainz": "aucun artiste de ce nom sur MusicBrainz",
   "MusicBrainz's artist of that name is another Spotify artist": "l'artiste de ce nom sur MusicBrainz est un autre artiste Spotify",
+  "an artist of that name, but none of their titles on this Spotify page": "un artiste porte ce nom, mais aucun de ses titres n'est sur cette page Spotify",
   "its MusicBrainz id is not in the hub's files yet — tried again at their next build": "son identifiant MusicBrainz n'est pas encore dans les fichiers du hub — nouvel essai à leur prochain build",
   "not identified": "non identifié",
   "set aside: no card": "mis de côté : pas de fiche",

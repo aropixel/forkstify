@@ -1887,7 +1887,7 @@ impl Session {
                     !self.catalog.cards.get(slug).is_some_and(|c| c.mbid.is_some())
                         || crate::releases::path_of(&self.catalog_dir, slug).exists()
                 }
-                crate::backlog::Item::Artist { name, .. } => crate::library::card_finder(&self.catalog)(name),
+                crate::backlog::Item::Artist { name, spotify } => crate::library::card_finder(&self.catalog)(name, spotify),
             };
             if !settled {
                 break item;
@@ -1903,9 +1903,10 @@ impl Session {
         let known = crate::generate::Known::of(&self.catalog);
         self.backfilling = true;
         let tx = self.jobs_tx.clone();
+        let heard = crate::spotify::heard(self.reader.clone(), tokio::runtime::Handle::current());
         tokio::task::spawn_local(async move {
             let asked = item.clone();
-            let result = tokio::task::spawn_blocking(move || crate::backlog::fetch(&asked, mbid.as_deref(), &known))
+            let result = tokio::task::spawn_blocking(move || crate::backlog::fetch(&asked, mbid.as_deref(), &known, &heard))
                 .await
                 .unwrap_or_else(|e| Err(format!("interrupted ({e})")));
             let _ = tx.send(Job::Backfilled { item, result });
@@ -1935,7 +1936,11 @@ impl Session {
             }
             // a card of that slug came meanwhile, or is another artist's:
             // never written over from behind
-            Ok(crate::backlog::Backfill::Card(draft)) if self.catalog.cards.contains_key(&draft.slug) => backlog.done(&item),
+            Ok(crate::backlog::Backfill::Card(draft))
+                if self.catalog.cards.contains_key(&draft.slug) || self.catalog.slug_of_mbid(&draft.mbid).is_some() =>
+            {
+                backlog.done(&item)
+            }
             Ok(crate::backlog::Backfill::Card(draft)) => {
                 backlog.done(&item);
                 if draft.discography.is_none() {
@@ -2263,9 +2268,10 @@ impl Session {
         let (asked, hint, mbid) = (slug.to_string(), hint.map(String::from), mbid.map(String::from));
         let reported = asked.clone();
         let tx = self.jobs_tx.clone();
+        let heard = crate::spotify::heard(self.reader.clone(), tokio::runtime::Handle::current());
         tokio::task::spawn_local(async move {
             let result = tokio::task::spawn_blocking(move || {
-                let mut draft = crate::generate::draft(&asked, hint.as_deref(), mbid.as_deref(), spotify.as_deref(), &known)?;
+                let mut draft = crate::generate::draft(&asked, hint.as_deref(), mbid.as_deref(), spotify.as_deref(), &known, Some(&heard))?;
                 // the discography is born in the card's commit (0027), when
                 // MusicBrainz answers; otherwise `ad` harvests it later
                 match crate::releases::harvest(&draft.mbid) {
@@ -3856,9 +3862,10 @@ impl Session {
         let (asked, hint) = (slug.to_string(), hint.map(String::from));
         let reported = asked.clone();
         let tx = self.jobs_tx.clone();
+        let heard = crate::spotify::heard(self.reader.clone(), tokio::runtime::Handle::current());
         tokio::task::spawn_local(async move {
             let result = tokio::task::spawn_blocking(move || {
-                let mut draft = crate::generate::draft(&asked, hint.as_deref(), mbid.as_deref(), spotify.as_deref(), &known)?;
+                let mut draft = crate::generate::draft(&asked, hint.as_deref(), mbid.as_deref(), spotify.as_deref(), &known, Some(&heard))?;
                 match crate::releases::harvest(&draft.mbid) {
                     Ok(d) if !d.releases.is_empty() => draft.discography = Some(d),
                     Ok(_) => {}
