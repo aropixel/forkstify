@@ -13,6 +13,8 @@ the version it cuts, so this file cannot fall behind.
 
 ## Unreleased
 
+## 0.4.0 — 2026-12-27
+
 ### Changed
 
 - **Every artist of your library gets a card.** The first launch and
