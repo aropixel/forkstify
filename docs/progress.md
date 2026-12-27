@@ -1,8 +1,22 @@
 # Progress
 
-Updated on **2026-12-27**. This file is the entry point for picking the work
+Updated on **2026-12-28**. This file is the entry point for picking the work
 back up: what is done, what is waiting on Joel, what comes next.
 
+
+## The artists the 85 link to (2026-12-28)
+
+#29 to #31 merged, the 185 artists they link to without a card were made:
+149 raw cards (#32) and 32 whose Spotify id MusicBrainz lacks or gets wrong
+(#33), both merged; all 181 qualified in aropixel/forkstify-catalog#37,
+five completed by hand. Left out: Pan Ron (no record on MusicBrainz),
+Obsesión (not on it); Michel Cloup Duo and a misspelled Meyhem Lauren
+pointed at the cards that exist. The Polish band 1984 has no Spotify page.
+These 181 name 412 others without a card, listed in the passes' reports.
+
+A defect seen, not fixed: `generate::draft` ties a MusicBrainz relation to
+a card **by name** (`Known::slug_of`), so Electric Six's drummer "M."
+became -M-; it should compare MBIDs. **Waiting on Joel: merge #37.**
 
 ## The narrow header, on the showcase and the hub (2026-12-27)
 
@@ -25,8 +39,8 @@ Jean and Tokyo are unknown to the agent and still have no link. Michel
 Fugain & Le Big Bazar has no record on MusicBrainz, so its card stays in
 Joel's fork (0092). The qualified branch is merged into the fork already
 and the artists written *added*. The automatic merge did not take #29: it
-found no open pull request for the commit — to look at. **Waiting on Joel:
-review and merge #31** (it holds #29 and #30).
+found no open pull request for the commit — to look at. Merged on
+2026-12-27.
 
 ## Namesakes and second cards (2026-12-27)
 
