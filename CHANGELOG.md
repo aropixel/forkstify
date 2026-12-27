@@ -15,6 +15,17 @@ the version it cuts, so this file cannot fall behind.
 
 ### Changed
 
+- **Every artist of your library gets a card.** The first launch and
+  the setup page, when they create the missing cards, no longer stop at the
+  thirty artists you play most: an artist you liked one track of has its
+  card too, with its discography, and so its place on the map and in the
+  branches. What could not be found is looked for again in the
+  background.
+- **MusicBrainz no longer answers "busy".** forkstify stopped calling its
+  servers: it reads MusicBrainz's data from files on forkstify's hub,
+  rebuilt every week, so a card and its discography come at once. A
+  release or an artist just added to MusicBrainz therefore shows up at a
+  later weekly build, *ask MusicBrainz again* included.
 - **Artists named in another script show their Latin name.** *Молчат
   Дома* reads *Molchat Doma*, *ሙላቱ አስታጥቄ* reads *Mulatu Astatke* —
   in the app, the terminal and the widget —, the original under the name
@@ -40,16 +51,22 @@ the version it cuts, so this file cannot fall behind.
 
 ### Added
 
+- **The artists forkstify could not identify, listed.** Under the
+  coverage on the setup page, each with the reason: paste the link to its
+  MusicBrainz page and its card is made, or set it aside if you want no
+  card for it. The terminal lists their names with the `:generate`
+  command to type.
+
 - **Take an artist out of your forkstify.** An added artist's card shows
   a ticked *added* button: untick it and the artist goes back to *to
   discover* — even one from your Spotify library — and the card offers
   *add to my forkstify* again. A like puts it back.
 
-- **The search knows 50,000 artists and their albums** without asking
-  MusicBrainz: the best known of them and every artist of the shared
-  catalog, downloaded once and refreshed weekly. An artist with no card
-  shows under the cards, with what tells them from a namesake, and `+`
-  makes their card from the right artist.
+- **The search knows 50,000 artists and their albums** at once: the
+  best known of them and every artist of the shared catalog, downloaded
+  once and refreshed weekly. An artist with no card shows under the
+  cards, with what tells them from a namesake, and `+` makes their card
+  from the right artist.
 
 - **Add an artist from the search.** A `+` beside an artist in the
   results adds it to your forkstify; for an artist without a card, it
