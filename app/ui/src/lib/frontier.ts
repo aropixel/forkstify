@@ -215,6 +215,16 @@ export function setupDone(): Promise<void> {
   return invoke<void>("setup_done");
 }
 
+/** Name an artist to identify while no session is open (0097, 2). */
+export function setupIdentify(name: string, musicbrainz: string, spotify: string | null): Promise<void> {
+  return invoke<void>("setup_identify", { name, musicbrainz, spotify });
+}
+
+/** Set one aside, or take it back, while no session is open (0097, 3). */
+export function setupSetAside(name: string, aside: boolean): Promise<void> {
+  return invoke<void>("setup_set_aside", { name, aside });
+}
+
 export function onSetupProgress(handler: (p: SetupProgress) => void): Promise<UnlistenFn> {
   return listen<SetupProgress>("setup-progress", (event) => handler(event.payload));
 }

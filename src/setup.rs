@@ -878,7 +878,7 @@ impl Setup<'_> {
             for (i, (name, spotify)) in asked.iter().enumerate() {
                 let (hint, known, id) = (name.clone(), known.clone(), spotify.clone());
                 let result = tokio::task::spawn_blocking(move || {
-                    install::draft_for_coverage(&hint, (!id.is_empty()).then_some(id.as_str()), &known)
+                    install::draft_for_coverage(&hint, None, (!id.is_empty()).then_some(id.as_str()), &known)
                 })
                     .await
                     .unwrap_or_else(|e| Err(format!("interrupted ({e})")));

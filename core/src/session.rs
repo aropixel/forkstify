@@ -1867,10 +1867,11 @@ impl Session {
         if self.backfilling || now < self.backfill_next {
             return;
         }
-        if !self.generating.is_empty() || !self.releasing.is_empty() {
+        if !self.generating.is_empty() || !self.releasing.is_empty() || crate::setup::covering() {
             self.backfill_next = now + std::time::Duration::from_secs(10);
             return;
         }
+        let _held = crate::backlog::hold();
         let mut backlog = crate::backlog::Backlog::load();
         let at = crate::backlog::now();
         let item = loop {
@@ -1916,6 +1917,7 @@ impl Session {
     fn backfilled(&mut self, item: crate::backlog::Item, result: Result<crate::backlog::Backfill, String>) {
         self.backfilling = false;
         self.backfill_next = std::time::Instant::now() + std::time::Duration::from_secs(2);
+        let _held = crate::backlog::hold();
         let mut backlog = crate::backlog::Backlog::load();
         // named by hand this session: what comes of it is told (0097, 2)
         let told = match &item {
@@ -2899,9 +2901,7 @@ impl Session {
                 }
             },
         };
-        let mut backlog = crate::backlog::Backlog::load();
-        backlog.identified(name, &spotify, &mbid);
-        if let Err(why) = backlog.save() {
+        if let Err(why) = crate::backlog::Backlog::update(|b| b.identified(name, &spotify, &mbid)) {
             self.tell(Notice::GenerationFailed { name: name.to_string(), why: format!("the backlog was not written ({why})") });
             return;
         }
@@ -2913,9 +2913,7 @@ impl Session {
 
     /// An artist of the library set aside, or taken back (0097, 3).
     pub fn set_aside(&mut self, name: &str, aside: bool) {
-        let mut backlog = crate::backlog::Backlog::load();
-        backlog.ignore(name, aside);
-        if let Err(why) = backlog.save() {
+        if let Err(why) = crate::backlog::Backlog::update(|b| b.ignore(name, aside)) {
             self.tell(Notice::Failed { why: format!("the backlog was not written ({why})") });
         }
         if !aside {
@@ -3509,12 +3507,7 @@ impl Session {
                 };
                 // the library's artist it was wanted for leaves the
                 // backlog, however the card came (0097, 2)
-                let mut backlog = crate::backlog::Backlog::load();
-                let before = backlog.artists.len();
-                backlog.carded(&slug, &born);
-                if backlog.artists.len() != before {
-                    let _ = backlog.save();
-                }
+                let _ = crate::backlog::Backlog::update(|b| b.carded(&slug, &born));
                 // a card made here is an artist added (0053); a
                 // regeneration leaves its state alone
                 if was.is_none() {

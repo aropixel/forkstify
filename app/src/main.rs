@@ -223,6 +223,21 @@ async fn setup_to_identify() -> Result<Vec<forkstify_core::backlog::ToIdentify>,
     tauri::async_runtime::spawn_blocking(forkstify_core::setup::to_identify).await.map_err(|e| e.to_string())
 }
 
+/// Name one, or set one aside, while no session is open (0097, 2–3).
+#[tauri::command]
+async fn setup_identify(name: String, musicbrainz: String, spotify: Option<String>) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || forkstify_core::setup::identify(&name, &musicbrainz, spotify.as_deref()))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn setup_set_aside(name: String, aside: bool) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || forkstify_core::setup::set_aside(&name, aside))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
 /// Step 8: what it would cover.
 #[tauri::command]
 async fn setup_coverage() -> Result<forkstify_core::setup::CoverageView, String> {
@@ -611,7 +626,7 @@ fn main() {
                 });
             }
         })
-        .invoke_handler(tauri::generate_handler![send, ask, profile_name, search_web, open_artist, setup_state, setup_check, setup_catalog, setup_done, setup_reopen, setup_sound_phone, setup_sound_browser, setup_cancel, setup_import, setup_playlists, setup_count_playlists, setup_comfort, setup_coverage, setup_to_identify, setup_cover, language, set_language, sync_now, switch_profile])
+        .invoke_handler(tauri::generate_handler![send, ask, profile_name, search_web, open_artist, setup_state, setup_check, setup_catalog, setup_done, setup_reopen, setup_sound_phone, setup_sound_browser, setup_cancel, setup_import, setup_playlists, setup_count_playlists, setup_comfort, setup_coverage, setup_to_identify, setup_identify, setup_set_aside, setup_cover, language, set_language, sync_now, switch_profile])
         .run(tauri::generate_context!())
         .expect("the window did not start");
 }

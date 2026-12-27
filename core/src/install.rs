@@ -118,14 +118,15 @@ pub fn clone_catalog(cloner: &Cloner, local: bool) -> Result<PathBuf, String> {
 
 /// A card of the library's coverage, drafted from the hub's files
 /// (0094, 2; 0096), with its discography. `discography` is `None` when
-/// the files could not be read for it: it is fetched behind. Blocking.
+/// the files could not be read for it: it is fetched behind. `mbid` is
+/// the one given by hand, if any (0097, 2). Blocking.
 pub struct Covering {
     pub draft: crate::generate::Draft,
     pub discography: Option<crate::releases::Discography>,
 }
 
-pub fn draft_for_coverage(name: &str, spotify: Option<&str>, known: &crate::generate::Known) -> Result<Covering, String> {
-    let draft = crate::generate::draft(&crate::generate::slugify(name), Some(name), None, spotify, known)?;
+pub fn draft_for_coverage(name: &str, mbid: Option<&str>, spotify: Option<&str>, known: &crate::generate::Known) -> Result<Covering, String> {
+    let draft = crate::generate::draft(&crate::generate::slugify(name), Some(name), mbid, spotify, known)?;
     let discography = crate::releases::harvest(&draft.mbid).ok();
     Ok(Covering { draft, discography })
 }

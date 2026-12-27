@@ -14,6 +14,28 @@ account, the language). The showcase and the hub have the same one;
 signed in, the hub keeps the name in the bar. Between 961 and 1100px the
 wide header is closer together, so that French holds on one line.
 
+## The screen that creates the cards (2026-12-27)
+
+With 377 cards to make, the coverage step listed every name, its alerts
+and its buttons at the bottom of the page. Redrawn after Joel's mockups
+("Setup · creating the cards", page "App · Signal"): `Coverage.svelte`,
+its state in `lib/covering.svelte.ts`, for the assistant and the
+settings' setup page alike. `SetupProgress::Card` now gives the artist's
+name and why it has no card, as a code. An artist the files do not know is
+listed to identify at once (`Backlog::uncovered`), and can be named or
+set aside while the cards are being made, with no session open
+(`setup_identify`, `setup_set_aside`): the backlog is written item by
+item under a lock, and the session's own backfill waits for the end
+(`setup::covering`). "Create the rest" uses an MBID given meanwhile.
+Left out on purpose, agreed with Joel: carrying on in the background
+(two writers on one catalog), and choosing among homonyms instead of
+pasting the MusicBrainz page. Checked with a mocked core in a headless
+browser, in both languages, and for real
+on a throwaway copy of a profile: 342 cards in 6 min 20, 35 artists left
+to identify (that run could not commit, the copy's files belonging to
+another user in the container; a run of five, with the right user,
+committed its cards and discographies).
+
 ## 0.4.0 released (2026-12-27)
 
 Joel went through the app's first launch on a new profile: good, two

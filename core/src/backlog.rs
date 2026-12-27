@@ -94,6 +94,15 @@ pub fn now() -> u64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs())
 }
 
+/// Held from a read of the backlog to its write: the setup's coverage
+/// writes it from its own thread, beside the session. Never taken twice
+/// by one caller.
+static WRITING: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+pub fn hold() -> std::sync::MutexGuard<'static, ()> {
+    WRITING.lock().unwrap_or_else(|e| e.into_inner())
+}
+
 fn path() -> PathBuf {
     crate::profile::state_dir().join("backlog.toml")
 }
@@ -109,6 +118,31 @@ impl Backlog {
 
     pub fn save(&self) -> Result<(), String> {
         self.save_at(&path())
+    }
+
+    /// One change, read and written in one go.
+    pub fn update<R>(change: impl FnOnce(&mut Backlog) -> R) -> Result<R, String> {
+        let _held = hold();
+        let mut backlog = Backlog::load();
+        let was = backlog.clone();
+        let out = change(&mut backlog);
+        if backlog != was {
+            backlog.save()?;
+        }
+        Ok(out)
+    }
+
+    /// An artist of the coverage that could not be made: one the files do
+    /// not know is to identify by hand at once, another is fetched behind.
+    /// Says why, as a code: `Other` is what forkstify looks for again.
+    pub fn uncovered(&mut self, name: &str, spotify: &str, why: &str, now: u64) -> Unidentified {
+        let item = Item::Artist { name: name.to_string(), spotify: spotify.to_string() };
+        self.add(item.clone());
+        if !is_final(why) {
+            return Unidentified::Other;
+        }
+        self.unknown(&item, why, now);
+        why_code(why, self.mbid_of(name).is_some())
     }
 
     fn save_at(&self, file: &Path) -> Result<(), String> {
@@ -238,15 +272,7 @@ impl Backlog {
             .map(|w| ToIdentify {
                 name: w.key.clone(),
                 spotify: (!w.spotify.is_empty()).then(|| w.spotify.clone()),
-                why: if !w.mbid.is_empty() && w.why.contains("does not know the id") {
-                    Unidentified::NotInFilesYet
-                } else if w.why.contains("is somebody else") {
-                    Unidentified::SomebodyElse
-                } else if w.why.contains("not found on MusicBrainz") {
-                    Unidentified::NotFound
-                } else {
-                    Unidentified::Other
-                },
+                why: why_code(&w.why, !w.mbid.is_empty()),
                 mbid: (!w.mbid.is_empty()).then(|| w.mbid.clone()),
                 ignored: w.ignored,
             })
@@ -259,6 +285,18 @@ impl Backlog {
     /// hand, and those set aside, apart.
     pub fn waiting(&self) -> usize {
         self.discographies.iter().chain(&self.artists).filter(|w| !w.unknown && !w.ignored).count()
+    }
+}
+
+fn why_code(why: &str, named: bool) -> Unidentified {
+    if named && why.contains("does not know the id") {
+        Unidentified::NotInFilesYet
+    } else if why.contains("is somebody else") {
+        Unidentified::SomebodyElse
+    } else if why.contains("not found on MusicBrainz") {
+        Unidentified::NotFound
+    } else {
+        Unidentified::Other
     }
 }
 
@@ -312,6 +350,15 @@ mod tests {
         b.add(artist("Lo'Jo"));
         assert_eq!(b.artists.len(), 1);
         assert_eq!(b.artists[0].tries, 1);
+    }
+
+    #[test]
+    fn the_coverage_lists_the_unknown_at_once_and_queues_the_rest() {
+        let mut b = Backlog::default();
+        assert_eq!(b.uncovered("BLC", "x", "\"BLC\" not found on MusicBrainz", 0), Unidentified::NotFound);
+        assert_eq!(b.uncovered("Arno", "y", "the hub's files did not answer", 0), Unidentified::Other);
+        assert_eq!(b.to_identify().iter().map(|a| a.name.as_str()).collect::<Vec<_>>(), ["BLC"]);
+        assert_eq!(b.waiting(), 1);
     }
 
     #[test]

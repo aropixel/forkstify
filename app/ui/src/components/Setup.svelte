@@ -8,15 +8,15 @@
   // a kicker, the step, a footer with back, skip and continue. A step done
   // before shows as done. With `only`, one step redone on its own from the
   // settings' setup page (B), the session open.
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import { setupState, setupCheck, setupCatalog, setupDone, setupReopen, onSetupProgress,
     setupSoundPhone, setupSoundBrowser, setupCancel, setupImport, setupPlaylists,
-    setupCountPlaylists, setupComfort, setupCoverage, setupCover, send } from "../lib/frontier";
+    setupCountPlaylists, setupComfort, send } from "../lib/frontier";
   import { COMFORT } from "../lib/wording";
   import { t, plural, fill, lang, LANGUAGES, setLanguage, type Language } from "../lib/i18n/index.svelte";
   import type { PlaylistChoice } from "../lib/bindings/PlaylistChoice";
-  import type { CoverageView } from "../lib/bindings/CoverageView";
-  import type { Covered } from "../lib/bindings/Covered";
+  import { Covering } from "../lib/covering.svelte";
+  import Coverage from "./Coverage.svelte";
   import type { SetupState } from "../lib/bindings/SetupState";
   import type { CatalogChoice } from "../lib/bindings/CatalogChoice";
   import type { Signature } from "../lib/bindings/Signature";
@@ -76,12 +76,7 @@
   // step 7, the comfort zone
   let comfort = $state(3);
   // step 8, the coverage
-  let cov = $state<CoverageView | null>(null);
-  let covState = $state<"idle" | "loading" | "ready" | "running" | "vectorizing" | "stopped" | "done" | "failed">("idle");
-  let covDone = $state(0);
-  let covFailed = $state<{ at: number; why: string }[]>([]);
-  let covered = $state<Covered | null>(null);
-  let covWhy = $state<string | null>(null);
+  const cards = new Covering(!!untrack(() => only));
 
   const TITLES = ["welcome", "your profile", "sound", "your catalog", "your library", "your playlists", "comfort zone", "coverage", "first listen"];
   const ORDER: Step[] = ["welcome", "sound", "catalog", "import", "playlists", "comfort", "coverage", "ready"];
@@ -119,7 +114,7 @@
       case "catalog": return !!done;
       case "import": return imp === "done";
       case "playlists": return harvested && pl === "choosing";
-      case "coverage": return covState === "done" || covState === "stopped" || (!!cov && cov.missing.length === 0 && covState === "ready");
+      case "coverage": return cards.phase === "done" || cards.phase === "stopped" || (cards.phase === "ready" && cards.cov?.missing.length === 0);
       default: return true;
     }
   });
@@ -130,8 +125,8 @@
     playlists: "nothing to pick yet: skip for now",
     coverage: "create the cards, or skip for now",
   };
-  const canSkip = $derived(!only && [5, 6, 8].includes(at) && !complete);
-  const busy = $derived(!!working || imp === "running" || pl === "counting" || covState === "running" || covState === "vectorizing");
+  const canSkip = $derived(!only && [5, 6, 8].includes(at) && !complete && !cards.working);
+  const busy = $derived(!!working || imp === "running" || pl === "counting" || cards.working);
 
   /** A step shows: a step done before shows as done; what it starts on its own. */
   function enter(next: Step) {
@@ -147,7 +142,7 @@
       before = setup.harvested;
     }
     if (next === "playlists" && harvested && pl === "idle") listPlaylists();
-    if (next === "coverage" && harvested && covState === "idle") readCoverage();
+    if (next === "coverage" && harvested && cards.phase === "idle") cards.read();
   }
 
   /** One step redone: back to the setup page, what waits stopped. */
@@ -330,36 +325,6 @@
     advance();
   }
 
-  // --- step 8 ---
-
-  function readCoverage() {
-    covState = "loading";
-    covWhy = null;
-    setupCoverage()
-      .then((c) => { cov = c; covState = "ready"; })
-      .catch((why) => { covState = "failed"; covWhy = String(why); });
-  }
-
-  function makeCards() {
-    covState = "running";
-    covWhy = null;
-    covered = null;
-    setupCover()
-      .then((c) => {
-        covered = c;
-        covState = c.stopped ? "stopped" : "done";
-        // the session open behind reads the new cards
-        if (only && c.made > 0) send("ReloadCatalog");
-      })
-      .catch((why) => { covState = "failed"; covWhy = String(why); });
-  }
-
-  function cardMark(i: number): string {
-    if (covFailed.some((f) => f.at === i)) return "✕";
-    if (i < covDone) return "✓";
-    return i === covDone && covState === "running" ? "…" : "·";
-  }
-
   // --- step 9 ---
 
   const summary = $derived.by((): { label: string; value: string; off: boolean }[] => {
@@ -370,7 +335,7 @@
       { label: t("catalog"), value: done ?? t("ready"), off: false },
       { label: t("what you know"), value: sk(5) ?? (artists !== null ? fill(plural(artists, "{count} artist", "{count} artists"), { count: fmt(artists) }) + (counted !== null ? " · " + plural(counted, "{n} playlist", "{n} playlists") : "") : t("nothing imported")), off: !!skipped[5] || artists === null },
       { label: t("comfort zone"), value: `${comfort} · ${t(COMFORT[comfort])}`, off: false },
-      { label: t("coverage"), value: sk(8) ?? (covered ? plural(covered.made, "{n} card created for your library", "{n} cards created for your library") : cov && cov.missing.length === 0 ? t("every artist of your library has a card") : t("nothing created")), off: !!skipped[8] || !covered },
+      { label: t("coverage"), value: sk(8) ?? (cards.made.length ? plural(cards.made.length, "{n} card created for your library", "{n} cards created for your library") : cards.cov?.missing.length === 0 ? t("every artist of your library has a card") : t("nothing created")), off: !!skipped[8] || !cards.made.length },
     ];
   });
 
@@ -394,19 +359,14 @@
     });
     const off = onSetupProgress((p) => {
       if (p === "Fetching") working = "fetching";
-      else if (p === "Vectorizing") covState = "vectorizing";
+      else if (p === "Vectorizing") cards.hear(p);
       else if ("Phone" in p) reach = p.Phone;
       else if ("Browser" in p) { if (step === "catalog") { working = "browser"; browserUrl = p.Browser.url; } }
       else if ("Harvest" in p) {
         if (step === "import") bars = { ...bars, [p.Harvest.source]: { done: p.Harvest.done, total: p.Harvest.total } };
         else counting = p.Harvest;
       }
-      else if ("Card" in p) {
-        covDone = p.Card.done;
-        if (p.Card.done === 0) covFailed = [];
-        const why = p.Card.failed;
-        if (why) covFailed = [...covFailed, { at: p.Card.done - 1, why }];
-      }
+      else if ("Card" in p) cards.hear(p);
     });
     return () => { setupCancel(); off.then((unlisten) => unlisten()); };
   });
@@ -438,7 +398,7 @@
   {/if}
 
   <main class="stage">
-    <div class="col">
+    <div class="col" class:wide={step === "coverage"}>
       {#if only}
         <button class="lnk back" onclick={leave}>← {t("back to setup")}</button>
       {:else}
@@ -648,47 +608,10 @@
         </div>
 
       {:else if step === "coverage"}
-        <h1 class="h">{t("a card for every artist of your library")}</h1>
-        {#if !harvested}
+        {#if harvested}<Coverage run={cards} />
+        {:else}
+          <h1 class="h">{t("a card for every artist of your library")}</h1>
           <div class="box"><p class="p">{t("Import your library first (step 5): the cards to make come from it.")}</p></div>
-        {:else if covState === "loading" || covState === "idle"}
-          <div class="row" role="status">{@render pulse()}<span>{t("looking at your catalog…")}</span></div>
-        {:else if covState === "failed" && !cov}
-          <div class="box bad" role="alert"><h2 class="box-t">{t("That didn't work")}</h2>
-            {#if covWhy}<p class="p small meta mono">{covWhy}</p>{/if}
-            <div class="row"><button class="btn" onclick={readCoverage}>{t("try again")}</button></div></div>
-        {:else if cov}
-          {@const n = cov.missing.length}
-          <p class="p">{t("A branch can only start from an artist that has a card.")} <span class="b">{t("{with} of your {top} most present artists already have one.", { with: cov.top_with, top: cov.top })}</span>
-            {#if n > 0}{plural(n, "forkstify can create the {n} card still missing, in a moment.", "forkstify can create the {n} cards still missing, in a moment.")}{/if}</p>
-          {#if n === 0}
-            <div class="box ok" role="status"><h2 class="box-t">✓ {t("every artist of your library has a card")}</h2></div>
-          {:else if covState === "ready"}
-            <div class="row"><button class="btn pri" onclick={makeCards}>{plural(n, "create {n} card", "create {n} cards")}</button></div>
-          {:else}
-            <div class="box">
-              <div class="row between">
-                <h2 class="box-t">{#if covState === "running" || covState === "vectorizing"}{@render pulse()}{/if}{covState === "running" ? t("creating cards…") : covState === "vectorizing" ? (cov.model_cached ? t("vectorizing…") : t("vectorizing — the first time, the model downloads (241 MB)")) : covState === "stopped" ? plural(covered?.made ?? 0, "stopped · {n} card kept", "stopped · {n} cards kept") : covState === "done" ? "✓ " + plural(covered?.made ?? 0, "{n} card created", "{n} cards created") : t("stopped|cards")}</h2>
-                <span class="mono small">{t("{done} of {total}", { done: covDone, total: n })}</span>
-              </div>
-              <div class="bar cat" class:full={covDone >= n}><span style="width: {Math.round((100 * covDone) / n)}%"></span></div>
-              <div class="cv">
-                {#each cov.missing as artist, i}
-                  {@const m = cardMark(i)}
-                  <span class="cv-i" class:cv-done={m === "✓"} class:cv-now={m === "…"} class:cv-bad={m === "✕"}><span class="cv-m" aria-hidden="true">{m}</span><span class="mono">{artist}</span></span>
-                {/each}
-              </div>
-              {#if covState === "running"}
-                <div class="row"><button class="btn" onclick={() => setupCancel()}>{t("stop here")}</button><span class="meta">{t("cards already created are kept")}</span></div>
-              {:else if covState === "stopped"}
-                <div class="row"><button class="btn" onclick={makeCards}>{t("create the rest")}</button><span class="meta">{t("or continue: you can do it later from setup, in the header")}</span></div>
-              {/if}
-              {#each covFailed as f}<p class="p small meta">✕ {f.why}</p>{/each}
-              {#if covered && covered.queued > 0}<p class="p small meta">{plural(covered.queued, "{n} more thing to look for again: forkstify does it behind, once open.", "{n} more things to look for again: forkstify does them behind, once open.")}</p>{/if}
-              {#if covered?.note}<p class="p small warn">{covered.note}</p>{/if}
-              {#if covWhy}<p class="p small warn">{covWhy}</p>{/if}
-            </div>
-          {/if}
         {/if}
 
       {:else}
@@ -705,13 +628,14 @@
     </div>
 
     {#if step !== "ready"}
-      <div class="foot">
+      <div class="foot" class:stay={step === "coverage"}>
         {#if only}
-          <button class="btn" onclick={leave}>{t("back to setup")}</button>
+          <button class="btn" onclick={leave} disabled={busy}>{t("back to setup")}</button>
         {:else if at > 1}
           <button class="btn" onclick={previous} disabled={busy}>{t("back")}</button>
         {/if}
-        <span class="grow"></span>
+        <span class="grow small meta">{#if step === "coverage"}{cards.phase === "running" ? t("Stay here until the end, or stop: the cards already created are kept.")
+          : cards.need.length && !cards.working ? plural(cards.need.length, "The artist left can wait: you will find it again in the setup.", "The {n} artists left can wait: you will find them again in the setup.") : ""}{/if}</span>
         {#if canSkip}<button class="lnk" onclick={skip} disabled={busy}>{t("skip for now")}</button>{/if}
         <button class="btn pri" class:off={!complete || busy} aria-disabled={!complete || busy} title={complete ? "" : t(NEED[step] ?? "")}
           onclick={next}>{only ? t("done") : step === "welcome" ? t("get started") : t("continue")}</button>
@@ -746,6 +670,9 @@
   .col { flex: 1; width: 100%; max-width: 780px; margin: 0 auto; padding: 32px 48px 48px; display: flex; flex-direction: column; gap: 20px; }
   .foot { display: flex; align-items: center; gap: 12px; margin: 0 24px 24px; padding: 14px 22px; border-radius: var(--radius-l);
     background: rgba(15, 18, 32, .88); border: 1px solid var(--line-strong); box-shadow: 0 20px 50px rgba(0, 0, 0, .5); }
+  /* the cards: a wider step, its buttons always in sight */
+  .col.wide { max-width: 1216px; }
+  .foot.stay { position: sticky; bottom: 16px; z-index: 5; background: var(--panel); }
   .kick { font-size: var(--size-label); letter-spacing: var(--track-label); text-transform: uppercase; color: var(--ink-quiet); }
   .back { align-self: flex-start; }
   .h { margin: 0; font-family: var(--font-display); font-weight: 700; font-size: 48px; line-height: 1.05; letter-spacing: var(--track-tight); color: var(--ink); }
@@ -828,13 +755,6 @@
   .cb.fill .cb-bar { background: var(--role-comfort-tint); }
   .cb.cur .cb-bar { background: var(--role-comfort); box-shadow: 0 0 0 4px var(--role-comfort-tint); }
   .cb.cur { color: var(--role-comfort); font-weight: 700; }
-  .cv { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 6px 18px; }
-  .cv-i { display: flex; align-items: center; gap: 10px; min-height: 28px; color: var(--ink-quiet); }
-  .cv-m { flex: none; width: 16px; text-align: center; }
-  .cv-done { color: var(--ink); }
-  .cv-done .cv-m { color: var(--role-playing); }
-  .cv-now { color: var(--ink); font-weight: 600; }
-  .cv-bad .cv-m { color: var(--role-danger); }
   .sums { gap: 0; }
   .sum { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 0 18px; padding: 12px 0; }
   .sum + .sum { border-top: 1px solid var(--line); }

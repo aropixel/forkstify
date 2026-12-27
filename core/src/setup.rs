@@ -257,6 +257,22 @@ pub fn to_identify() -> Vec<crate::backlog::ToIdentify> {
     crate::backlog::Backlog::load().to_identify()
 }
 
+/// Name an artist to identify, or set one aside, with no session open: the
+/// assistant's way (0097, 2–3). The card is made by the next run of the
+/// coverage, or by the session once open.
+pub fn identify(name: &str, musicbrainz: &str, spotify: Option<&str>) -> Result<(), String> {
+    let mbid = crate::generate::parse_mbid(musicbrainz.trim()).ok_or("this is not a link to a MusicBrainz artist, nor its id")?;
+    let spotify = match spotify.map(str::trim).filter(|s| !s.is_empty()) {
+        Some(text) => crate::generate::parse_spotify_artist(text).ok_or("this is not a link to a Spotify artist, nor its id")?,
+        None => String::new(),
+    };
+    crate::backlog::Backlog::update(|b| b.identified(name, &spotify, &mbid))
+}
+
+pub fn set_aside(name: &str, aside: bool) -> Result<(), String> {
+    crate::backlog::Backlog::update(|b| b.ignore(name, aside))
+}
+
 pub fn coverage() -> Result<CoverageView, String> {
     let (_, coverage) = missing_cards()?;
     Ok(CoverageView {
@@ -282,6 +298,26 @@ pub struct Covered {
     pub note: Option<String>,
 }
 
+static COVERING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// The coverage is writing cards: the session's backlog waits for its end.
+pub fn covering() -> bool {
+    COVERING.load(std::sync::atomic::Ordering::SeqCst)
+}
+
+struct Busy;
+impl Busy {
+    fn start() -> Busy {
+        COVERING.store(true, std::sync::atomic::Ordering::SeqCst);
+        Busy
+    }
+}
+impl Drop for Busy {
+    fn drop(&mut self) {
+        COVERING.store(false, std::sync::atomic::Ordering::SeqCst);
+    }
+}
+
 /// Step 8: a card for every artist of the library (0094), one after the
 /// other, from the hub's files — a tenth of a second each, no call to
 /// MusicBrainz's API —, with its discography when the files hold it;
@@ -291,37 +327,49 @@ pub struct Covered {
 /// being made; what is made is kept.
 pub fn cover(progress: impl Fn(SetupProgress)) -> Result<Covered, String> {
     let mine = begin();
+    let _busy = Busy::start();
     let dir = catalog_dir();
     let (mut catalog, coverage) = missing_cards()?;
     let known = crate::generate::Known::of(&catalog);
     let total = coverage.missing.len();
-    let mut backlog = crate::backlog::Backlog::load();
     let mut written = Vec::new();
     let mut discographies = Vec::new();
     let mut stopped = false;
-    progress(SetupProgress::Card { done: 0, total, failed: None });
+    let mut unkept = None;
+    progress(SetupProgress::Card { done: 0, total, name: None, failed: None });
     for (i, (name, _, spotify)) in coverage.missing.iter().enumerate() {
         if !current(mine) {
             stopped = true;
             break;
         }
-        let spotify = (!spotify.is_empty()).then_some(spotify.as_str());
-        let made = install::draft_for_coverage(name, spotify, &known)
-            .and_then(|covering| install::adopt_covering(&dir, &mut catalog, covering, &mut backlog, &mut discographies));
-        let failed = match made {
-            Ok(slug) => {
-                written.push(slug);
-                None
+        let mbid = crate::backlog::Backlog::load().mbid_of(name);
+        let drafted = install::draft_for_coverage(name, mbid.as_deref(), (!spotify.is_empty()).then_some(spotify.as_str()), &known);
+        // written as it goes: an artist named or set aside meanwhile stays so
+        let kept = crate::backlog::Backlog::update(|backlog| {
+            let made = drafted.and_then(|covering| {
+                let mbid = covering.draft.mbid.clone();
+                let slug = install::adopt_covering(&dir, &mut catalog, covering, backlog, &mut discographies)?;
+                Ok((slug, mbid))
+            });
+            match made {
+                Ok((slug, mbid)) => {
+                    backlog.done(&crate::backlog::Item::Artist { name: name.clone(), spotify: spotify.clone() });
+                    backlog.carded(&slug, &mbid);
+                    written.push(slug);
+                    None
+                }
+                // not a failure of the step: fetched behind (0094, 3), or
+                // to identify by hand (0097)
+                Err(why) => Some(backlog.uncovered(name, spotify, &why, crate::backlog::now())),
             }
-            Err(why) => {
-                // not a failure of the step: fetched behind (0094, 3)
-                backlog.add(crate::backlog::Item::Artist { name: name.clone(), spotify: spotify.unwrap_or_default().to_string() });
-                Some(format!("{name} — {why}"))
-            }
-        };
-        progress(SetupProgress::Card { done: i + 1, total, failed });
+        });
+        let failed = kept.unwrap_or_else(|why| {
+            unkept = Some(format!("what is left to fetch was not kept ({why})"));
+            None
+        });
+        progress(SetupProgress::Card { done: i + 1, total, name: Some(name.clone()), failed });
     }
-    let mut note = backlog.save().err().map(|why| format!("what is left to fetch was not kept ({why})"));
+    let mut note = unkept;
     if !written.is_empty() {
         progress(SetupProgress::Vectorizing);
         let texts = install::texts_of(&catalog, &written);
@@ -333,7 +381,7 @@ pub fn cover(progress: impl Fn(SetupProgress)) -> Result<Covered, String> {
             _ => note,
         };
     }
-    Ok(Covered { made: written.len(), queued: backlog.waiting(), stopped, note })
+    Ok(Covered { made: written.len(), queued: crate::backlog::Backlog::load().waiting(), stopped, note })
 }
 
 /// The catalog step's three ways (and the git one's two).
@@ -372,9 +420,11 @@ pub enum SetupProgress {
     /// "followed artists") or a playlist's name, how far; `total` is 0
     /// when Spotify does not say (the followed artists).
     Harvest { source: String, done: usize, total: usize },
-    /// The cards: `done` made so far, of `total`; `failed`, the one just
-    /// tried when it could not be made.
-    Card { done: usize, total: usize, failed: Option<String> },
+    /// The cards: `done` tried so far, of `total`; `name`, the artist just
+    /// tried (none at the start); `failed`, why it has no card — `Other`
+    /// when forkstify looks for it again behind, anything else when it is
+    /// to identify by hand (0097).
+    Card { done: usize, total: usize, name: Option<String>, failed: Option<crate::backlog::Unidentified> },
     /// The new cards' vectors are being made.
     Vectorizing,
     /// The sound's phone way: does the phone reach this computer (0083)?
@@ -558,8 +608,8 @@ mod trial {
         crate::profile::set_active(&crate::profile::last_used().expect("a profile named in last-profile"));
         let started = std::time::Instant::now();
         let covered = super::cover(|p| {
-            if let super::SetupProgress::Card { failed: Some(why), .. } = p {
-                println!("queued: {why}");
+            if let super::SetupProgress::Card { name: Some(name), failed: Some(why), .. } = p {
+                println!("no card: {name} — {why:?}");
             }
         })
         .expect("step 8");
