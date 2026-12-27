@@ -5,7 +5,7 @@
 # is published — see ../README.md.
 pkgname=forkstify-bin
 _pkgname=forkstify
-pkgver=0.3.0
+pkgver=0.4.0
 pkgrel=1
 pkgdesc='Music player that plays by branches, wired to Spotify, over a catalog you can fork'
 arch=('x86_64')
@@ -22,7 +22,7 @@ options=('!strip' '!debug')
 provides=("$_pkgname=$pkgver")
 conflicts=("$_pkgname")
 source=("$_pkgname-$pkgver.tar.gz::$url/releases/download/v$pkgver/$_pkgname-$pkgver-x86_64-linux.tar.gz")
-sha256sums=('10633560ea1a6f4595003c36ed4356c0da25f1a78015642e92e1b40e449cd110')
+sha256sums=('366609e95b6862165ceb063af14d5d1013450877057276cf38056fe05c53660c')
 
 package() {
   install -Dm755 "$srcdir/$_pkgname" "$pkgdir/usr/bin/$_pkgname"
