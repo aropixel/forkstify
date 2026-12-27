@@ -3,16 +3,17 @@
    pieces come from the app (signal/, copied by bin/signal): never a hex
    here, always a role. */
 
-.frame { display: flex; flex-direction: column; min-height: 100vh; max-width: 1280px; margin: 0 auto; padding: 0 48px 40px; }
+:root { --side: 48px; } /* the page's margins */
+.frame { display: flex; flex-direction: column; min-height: 100vh; max-width: 1280px; margin: 0 auto; padding: 0 var(--side) 40px; }
 .frame > main { flex: 1 0 auto; padding: 32px 0 64px; }
 
 /* the header: the logo, the showcase's pages, FR | EN, the account */
 .top { display: flex; align-items: center; gap: 28px; padding: 20px 0; }
 .logo { font-family: var(--font-mono); font-weight: 700; font-size: 18px; letter-spacing: -.01em; color: var(--ink); text-decoration: none; }
 .logo:hover { opacity: 1; }
-.top nav { display: flex; gap: 2px; flex: 1; }
-.top nav a { padding: 8px 14px; border-radius: var(--radius-pill); color: var(--ink-quiet); text-decoration: none; }
-.top nav a:hover { opacity: 1; background: var(--veil-2); color: var(--ink); }
+.top > nav { display: flex; gap: 2px; flex: 1; }
+.top > nav a { padding: 8px 14px; white-space: nowrap; border-radius: var(--radius-pill); color: var(--ink-quiet); text-decoration: none; }
+.top > nav a:hover { opacity: 1; background: var(--veil-2); color: var(--ink); }
 .lang { flex: none; }
 .lang a { display: inline-flex; align-items: center; height: 26px; padding: 0 10px; border-radius: var(--radius-pill); font-size: 12px; font-weight: 600; color: var(--ink-quiet); text-decoration: none; }
 .lang a:hover { opacity: 1; color: var(--ink); }
@@ -20,7 +21,11 @@
 .top .account { display: flex; align-items: center; gap: 10px; }
 .top a.sg-btn { text-decoration: none; }
 .top a.sg-btn:hover { opacity: 1; }
+.burger, .menu { display: none; } /* under 960px, below */
 .me { display: inline-flex; align-items: center; gap: 10px; color: var(--ink); text-decoration: none; font-weight: 600; }
+.top .me { min-width: 0; max-width: 15rem; }
+.top .me .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.top .avatar { flex: none; }
 .me:hover { opacity: 1; color: var(--role-catalog); }
 .avatar { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 50%;
   background: linear-gradient(135deg, #232846, #3B2F74); font-family: var(--font-display); font-weight: 700; font-size: 14px; color: var(--ink-quiet); }
@@ -69,10 +74,47 @@ main td, main th { border-top: 1px solid var(--line); padding: 8px 10px; vertica
 .cols h2 { margin-top: 0; font-size: var(--size-name); }
 .cols p { color: var(--ink-quiet); font-size: var(--size-meta); }
 
+/* the wide header, at its narrowest: on one line in French too */
+@media (max-width: 1100px) {
+  .top { gap: 14px; }
+  .top > nav a { padding: 8px 10px; }
+}
+
+@media (max-width: 960px) {
+  /* the header on one line, stuck to the top (mockup "Site · en-tête
+     mobile"): the logo, the account, the menu that holds the rest */
+  html { scroll-padding-top: 60px; }
+  .top { position: sticky; top: 0; z-index: 10; gap: 10px; height: 60px; margin: 0 calc(-1 * var(--side)); padding: 0 calc(var(--side) - 8px) 0 var(--side); border-bottom: 1px solid transparent; }
+  .top.stuck { background: color-mix(in srgb, var(--bg) 82%, transparent); border-color: var(--line); }
+  .top .logo { margin-right: auto; font-size: 17px; }
+  .top > nav, .top > .lang, .top .sign-in { display: none; }
+  .top .account { min-width: 0; }
+  .burger { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 44px; height: 44px; border-radius: 50%; }
+  .burger-cross { display: none; }
+
+  .menu:popover-open { display: flex; }
+  .menu { position: fixed; inset: 60px 0 0; width: auto; height: auto; margin: 0; border: 0; padding: 8px var(--side) 28px; flex-direction: column; overflow-y: auto;
+    background: color-mix(in srgb, var(--bg) 96%, transparent); color: var(--ink); }
+  .menu .to { display: flex; align-items: center; justify-content: space-between; flex: none; height: 60px; border-bottom: 1px solid var(--line); text-decoration: none;
+    font-family: var(--font-display); font-weight: 600; font-size: 20px; letter-spacing: -.02em; color: var(--ink); }
+  .menu .to:hover { opacity: 1; }
+  .menu .to svg { flex: none; color: var(--ink-faint); }
+  .menu-foot { display: flex; flex-direction: column; gap: 12px; margin-top: auto; padding-top: 28px; }
+  .menu-foot .sg-btn { width: 100%; min-height: 48px; }
+  .menu-lang { display: flex; align-items: center; justify-content: space-between; padding-top: 8px; font-size: var(--size-meta); color: var(--ink-quiet); }
+  .menu .lang a { height: 30px; padding: 0 14px; font-size: var(--size-meta); }
+
+  /* the menu open: the cross for the bars, one "create an account", a page that stays put */
+  .top:has(.menu:popover-open) .sign-up { display: none; }
+  .top:has(.menu:popover-open) .burger { background: var(--veil-2); }
+  .top:has(.menu:popover-open) .burger-bars { display: none; }
+  .top:has(.menu:popover-open) .burger-cross { display: inline; }
+  html:has(.menu:popover-open) { overflow: hidden; }
+}
+
 @media (max-width: 760px) {
-  .frame { padding: 0 20px 32px; }
-  .top { flex-wrap: wrap; gap: 12px; }
-  .top nav { order: 3; flex-basis: 100%; }
+  :root { --side: 20px; }
+  .frame { padding-bottom: 32px; }
   main h1 { font-size: 36px; }
 }
 

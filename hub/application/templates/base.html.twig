@@ -1,8 +1,14 @@
 {#- Every page of the hub, in Signal (0079): the header — the showcase's
     pages when this hub has one (0077), FR | EN, the account —, a column,
-    the footer. -#}
+    the footer. Under 960px the header is one line and a menu, as the
+    showcase's (mockup "Site · en-tête mobile"). -#}
 {%- set fr = app.request.locale == 'fr' -%}
 {%- set site = showcase ? showcase|trim('/', 'right') ~ (fr ? '/fr/' : '/') : null -%}
+{%- set pages = site ? [
+    {href: site ~ '#what-it-does', label: 'what it does'|trans},
+    {href: site ~ '#how-it-starts', label: 'how it starts'|trans},
+    {href: site ~ 'download/', label: 'download'|trans},
+] : [] -%}
 <!DOCTYPE html>
 <html lang="{{ app.request.locale }}">
     <head>
@@ -20,11 +26,9 @@
             <header class="top">
                 <a class="logo" href="{{ site ?? path('home') }}">forkstify</a>
                 <nav aria-label="{{ 'forkstify'|trans }}">
-                    {%- if site -%}
-                        <a href="{{ site }}#what-it-does">{{ 'what it does'|trans }}</a>
-                        <a href="{{ site }}#how-it-starts">{{ 'how it starts'|trans }}</a>
-                        <a href="{{ site }}download/">{{ 'download'|trans }}</a>
-                    {%- endif -%}
+                    {%- for page in pages -%}
+                        <a href="{{ page.href }}">{{ page.label }}</a>
+                    {%- endfor -%}
                 </nav>
                 <span class="sg-seg lang" role="group" aria-label="langue / language">
                     {%- for code in ['fr', 'en'] -%}
@@ -33,12 +37,38 @@
                 </span>
                 <span class="account">
                     {%- if app.user -%}
-                        <a class="me" href="{{ path('account') }}"><span class="avatar" aria-hidden="true">{{ app.user.name|first|upper }}</span>{{ app.user.name }}</a>
+                        <a class="me" href="{{ path('account') }}"><span class="avatar" aria-hidden="true">{{ app.user.name|first|upper }}</span><span class="name">{{ app.user.name }}</span></a>
                     {%- else -%}
-                        <a class="sg-btn sg-btn-quiet sg-btn-s" href="{{ path('sign_in') }}">{{ 'sign in'|trans }}</a>
-                        <a class="sg-btn sg-btn-s" href="{{ path('sign_up') }}">{{ 'create an account'|trans }}</a>
+                        <a class="sg-btn sg-btn-quiet sg-btn-s sign-in" href="{{ path('sign_in') }}">{{ 'sign in'|trans }}</a>
+                        <a class="sg-btn sg-btn-s sign-up" href="{{ path('sign_up') }}">{{ 'create an account'|trans }}</a>
                     {%- endif -%}
                 </span>
+                <button class="burger" type="button" popovertarget="menu" aria-label="{{ 'open the menu'|trans }}" data-open="{{ 'open the menu'|trans }}" data-close="{{ 'close the menu'|trans }}">
+                    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path class="burger-bars" d="M4 7h16M4 12h16M4 17h16"/><path class="burger-cross" d="M6 6l12 12M18 6L6 18"/></svg>
+                </button>
+                <div class="menu" id="menu" popover>
+                    {% if pages %}
+                    <nav aria-label="{{ 'menu'|trans }}">
+                        {% for page in pages %}
+                        <a class="to" href="{{ page.href }}">{{ page.label }}<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+                        {% endfor %}
+                    </nav>
+                    {% endif %}
+                    <div class="menu-foot">
+                        {% if not app.user %}
+                        <a class="sg-btn sg-btn-main" href="{{ path('sign_up') }}">{{ 'create an account'|trans }}</a>
+                        <a class="sg-btn" href="{{ path('sign_in') }}">{{ 'sign in'|trans }}</a>
+                        {% endif %}
+                        <div class="menu-lang">
+                            <span>{{ 'language'|trans }}</span>
+                            <span class="sg-seg lang" role="group" aria-label="{{ 'language'|trans }}">
+                                {%- for code, name in {fr: 'Français', en: 'English'} -%}
+                                    <a href="{{ path('language', {code: code, back: app.request.requestUri}) }}" hreflang="{{ code }}" lang="{{ code }}"{% if app.request.locale == code %} aria-current="true"{% endif %}>{{ name }}</a>
+                                {%- endfor -%}
+                            </span>
+                        </div>
+                    </div>
+                </div>
             </header>
             <main class="{% block width %}narrow{% endblock %}">
                 {% block body %}{% endblock %}
@@ -52,5 +82,22 @@
                 {% if contact %}<a href="{{ contact matches '/^[^@\\s]+@[^@\\s]+$/' ? 'mailto:' ~ contact : contact }}">{{ 'contact'|trans }}</a>{% endif %}
             </footer>
         </div>
+        <script>
+            // the narrow header: a ground once the page scrolls under it, and
+            // the menu (a popover: it opens and closes on its own, Escape included)
+            {
+                const bar = document.querySelector('.top'), menu = document.getElementById('menu'), burger = document.querySelector('.burger');
+                const stuck = () => bar.classList.toggle('stuck', scrollY > 0);
+                addEventListener('scroll', stuck, { passive: true });
+                stuck();
+                menu.addEventListener('toggle', ({ newState }) => {
+                    const open = newState === 'open';
+                    burger.setAttribute('aria-label', open ? burger.dataset.close : burger.dataset.open);
+                    for (const covered of document.querySelectorAll('.frame > main, .frame > footer')) covered.inert = open;
+                });
+                // back to a wide window: no menu left open behind
+                matchMedia('(max-width: 960px)').addEventListener('change', (e) => { if (!e.matches && menu.matches(':popover-open')) menu.hidePopover(); });
+            }
+        </script>
     </body>
 </html>

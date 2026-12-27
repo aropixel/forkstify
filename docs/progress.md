@@ -4,6 +4,16 @@ Updated on **2026-12-27**. This file is the entry point for picking the work
 back up: what is done, what is waiting on Joel, what comes next.
 
 
+## The narrow header, on the showcase and the hub (2026-12-27)
+
+From Joel's mockup "Site · en-tête mobile" (Claude Design, page
+"Website · Signal"): under 960px (the mockup said 760; a tablet was too
+tight), the header is one line of 60px stuck to the top, with the logo,
+the account and a menu that covers the page (the showcase's pages, the
+account, the language). The showcase and the hub have the same one;
+signed in, the hub keeps the name in the bar. Between 961 and 1100px the
+wide header is closer together, so that French holds on one line.
+
 ## 0.4.0 released (2026-12-27)
 
 Joel went through the app's first launch on a new profile: good, two

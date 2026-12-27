@@ -14,6 +14,10 @@ final class PagesTest extends HubTestCase
         self::assertSelectorExists('link[href="/signal/tokens.css"]');
         // no showcase configured: no link to its pages
         self::assertSelectorNotExists('header nav a');
+        // the narrow window's menu: the way in and the language
+        self::assertSelectorExists('#menu a[href="/sign-up"]');
+        self::assertSelectorExists('#menu a[href="/sign-in"]');
+        self::assertSelectorCount(2, '#menu .lang a');
     }
 
     public function testTheTermsCarryTheCc0Line(): void
