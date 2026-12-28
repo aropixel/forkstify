@@ -1030,7 +1030,7 @@ impl Session {
     /// Is this stop's artist one of **yours** — the ones the home lists
     /// under "liked"? That is the question asked of the playlist at a
     /// glance (Joel, 2026-09-25). The same reading as the home's filter,
-    /// so the two never disagree: a gesture here, a liked track of theirs,
+    /// so the two never disagree: a gesture here on the artist,
     /// or your Spotify library, minus anyone you set aside.
     ///
     /// It works off-catalog too: `liked` falls back on the artist's name

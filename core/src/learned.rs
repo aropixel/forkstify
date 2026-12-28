@@ -316,17 +316,28 @@ impl Learned {
         self.artists.len()
     }
 
-    /// Liked, here or on Spotify: the artist itself ("more often",
-    /// a follow), or one of its tracks (♥ here, a liked track or album
-    /// there). What the home's collection shows by default (Joel,
-    /// 09/09/2026).
+    /// Liked: the artist itself here ("more often"), or by the Spotify
+    /// library (a follow, a liked track or album there). A ♥ given here on
+    /// one of its tracks says nothing of the artist (0102). What the home's
+    /// collection shows by default (Joel, 09/09/2026).
     pub fn liked(&self, slug: &str, name: &str) -> bool {
         let artist = self.artists.get(slug);
         if artist.is_some_and(|a| a.unliked || a.blacklisted) {
             return false;
         }
-        let here = artist.is_some_and(|a| a.weight > 1.0 || a.tops.values().any(|t| t.liked));
-        here || self.seed_liked.contains(slug) || self.seed_liked.contains(&crate::generate::slugify(name))
+        artist.is_some_and(|a| a.weight > 1.0)
+            || self.seed_liked.contains(slug)
+            || self.seed_liked.contains(&crate::generate::slugify(name))
+    }
+
+    /// The artist liked, or one of its tracks: who `:suggest` reads as the
+    /// listener's taste (`agent.md`) — wider than the artist's own heart.
+    pub fn liked_or_a_track(&self, slug: &str, name: &str) -> bool {
+        self.liked(slug, name)
+            || self
+                .artists
+                .get(slug)
+                .is_some_and(|a| !a.unliked && !a.blacklisted && a.tops.values().any(|t| t.liked))
     }
 
     /// In my forkstify (0053): added by a gesture, a like or a card made
@@ -1600,16 +1611,18 @@ mod tests {
         assert_eq!(merge_set(&base, &base, &base), base);
     }
 
-    /// The home's default view: an artist is "liked" here by a ♥ on one
-    /// of its tracks or a "more often" on itself; a skip undoes it.
+    /// 0102: a ♥ on a track adds the artist and does not like it; only
+    /// "more often" on the artist does. `:suggest` still reads the track's.
     #[test]
-    fn liked_here_by_a_track_or_by_the_artist() {
+    fn a_liked_track_does_not_like_its_artist() {
         let mut learned = Learned::blank();
         assert!(!learned.liked("the-cure", "The Cure"));
         learned.like_track("the-cure", "A Forest");
-        assert!(learned.liked("the-cure", "The Cure"));
-        learned.skip_track("the-cure", "A Forest");
         assert!(!learned.liked("the-cure", "The Cure"));
+        assert!(learned.is_added("the-cure", "The Cure"));
+        assert!(learned.liked_or_a_track("the-cure", "The Cure"));
+        learned.skip_track("the-cure", "A Forest");
+        assert!(!learned.liked_or_a_track("the-cure", "The Cure"));
         learned.like_artist("the-cure");
         assert!(learned.liked("the-cure", "The Cure"));
         // "less often" takes the artist out of the liked, even with
@@ -1617,6 +1630,7 @@ mod tests {
         learned.like_track("the-cure", "A Forest");
         learned.skip_artist("the-cure");
         assert!(!learned.liked("the-cure", "The Cure"));
+        assert!(!learned.liked_or_a_track("the-cure", "The Cure"));
         learned.like_artist("the-cure");
         assert!(learned.liked("the-cure", "The Cure"));
     }

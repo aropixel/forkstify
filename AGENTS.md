@@ -438,6 +438,10 @@ The detail is in `docs/decisions/`. In summary:
   `added_on` in `learned/`, never guessed, kept when a link changes; the
   public profile shows the last first
   ([0100](docs/decisions/0100-the-day-of-a-like-and-of-a-link.md)).
+- **A liked track does not like its artist**: it still adds it (0053),
+  its heart stays empty until it is liked itself; the suggestions keep
+  reading the liked tracks; the Spotify library counts as before
+  ([0102](docs/decisions/0102-a-liked-track-does-not-like-its-artist.md)).
 - **Proposing a selection, from "my catalog"**: *changed by me* is the way
   in, across every state; a box per artist, the change in plain words,
   one pull request with the chosen paths only; git store only for now

@@ -266,8 +266,8 @@ tells the two apart (Joel, 2026-09-25):
 | nothing | One of yours |
 
 It is the negative of the home's `v` filter, so the two screens can never
-disagree: yours are the ones you asked for with `al`, whose track you
-liked, or who come from your Spotify library — minus anyone you set aside
+disagree: yours are the ones you asked for with `al` — a liked track is
+not enough ([0102](decisions/0102-a-liked-track-does-not-like-its-artist.md)) —, or who come from your Spotify library — minus anyone you set aside
 with `as` or banned.
 
 **Why the negative.** Marking yours was tried twice, `★` then `↑`, and

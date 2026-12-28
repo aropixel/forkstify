@@ -22,6 +22,11 @@ the version it cuts, so this file cannot fall behind.
 
 ### Changed
 
+- **Liking a track no longer likes its artist.** The artist still joins
+  your forkstify, and its own heart is yours to press. The artists that
+  were liked only through a track you liked here lose their heart; the
+  tracks keep theirs.
+
 - **forkstify keeps the day you like an album and tie a link**, and your
   public profile shows the last ones first. Update every computer you
   use: an older version forgets those days.

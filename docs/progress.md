@@ -4,6 +4,15 @@ Updated on **2026-12-28**. This file is the entry point for picking the work
 back up: what is done, what is waiting on Joel, what comes next.
 
 
+## A liked track does not like its artist (2026-12-28)
+
+Joel: liking a track lit the artist's heart too. `Learned::liked` no
+longer reads the tracks' likes
+([0102](decisions/0102-a-liked-track-does-not-like-its-artist.md)): the
+card's heart, the "liked" filter and the terminal's `◦` follow. The track's
+like still adds the artist; `:suggest` keeps reading it
+(`liked_or_a_track`). Tested, not seen in the app.
+
 ## A record added by hand (2026-12-28)
 
 *Národ psích vojáků* (Psí vojáci) is typed as a compilation by

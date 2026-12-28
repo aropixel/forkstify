@@ -128,10 +128,11 @@ pub fn tied(catalog: &Catalog, slug: &str) -> HashSet<String> {
     out
 }
 
-/// The artists the listener likes that have a card, sorted.
+/// The artists the listener likes, or has liked a track of, that have a
+/// card, sorted.
 fn liked(catalog: &Catalog, learned: &Learned) -> Vec<String> {
     let mut out: Vec<String> =
-        catalog.cards.iter().filter(|(slug, card)| learned.liked(slug, &card.name)).map(|(slug, _)| slug.clone()).collect();
+        catalog.cards.iter().filter(|(slug, card)| learned.liked_or_a_track(slug, &card.name)).map(|(slug, _)| slug.clone()).collect();
     out.sort();
     out
 }

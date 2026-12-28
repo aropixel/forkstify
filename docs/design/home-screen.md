@@ -167,7 +167,8 @@ cards, the vectors and `learned/` are readable — dry navigation stays
 possible. The disconnected screen is therefore not a dead end.
 
 **The collection's view** (Joel, 2026-09-09): by default it only shows
-**the liked** — an artist or track liked here, a track, an album or a follow
+**the liked** — an artist liked here (no longer a track,
+[0102](../decisions/0102-a-liked-track-does-not-like-its-artist.md)), a track, an album or a follow
 on Spotify (`classement.json`) — and `v` switches to **all** the catalog's
 artists. The `s` sort applies to the view.
 
