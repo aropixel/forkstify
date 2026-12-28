@@ -89,18 +89,25 @@ export function hear(n: Notice) {
   if (over.length) for (const s of said.all) if (s.shown && s.key && over.includes(s.key)) s.shown = false;
   const key = starts(kind, v);
   // a work said again (a retry) replaces itself
-  if (key) for (const s of said.all) if (s.key === key && s.shown) s.shown = false;
+  // (the braces matter: without them the `else` went to the inner `if`,
+  // and the failures piled up — Joel, 2026-12-28)
+  if (key) {
+    for (const s of said.all) if (s.key === key && s.shown) s.shown = false;
+  }
   // one of a kind in the corner: the same message again replaces the
   // last rather than stacking on it — the history keeps them all (2026-12-19)
-  else for (const s of said.all) if (s.shown && !s.key && kindOf(s.notice)[0] === kind) s.shown = false;
+  else {
+    for (const s of said.all) if (s.shown && !s.key && kindOf(s.notice)[0] === kind) s.shown = false;
+  }
   const tone: Tone = BAD.has(kind) ? "bad" : key ? "work" : kind === "Playing" || kind === "Synced" ? "info" : "done";
   const s: Said = { id: next++, notice: n, tone, at: new Date(), shown: !QUIET.has(kind), undo: null, key };
   said.all = [s, ...said.all].slice(0, LAST);
   if (s.shown && tone !== "info") said.unseen++;
   if (s.shown && tone === "bad") said.unseenBad++;
-  // the corner holds a few: the oldest that may go, goes
+  // the corner holds a few, failures included: the oldest goes, the
+  // history keeps it
   const up = said.all.filter((x) => x.shown);
-  if (up.length > SHOWN) for (const x of up.slice(SHOWN)) if (x.tone !== "bad") x.shown = false;
+  for (const x of up.slice(SHOWN)) x.shown = false;
   if (tone === "done") setTimeout(() => hide(s.id), LINGER);
   if (tone === "work") setTimeout(() => hide(s.id), WORK_MAX);
 }

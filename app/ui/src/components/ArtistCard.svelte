@@ -360,7 +360,7 @@
         <!-- MusicBrainz or Spotify did not answer: reading the card again
              asks them again (a card with no discography harvests it) -->
         {#if !card.loading && !card.releases.length}
-          <button class="sg-btn sg-btn-s again" onclick={load}>{t("fetch it again")}</button>
+          <button class="sg-btn sg-btn-s again" onclick={rediscover}>{t("fetch it again")}</button>
         {/if}
         <UnmatchedReleases {slug} unmatched={card.unmatched} onchange={load} />
       </div>

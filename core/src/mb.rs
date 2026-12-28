@@ -1029,6 +1029,14 @@ const RECHECK: std::time::Duration = std::time::Duration::from_secs(3600);
 pub const OFF: &str = "the MusicBrainz files are turned off ([musicbrainz] files = \"off\")";
 pub const UNREACHABLE: &str = "the hub's MusicBrainz files cannot be reached — try again later";
 
+/// The listener asks: a hub that did not answer is tried at once, without
+/// waiting for `RETRY`.
+pub fn try_again() {
+    if let Some(reader) = READER.lock().unwrap_or_else(|e| e.into_inner()).as_mut() {
+        reader.failed = None;
+    }
+}
+
 /// The buckets kept in memory, before they are forgotten all at once.
 const KEPT: usize = 512;
 

@@ -4,6 +4,18 @@ Updated on **2026-12-28**. This file is the entry point for picking the work
 back up: what is done, what is waiting on Joel, what comes next.
 
 
+## Alerts piling up on an artist's page (2026-12-28)
+
+DVA's card opened while the hub was silent and with no `discography/`
+file: the failure told the page, which read its card again, which asked
+the hub again, a notice a round. `Session::stopped` holds a page's
+rereading for a minute after a failure (or an empty answer); *fetch it
+again* sends `Rediscover`, which tries the hub at once. In the corner, the
+rule of one notice of a kind never ran — a dangling `else` in
+`lib/notices.svelte.ts` —, and failures escaped the ceiling of three: both
+fixed. Nine notices the app showed by their code have their words. The
+loop's end was not replayed against a silent hub in the real app.
+
 ## The artists the 85 link to (2026-12-28)
 
 #29 to #31 merged, the 185 artists they link to without a card were made:

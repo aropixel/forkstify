@@ -208,6 +208,17 @@ export function notice(n: Notice): string {
     case "NothingPlayable": return t("{name} — nothing playable on Spotify", { name: v.name });
     case "DiscographyNoMatch": return t("{name}'s discography — nothing found on Spotify", { name: v.name });
     case "DiscographyFailed": return t("{name}'s discography — {why}", { name: v.name, why: v.why });
+    case "ReleasesFailed": return t("{name}'s discography could not be fetched: {why}", { name: v.name, why: t(v.why) });
+    case "ReleasesCommitted": return t(plural(v.n, "{name}'s discography — {n} release from MusicBrainz", "{name}'s discography — {n} releases from MusicBrainz"), { name: v.name });
+    case "NoReleases": return t("{name}'s discography — MusicBrainz has no release, only the top tracks play", { name: v.name });
+    case "AlbumFailed": return t("the album of {title} — {why}", { title: v.title, why: v.why });
+    case "AlbumEmpty": return t("the album of {title} — nothing playable", { title: v.title });
+    case "CardEdited": return v.not_committed
+      ? t("{name}'s card is edited, but not saved in git: {why}", { name: v.name, why: v.not_committed })
+      : t("{name}'s card is edited", { name: v.name });
+    case "CardUnreadable": return t("{name}'s card does not read: {why}", { name: v.name, why: v.why });
+    case "CardExistsRegenerate": return t("{name} already has a card", { name: v.name });
+    case "CatalogNotReloaded": return t("the catalog could not be read again: {why} — relaunch forkstify", { why: v.why });
     case "GenerationFailed": return `${v.name} — ${v.why}`;
     case "ModelDownloading": return t("first card: the model is downloading (241 MB)…");
     case "AdoptFailed": return t("{name}'s card — {why}", { name: v.name, why: v.why });

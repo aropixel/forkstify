@@ -9,6 +9,10 @@ use crate::doors::{self, Door};
 use crate::engine::Stop;
 use crate::session::Session;
 
+/// How long a page read again asks nothing more for a discography that
+/// just came to nothing.
+const STOPPED_FOR: std::time::Duration = std::time::Duration::from_secs(60);
+
 /// What a screen asks.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
@@ -992,6 +996,11 @@ impl Session {
         }
         if self.tail.has(slug) && self.tail.fresh(slug) {
             return false;
+        }
+        // it just came to nothing: a page read again asks no more for a
+        // minute, the listener's own "fetch it again" does
+        if self.stopped.get(slug).is_some_and(|at| at.elapsed() < STOPPED_FOR) {
+            return self.releasing.contains(slug) || (self.harvesting.contains_key(slug) && !self.tail.has(slug));
         }
         match self.harvest(slug, true) {
             Ok(known) => !known,

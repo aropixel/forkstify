@@ -391,6 +391,11 @@ pub struct Session {
     /// Those among them asked behind the listener's back (a branch shown,
     /// the warm-up): they end in silence, whatever came of them.
     releasing_quiet: HashSet<String>,
+    /// When an artist's discography last came to nothing: the page told so
+    /// reads its card again, which must not ask again at once — it did, a
+    /// notice a round, for as long as the hub was silent (Joel, 2026-12-28,
+    /// DVA's card).
+    pub(crate) stopped: HashMap<String, std::time::Instant>,
     /// Albums and covers by track address, from Spotify when the tail has
     /// none for a row (`fetch_art`) — this machine's cache.
     pub(crate) art: HashMap<String, crate::spotify::Art>,
@@ -729,6 +734,7 @@ impl Session {
             harvesting: HashMap::new(),
             releasing: HashSet::new(),
             releasing_quiet: HashSet::new(),
+            stopped: HashMap::new(),
             art: crate::spotify::load_art(),
             art_asked: HashSet::new(),
             known: HashMap::new(),
@@ -2007,6 +2013,9 @@ impl Session {
             return false;
         };
         let old = crate::releases::read(&self.catalog_dir, slug);
+        self.stopped.remove(slug);
+        // asked by hand: the hub is tried now, silent a moment ago or not
+        crate::mb::try_again();
         self.releasing.insert(slug.to_string());
         let tx = self.jobs_tx.clone();
         let slug = slug.to_string();
@@ -3389,6 +3398,9 @@ impl Session {
             }
             Job::Harvested { slug, result, quiet } => {
                 self.harvesting.remove(&slug);
+                if result.is_err() {
+                    self.stopped.insert(slug.clone(), std::time::Instant::now());
+                }
                 if self.warming.as_deref() == Some(slug.as_str()) {
                     self.warming = None;
                     // a match that failed or came back short is most often
@@ -3641,7 +3653,11 @@ impl Session {
                 // asked behind the listener's back: nothing to tell, a
                 // failure asked again by the next need (2026-12-19)
                 let quiet = self.releasing_quiet.remove(&slug) && !watched;
-                match result.and_then(|d| crate::releases::commit_one(&self.catalog_dir, &slug, &d)) {
+                let written = result.and_then(|d| crate::releases::commit_one(&self.catalog_dir, &slug, &d));
+                if !matches!(&written, Ok(Some(_))) {
+                    self.stopped.insert(slug.clone(), std::time::Instant::now());
+                }
+                match written {
                     Ok(Some(n)) => {
                         if !quiet {
                             self.tell(Notice::ReleasesCommitted { name, n });
@@ -4094,6 +4110,7 @@ impl Session {
     /// Forget an artist's harvested tail, so the next harvest starts over.
     pub fn forget_tail(&mut self, slug: &str) {
         self.tail.forget(slug);
+        self.stopped.remove(slug);
     }
 
     /// What is known of a track beyond its stop (the state's rows): from

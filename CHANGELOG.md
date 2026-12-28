@@ -29,6 +29,10 @@ the version it cuts, so this file cannot fall behind.
   listed for you to identify instead of getting somebody else's card.
 - **No second card for an artist you already have** under another
   spelling.
+- **Alerts no longer pile up.** One of each sort at a time, three at most;
+  the rest is in the history. And an artist's page whose discography cannot
+  be fetched says so once, in words, instead of asking again without end;
+  its *fetch it again* button tries at once.
 
 ## 0.4.0 — 2026-12-27
 
