@@ -15,9 +15,8 @@ It asks MusicBrainz's API, for that record only — the hub's files do not
 hold it. Read on the real MusicBrainz by an ignored test (its 14 tracks);
 the gesture and the Spotify match not seen in the app.
 
-**The hub is to be deployed** before a file with `by_hand` reaches it, from
-an account or the reference: it refuses the fields it does not know. Not
-done: the records left out listed on the card; the terminal.
+The hub, which refuses the fields it does not know, takes `by_hand` since
+it was deployed at `30083ba`. Not done: the records left out listed on the card; the terminal.
 
 ## The public profile, after its revised mockup (2026-12-28)
 
