@@ -32,6 +32,7 @@ pub mod profile;
 pub mod reach;
 pub mod qualify;
 pub mod reason;
+pub mod record;
 pub mod releases;
 pub mod screens;
 pub mod search;

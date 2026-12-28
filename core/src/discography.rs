@@ -517,7 +517,7 @@ mod tests {
     }
 
     fn release(title: &str, kind: &str, date: &str) -> crate::releases::Release {
-        crate::releases::Release { mbid: title.into(), title: title.into(), kind: kind.into(), date: date.into(), spotify: None, tracks: Vec::new() }
+        crate::releases::Release { mbid: title.into(), title: title.into(), kind: kind.into(), date: date.into(), spotify: None, by_hand: false, tracks: Vec::new() }
     }
 
     /// 0066: an EP titled like an album the artist has does not play —

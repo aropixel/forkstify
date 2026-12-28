@@ -115,6 +115,10 @@ pub enum Notice {
     IdNotUnderstood { what: String, text: String },
     /// What was pasted for a release is no Spotify album link nor id (0059).
     AlbumIdNotUnderstood { text: String },
+    /// What was pasted for a record is no MusicBrainz page of one (0101).
+    RecordIdNotUnderstood { text: String },
+    /// The record asked for by hand did not go in, and why (0101).
+    RecordNotAdded { name: String, why: String },
     /// The release named is not in the artist's discography file.
     ReleaseUnknown { name: String },
     /// An edit of the catalog: written, and committed or not (`why`). The

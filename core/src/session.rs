@@ -227,6 +227,9 @@ pub enum Job {
     Generated { slug: String, after: After, result: Result<crate::generate::Draft, String> },
     /// One item of the backlog fetched behind (0094, 4), or why not.
     Backfilled { item: crate::backlog::Item, result: Result<crate::backlog::Backfill, String> },
+    /// A record asked for by its MusicBrainz page (0101), and the
+    /// discography fetched with it when the card had no file.
+    Recorded { slug: String, result: Result<crate::record::Found, String> },
     /// `ad` on a card with no `discography/` file: what MusicBrainz says
     /// the artist released (0029 §4), to write and commit.
     Released { slug: String, result: Result<crate::releases::Discography, String> },
@@ -2035,6 +2038,36 @@ impl Session {
         true
     }
 
+    /// A record the harvest leaves out, added by its MusicBrainz page
+    /// (0101): read behind, it reports as `Job::Recorded`. A card with no
+    /// file yet is harvested first, so the record joins the others.
+    pub fn add_record(&mut self, slug: &str, musicbrainz: &str) -> bool {
+        let Some(page) = crate::record::parse(musicbrainz) else {
+            self.tell(Notice::RecordIdNotUnderstood { text: musicbrainz.trim().to_string() });
+            return false;
+        };
+        let Some(card) = self.catalog.cards.get(slug) else { return false };
+        let name = card.name.clone();
+        let Some(mbid) = card.mbid.clone() else {
+            self.tell(Notice::RecordNotAdded { name, why: "its card has no MusicBrainz id".into() });
+            return false;
+        };
+        if !self.releasing.insert(slug.to_string()) {
+            self.tell(Notice::RecordNotAdded { name, why: "its discography is being fetched — try again in a moment".into() });
+            return false;
+        }
+        let path = crate::releases::path_of(&self.catalog_dir, slug);
+        let tx = self.jobs_tx.clone();
+        let slug = slug.to_string();
+        tokio::task::spawn_local(async move {
+            let result = tokio::task::spawn_blocking(move || crate::record::fetch(&page, &mbid, &path))
+                .await
+                .unwrap_or_else(|e| Err(format!("interrupted ({e})")));
+            let _ = tx.send(Job::Recorded { slug, result });
+        });
+        true
+    }
+
     /// The session to librespot is opened again by itself, and the walk
     /// picks up at the track it was holding. It used to be "q then
     /// relaunch" on screen, and the evening stopped there (Joel,
@@ -3645,6 +3678,25 @@ impl Session {
             Job::Backfilled { item, result } => {
                 self.backfilled(item, result);
                 None
+            }
+            Job::Recorded { slug, result } => {
+                self.releasing.remove(&slug);
+                let name = self.name_of(&slug);
+                match result.and_then(|found| crate::edit::add_record(&self.catalog_dir, &slug, &name, &found)) {
+                    Ok(edit) => {
+                        self.report(Ok(edit));
+                        // held for review there, as a pasted album is
+                        if crate::store::is_hub() {
+                            let dir = self.catalog_dir.clone();
+                            std::thread::spawn(move || crate::hub::send_discographies(&dir));
+                        }
+                        self.forget_tail(&slug);
+                        let _ = self.harvest(&slug, false);
+                    }
+                    Err(why) => self.tell(Notice::RecordNotAdded { name, why }),
+                }
+                // the page asks again: with the record, or no longer waiting
+                Some(Answer::Discography { slug, loading: false })
             }
             Job::Released { slug, result } => {
                 self.releasing.remove(&slug);

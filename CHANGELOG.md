@@ -13,6 +13,13 @@ the version it cuts, so this file cannot fall behind.
 
 ## Unreleased
 
+### Added
+
+- **Add a record forkstify leaves out.** Compilations and lives are not in
+  an artist's discography; when one matters to you, "add a record" on the
+  artist's page takes its MusicBrainz page, and it plays like any other.
+  Asking MusicBrainz again keeps it.
+
 ### Changed
 
 - **forkstify keeps the day you like an album and tie a link**, and your

@@ -131,7 +131,7 @@ export const cards: Record<string, string> = {
   "add it to the queue": "ajouter à la file d'attente",
   "add {title} to the queue": "ajouter {title} à la file d'attente",
   "where a branch can go from here": "Où les branches peuvent mener depuis cet artiste",
-  "a release added on MusicBrainz since shows; the Spotify albums you pasted stay": "Les sorties ajoutées depuis sur MusicBrainz apparaîtront. Les albums Spotify que vous avez collés sont conservés.",
+  "a release added on MusicBrainz since shows; what you added or pasted stays": "Les sorties ajoutées depuis sur MusicBrainz apparaîtront. Ce que vous avez ajouté ou collé est conservé.",
   "closer to the centre means a stronger link": "Plus un artiste est proche du centre, plus le lien est fort.",
   "{n} yours": "{n} à vous",
   "{n} suggested": "{n} suggéré(s)",
@@ -208,6 +208,12 @@ export const cards: Record<string, string> = {
   "save": "Enregistrer",
   "cancel": "Annuler",
   "closeness {value} of 5": "Force {value}/5",
+  // a record the harvest leaves out (0101)
+  "add a record": "Ajouter un disque",
+  "a compilation or a live forkstify leaves out, by its MusicBrainz page": "Une compilation ou un live que forkstify laisse de côté, à partir de sa page MusicBrainz",
+  "which record of {name} is missing?": "Quel disque de {name} manque-t-il ?",
+  "paste the record's page on MusicBrainz — compilations and lives are left out of a discography unless you add them.": "Collez la page du disque sur MusicBrainz. Les compilations et les lives ne sont dans la discographie que si vous les ajoutez.",
+  "written into the artist's discography and committed; asking MusicBrainz takes a few seconds": "Ajouté à la discographie de l'artiste et commité. La réponse de MusicBrainz prend quelques secondes.",
   // a release the match missed (0059)
   "not found on Spotify": "Introuvables sur Spotify",
   "{n} release the match missed · it does not play": "{n} sortie introuvable sur Spotify · non jouée",

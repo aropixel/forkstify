@@ -238,6 +238,30 @@ pub fn set_release_spotify(dir: &Path, slug: &str, name: &str, release: &str, id
     })
 }
 
+/// A record added by hand (0101), written where its date puts it; the
+/// discography fetched with it when the card had no file.
+pub fn add_record(dir: &Path, slug: &str, name: &str, found: &crate::record::Found) -> Result<Edit, String> {
+    let path = crate::releases::path_of(dir, slug);
+    let text = match (std::fs::read_to_string(&path), &found.discography) {
+        (Ok(text), _) => text,
+        (Err(_), Some(discography)) => crate::releases::to_toml(discography),
+        (Err(_), None) => return Err("its discography file is gone".into()),
+    };
+    let text = crate::releases::insert(&text, &found.release)?;
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+    }
+    write(&path, &text)?;
+    Ok(Edit {
+        summary: format!("{name} — {}: record added by hand", found.release.title),
+        body: Some(format!("https://musicbrainz.org/release-group/{} (0101).", found.release.mbid)),
+        path,
+        also: Vec::new(),
+        removed: Vec::new(),
+        kind: "edit",
+    })
+}
+
 /// **Generating a card** ([0016]): the only edit that *creates* a file
 /// instead of patching one. The text comes from `generate`, which composes
 /// it like the 316 reference cards — it is not serialized here, for the

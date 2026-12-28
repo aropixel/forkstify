@@ -20,6 +20,7 @@
   import ArtistPreview from "./ArtistPreview.svelte";
   import IdsEditor from "./IdsEditor.svelte";
   import ReleaseTile from "./ReleaseTile.svelte";
+  import RecordAdder from "./RecordAdder.svelte";
   import UnmatchedReleases from "./UnmatchedReleases.svelte";
   import LinkMap from "./LinkMap.svelte";
   import { t, plural } from "../lib/i18n/index.svelte";
@@ -121,6 +122,13 @@
   // a release added on MusicBrainz since (Joel, 2026-12-18)
   async function rediscover() {
     await send({ Rediscover: { slug } });
+    load();
+  }
+  // a record the harvest leaves out (0101)
+  let adding = $state(false);
+  async function addRecord(page: string) {
+    adding = false;
+    await send({ AddRecord: { slug, musicbrainz: page } });
     load();
   }
   async function resetTops() {
@@ -353,7 +361,8 @@
       <div class="disco panel">
         <div class="head"><h2 class="sg-title">{t("discography")}</h2>
           <span class="small meta">{card.loading ? t("being fetched from MusicBrainz and Spotify…") : plural(card.releases.length, "{n} release, newest first · what the engine draws from", "{n} releases, newest first · what the engine draws from")}</span>
-          {#if card.mbid && !card.loading}<div><button class="link" title={t("a release added on MusicBrainz since shows; the Spotify albums you pasted stay")} onclick={rediscover}>{t("ask MusicBrainz again")}</button></div>{/if}</div>
+          {#if card.mbid && !card.loading}<div><button class="link" title={t("a release added on MusicBrainz since shows; what you added or pasted stays")} onclick={rediscover}>{t("ask MusicBrainz again")}</button>
+            · <button class="link" title={t("a compilation or a live forkstify leaves out, by its MusicBrainz page")} onclick={() => (adding = true)}>{t("add a record")}</button></div>{/if}</div>
         <div class="tiles">
           {#each card.releases as release}<ReleaseTile {slug} {release} />{/each}
         </div>
@@ -365,6 +374,9 @@
         <UnmatchedReleases {slug} unmatched={card.unmatched} onchange={load} />
       </div>
     </section>
+    {#if adding}
+      <RecordAdder name={card.name} oncancel={() => (adding = false)} onsubmit={addRecord} />
+    {/if}
     {#if identity}
       <IdsEditor name={card.name} mbid={card.mbid} spotify={card.spotify} oncancel={() => (identity = false)} onsubmit={setIds}
         consequence={t("a Spotify link sets its id and matches its albums again; another MusicBrainz artist makes the whole card again (git keeps the old one)")} />

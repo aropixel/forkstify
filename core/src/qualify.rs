@@ -1045,6 +1045,7 @@ mod tests {
             kind: "album".into(),
             date: String::new(),
             spotify: None,
+            by_hand: false,
             tracks: titles.iter().enumerate().map(|(n, t)| crate::releases::Track { disc: None, n: n as u32 + 1, title: t.to_string(), mbid: String::new() }).collect(),
         };
         let titles = titles_of(&[release(&["Intro", "Hit"]), release(&["Hit", "Other"])]);

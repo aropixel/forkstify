@@ -235,6 +235,8 @@ pub fn notice(notice: &Notice) -> Vec<String> {
         }
         Notice::IdNotUnderstood { what, text } => vec![format!("\nnot a {what} link nor id: {text}")],
         Notice::AlbumIdNotUnderstood { text } => vec![format!("\nnot a Spotify album link nor id: {text}")],
+        Notice::RecordIdNotUnderstood { text } => vec![format!("\nnot a MusicBrainz page of a record: {text}")],
+        Notice::RecordNotAdded { name, why } => vec![format!("\n{name}: record not added — {why}")],
         Notice::ReleaseUnknown { name } => vec![format!("\n{name}'s discography has no such release")],
         Notice::Edited { summary, not_committed } => vec![
             match not_committed {

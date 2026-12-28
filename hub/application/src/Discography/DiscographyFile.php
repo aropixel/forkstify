@@ -63,7 +63,7 @@ final class DiscographyFile
             if (!\is_array($release)) {
                 throw new InvalidDiscography($where.' is not a table.');
             }
-            self::only($release, ['mbid', 'title', 'type', 'date', 'spotify', 'tracks'], $where);
+            self::only($release, ['mbid', 'title', 'type', 'date', 'by_hand', 'spotify', 'tracks'], $where);
             $mbid = self::mbid($release['mbid'] ?? null, $where.' mbid');
             if (isset($releases[$mbid])) {
                 throw new InvalidDiscography(\sprintf('%s is listed twice.', $mbid));
@@ -77,6 +77,9 @@ final class DiscographyFile
             }
             if (isset($release['spotify']) && (!\is_string($release['spotify']) || 1 !== preg_match(self::SPOTIFY, $release['spotify']))) {
                 throw new InvalidDiscography($where.' spotify must be a Spotify album id.');
+            }
+            if (isset($release['by_hand']) && !\is_bool($release['by_hand'])) {
+                throw new InvalidDiscography($where.' by_hand must be true or false.');
             }
             $tracks = $release['tracks'] ?? [];
             if (!\is_array($tracks) || !array_is_list($tracks)) {

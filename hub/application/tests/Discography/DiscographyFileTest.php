@@ -21,6 +21,7 @@ final class DiscographyFileTest extends TestCase
     {
         yield 'not TOML' => ['format = = 1'];
         yield 'another format' => ["format = 2\n"];
+        yield 'by_hand that is no boolean' => [str_replace('type = "album"', "type = \"album\"\nby_hand = \"yes\"", Files::one())];
         yield 'a field the format does not have' => [str_replace('type = "album"', "type = \"album\"\nlabel = \"PIAS\"", Files::one())];
         yield 'an MBID that is not one' => [str_replace('f12faeb2-4971-357e-bf29-70b1ca374caf', 'nope', Files::one())];
         yield 'a type the format does not have' => [str_replace('"album"', '"live"', Files::one())];

@@ -129,7 +129,11 @@ The detail is in `docs/decisions/`. In summary:
   found by its title plays a release only when it shares a track with it
   ([0065](docs/decisions/0065-an-album-found-by-title-shares-a-track.md)),
   and an EP or a single titled like an album of the artist does not play
-  ([0066](docs/decisions/0066-one-title-one-record.md)).
+  ([0066](docs/decisions/0066-one-title-one-record.md)); a record the
+  filter leaves out — a compilation, a live — is added by hand from its
+  MusicBrainz page, marked `by_hand`, never taken away by a harvest, the
+  one gesture that asks MusicBrainz's API
+  ([0101](docs/decisions/0101-a-record-added-by-hand.md)).
 - **The Spotify library stays on the machine**: its harvest is a local
   cache in the state directory, never in the catalog — it is Spotify
   Content and a fork is public; the counters of `learned/artists/` stay in
@@ -399,8 +403,8 @@ The detail is in `docs/decisions/`. In summary:
   path with `latest.json`, gzipped files the app inflates, their address
   a setting — any web server, object store or CDN will do
   ([0093](docs/decisions/0093-the-hub-files-in-buckets-by-build.md)).
-  **The application no longer calls MusicBrainz's API** — too often
-  "busy" to be of use: the files hold every artist's discography, the
+  **The application no longer calls MusicBrainz's API** (but for a record
+  added by hand, 0101) — too often "busy" to be of use: the files hold every artist's discography, the
   free search reads the names index then the files' `name/`, the backlog
   asks the files again at each new build
   ([0096](docs/decisions/0096-the-application-no-longer-calls-musicbrainzs-api.md)).

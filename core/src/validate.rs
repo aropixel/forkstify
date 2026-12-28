@@ -472,6 +472,7 @@ mod tests {
                 kind: "album".into(),
                 date: "1980-04-22".into(),
                 spotify: None,
+                by_hand: false,
                 tracks: vec![crate::releases::Track { disc: None, n: 1, title: "A Reflection".into(), mbid: "a1b2c3d4-0000-4000-8000-000000000002".into() }],
             }],
         };

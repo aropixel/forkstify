@@ -52,6 +52,10 @@ pub struct Release {
     /// (0059) — which a harvest never takes away (`keep_albums`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub spotify: Option<String>,
+    /// Added by hand (0101): a record the harvest leaves out — a
+    /// compilation, a live — and never takes away (`keep_albums`).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub by_hand: bool,
     #[serde(default)]
     pub tracks: Vec<Track>,
 }
@@ -176,29 +180,63 @@ pub fn to_toml(discography: &Discography) -> String {
         out.push_str("]\n");
     }
     for release in &discography.releases {
-        out.push_str("\n[[release]]\n");
-        out.push_str(&format!("mbid = {}\n", quoted(&release.mbid)));
-        out.push_str(&format!("title = {}\n", quoted(&release.title)));
-        out.push_str(&format!("type = {}\n", quoted(&release.kind)));
-        if !release.date.is_empty() {
-            out.push_str(&format!("date = {}\n", quoted(&release.date)));
-        }
-        if let Some(spotify) = &release.spotify {
-            out.push_str(&format!("spotify = {}\n", quoted(spotify)));
-        }
-        out.push_str("tracks = [\n");
-        for track in &release.tracks {
-            let disc = track.disc.map(|d| format!("disc = {d}, ")).unwrap_or_default();
-            out.push_str(&format!(
-                "  {{ {disc}n = {}, title = {}, mbid = {} }},\n",
-                track.n,
-                quoted(&track.title),
-                quoted(&track.mbid)
-            ));
-        }
-        out.push_str("]\n");
+        out.push('\n');
+        out.push_str(&block(release));
     }
     out
+}
+
+/// One release's `[[release]]` table.
+fn block(release: &Release) -> String {
+    let mut out = String::from("[[release]]\n");
+    out.push_str(&format!("mbid = {}\n", quoted(&release.mbid)));
+    out.push_str(&format!("title = {}\n", quoted(&release.title)));
+    out.push_str(&format!("type = {}\n", quoted(&release.kind)));
+    if !release.date.is_empty() {
+        out.push_str(&format!("date = {}\n", quoted(&release.date)));
+    }
+    if release.by_hand {
+        out.push_str("by_hand = true\n");
+    }
+    if let Some(spotify) = &release.spotify {
+        out.push_str(&format!("spotify = {}\n", quoted(spotify)));
+    }
+    out.push_str("tracks = [\n");
+    for track in &release.tracks {
+        let disc = track.disc.map(|d| format!("disc = {d}, ")).unwrap_or_default();
+        out.push_str(&format!(
+            "  {{ {disc}n = {}, title = {}, mbid = {} }},\n",
+            track.n,
+            quoted(&track.title),
+            quoted(&track.mbid)
+        ));
+    }
+    out.push_str("]\n");
+    out
+}
+
+/// A file's text with one more release, where the order puts it (0027 §5)
+/// and nothing else moved. `Err` when the file holds it already.
+pub fn insert(text: &str, release: &Release) -> Result<String, String> {
+    let held = parse(text).ok_or("the discography file does not read")?;
+    if held.iter().any(|r| r.mbid == release.mbid) {
+        return Err("it is already in the discography".into());
+    }
+    let key = |r: &Release| (r.date.is_empty(), r.date.clone(), r.title.clone(), r.mbid.clone());
+    // the first release that goes after it: its table, by its rank
+    let rank = held.iter().position(|r| key(r) > key(release)).unwrap_or(held.len());
+    let mut at = 0;
+    let mut seen = 0;
+    for line in text.split_inclusive('\n') {
+        if line.trim() == "[[release]]" {
+            if seen == rank {
+                return Ok(format!("{}{}\n{}", &text[..at], block(release), &text[at..]));
+            }
+            seen += 1;
+        }
+        at += line.len();
+    }
+    Ok(format!("{}\n\n{}", text.trim_end(), block(release)))
 }
 
 /// Write a file whole or not at all: a harvest cut mid-write must not
@@ -220,12 +258,20 @@ pub fn write_file(catalog: &Path, slug: &str, discography: &Discography) -> Resu
 
 /// A harvest written over an existing file keeps the Spotify albums the
 /// file holds (0059 §4): MusicBrainz only fills an empty `spotify`, a
-/// pasted one stays. Matched by the release group's MBID.
+/// pasted one stays. Matched by the release group's MBID. The records
+/// added by hand stay too (0101) — one the harvest now finds by itself is
+/// the harvest's.
 pub fn keep_albums(discography: &mut Discography, old: &[Release]) {
     for release in &mut discography.releases {
         if let Some(id) = old.iter().find(|o| o.mbid == release.mbid).and_then(|o| o.spotify.clone()) {
             release.spotify = Some(id);
         }
+    }
+    let missing: Vec<Release> =
+        old.iter().filter(|o| o.by_hand && !discography.releases.iter().any(|r| r.mbid == o.mbid)).cloned().collect();
+    if !missing.is_empty() {
+        discography.releases.extend(missing);
+        sort(&mut discography.releases);
     }
 }
 
@@ -376,6 +422,7 @@ mod tests {
             kind: "album".into(),
             date: date.into(),
             spotify: None,
+            by_hand: false,
             tracks: vec![
                 Track { disc: Some(2), n: 1, title: "Dust of Ages".into(), mbid: "r3".into() },
                 Track { disc: Some(1), n: 2, title: "Say \"Hi\"".into(), mbid: "r2".into() },
@@ -445,6 +492,34 @@ mod tests {
         keep_albums(&mut fresh, &[pasted, linked]);
         let ids: Vec<Option<&str>> = fresh.releases.iter().map(|r| r.spotify.as_deref()).collect();
         assert_eq!(ids, [Some("6ZXjvcWZlVuR3QffDcdjvh"), Some("0000000000000000000001"), Some("0000000000000000000003")]);
+    }
+
+    #[test]
+    fn a_record_goes_in_at_its_date_and_nothing_else_moves() {
+        let mut all = vec![release("a", "First", "1991"), release("c", "Last", "1999"), release("b", "Between", "1996")];
+        sort(&mut all);
+        let artists = vec![("m1".to_string(), "Eels".to_string()), ("m2".to_string(), "Eels Duo".to_string())];
+        let whole = to_toml(&Discography { artists: artists.clone(), releases: all.clone() });
+        for left_out in 0..3 {
+            let mut others = all.clone();
+            let one = others.remove(left_out);
+            let text = to_toml(&Discography { artists: artists.clone(), releases: others });
+            assert_eq!(insert(&text, &one).as_deref(), Ok(whole.as_str()), "release {left_out}");
+            assert!(insert(&whole, &one).is_err(), "twice");
+        }
+        assert!(!whole.contains("by_hand"));
+        assert!(block(&Release { by_hand: true, ..all[0].clone() }).contains("date = \"1991\"\nby_hand = true\ntracks"));
+    }
+
+    #[test]
+    fn a_harvest_keeps_the_records_added_by_hand() {
+        let by_hand = |mbid: &str, date: &str| Release { by_hand: true, ..release(mbid, "A record", date) };
+        let mut fresh = Discography { artists: Vec::new(), releases: vec![release("a", "First", "1991"), release("c", "Last", "1999")] };
+        // b by hand stays, in its place; c is the harvest's own by now; d,
+        // which nobody added by hand, goes with the harvest
+        keep_albums(&mut fresh, &[by_hand("b", "1996"), by_hand("c", "1999"), release("d", "Gone", "1995")]);
+        let kept: Vec<(&str, bool)> = fresh.releases.iter().map(|r| (r.mbid.as_str(), r.by_hand)).collect();
+        assert_eq!(kept, [("a", false), ("b", true), ("c", false)]);
     }
 
     #[test]

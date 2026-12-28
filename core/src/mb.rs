@@ -732,6 +732,7 @@ pub fn build(dump: &Path, cards: &HashSet<String>, out: &Path, build: &str, prev
                     .to_string(),
                     date: g.first.clone(),
                     spotify: g.own_spotify.clone().or_else(|| g.release_spotify.as_ref().map(|(_, id)| id.clone())),
+                    by_hand: false,
                     tracks: own,
                 });
             }

@@ -254,6 +254,7 @@ impl Index {
                     kind: if album.ep { "ep" } else { "album" }.to_string(),
                     date: if album.year > 0 { album.year.to_string() } else { String::new() },
                     spotify: None,
+                    by_hand: false,
                     tracks: Vec::new(),
                 };
                 (release, artist.mbid.clone(), artist.name.clone())

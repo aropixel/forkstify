@@ -170,6 +170,8 @@ export function notice(n: Notice): string {
     case "SpotifyIdNotFound": return t("{name}: no Spotify id found for sure — its albums cannot be matched; paste its Spotify link on its card", { name: v.name });
     case "IdNotUnderstood": return t("not a {what} link nor id: {text}", { what: v.what, text: v.text });
     case "AlbumIdNotUnderstood": return t("not a Spotify album link nor id: {text}", { text: v.text });
+    case "RecordIdNotUnderstood": return t("not a MusicBrainz page of a record: {text}", { text: v.text });
+    case "RecordNotAdded": return t("{name}: record not added — {why}", { name: v.name, why: t(v.why) });
     case "ReleaseUnknown": return t("{name}'s discography has no such release", { name: v.name });
     case "ArtistUnliked": return `${v.artist} — ${t("out of the liked")}`;
     case "PatchApplied": return v.aside === 0

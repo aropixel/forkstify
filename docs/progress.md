@@ -4,6 +4,21 @@ Updated on **2026-12-28**. This file is the entry point for picking the work
 back up: what is done, what is waiting on Joel, what comes next.
 
 
+## A record added by hand (2026-12-28)
+
+*Národ psích vojáků* (Psí vojáci) is typed as a compilation by
+MusicBrainz, so the harvest left it out. "Add a record" on the artist's
+card now takes a record's MusicBrainz page
+([0101](decisions/0101-a-record-added-by-hand.md)): `core/src/record.rs`,
+`Command::AddRecord`, `by_hand = true` in the file, kept by every harvest.
+It asks MusicBrainz's API, for that record only — the hub's files do not
+hold it. Read on the real MusicBrainz by an ignored test (its 14 tracks);
+the gesture and the Spotify match not seen in the app.
+
+**The hub is to be deployed** before a file with `by_hand` reaches it, from
+an account or the reference: it refuses the fields it does not know. Not
+done: the records left out listed on the card; the terminal.
+
 ## The public profile, after its revised mockup (2026-12-28)
 
 Joel revised "Website · a public profile, the map first" (Claude Design,

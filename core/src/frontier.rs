@@ -94,6 +94,9 @@ pub enum Command {
     /// the card `slug`. Written into the file, committed, then the
     /// discography matched again.
     SetReleaseAlbum { slug: String, release: String, spotify: String },
+    /// A record the harvest leaves out — a compilation, a live —, added to
+    /// the discography of the card `slug` by its MusicBrainz page (0101).
+    AddRecord { slug: String, musicbrainz: String },
     /// The Spotify album of a track named outright (a card's top).
     TrackAlbum { slug: String, artist: String, title: String, uri: String },
     /// Write the draft looked at; `start`: a journey from it once it is.
@@ -523,6 +526,11 @@ impl Session {
             }
             Command::SetReleaseAlbum { slug, release, spotify } => {
                 if !self.set_release_album(&slug, &release, &spotify) {
+                    return Applied::Refused;
+                }
+            }
+            Command::AddRecord { slug, musicbrainz } => {
+                if !self.add_record(&slug, &musicbrainz) {
                     return Applied::Refused;
                 }
             }
