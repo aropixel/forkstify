@@ -57,7 +57,7 @@
 <div class="pf-row pf-b">
     {% if albums %}
         <section class="panel">
-            <header><h2>{{ 'albums I liked'|trans }}</h2><span class="dim">{{ 'one album|%count% albums · a to z by artist'|trans({'%count%': albums_count}) }}</span></header>
+            <header><h2>{{ 'albums I liked'|trans }}</h2><span class="dim">{{ p.albums_order(albums, albums_count) }}</span></header>
             {{ p.albums(albums, catalog) }}
             {% set others = albums_by|length - 3 %}
             <p class="dim after">{{ others > 0 ? '%names% and one other.|%names% and %count% others.'|trans({'%names%': albums_by|slice(0, 3)|join(', '), '%count%': others}) : albums_by|join(', ') ~ '.' }}
@@ -75,7 +75,7 @@
 
     {% if profile.shows('links') %}
         <section class="panel">
-            <header><h2>{{ 'links tied by %name%'|trans({'%name%': profile.name}) }}</h2>{% if mine %}<span class="dim">{{ 'the strongest first'|trans }}</span>{% endif %}</header>
+            <header><h2>{{ 'links tied by %name%'|trans({'%name%': profile.name}) }}</h2>{% if mine %}<span class="dim">{{ (mine[0].on ? 'the most recent first' : 'the strongest first')|trans }}</span>{% endif %}</header>
             {% if mine %}
                 <ul class="rows">
                     {% for l in mine %}

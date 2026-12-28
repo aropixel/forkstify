@@ -35,8 +35,6 @@ final class ProfileController extends AbstractController
         return $this->page($handle, '', function (Account $account, Catalog $catalog): Response {
             $tags = $account->shows('tastes') ? \array_slice($catalog->tags(), 0, 8, true) : [];
             $mine = $account->shows('links') ? $this->mine($catalog) : [];
-            // a link has no date: the strongest first
-            usort($mine, static fn (array $x, array $y): int => $y['strength'] <=> $x['strength']);
             $played = $account->shows('plays') ? $this->played($catalog) : [];
             $albums = $account->shows('albums') ? $catalog->albums : [];
 
@@ -74,11 +72,8 @@ final class ProfileController extends AbstractController
             if (!$account->shows('links')) {
                 throw $this->createNotFoundException();
             }
-            $mine = $this->mine($catalog);
-            $name = static fn (string $slug): string => mb_strtolower($catalog->artists[$slug]['name'] ?? $slug);
-            usort($mine, static fn (array $x, array $y): int => [$name($x['a']), $name($x['b'])] <=> [$name($y['a']), $name($y['b'])]);
 
-            return $this->render('pages/profile_links.html.twig', $this->common($account, $catalog) + ['mine' => $mine]);
+            return $this->render('pages/profile_links.html.twig', $this->common($account, $catalog) + ['mine' => $this->mine($catalog)]);
         });
     }
 
@@ -117,10 +112,14 @@ final class ProfileController extends AbstractController
         return $artists;
     }
 
-    /** @return list<array<string, mixed>> the links the account tied */
+    /** @return list<array<string, mixed>> the links the account tied: the last first (0100), those with no day after, the strongest first */
     private function mine(Catalog $catalog): array
     {
-        return array_values(array_filter($catalog->links, static fn (array $l): bool => $l['mine']));
+        $mine = array_values(array_filter($catalog->links, static fn (array $l): bool => $l['mine']));
+        $name = static fn (string $slug): string => mb_strtolower($catalog->artists[$slug]['name'] ?? $slug);
+        usort($mine, static fn (array $x, array $y): int => [$y['on'], $y['strength'], $name($x['a']), $name($x['b'])] <=> [$x['on'], $x['strength'], $name($y['a']), $name($y['b'])]);
+
+        return $mine;
     }
 
     /** @return array<string, string> the last ten artists played, never more: "lately" is not a history */

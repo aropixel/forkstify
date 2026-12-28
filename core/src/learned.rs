@@ -56,6 +56,10 @@ pub struct Record {
     pub last: Option<String>,
     #[serde(default, skip_serializing_if = "is_false")]
     pub liked: bool,
+    /// The day it was liked (0100); none for a like from before 2026-12-28
+    /// whose day was not found.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub liked_on: Option<String>,
 }
 
 #[derive(Serialize, Deserialize, Clone)]
@@ -150,6 +154,17 @@ pub struct MyLink {
     pub why: Vec<String>,
     #[serde(default, skip_serializing_if = "is_false")]
     pub removed: bool,
+    /// The day I tied it (0100), kept when I change it; none when it is
+    /// not known. Written by `set_link`, whatever the caller gives.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub added_on: Option<String>,
+}
+
+impl MyLink {
+    /// The same link, whatever its day: a day found later is not a change.
+    fn says(&self, other: &MyLink) -> bool {
+        self.strength == other.strength && self.how == other.how && self.why == other.why && self.removed == other.removed
+    }
 }
 
 fn is_zero_u8(n: &u8) -> bool {
@@ -454,13 +469,18 @@ impl Learned {
     /// Like an album (0063): its own like, nothing said of its tracks. A
     /// like adds the artist (0053).
     pub fn like_album(&mut self, slug: &str, title: &str) {
-        self.adding(slug).albums.entry(title.to_string()).or_default().liked = true;
+        let record = self.adding(slug).albums.entry(title.to_string()).or_default();
+        if !record.liked {
+            record.liked = true;
+            record.liked_on = Some(today_iso());
+        }
         self.save(slug);
     }
 
     pub fn unlike_album(&mut self, slug: &str, title: &str) {
         let Some(record) = self.artists.get_mut(slug).and_then(|a| a.albums.get_mut(title)) else { return };
         record.liked = false;
+        record.liked_on = None;
         self.save(slug);
     }
 
@@ -862,8 +882,20 @@ impl Learned {
     }
 
     /// Set my link between `from` and `to`: kept where one already is, so
-    /// a pair has one link of mine.
-    pub fn set_link(&mut self, from: &str, to: &str, link: MyLink) {
+    /// a pair has one link of mine. A new one takes today's day, one
+    /// changed keeps its own (0100).
+    pub fn set_link(&mut self, from: &str, to: &str, mut link: MyLink) {
+        link.added_on = match self.link_between(from, to) {
+            _ if link.removed => None,
+            Some((_, _, held)) if !held.removed => held.added_on.clone(),
+            _ => Some(today_iso()),
+        };
+        self.carry_link(from, to, link);
+    }
+
+    /// The same for a link that is not tied today — moved from a card
+    /// (0055): its day stays as given.
+    pub fn carry_link(&mut self, from: &str, to: &str, link: MyLink) {
         let (owner, other) = match self.link_between(from, to) {
             Some((owner, other, _)) => (owner, other),
             None => (from.to_string(), to.to_string()),
@@ -1137,7 +1169,9 @@ fn merge_artist_at(base: Option<&str>, ours: &str, theirs: &str, today: i64) -> 
             (tr.plays, tr.last.as_deref()),
             today,
         );
-        let record = Record { plays, last, liked: merge_flag(br.liked, ar.liked, tr.liked) };
+        let liked = merge_flag(br.liked, ar.liked, tr.liked);
+        let liked_on = if liked { merge_day(&br.liked_on, &ar.liked_on, &tr.liked_on) } else { None };
+        let record = Record { plays, last, liked, liked_on };
         if record != Record::default() {
             albums.insert(key.clone(), record);
         }
@@ -1153,20 +1187,24 @@ fn merge_artist_at(base: Option<&str>, ours: &str, theirs: &str, today: i64) -> 
         let was = base.links.get(key);
         let kept = match (a.links.get(key), b.links.get(key)) {
             (Some(x), Some(y)) => Some(match was {
-                Some(w) => MyLink {
-                    strength: moved(&w.strength, &x.strength, &y.strength),
-                    how: moved(&w.how, &x.how, &y.how),
-                    why: moved(&w.why, &x.why, &y.why),
-                    removed: moved(&w.removed, &x.removed, &y.removed),
-                },
-                // drawn on both sides since: ours
-                None => x.clone(),
+                Some(w) => {
+                    let removed = moved(&w.removed, &x.removed, &y.removed);
+                    MyLink {
+                        strength: moved(&w.strength, &x.strength, &y.strength),
+                        how: moved(&w.how, &x.how, &y.how),
+                        why: moved(&w.why, &x.why, &y.why),
+                        removed,
+                        added_on: if removed { None } else { merge_day(&w.added_on, &x.added_on, &y.added_on) },
+                    }
+                }
+                // drawn on both sides since: ours, tied since the earliest
+                None => MyLink { added_on: if x.removed { None } else { merge_day(&None, &x.added_on, &y.added_on) }, ..x.clone() },
             }),
             // one side alone: an addition if the base did not have it, a
             // return to the reference's by the other if it did — unless
             // the side that kept it changed it since
-            (Some(x), None) => (was.is_none() || was != Some(x)).then(|| x.clone()),
-            (None, Some(y)) => (was.is_none() || was != Some(y)).then(|| y.clone()),
+            (Some(x), None) => (!was.is_some_and(|w| w.says(x))).then(|| x.clone()),
+            (None, Some(y)) => (!was.is_some_and(|w| w.says(y))).then(|| y.clone()),
             (None, None) => None,
         };
         if let Some(link) = kept {
@@ -1220,6 +1258,18 @@ fn merge_count(
 /// ours when both did.
 fn moved<T: PartialEq + Clone>(base: &T, a: &T, b: &T) -> T {
     if a != base { a.clone() } else { b.clone() }
+}
+
+/// The day of a like or a link (0100): a side that has none yields — an
+/// older forkstify drops what it does not know —, the side that moved it
+/// wins, the earliest when both did.
+fn merge_day(base: &Option<String>, a: &Option<String>, b: &Option<String>) -> Option<String> {
+    match (a, b) {
+        (Some(_), Some(y)) if a == base => Some(y.clone()),
+        (Some(x), Some(_)) if b == base => Some(x.clone()),
+        (Some(x), Some(y)) => Some(x.min(y).clone()),
+        (x, y) => x.clone().or_else(|| y.clone()),
+    }
 }
 
 /// A set three ways (0062): what one side added is kept, what one side
@@ -1841,5 +1891,55 @@ mod tests {
             assert!((got - want).abs() < 1e-4, "{}: {got} ≠ {want}", case["case"]);
             assert_eq!((got * 5.0).round() as u64, case["of_5"].as_u64().unwrap(), "{}", case["case"]);
         }
+    }
+
+    #[test]
+    fn a_like_and_a_link_keep_their_day() {
+        let dir = std::env::temp_dir().join(format!("forkstify-days-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let mut learned = Learned::load(&dir);
+        learned.like_album("a", "One");
+        assert_eq!(learned.artists["a"].albums["One"].liked_on, Some(today_iso()));
+        // liked again, or a link changed: the first day stays
+        learned.artists.get_mut("a").unwrap().albums.get_mut("One").unwrap().liked_on = Some("2026-10-01".into());
+        learned.like_album("a", "One");
+        assert_eq!(learned.artists["a"].albums["One"].liked_on.as_deref(), Some("2026-10-01"));
+        learned.unlike_album("a", "One");
+        assert_eq!(learned.artists["a"].albums["One"].liked_on, None);
+
+        learned.set_link("a", "b", MyLink { strength: 3, ..Default::default() });
+        assert_eq!(learned.artists["a"].links["b"].added_on, Some(today_iso()));
+        learned.artists.get_mut("a").unwrap().links.get_mut("b").unwrap().added_on = Some("2026-10-01".into());
+        learned.set_link("b", "a", MyLink { strength: 5, ..Default::default() });
+        assert_eq!(learned.artists["a"].links["b"].added_on.as_deref(), Some("2026-10-01"));
+        learned.set_link("a", "b", MyLink { removed: true, ..Default::default() });
+        assert_eq!(learned.artists["a"].links["b"].added_on, None);
+        // a link whose day is not known does not take the day of its change
+        learned.carry_link("a", "c", MyLink { strength: 2, ..Default::default() });
+        learned.set_link("a", "c", MyLink { strength: 4, ..Default::default() });
+        assert_eq!(learned.artists["a"].links["c"].added_on, None);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_days_merge() {
+        let file = |album: &str, link: &str| format!("plays = 0.0\nweight = 1.0\n\n[albums.One]\nliked = true\n{album}\n[links.b]\nstrength = 3\n{link}");
+        let on = |key: &str, day: &str| format!("{key} = \"{day}\"\n");
+        let bare = file("", "");
+        let early = file(&on("liked_on", "2026-10-01"), &on("added_on", "2026-10-02"));
+        let late = file(&on("liked_on", "2026-11-01"), &on("added_on", "2026-11-02"));
+        let days = |base: Option<&str>, a: &str, b: &str| {
+            let m = parse(&merge_artist(base, a, b).unwrap()).unwrap();
+            (m.albums["One"].liked_on.clone().unwrap_or_default(), m.links["b"].added_on.clone().unwrap_or_default())
+        };
+        let (first, second) = (("2026-10-01".to_string(), "2026-10-02".to_string()), ("2026-11-01".to_string(), "2026-11-02".to_string()));
+        assert_eq!(days(None, &late, &early), first);
+        // an older forkstify dropped them on one side
+        assert_eq!(days(Some(&early), &bare, &early), first);
+        // liked and tied again on one side since the base
+        assert_eq!(days(Some(&early), &late, &early), second);
+        // a day found on one side does not bring back a link the other forgot
+        let gone = "plays = 0.0\nweight = 1.0\n";
+        assert!(parse(&merge_artist(Some(&bare), &early, gone).unwrap()).unwrap().links.is_empty());
     }
 }

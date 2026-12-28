@@ -217,7 +217,7 @@
 "familiarity": "Familiarité"
 "links": "Liens"
 "Links tied by %name%": "Les liens noués par %name%"
-"a to z · the stronger, the thicker": "de A à Z · plus le lien est fort, plus le trait est épais"
+"the most recent first · the stronger, the thicker": "les plus récents d'abord · plus le lien est fort, plus le trait est épais"
 "strength %n% of 5": "force %n% sur 5"
 "No profile here": "Aucun profil ici"
 "No account uses this address on this hub.": "Aucun compte n'utilise cette adresse sur ce hub."
@@ -332,3 +332,4 @@
 "%names% and one other.|%names% and %count% others.": "%names% et un autre.|%names% et %count% autres."
 "the most recent first": "les plus récents d'abord"
 "the strongest first": "les plus forts d'abord"
+"one album|%count% albums · the most recent first": "un album|%count% albums · les plus récents d'abord"

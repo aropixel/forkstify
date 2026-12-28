@@ -362,6 +362,14 @@ skipped = 2           # accumulated "x"
 
 [tops."Killing an Arab"]
 blacklisted = true    # "X" on this track
+
+[albums."Pornography"]
+liked = true
+liked_on = "2026-12-28"  # the day of the like (0100)
+
+[links.siouxsie]
+strength = 4
+added_on = "2026-12-28"  # the day I tied it (0100)
 ```
 
 **Marks** (the `m` key, to be sorted later) live apart, across artists:

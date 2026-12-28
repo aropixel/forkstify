@@ -14,13 +14,13 @@ final class Catalog
      * @param array<string, array{name: string, mbid: ?string, tags: list<string>, origin: ?string, begin: ?string, end: ?string,
      *                            familiarity: float, of5: int, card: string}> $artists
      *                                                                         by slug, sorted by name; `card`: reference, changed (by me) or made (here)
-     * @param list<array{a: string, b: string, strength: int, how: string, why: list<string>, mine: bool, patch: ?string}> $links
-     *                                                                                                                       one per pair, a < b
+     * @param list<array{a: string, b: string, strength: int, how: string, why: list<string>, mine: bool, patch: ?string, on: ?string}> $links
+     *                                                                                                                       one per pair, a < b; `on`: the day I tied it (0100)
      */
     public function __construct(
         public readonly array $artists,
         public readonly array $links,
-        /** @var list<array{slug: string, title: string}> the albums given a heart (0063), by artist then title */
+        /** @var list<array{slug: string, title: string, on: ?string}> the albums given a heart (0063), the last liked first (0100), those with no day after, by artist then title */
         public readonly array $albums = [],
         /** @var array<string, string> the day each artist was last played, the latest first */
         public readonly array $played = [],
@@ -63,7 +63,7 @@ final class Catalog
         return $counts;
     }
 
-    /** @return list<array{a: string, b: string, strength: int, how: string, why: list<string>, mine: bool, patch: ?string}> an artist's links, the strongest first */
+    /** @return list<array{a: string, b: string, strength: int, how: string, why: list<string>, mine: bool, patch: ?string, on: ?string}> an artist's links, the strongest first */
     public function linksOf(string $slug): array
     {
         $links = array_values(array_filter($this->links, static fn (array $l): bool => $l['a'] === $slug || $l['b'] === $slug));

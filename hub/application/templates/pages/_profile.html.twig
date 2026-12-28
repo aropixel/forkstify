@@ -74,3 +74,8 @@
         {% for slug, day in played %}<li>{{ _self.disc(catalog.artists[slug].name) }}<strong>{{ catalog.artists[slug].name }}</strong><span class="dim end">{{ date(day)|ago }}</span></li>{% endfor %}
     </ul>
 {%- endmacro -%}
+
+{#- The last liked first, once a day is known (0100). -#}
+{%- macro albums_order(albums, count) -%}
+    {{- (albums and albums[0].on ? 'one album|%count% albums · the most recent first' : 'one album|%count% albums · a to z by artist')|trans({'%count%': count}) -}}
+{%- endmacro -%}

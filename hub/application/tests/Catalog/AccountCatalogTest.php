@@ -121,4 +121,14 @@ final class AccountCatalogTest extends TestCase
         self::assertSame(2, $again->proximities()['influence']);
         self::assertSame(['bristol' => 'a patch'], $again->patches());
     }
+
+    public function testTheLastLikedAndTheDayOfALink(): void
+    {
+        $catalog = self::compose([
+            'learned/artists/air.toml' => "added = true\n\n[albums.Old]\nliked = true\n\n[albums.First]\nliked = true\nliked_on = \"2026-11-01\"\n\n[links.tricky]\nstrength = 3\nadded_on = \"2026-12-01\"\n",
+            'learned/artists/tricky.toml' => "added = true\n\n[albums.Last]\nliked = true\nliked_on = \"2026-12-02\"\n",
+        ]);
+        self::assertSame(['Last', 'First', 'Old'], array_column($catalog->albums, 'title'));
+        self::assertSame(['2026-12-01'], array_column($catalog->links, 'on'));
+    }
 }

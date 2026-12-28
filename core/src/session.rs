@@ -536,11 +536,11 @@ fn migrate_links(dir: &std::path::Path, learned: &mut Learned, catalog: &Catalog
             }
             let how = (link.kind != crate::catalog::AUDIENCE).then(|| link.kind.clone());
             let why = link.note.iter().cloned().collect();
-            learned.set_link(&slug, &link.to, crate::learned::MyLink { strength: catalog.proximity(link), how, why, removed: false });
+            learned.carry_link(&slug, &link.to, crate::learned::MyLink { strength: catalog.proximity(link), how, why, removed: false, added_on: None });
             moved = true;
         }
         for link in theirs.iter().filter(|t| !ours.iter().any(|o| o.to == t.to)) {
-            learned.set_link(&slug, &link.to, crate::learned::MyLink { removed: true, ..Default::default() });
+            learned.carry_link(&slug, &link.to, crate::learned::MyLink { removed: true, ..Default::default() });
             moved = true;
         }
         if moved {
@@ -2621,7 +2621,7 @@ impl Session {
             !k.is_empty() && k != crate::catalog::MINE && k != crate::catalog::AUDIENCE && self.catalog.proximities.contains_key(k)
         });
         let strength = strength.clamp(1, 5);
-        let link = crate::learned::MyLink { strength, how, why: crate::learned::clean_why(&why), removed: false };
+        let link = crate::learned::MyLink { strength, how, why: crate::learned::clean_why(&why), removed: false, added_on: None };
         self.learned.set_link(from, to, link);
         self.suggestions.settle(from, to);
         self.relink(from, to);

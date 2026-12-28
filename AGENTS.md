@@ -430,6 +430,10 @@ The detail is in `docs/decisions/`. In summary:
   Spotify artist, otherwise it is to identify by hand, and an artist
   whose Spotify id or MBID has a card gets no second one
   ([0099](docs/decisions/0099-a-name-alone-proves-nothing.md)).
+- **The day an album was liked and a link tied**: `liked_on` and
+  `added_on` in `learned/`, never guessed, kept when a link changes; the
+  public profile shows the last first
+  ([0100](docs/decisions/0100-the-day-of-a-like-and-of-a-link.md)).
 - **Proposing a selection, from "my catalog"**: *changed by me* is the way
   in, across every state; a box per artist, the change in plain words,
   one pull request with the chosen paths only; git store only for now

@@ -15,6 +15,10 @@ the version it cuts, so this file cannot fall behind.
 
 ### Changed
 
+- **forkstify keeps the day you like an album and tie a link**, and your
+  public profile shows the last ones first. Update every computer you
+  use: an older version forgets those days.
+
 - **Creating your library's cards fits on one screen.** How many are
   done and the time left at the top, what is being made in a window that
   scrolls on its own, a search among all the artists, and the buttons

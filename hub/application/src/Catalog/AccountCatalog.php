@@ -76,6 +76,7 @@ class AccountCatalog
                     'why' => null === $link['note'] ? [] : [$link['note']],
                     'mine' => false,
                     'patch' => null,
+                    'on' => null,
                 ];
             }
         }
@@ -91,7 +92,7 @@ class AccountCatalog
                 if (!$link['removed']) {
                     $woven[$link['from']][$link['to']] = [
                         'strength' => max(1, min(5, $link['strength'] ?? $grid[$link['how'] ?? self::PATCH] ?? 3)),
-                        'how' => $link['how'] ?? self::PATCH, 'why' => $link['why'], 'mine' => false, 'patch' => $patch['name'],
+                        'how' => $link['how'] ?? self::PATCH, 'why' => $link['why'], 'mine' => false, 'patch' => $patch['name'], 'on' => null,
                     ];
                 }
             }
@@ -108,6 +109,7 @@ class AccountCatalog
                     $woven[$from][$to] = [
                         'strength' => max(1, min(5, (int) ($link['strength'] ?? 0))),
                         'how' => \is_string($link['how'] ?? null) ? $link['how'] : self::MINE, 'why' => $why, 'mine' => true, 'patch' => null,
+                        'on' => self::day($link['added_on'] ?? null),
                     ];
                 }
             }
@@ -134,15 +136,17 @@ class AccountCatalog
         foreach ($artists as $slug => $artist) {
             foreach (\is_array($learned[$slug]['albums'] ?? null) ? $learned[$slug]['albums'] : [] as $title => $record) {
                 if (true === ($record['liked'] ?? false)) {
-                    $albums[] = ['slug' => $slug, 'title' => (string) $title];
+                    $albums[] = ['slug' => $slug, 'title' => (string) $title, 'on' => self::day($record['liked_on'] ?? null)];
                 }
             }
-            $last = $learned[$slug]['last'] ?? null;
-            if (\is_string($last) && 1 === preg_match('~\A\d{4}-\d{2}-\d{2}\z~', $last) && (float) ($learned[$slug]['plays'] ?? 0) > 0) {
+            $last = self::day($learned[$slug]['last'] ?? null);
+            if (null !== $last && (float) ($learned[$slug]['plays'] ?? 0) > 0) {
                 $played[$slug] = $last;
             }
         }
         arsort($played);
+        // the last liked first; those with no day (before 0100) after, as they were
+        usort($albums, static fn (array $x, array $y): int => $y['on'] <=> $x['on']);
 
         // one link per pair, between two of my artists: the strongest of the
         // two directions, mine when either is
@@ -248,6 +252,12 @@ class AccountCatalog
         }
 
         return ['name' => $data['name'], 'order' => \is_int($data['applied']['order'] ?? null) ? $data['applied']['order'] : 0, 'links' => $links];
+    }
+
+    /** A day as the core writes it, `YYYY-MM-DD`; anything else is none. */
+    private static function day(mixed $value): ?string
+    {
+        return \is_string($value) && 1 === preg_match('~\A\d{4}-\d{2}-\d{2}\z~', $value) ? $value : null;
     }
 
     /** @return array<string, mixed>|null */

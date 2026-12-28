@@ -102,6 +102,23 @@ final class PublicProfileTest extends HubTestCase
         self::assertSelectorTextContains('table.artists tbody tr:first-child', 'Portishead');
     }
 
+    public function testTheLastLinksComeFirst(): void
+    {
+        $this->listener(parts: ['links' => true]);
+        $this->api('POST', '/v1/changes', $this->token, ['files' => [
+            ['path' => 'learned/artists/king-hannah.toml', 'base' => $this->revisionOf('learned/artists/king-hannah.toml'), 'content' => "added = true\n\n[links.portishead]\nstrength = 1\nadded_on = \"2026-12-20\"\n"],
+        ]]);
+        $this->client->request('GET', '/@listener/links');
+        self::assertSelectorTextContains('.ties li:first-child', 'Portishead');
+        self::assertSelectorTextContains('main', 'the most recent first');
+        self::assertSelectorCount(2, '.ties li');
+    }
+
+    private function revisionOf(string $path): int
+    {
+        return (int) array_column($this->api('GET', '/v1/changes?since=0', $this->token)['files'], 'revision', 'path')[$path];
+    }
+
     public function testAPrivatePageSaysNothingOfItsAccount(): void
     {
         $this->listener(public: false);

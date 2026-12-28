@@ -15,8 +15,12 @@ the catalog (six artists) beside the tastes; then the albums liked, what
 was played lately and the links tied. New pages: `/@name/albums` and
 `/@name/played` (ten artists, no more), each behind its part's switch.
 
-Where the data differs from the mockup: a link has no date, so the links
-go the strongest first, not the most recent; the hub keeps no picture, so
+The albums and the links go the last first: `learned/` now keeps their day
+([0100](decisions/0100-the-day-of-a-like-and-of-a-link.md)), those with
+none after. **To do: date Joel's own (63 albums, 147 links found in his
+fork's history), with the app closed**, or it writes over them.
+
+Where the data differs from the mockup: the hub keeps no picture, so
 initials stand in, on the app's gradients; a green dot is *liked* in the
 app, which no switch of the profile publishes (0074), so here it is
 *familiar*, and only when the familiarity is shown.
