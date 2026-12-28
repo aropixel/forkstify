@@ -22,6 +22,9 @@ the version it cuts, so this file cannot fall behind.
   the list as they come: find one by hand or skip it without waiting for
   the end, on the first launch too.
 
+- **The list of your albums shows the artist under each title**, besides
+  its own column.
+
 ### Fixed
 
 - **No more card of a namesake.** An artist MusicBrainz does not link to

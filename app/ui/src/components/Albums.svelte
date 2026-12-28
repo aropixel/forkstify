@@ -163,7 +163,9 @@
         {@const here = picked === key(a)}
         <div class="row sg-lr" class:pick={here} class:gone={!a.liked} id="al-{key(a)}">
           <button class="pic" tabindex="-1" aria-hidden="true" onclick={() => open(a)}><Cover url={a.cover} name={a.title} size={44} /></button>
-          <div class="who"><button class="sg-name name" onclick={() => open(a)}>{a.title}</button></div>
+          <div class="who"><button class="sg-name name" onclick={() => open(a)}>{a.title}</button>
+            <!-- under the title too, though it has its column (Joel, 2026-12-28) -->
+            <button class="artist" tabindex="-1" aria-hidden="true" onclick={() => go({ name: "artist", slug: a.slug })}>{a.artist}</button></div>
           <div class="who"><button class="artist" onclick={() => go({ name: "artist", slug: a.slug })}>{a.artist}</button></div>
           <span class="small meta tn">{a.year ?? ""}</span>
           <span class="whole" title={wholeLine(a)}>
