@@ -89,6 +89,12 @@
     go({ name: "listening" });
   }
   const time = (ms: number) => (ms ? `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}` : "");
+  /** The album in its order, the tracks Spotify does not play here greyed
+   * in their place (Joel, 2026-12-28). */
+  const inOrder = $derived(album
+    ? [...album.tracks.map((tk) => ({ tk, off: null })), ...album.blocked.map((off) => ({ tk: null, off }))]
+        .sort((x, y) => { const a = x.tk ?? x.off!, b = y.tk ?? y.off!; return a.disc - b.disc || a.number - b.number; })
+    : []);
   const nTop = $derived(album ? album.tracks.filter((t) => t.card_top).length : 0);
   const nLiked = $derived(album ? album.tracks.filter((t) => t.liked).length : 0);
   const nTail = $derived(album ? album.tracks.filter((t) => !t.card_top && !t.liked && !t.banned).length : 0);
@@ -158,8 +164,19 @@
     </section>
     <section class="rest">
       <div class="panel tracks">
-        <div class="head"><h2 class="sg-title">{t("tracks")}</h2><span class="small meta">{plural(album.tracks.length, "{n} track, in album order", "{n} tracks, in album order")}</span></div>
-        {#each album.tracks as tk}
+        <div class="head"><h2 class="sg-title">{t("tracks")}</h2><span class="small meta">{album.blocked.length
+          ? t(plural(album.tracks.length, "{n} track of {all} plays, in album order", "{n} tracks of {all} play, in album order"), { all: inOrder.length })
+          : plural(album.tracks.length, "{n} track, in album order", "{n} tracks, in album order")}</span></div>
+        {#each inOrder as { tk, off }}
+          {#if off}
+          <div class="row sg-lr off">
+            <span class="n tn">{off.number || ""}</span>
+            <div class="what">
+              <span class="sg-name t">{off.title}</span>
+              <span class="small meta">{t("not available on Spotify in your country")}{off.duration_ms ? ` · ${time(off.duration_ms)}` : ""}</span>
+            </div>
+          </div>
+          {:else if tk}
           <div class="row sg-lr" class:banned={tk.banned}>
             <span class="n tn">{tk.number || ""}</span>
             <div class="what">
@@ -173,6 +190,7 @@
               {@render acts(tk, { slug, artist: album.artist }, () => startTrack(tk))}
             </div>
           </div>
+          {/if}
         {/each}
       </div>
       <div class="panel others">
@@ -214,6 +232,7 @@
   h2 { margin: 0; }
   .row { grid-template-columns: 28px minmax(0, 1fr) auto; }
   .row.banned .t { text-decoration: line-through; color: var(--ink-faint); }
+  .row.off .t, .row.off .n, .row.off .meta { color: var(--ink-faint); }
   .row.asked { background: var(--role-playing-tint); }
   .row.asked .t { color: var(--role-playing); }
   .n { text-align: right; font-size: var(--size-label); color: var(--ink-quiet); }

@@ -4,6 +4,16 @@ Updated on **2026-12-28**. This file is the entry point for picking the work
 back up: what is done, what is waiting on Joel, what comes next.
 
 
+## The tracks Spotify blocks, on the album's page (2026-12-28)
+
+*Cocoon Crash* (K's Choice) showed 6 tracks of 14: Spotify plays no more
+in France, on any of its three editions. The match now keeps them apart
+(`Tail::blocked`, `AlbumCard.blocked`), greyed on the page, never drawn nor
+queued. A cache of before does not know them: the match is made again when
+an album of the artist is opened, and the page reads itself again. A match
+a failed call cuts short is no longer kept over the one before. Not done:
+an album opened from a journey outside the discography (`tA`), the terminal.
+
 ## Alerts piling up on an artist's page (2026-12-28)
 
 DVA's card opened while the hub was silent and with no `discography/`

@@ -547,6 +547,9 @@ pub struct AlbumCard {
     pub artist: String,
     pub release: Release,
     pub tracks: Vec<AlbumTrack>,
+    /// Its tracks Spotify does not play in this country: shown in their
+    /// place, never played.
+    pub blocked: Vec<BlockedTrack>,
     /// The artist's other releases, newest first.
     pub others: Vec<Release>,
     /// The releases with no Spotify album, newest first (0059).
@@ -569,6 +572,15 @@ pub struct AlbumTrack {
     pub liked: bool,
     pub banned: bool,
     pub plays: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub struct BlockedTrack {
+    pub title: String,
+    pub disc: u32,
+    pub number: u32,
+    pub duration_ms: u32,
 }
 
 impl Session {
@@ -1305,6 +1317,10 @@ impl Session {
 
     fn album_card(&mut self, slug: &str, title: &str) -> Option<AlbumCard> {
         self.catalog.cards.get(slug)?;
+        // matched before the tracks that do not play were kept: once again
+        if self.tail.has(slug) && self.tail.blocked(slug).is_none() {
+            self.tail.due(slug);
+        }
         self.tail_for(slug);
         let card = &self.catalog.cards[slug];
         let screen = crate::explore::Explore::open(slug, card, self.tail.of(slug), &self.learned, None);
@@ -1330,6 +1346,14 @@ impl Session {
         Some(AlbumCard {
             slug: slug.to_string(),
             artist: card.name.clone(),
+            blocked: self
+                .tail
+                .blocked(slug)
+                .unwrap_or_default()
+                .iter()
+                .filter(|t| t.album == title && t.single == release.single)
+                .map(|t| BlockedTrack { title: t.title.clone(), disc: t.disc, number: t.number, duration_ms: t.duration_ms })
+                .collect(),
             release,
             tracks,
             others: releases.into_iter().filter(|r| r.title != title).collect(),

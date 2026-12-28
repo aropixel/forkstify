@@ -223,7 +223,7 @@ pub enum Job {
     /// `quiet`: fetched behind for a proposed branch, nobody asked —
     /// nothing to say, whatever comes back.
     /// The tail, complete or not, and whether Spotify plays none of it.
-    Harvested { slug: String, result: Result<(Vec<crate::discography::TailTrack>, bool, bool), String>, quiet: bool },
+    Harvested { slug: String, result: Result<(Vec<crate::discography::TailTrack>, Vec<crate::discography::TailTrack>), String>, quiet: bool },
     Generated { slug: String, after: After, result: Result<crate::generate::Draft, String> },
     /// One item of the backlog fetched behind (0094, 4), or why not.
     Backfilled { item: crate::backlog::Item, result: Result<crate::backlog::Backfill, String> },
@@ -3403,9 +3403,9 @@ impl Session {
                 }
                 if self.warming.as_deref() == Some(slug.as_str()) {
                     self.warming = None;
-                    // a match that failed or came back short is most often
-                    // the rate limit: the warm-up steps back ten minutes
-                    if !matches!(&result, Ok((_, true, _))) {
+                    // a match that failed is most often the rate limit:
+                    // the warm-up steps back ten minutes
+                    if result.is_err() {
                         self.warm_next = std::time::Instant::now() + std::time::Duration::from_secs(600);
                     }
                 }
@@ -3414,16 +3414,16 @@ impl Session {
                 // when the card is open or the harvest quiet, or the
                 // artist only looks empty (Joel, 2026-12-13 — Godspeed
                 // You! Black Emperor)
-                if matches!(&result, Ok((_, _, true))) {
+                let unplayable = matches!(&result, Ok((tracks, blocked)) if tracks.is_empty() && !blocked.is_empty());
+                if unplayable {
                     self.tell(Notice::NothingPlayable { name: name.clone() });
                 }
-                let unplayable = matches!(&result, Ok((_, _, true)));
-                let result = result.map(|(tracks, complete, _)| {
+                let result = result.map(|(tracks, blocked)| {
                     // the branches on the table keep their tracks: a list
                     // that changes under the eyes is not wanted (Joel,
                     // 11/09/2026) — the tail serves the next draws
                     let count = tracks.len();
-                    self.tail.keep(&slug, tracks, complete);
+                    self.tail.keep(&slug, tracks, blocked);
                     count
                 });
                 // a track shown and waiting on this very harvest: from the

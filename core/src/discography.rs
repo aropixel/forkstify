@@ -60,8 +60,9 @@ fn first_disc() -> u32 {
 /// (0065, 2026-12-13); 6 = one title, one record (0066, 2026-12-13).
 const MATCH_RULE: u32 = 6;
 
-/// One artist's match, as the cache keeps it. `complete` is false when a
-/// call failed on the way: what came is used, and the next need resumes.
+/// One artist's match, as the cache keeps it. `complete` is false in the
+/// caches of before 2026-12-28 whose match a failed call cut short: due
+/// again. Such a match is no longer kept, the one before it stays.
 #[derive(Serialize, Deserialize)]
 struct Matched {
     complete: bool,
@@ -69,6 +70,12 @@ struct Matched {
     /// Absent from the caches written before the field: rule 1.
     #[serde(default = "first_rule")]
     rule: u32,
+    /// The matched albums' tracks Spotify does not play in this country:
+    /// shown greyed on their album, never drawn nor queued — kept apart
+    /// from `tracks` for that. Absent from the caches written before
+    /// (2026-12-28): not known, asked when the album is opened.
+    #[serde(default)]
+    blocked: Option<Vec<TailTrack>>,
 }
 
 fn first_rule() -> u32 {
@@ -90,6 +97,8 @@ pub struct Tail {
     /// The artists whose match is due again: incomplete, or older than
     /// `spotify_match_days`. Their tracks still play meanwhile.
     stale: std::collections::HashSet<String>,
+    /// Their albums' tracks Spotify does not play here, when known.
+    blocked: HashMap<String, Vec<TailTrack>>,
 }
 
 impl Tail {
@@ -97,6 +106,7 @@ impl Tail {
         let root = cache_dir();
         let mut artists = HashMap::new();
         let mut stale = std::collections::HashSet::new();
+        let mut blocked = HashMap::new();
         let days = crate::config::tuning().spotify_match_days as u64;
         if let Ok(entries) = std::fs::read_dir(&root) {
             for entry in entries.flatten() {
@@ -120,16 +130,19 @@ impl Tail {
                 if !matched.complete || age >= days || matched.rule < MATCH_RULE {
                     stale.insert(slug.to_string());
                 }
+                if let Some(tracks) = matched.blocked {
+                    blocked.insert(slug.to_string(), tracks);
+                }
                 artists.insert(slug.to_string(), matched.tracks);
             }
         }
-        Tail { root, artists, stale }
+        Tail { root, artists, stale, blocked }
     }
 
     /// An empty tail, for tests and for the dry journey on a cold machine.
     #[cfg(test)]
     pub fn blank() -> Tail {
-        Tail { root: std::env::temp_dir().join("forkstify-tests-tail"), artists: HashMap::new(), stale: Default::default() }
+        Tail { root: std::env::temp_dir().join("forkstify-tests-tail"), artists: HashMap::new(), stale: Default::default(), blocked: HashMap::new() }
     }
 
     /// An artist's harvest, put by hand, for tests.
@@ -163,6 +176,7 @@ impl Tail {
     pub fn forget(&mut self, slug: &str) {
         self.artists.remove(slug);
         self.stale.remove(slug);
+        self.blocked.remove(slug);
         let _ = std::fs::remove_file(self.root.join(format!("{slug}.json")));
     }
 
@@ -170,21 +184,28 @@ impl Tail {
         self.artists.get(slug).map_or(&[], |v| v.as_slice())
     }
 
-    /// Keep a match, on disk and in memory. An incomplete one stays due:
-    /// the next need resumes it.
-    pub fn keep(&mut self, slug: &str, tracks: Vec<TailTrack>, complete: bool) {
-        let matched = Matched { complete, tracks, rule: MATCH_RULE };
+    /// The tracks of an artist's albums that Spotify does not play here;
+    /// `None` when the match was made before they were kept.
+    pub fn blocked(&self, slug: &str) -> Option<&[TailTrack]> {
+        self.blocked.get(slug).map(Vec::as_slice)
+    }
+
+    /// Make a match due again: it plays on until the new one is there.
+    pub fn due(&mut self, slug: &str) {
+        self.stale.insert(slug.to_string());
+    }
+
+    /// Keep a match, on disk and in memory.
+    pub fn keep(&mut self, slug: &str, tracks: Vec<TailTrack>, blocked: Vec<TailTrack>) {
+        let matched = Matched { complete: true, tracks, rule: MATCH_RULE, blocked: Some(blocked) };
         if let Err(e) = std::fs::create_dir_all(&self.root) {
             eprintln!("tail not saved ({e})");
         } else if let Ok(text) = serde_json::to_string(&matched) {
             let _ = std::fs::write(self.root.join(format!("{slug}.json")), text);
         }
-        if complete {
-            self.stale.remove(slug);
-        } else {
-            self.stale.insert(slug.to_string());
-        }
+        self.stale.remove(slug);
         self.artists.insert(slug.to_string(), matched.tracks);
+        self.blocked.insert(slug.to_string(), matched.blocked.unwrap_or_default());
     }
 }
 
@@ -334,22 +355,27 @@ pub fn shares_a_track(release: &crate::releases::Release, names: &[&str]) -> boo
 /// The tracks of one matched release, as the tail keeps them: the whole
 /// Spotify edition plays (0028 §5), dated and titled by the release.
 pub fn tail_of(release: &crate::releases::Release, album: &crate::spotify::Album) -> Vec<TailTrack> {
-    tracks_of(album, &release.title, &release.date, release.kind != "album")
+    tracks_of(album, &release.title, &release.date, release.kind != "album", true)
+}
+
+/// Those of its tracks Spotify does not play in this country.
+pub fn blocked_of(release: &crate::releases::Release, album: &crate::spotify::Album) -> Vec<TailTrack> {
+    tracks_of(album, &release.title, &release.date, release.kind != "album", false)
 }
 
 /// A Spotify album the discography does not hold — what `tA` shows alone —
 /// titled, dated and kinded by Spotify, since nothing else knows it.
 pub fn tail_of_album(album: &crate::spotify::Album) -> Vec<TailTrack> {
-    tracks_of(album, &album.name, &album.date, album.single)
+    tracks_of(album, &album.name, &album.date, album.single, true)
 }
 
-fn tracks_of(album: &crate::spotify::Album, title: &str, date: &str, single: bool) -> Vec<TailTrack> {
+fn tracks_of(album: &crate::spotify::Album, title: &str, date: &str, single: bool, playable: bool) -> Vec<TailTrack> {
     album
         .tracks
         .iter()
         // the tail goes to the queue without being resolved, so an
         // unplayable track here is a silence later
-        .filter(|t| t.playable)
+        .filter(|t| t.playable == playable)
         .map(|t| TailTrack {
             title: t.name.clone(),
             uri: t.uri.clone(),
@@ -599,6 +625,14 @@ mod tests {
         assert!(!matched.contains_key(&8), "{matched:?}");
     }
 
+    /// A cache of before the blocked tracks were kept says it does not
+    /// know them, rather than that there are none.
+    #[test]
+    fn an_older_match_does_not_know_its_blocked_tracks() {
+        let old: Matched = serde_json::from_str(r#"{"complete":true,"tracks":[],"rule":6}"#).unwrap();
+        assert!(old.blocked.is_none());
+    }
+
     /// The whole edition plays, dated and titled by the release.
     #[test]
     fn a_matched_album_gives_its_whole_edition() {
@@ -622,6 +656,10 @@ mod tests {
         assert_eq!(tail.len(), 2);
         assert!(tail.iter().all(|t| t.album == "Loaded" && t.released == "1970-11" && !t.single));
         assert_eq!((tail[1].disc, tail[1].number), (2, 1));
+        // what does not play here is kept apart, for the album's page
+        let blocked = blocked_of(&release("Loaded", "album", "1970-11"), &album);
+        assert_eq!(blocked.len(), 1);
+        assert_eq!((blocked[0].title.as_str(), blocked[0].disc, blocked[0].number), ("Gone", 2, 2));
     }
 
     #[test]
