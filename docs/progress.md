@@ -17,8 +17,8 @@ was played lately and the links tied. New pages: `/@name/albums` and
 
 The albums and the links go the last first: `learned/` now keeps their day
 ([0100](decisions/0100-the-day-of-a-like-and-of-a-link.md)), those with
-none after. **To do: date Joel's own (63 albums, 147 links found in his
-fork's history), with the app closed**, or it writes over them.
+none after. Joel's own were dated from his fork's history (63 albums, 147
+links). His other computers are to be updated before they play.
 
 Where the data differs from the mockup: the hub keeps no picture, so
 initials stand in, on the app's gradients; a green dot is *liked* in the
