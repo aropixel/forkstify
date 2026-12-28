@@ -17,7 +17,7 @@ was played lately and the links tied. New pages: `/@name/albums` and
 
 The albums and the links go the last first: `learned/` now keeps their day
 ([0100](decisions/0100-the-day-of-a-like-and-of-a-link.md)), those with
-none after. Joel's own were dated from his fork's history (63 albums, 147
+none after. Joel's own were dated from his fork's history (64 albums, 148
 links). His other computers are to be updated before they play.
 
 Where the data differs from the mockup: the hub keeps no picture, so
