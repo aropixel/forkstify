@@ -14,7 +14,7 @@ use Symfony\Component\Routing\Attribute\Route;
 
 /**
  * A public profile, `/@handle` (0074; H4, after the mockup "Website · a
- * public profile, the map first"): off until its owner turns it on, each
+ * public profile, the map first", its version of 2026-12-28): off until its owner turns it on, each
  * part behind its own switch. Its owner sees it as visitors do, with a
  * word on top. A handle left leads to the new one for a year (0079, 4).
  */
@@ -34,15 +34,22 @@ final class ProfileController extends AbstractController
     {
         return $this->page($handle, '', function (Account $account, Catalog $catalog): Response {
             $tags = $account->shows('tastes') ? \array_slice($catalog->tags(), 0, 8, true) : [];
-            $mine = $account->shows('links') ? array_values(array_filter($catalog->links, static fn (array $l): bool => $l['mine'])) : [];
-            $played = $account->shows('plays') ? \array_slice($catalog->played, 0, 10, true) : [];
+            $mine = $account->shows('links') ? $this->mine($catalog) : [];
+            // a link has no date: the strongest first
+            usort($mine, static fn (array $x, array $y): int => $y['strength'] <=> $x['strength']);
+            $played = $account->shows('plays') ? $this->played($catalog) : [];
+            $albums = $account->shows('albums') ? $catalog->albums : [];
 
             return $this->render('pages/profile.html.twig', $this->common($account, $catalog) + [
                 'tags' => $tags,
                 'tags_max' => max([1, ...array_values($tags)]),
                 'mine' => \array_slice($mine, 0, 3),
-                'played' => $played,
-                'albums' => $account->shows('albums') ? \array_slice($catalog->albums, 0, 12) : [],
+                'played' => \array_slice($played, 0, 5, true),
+                'played_count' => \count($played),
+                'albums' => \array_slice($albums, 0, 12),
+                'albums_count' => \count($albums),
+                'albums_by' => array_values(array_unique(array_map(static fn (array $a): string => $catalog->artists[$a['slug']]['name'], $albums))),
+                'artists' => $account->shows('map') ? \array_slice($this->artists($account, $catalog), 0, 6, true) : [],
                 'map' => $account->shows('map') ? $this->map($account, $catalog) : null,
             ]);
         });
@@ -55,13 +62,8 @@ final class ProfileController extends AbstractController
             if (!$account->shows('map')) {
                 throw $this->createNotFoundException();
             }
-            $artists = $catalog->artists;
-            // the most familiar first when the familiarity is shown, else a to z
-            if ($account->shows('familiarity')) {
-                uasort($artists, static fn (array $x, array $y): int => $y['familiarity'] <=> $x['familiarity']);
-            }
 
-            return $this->render('pages/profile_catalog.html.twig', $this->common($account, $catalog) + ['artists' => $artists]);
+            return $this->render('pages/profile_catalog.html.twig', $this->common($account, $catalog) + ['artists' => $this->artists($account, $catalog)]);
         });
     }
 
@@ -72,12 +74,59 @@ final class ProfileController extends AbstractController
             if (!$account->shows('links')) {
                 throw $this->createNotFoundException();
             }
-            $mine = array_values(array_filter($catalog->links, static fn (array $l): bool => $l['mine']));
+            $mine = $this->mine($catalog);
             $name = static fn (string $slug): string => mb_strtolower($catalog->artists[$slug]['name'] ?? $slug);
             usort($mine, static fn (array $x, array $y): int => [$name($x['a']), $name($x['b'])] <=> [$name($y['a']), $name($y['b'])]);
 
             return $this->render('pages/profile_links.html.twig', $this->common($account, $catalog) + ['mine' => $mine]);
         });
+    }
+
+    #[Route('/@{handle}/albums', name: 'profile_albums', requirements: ['handle' => self::HANDLE], methods: ['GET'])]
+    public function albums(string $handle): Response
+    {
+        return $this->page($handle, '/albums', function (Account $account, Catalog $catalog): Response {
+            if (!$account->shows('albums')) {
+                throw $this->createNotFoundException();
+            }
+
+            return $this->render('pages/profile_albums.html.twig', $this->common($account, $catalog) + ['albums' => $catalog->albums]);
+        });
+    }
+
+    #[Route('/@{handle}/played', name: 'profile_played', requirements: ['handle' => self::HANDLE], methods: ['GET'])]
+    public function lately(string $handle): Response
+    {
+        return $this->page($handle, '/played', function (Account $account, Catalog $catalog): Response {
+            if (!$account->shows('plays')) {
+                throw $this->createNotFoundException();
+            }
+
+            return $this->render('pages/profile_played.html.twig', $this->common($account, $catalog) + ['played' => $this->played($catalog)]);
+        });
+    }
+
+    /** @return array<string, array<string, mixed>> the most familiar first when the familiarity is shown, else a to z */
+    private function artists(Account $account, Catalog $catalog): array
+    {
+        $artists = $catalog->artists;
+        if ($account->shows('familiarity')) {
+            uasort($artists, static fn (array $x, array $y): int => $y['familiarity'] <=> $x['familiarity']);
+        }
+
+        return $artists;
+    }
+
+    /** @return list<array<string, mixed>> the links the account tied */
+    private function mine(Catalog $catalog): array
+    {
+        return array_values(array_filter($catalog->links, static fn (array $l): bool => $l['mine']));
+    }
+
+    /** @return array<string, string> the last ten artists played, never more: "lately" is not a history */
+    private function played(Catalog $catalog): array
+    {
+        return \array_slice($catalog->played, 0, 10, true);
     }
 
     /**

@@ -12,27 +12,65 @@
             <a class="sg-btn sg-btn-s" href="{{ path('account') }}">{{ 'edit my page'|trans }}</a>
         </div>
     {% endif %}
-    <section class="who">
-        <div class="who-head">
-            <span class="avatar big" aria-hidden="true">{{ profile.name|first|upper }}</span>
-            <div>
-                <h1><a href="{{ path('profile', {handle: profile.handle}) }}">{{ profile.name }}</a></h1>
-                <p class="dim">{{ address }} · {{ 'here since %date%'|trans({'%date%': profile.createdAt|date('Y-m-d')}) }}
-                    {%- if profile.fork and profile.shows('map') %} · <a href="{{ profile.fork }}" rel="nofollow noopener">{{ 'the catalog’s repository'|trans }}</a>{% endif %}</p>
-            </div>
+    <section class="pf-head">
+        <span class="avatar big" aria-hidden="true">{{ profile.name|initial }}</span>
+        <div class="pf-who">
+            <h1><a href="{{ path('profile', {handle: profile.handle}) }}">{{ profile.name }}</a></h1>
+            <p class="dim">{{ address }} · {{ 'here since %date%'|trans({'%date%': profile.createdAt|date('Y-m-d')}) }}
+                {%- if profile.fork and profile.shows('map') %} · <a href="{{ profile.fork }}" rel="nofollow noopener">{{ 'the catalog’s repository'|trans }}</a>{% endif %}</p>
+            {% if profile.about %}<p class="pf-about">{{ profile.about }}</p>{% endif %}
         </div>
-        {% if profile.about %}<p class="lead">{{ profile.about }}</p>{% endif %}
-        <p class="counts">
+        <p class="pf-counts counts">
             <span><strong>{{ counts.artists }}</strong> {{ 'artist|artists'|trans({'%count%': counts.artists}) }}</span>
             <span><strong>{{ counts.links }}</strong> {{ 'link|links'|trans({'%count%': counts.links}) }}</span>
             {% if profile.shows('links') %}<span><strong>{{ counts.mine }}</strong> {{ 'tied by %name%'|trans({'%name%': profile.name}) }}</span>{% endif %}
             {% if counts.patches ?? 0 %}<span><strong>{{ counts.patches }}</strong> {{ 'patch published|patches published'|trans({'%count%': counts.patches}) }}</span>{% endif %}
         </p>
         {% if profile.shows('map') and not owner %}
-            <div class="actions tight">
+            <div class="pf-pick">
                 <a class="sg-btn sg-btn-main" href="{{ path('pick', {handle: profile.handle}) }}">{{ 'pick from %name%’s catalog'|trans({'%name%': profile.name}) }}</a>
-                <span class="dim small">{{ 'choose artists and links, make a patch of your own'|trans }}</span>
+                <span class="dim">{{ 'choose artists and links, make a patch of your own'|trans }}</span>
             </div>
         {% endif %}
     </section>
+{%- endmacro -%}
+
+{#- An artist's disc: no picture is kept on the hub, the initial stands in. -#}
+{%- macro disc(name) -%}
+    <span class="disc tint-{{ name|tint }}" aria-hidden="true">{{ name|initial }}</span>
+{%- endmacro -%}
+
+{%- macro gauge(n, label, yours) -%}
+    <span class="gauge{{ yours ? ' yours' }}" aria-hidden="true">{% for i in 1..5 %}<i{% if i <= n %} class="on"{% endif %}></i>{% endfor %}</span><span class="{{ yours ? 'visually-hidden' : 'gauge-word' }}">{{ label }}</span>
+{%- endmacro -%}
+
+{%- macro artists(artists, catalog, familiarity) -%}
+    <table class="artists">
+        <thead><tr><th>{{ 'artist'|trans }}</th><th class="c-tags">{{ 'tags'|trans }}</th>{% if familiarity %}<th class="c-fam">{{ 'familiarity'|trans }}</th>{% endif %}<th class="c-links">{{ 'links'|trans }}</th></tr></thead>
+        <tbody>
+            {% for slug, a in artists %}
+                <tr>
+                    <td><span class="with-disc">{{ _self.disc(a.name) }}<span><strong>{{ a.name }}</strong>{% if a.origin %}<span class="dim small">{{ a.origin }}</span>{% endif %}</span></span></td>
+                    <td class="c-tags dim small">{{ a.tags|slice(0, 3)|join(' · ') }}</td>
+                    {% if familiarity %}<td class="c-fam">{{ _self.gauge(a.of5, _self.familiar(a.of5), false) }}</td>{% endif %}
+                    <td class="c-links dim">{{ catalog.linksOf(slug)|length }}</td>
+                </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+{%- endmacro -%}
+
+{%- macro albums(albums, catalog) -%}
+    <ul class="albums">
+        {% for a in albums %}
+            {%- set by = catalog.artists[a.slug].name -%}
+            <li class="tint-{{ by|tint }}" title="{{ a.title }} · {{ by }}"><span aria-hidden="true">{{ by|initial }}</span><span class="visually-hidden">{{ a.title }}, {{ by }}</span></li>
+        {% endfor %}
+    </ul>
+{%- endmacro -%}
+
+{%- macro played(played, catalog) -%}
+    <ul class="rows">
+        {% for slug, day in played %}<li>{{ _self.disc(catalog.artists[slug].name) }}<strong>{{ catalog.artists[slug].name }}</strong><span class="dim end">{{ date(day)|ago }}</span></li>{% endfor %}
+    </ul>
 {%- endmacro -%}

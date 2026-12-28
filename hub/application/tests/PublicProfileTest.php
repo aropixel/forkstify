@@ -55,11 +55,28 @@ final class PublicProfileTest extends HubTestCase
         self::assertSelectorTextContains('main', 'Dummy');
         self::assertSelectorTextContains('.private-note', 'Plays are not shown');
         self::assertSelectorNotExists('.owner-note');
+        // the excerpt of the catalog: a to z, no familiarity said
+        self::assertSelectorTextContains('table.artists tbody tr:first-child', 'King Hannah');
+        self::assertSelectorNotExists('.c-fam');
 
         $this->client->request('GET', '/@listener/links');
         self::assertResponseStatusCodeSame(404);
         $this->client->request('GET', '/@listener/catalog');
         self::assertSelectorTextContains('table.artists', 'King Hannah');
+        $this->client->request('GET', '/@listener/albums');
+        self::assertSelectorTextContains('.rows', 'Dummy');
+        // what was played is not shown: no page of it either
+        $this->client->request('GET', '/@listener/played');
+        self::assertResponseStatusCodeSame(404);
+    }
+
+    public function testTheAlbumsTurnedOffHaveNoPage(): void
+    {
+        $this->listener(parts: ['albums' => false]);
+        $this->client->request('GET', '/@listener');
+        self::assertSelectorNotExists('.albums');
+        $this->client->request('GET', '/@listener/albums');
+        self::assertResponseStatusCodeSame(404);
     }
 
     public function testEveryPartTurnedOn(): void
@@ -69,12 +86,16 @@ final class PublicProfileTest extends HubTestCase
         self::assertSelectorTextContains('.counts', '1 tied by Listener');
         self::assertSelectorTextContains('main', 'the slow build');
         self::assertSelectorNotExists('.private-note');
+        self::assertSelectorTextContains('table.artists tbody tr:first-child', 'Portishead');
+        self::assertSelectorTextContains('table.artists tbody tr:first-child', 'very familiar');
         $map = json_decode($this->client->getCrawler()->filter('#profile-map-data')->text(), true);
         self::assertTrue($map['familiar']);
         self::assertSame(5, array_column($map['artists'], 'of5', 'slug')['portishead']);
         self::assertSame([['a' => 'king-hannah', 'b' => 'massive-attack', 'strength' => 3, 'mine' => true, 'why' => ['the slow build']]],
             array_values(array_filter($map['links'], static fn ($l) => $l['mine'] ?? false)));
 
+        $this->client->request('GET', '/@listener/played');
+        self::assertSelectorTextContains('.rows', 'Portishead');
         $this->client->request('GET', '/@listener/links');
         self::assertSelectorTextContains('.ties', 'Massive Attack');
         $this->client->request('GET', '/@listener/catalog');

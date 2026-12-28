@@ -1,0 +1,16 @@
+{% extends 'base.html.twig' %}
+{% import 'pages/_profile.html.twig' as p %}
+{% block title %}{{ 'albums I liked'|trans }} · {{ profile.name }} · forkstify{% endblock %}
+{% block width %}wide{% endblock %}
+{% block body %}
+{{ p.head(profile, counts, owner, showcase, app.request.host) }}
+<section>
+    <h2>{{ 'albums I liked'|trans }}</h2>
+    {% if albums %}
+        <p class="dim small">{{ 'one album|%count% albums · a to z by artist'|trans({'%count%': albums|length}) }}</p>
+        <ul class="rows">
+            {% for a in albums %}<li>{{ p.disc(catalog.artists[a.slug].name) }}<span class="tie"><strong>{{ a.title }}</strong><span class="dim">{{ catalog.artists[a.slug].name }}</span></span></li>{% endfor %}
+        </ul>
+    {% else %}<p class="dim small">{{ 'None yet.'|trans }}</p>{% endif %}
+</section>
+{% endblock %}

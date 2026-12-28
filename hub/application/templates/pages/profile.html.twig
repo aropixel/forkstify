@@ -5,17 +5,17 @@
 {% block width %}wide{% endblock %}
 {% block body %}
 {#- After the mockup "Website · a public profile, the map first"
-    (2026-12-20); each part behind its switch (0074). -#}
+    (2026-12-20, revised 2026-12-28); each part behind its switch (0074). -#}
 {{ p.head(profile, counts, owner, showcase, app.request.host) }}
 
 {% if map %}
     <section class="profile-map" aria-label="{{ 'the map of %name%’s catalog'|trans({'%name%': profile.name}) }}">
         <div id="profile-map"
              data-words="{{ {
-                find: 'find an artist in %name%’s catalog'|trans({'%name%': profile.name}),
-                all: 'all links'|trans, only: 'only %name%’s'|trans({'%name%': profile.name}),
+                find: 'find an artist on the map'|trans,
+                links: 'links'|trans|lower, linksShown: 'links shown on the map'|trans, none: 'none'|trans, all: 'all'|trans, only: 'only %name%’s'|trans({'%name%': profile.name}),
                 shared: 'shared catalog'|trans, tied: 'tied by %name%'|trans({'%name%': profile.name}),
-                hint: (map.familiar ? 'the bigger the circle, the more familiar to %name% · click an artist to see its links' : 'click an artist to see its links')|trans({'%name%': profile.name}),
+                hint: (map.familiar ? 'The bigger an artist, the more familiar to %name%. Click one to see what it is tied to.' : 'Click an artist to see what it is tied to.')|trans({'%name%': profile.name}),
                 whole: 'whole map'|trans, wheel: 'ctrl + wheel to zoom'|trans, closer: 'closer'|trans, farther: 'farther'|trans, tiedTo: 'tied to'|trans, close: 'close'|trans,
                 familiar: [
                     'not familiar yet to %name%'|trans({'%name%': profile.name}), 'a little familiar to %name%'|trans({'%name%': profile.name}),
@@ -31,11 +31,19 @@
     </section>
 {% endif %}
 
-<div class="profile-cols">
+{% set familiarity = profile.shows('familiarity') %}
+{% if artists or tags %}
+<div class="pf-row pf-a">
+    {% if artists %}
+        <section class="panel">
+            <header><h2>{{ 'the catalog'|trans }}</h2><span class="dim">{{ (familiarity ? 'the most familiar first' : 'a to z')|trans }}</span>
+                <a class="end" href="{{ path('profile_catalog', {handle: profile.handle}) }}">{{ 'see the artist|see the %count% artists'|trans({'%count%': counts.artists}) }}</a></header>
+            {{ p.artists(artists, catalog, familiarity) }}
+        </section>
+    {% endif %}
     {% if tags %}
-        <section class="card">
-            <h2>{{ 'tastes'|trans }}</h2>
-            <p class="dim small">{{ 'tags, by number of artists'|trans }}</p>
+        <section class="panel">
+            <header><h2>{{ 'tastes'|trans }}</h2><span class="dim">{{ 'tags, by number of artists'|trans }}</span></header>
             <ul class="bars">
                 {% for tag, n in tags %}
                     <li><span>{{ tag }}</span><span class="bar"><span style="width: {{ (100 * n / tags_max)|round }}%"></span></span><span class="n">{{ n }}</span></li>
@@ -43,58 +51,56 @@
             </ul>
         </section>
     {% endif %}
+</div>
+{% endif %}
+
+<div class="pf-row pf-b">
+    {% if albums %}
+        <section class="panel">
+            <header><h2>{{ 'albums I liked'|trans }}</h2><span class="dim">{{ 'one album|%count% albums · a to z by artist'|trans({'%count%': albums_count}) }}</span></header>
+            {{ p.albums(albums, catalog) }}
+            {% set others = albums_by|length - 3 %}
+            <p class="dim after">{{ others > 0 ? '%names% and one other.|%names% and %count% others.'|trans({'%names%': albums_by|slice(0, 3)|join(', '), '%count%': others}) : albums_by|join(', ') ~ '.' }}
+                <a href="{{ path('profile_albums', {handle: profile.handle}) }}">{{ 'see the album|see the %count% albums'|trans({'%count%': albums_count}) }}</a></p>
+        </section>
+    {% endif %}
+
+    {% if played %}
+        <section class="panel">
+            <header><h2>{{ 'what I played lately'|trans }}</h2><span class="dim">{{ 'the most recent first'|trans }}</span></header>
+            {{ p.played(played, catalog) }}
+            {% if played_count > played|length %}<p class="after"><a href="{{ path('profile_played', {handle: profile.handle}) }}">{{ 'see the artist|see the %count% artists'|trans({'%count%': played_count}) }}</a></p>{% endif %}
+        </section>
+    {% endif %}
 
     {% if profile.shows('links') %}
-        <section class="card">
-            <h2>{{ 'links tied by %name%'|trans({'%name%': profile.name}) }}</h2>
+        <section class="panel">
+            <header><h2>{{ 'links tied by %name%'|trans({'%name%': profile.name}) }}</h2>{% if mine %}<span class="dim">{{ 'the strongest first'|trans }}</span>{% endif %}</header>
             {% if mine %}
-                <ul class="ties">
+                <ul class="rows">
                     {% for l in mine %}
-                        <li><strong>{{ catalog.artists[l.a].name }}</strong> — <strong>{{ catalog.artists[l.b].name }}</strong>{% if l.why %}<span class="dim small">{{ l.why|join(' · ') }}</span>{% endif %}</li>
+                        {%- set a = catalog.artists[l.a].name -%}{%- set b = catalog.artists[l.b].name -%}
+                        <li><span class="pair">{{ p.disc(a) }}{{ p.disc(b) }}</span>
+                            <span class="tie"><strong>{{ a }} <span class="dash">—</span> {{ b }}</strong>{% if l.why %}<span class="dim">{{ l.why|join(' · ') }}</span>{% endif %}</span>
+                            <span class="end">{{ p.gauge(l.strength, 'strength %n% of 5'|trans({'%n%': l.strength}), true) }}</span></li>
                     {% endfor %}
                 </ul>
-                <a class="small" href="{{ path('profile_links', {handle: profile.handle}) }}">{{ 'see the %count% links'|trans({'%count%': counts.mine}) }}</a>
+                <p class="after"><a href="{{ path('profile_links', {handle: profile.handle}) }}">{{ 'see the link|see the %count% links'|trans({'%count%': counts.mine}) }}</a></p>
             {% else %}
                 <p class="dim small">{{ 'None yet.'|trans }}</p>
             {% endif %}
         </section>
     {% endif %}
 
-    {% if albums %}
-        <section class="card">
-            <h2>{{ 'albums I liked'|trans }}</h2>
-            <ul class="ties">
-                {% for a in albums %}<li><strong>{{ a.title }}</strong><span class="dim small">{{ catalog.artists[a.slug].name }}</span></li>{% endfor %}
-            </ul>
-        </section>
-    {% endif %}
-
-    {% if played %}
-        <section class="card">
-            <h2>{{ 'what I played lately'|trans }}</h2>
-            <ul class="ties">
-                {% for slug, day in played %}<li><strong>{{ catalog.artists[slug].name }}</strong><span class="dim small">{{ date(day)|ago }}</span></li>{% endfor %}
-            </ul>
-        </section>
-    {% endif %}
-
     {% if patches %}
-        <section class="card">
-            <h2>{{ 'patches published'|trans }}</h2>
-            <p class="dim small">{{ 'a to z'|trans }}</p>
+        <section class="panel">
+            <header><h2>{{ 'patches published'|trans }}</h2><span class="dim">{{ 'a to z'|trans }}</span></header>
             <ul class="ties">
                 {% for patch in patches %}
                     <li><strong>{{ patch.name }}</strong><span class="dim small">{{ '%artists% artists · %links% links · v%version%'|trans({'%artists%': patch.artists, '%links%': patch.links, '%version%': patch.version}) }}</span>
                         <a class="small" href="{{ path('patch', {handle: profile.handle, slug: patch.slug}) }}">{{ 'look inside'|trans }}</a></li>
                 {% endfor %}
             </ul>
-        </section>
-    {% endif %}
-
-    {% if profile.shows('map') %}
-        <section class="card">
-            <h2>{{ 'the catalog, as a list'|trans }}</h2>
-            <a class="small" href="{{ path('profile_catalog', {handle: profile.handle}) }}">{{ (profile.shows('familiarity') ? 'see the %count% artists, the most familiar first' : 'see the %count% artists, a to z')|trans({'%count%': counts.artists}) }}</a>
         </section>
     {% endif %}
 </div>

@@ -4,6 +4,25 @@ Updated on **2026-12-28**. This file is the entry point for picking the work
 back up: what is done, what is waiting on Joel, what comes next.
 
 
+## The public profile, after its revised mockup (2026-12-28)
+
+Joel revised "Website · a public profile, the map first" (Claude Design,
+page "Website · Signal"). On the hub: the name, the counts and *pick from*
+on one line; the map without its links at first (*none*, *all*, *only
+X's*), its controls laid over it, ten artists at most drawn and named from
+afar, those that cover neither each other nor the controls; an extract of
+the catalog (six artists) beside the tastes; then the albums liked, what
+was played lately and the links tied. New pages: `/@name/albums` and
+`/@name/played` (ten artists, no more), each behind its part's switch.
+
+Where the data differs from the mockup: a link has no date, so the links
+go the strongest first, not the most recent; the hub keeps no picture, so
+initials stand in, on the app's gradients; a green dot is *liked* in the
+app, which no switch of the profile publishes (0074), so here it is
+*familiar*, and only when the familiarity is shown.
+The patches published, absent from the mockup, keep their block.
+"My profile" (`/account`) is unchanged. To deploy.
+
 ## The tracks Spotify blocks, on the album's page (2026-12-28)
 
 *Cocoon Crash* (K's Choice) showed 6 tracks of 14: Spotify plays no more

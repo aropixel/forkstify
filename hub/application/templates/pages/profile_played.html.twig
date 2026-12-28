@@ -1,0 +1,12 @@
+{% extends 'base.html.twig' %}
+{% import 'pages/_profile.html.twig' as p %}
+{% block title %}{{ 'what I played lately'|trans }} · {{ profile.name }} · forkstify{% endblock %}
+{% block width %}wide{% endblock %}
+{% block body %}
+{{ p.head(profile, counts, owner, showcase, app.request.host) }}
+<section>
+    <h2>{{ 'what I played lately'|trans }}</h2>
+    <p class="dim small">{{ 'the most recent first'|trans }}</p>
+    {% if played %}{{ p.played(played, catalog) }}{% else %}<p class="dim small">{{ 'None yet.'|trans }}</p>{% endif %}
+</section>
+{% endblock %}
