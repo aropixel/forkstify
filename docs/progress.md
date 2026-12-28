@@ -25,7 +25,7 @@ initials stand in, on the app's gradients; a green dot is *liked* in the
 app, which no switch of the profile publishes (0074), so here it is
 *familiar*, and only when the familiarity is shown.
 The patches published, absent from the mockup, keep their block.
-"My profile" (`/account`) is unchanged. To deploy.
+"My profile" (`/account`) is unchanged. Deployed at `4483701`.
 
 ## The tracks Spotify blocks, on the album's page (2026-12-28)
 
