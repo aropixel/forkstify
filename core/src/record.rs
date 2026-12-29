@@ -68,7 +68,7 @@ pub fn fetch(page: &Page, mbid: &str, path: &Path) -> Result<Found, String> {
     let group = get(&format!("release-group/{id}?inc=artist-credits+url-rels&fmt=json"))?;
     credited(&group, &artists)?;
     let id = group["id"].as_str().unwrap_or(&id);
-    let editions = get(&format!("release?release-group={id}&status=official&inc=url-rels&limit=100&fmt=json"))?;
+    let editions = get(&format!("release?release-group={id}&status=official&inc=url-rels+media&limit=100&fmt=json"))?;
     let chosen = earliest(&editions).ok_or(NO_EDITION)?;
     let edition = get(&format!("release/{chosen}?inc=recordings&fmt=json"))?;
     Ok(Found { release: compose(&group, &editions, &edition)?, discography })
@@ -104,8 +104,15 @@ fn by_date(editions: &Value) -> Vec<&Value> {
     all
 }
 
+/// The earliest edition with a disc to listen to: a DVD dated "2001" sorts
+/// before the CD of "2001-05", and has no track to give.
 fn earliest(editions: &Value) -> Option<String> {
-    by_date(editions).first().and_then(|r| r["id"].as_str()).map(String::from)
+    let heard = |r: &&Value| r["media"].as_array().is_none_or(|discs| discs.iter().any(|m| !is_video(m)));
+    by_date(editions).into_iter().find(heard).and_then(|r| r["id"].as_str()).map(String::from)
+}
+
+fn is_video(disc: &Value) -> bool {
+    disc["format"].as_str().is_some_and(|f| VIDEO_FORMATS.iter().any(|v| f.contains(v)))
 }
 
 fn spotify_of(entity: &Value) -> Option<String> {
@@ -117,7 +124,7 @@ fn spotify_of(entity: &Value) -> Option<String> {
 fn compose(group: &Value, editions: &Value, edition: &Value) -> Result<Release, String> {
     let discs: Vec<&Value> = list(edition, "media")
         .iter()
-        .filter(|m| !m["format"].as_str().is_some_and(|f| VIDEO_FORMATS.iter().any(|v| f.contains(v))))
+        .filter(|m| !is_video(m))
         .collect();
     let mut tracks = Vec::new();
     for (i, disc) in discs.iter().enumerate() {
@@ -206,6 +213,14 @@ mod tests {
         assert_eq!(release.spotify.as_deref(), Some("6ZXjvcWZlVuR3QffDcdjvh"));
         assert_eq!(release.tracks, [Track { disc: None, n: 1, title: "Žiju".into(), mbid: "r1".into() }]);
         assert!(compose(&group, &editions, &json!({ "media": [] })).is_err());
+    }
+
+    #[test]
+    fn an_edition_all_in_video_is_passed_over() {
+        let dvd = json!({ "id": "dvd", "date": "2001", "media": [{ "format": "DVD-Video" }] });
+        let cd = json!({ "id": "cd", "date": "2001-05", "media": [{ "format": "CD" }, { "format": "DVD-Video" }] });
+        assert_eq!(earliest(&json!({ "releases": [cd, dvd.clone()] })).as_deref(), Some("cd"));
+        assert_eq!(earliest(&json!({ "releases": [dvd] })), None);
     }
 
     #[test]

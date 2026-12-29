@@ -1,6 +1,6 @@
 # Progress
 
-Updated on **2026-12-28**. This file is the entry point for picking the work
+Updated on **2026-12-29**. This file is the entry point for picking the work
 back up: what is done, what is waiting on Joel, what comes next.
 
 
@@ -23,6 +23,11 @@ card now takes a record's MusicBrainz page
 It asks MusicBrainz's API, for that record only — the hub's files do not
 hold it. Read on the real MusicBrainz by an ignored test (its 14 tracks);
 the gesture and the Spotify match not seen in the app.
+
+*Le Tour de -M-* was refused, "no official edition": its DVD, dated
+`2001`, sorted before the CD of `2001-05` and has no track to give. An
+edition all in video is now passed over (2026-12-29); tested, the gesture
+not tried again in the app.
 
 The hub, which refuses the fields it does not know, takes `by_hand` since
 it was deployed at `30083ba`. Not done: the records left out listed on the card; the terminal.
