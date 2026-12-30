@@ -217,3 +217,82 @@ pub fn request_started(event: &PlayerEvent) -> Option<u64> {
         _ => None,
     }
 }
+
+/// Which play request is the current track's. librespot announces each load
+/// with one `PlayRequestIdChanged`, but its events are read later than the
+/// commands are sent: between the two, the last id known is the track
+/// before's, and its end must not pass for the new one's.
+#[derive(Default)]
+pub struct Requests {
+    current: Option<u64>,
+    /// Loads sent whose id has not come back yet.
+    awaited: u32,
+    /// The last load sent is still wanted.
+    wanted: bool,
+}
+
+impl Requests {
+    /// A load was sent.
+    pub fn asked(&mut self) {
+        self.current = None;
+        self.awaited += 1;
+        self.wanted = true;
+    }
+
+    /// Nothing sent so far is of interest any more.
+    pub fn dropped(&mut self) {
+        self.current = None;
+        self.wanted = false;
+    }
+
+    /// librespot started a request: the current one only if it answers the
+    /// last load sent.
+    pub fn started(&mut self, id: u64) {
+        self.awaited = self.awaited.saturating_sub(1);
+        self.current = (self.awaited == 0 && self.wanted).then_some(id);
+    }
+
+    pub fn current(&self) -> Option<u64> {
+        self.current
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Requests;
+
+    #[test]
+    fn the_track_before_does_not_end_the_new_one() {
+        let mut requests = Requests::default();
+        requests.asked();
+        requests.started(0);
+        assert_eq!(requests.current(), Some(0));
+        // a journey starts over it: stop, then load; `Stopped { 0 }` is
+        // read before the new id
+        requests.dropped();
+        requests.asked();
+        assert_eq!(requests.current(), None);
+        requests.started(1);
+        assert_eq!(requests.current(), Some(1));
+    }
+
+    #[test]
+    fn only_the_last_load_counts() {
+        let mut requests = Requests::default();
+        requests.asked();
+        requests.asked();
+        requests.started(0);
+        assert_eq!(requests.current(), None);
+        requests.started(1);
+        assert_eq!(requests.current(), Some(1));
+    }
+
+    #[test]
+    fn a_load_dropped_before_it_starts_stays_dropped() {
+        let mut requests = Requests::default();
+        requests.asked();
+        requests.dropped();
+        requests.started(0);
+        assert_eq!(requests.current(), None);
+    }
+}

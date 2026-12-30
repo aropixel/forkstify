@@ -3,6 +3,17 @@
 Updated on **2026-12-29**. This file is the entry point for picking the work
 back up: what is done, what is waiting on Joel, what comes next.
 
+## The first track of a journey was skipped (2026-12-29)
+
+Joel: starting a journey from a track, the first one often did not play —
+an error notice — and the second did. Starting over a track that plays
+stops it, and librespot's `Stopped` was read once the new journey was in
+place, the last request id known still being the old track's: taken for
+the end of the first track, it skipped it ("nothing came out").
+`sound::Requests` now holds the current request: none between a load and
+the `PlayRequestIdChanged` that answers it, nor while a track's address is
+looked up. **To check**: neither compiled nor tested yet — the machine
+crashed during each run (2026-12-30); run `bin/test`, then listen.
 
 ## A liked track does not like its artist (2026-12-28)
 

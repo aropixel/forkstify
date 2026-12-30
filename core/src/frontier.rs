@@ -429,7 +429,7 @@ impl Session {
                 self.sound.stop();
                 // the Stopped event this causes must not be read as a track
                 // ending, which would advance
-                self.current_request_id = None;
+                self.requests.dropped();
                 self.tell(crate::notice::Notice::Stopped);
             }
             Command::Repeat { on } => {

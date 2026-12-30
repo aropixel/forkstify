@@ -356,8 +356,9 @@ pub struct Session {
     pub(crate) rng: ThreadRng,
     pub(crate) rounds: Vec<Round>,
     pub(crate) timeline: Timeline,
-    /// The librespot play request currently on air, to filter stale events.
-    pub(crate) current_request_id: Option<u64>,
+    /// Which librespot play request is the current track's, to filter
+    /// stale events.
+    pub(crate) requests: crate::sound::Requests,
     pub(crate) paused: bool,
     /// The comfort dial (0001).
     pub(crate) comfort: Comfort,
@@ -722,7 +723,7 @@ impl Session {
             rng: rand::thread_rng(),
             rounds: Vec::new(),
             timeline: Timeline::default(),
-            current_request_id: None,
+            requests: Default::default(),
             paused: false,
             comfort,
             web_ok: true,
@@ -1197,7 +1198,7 @@ impl Session {
                     // nothing to say: the screen's footer already announces
                     // what plays, saying it again made a duplicate (Joel,
                     // 07/09/2026)
-                    self.sound.play(track);
+                    self.play_track(track);
                     // a load plays at once: a pause left from before (a
                     // journey started while the last one was held) would
                     // park the track's end and never move on (Joel,
@@ -1232,11 +1233,21 @@ impl Session {
                 if !harvesting {
                     self.spawn_resolve(&stop.title, &stop.artist, artist_id);
                 }
+                // what still sounds meanwhile is the track before: its end
+                // is not this one's
+                self.requests.dropped();
                 self.timeline.current = Some(stop);
                 self.loading = true;
                 Load::Playing
             }
         }
+    }
+
+    /// Hand a track to librespot. Until it says the request has started,
+    /// whatever it still says is about the track before.
+    fn play_track(&mut self, track: SpotifyUri) {
+        self.requests.asked();
+        self.sound.play(track);
     }
 
     /// Ask Spotify for a track's address, off the loop. The cache inside
@@ -1436,7 +1447,7 @@ impl Session {
         self.rounds.push(Round { artists: round_artists, tracks: vec![stop.title.clone()] });
         self.timeline.queue.clear();
         self.tell(Notice::Playing { source: stop.source, title: stop.title.clone(), artist: stop.artist.clone() });
-        self.sound.play(track);
+        self.play_track(track);
         self.timeline.current = Some(stop);
         if off_map {
             self.tell(Notice::OffCatalog);
@@ -1699,7 +1710,7 @@ impl Session {
     /// Move within what plays. The needle moves at once; librespot's
     /// `Seeked` confirms it. False when nothing plays.
     pub fn seek(&mut self, position_ms: u32) -> bool {
-        let Some(p) = self.progress.as_mut().filter(|_| self.current_request_id.is_some()) else {
+        let Some(p) = self.progress.as_mut().filter(|_| self.requests.current().is_some()) else {
             self.tell(Notice::NothingPlaying);
             return false;
         };
@@ -1716,7 +1727,7 @@ impl Session {
     /// current one are ignored — a skipped track may still speak.
     pub fn follow_needle(&mut self, event: &PlayerEvent) -> bool {
         use PlayerEvent::*;
-        let mine = |id: &u64| Some(*id) == self.current_request_id;
+        let mine = |id: &u64| Some(*id) == self.requests.current();
         let sampled = std::time::Instant::now();
         let duration_ms = self.progress.as_ref().map_or(0, |p| p.duration_ms);
         match event {
@@ -2125,6 +2136,7 @@ impl Session {
         // asks for it; dropping it here takes its event channel with it
         self.sound.stop();
         self.sound = fresh;
+        self.requests = Default::default();
         self.sound_retry = None;
         // the Web API was blamed for the same outage: let the next call
         // say whether it is really down
@@ -3018,6 +3030,10 @@ impl Session {
         if self.timeline.current.is_some() {
             self.sound.stop();
         }
+        // the `Stopped` this causes is read once the new journey is in
+        // place: taken for the end of its first track, it skipped it
+        // (Joel, 2026-12-29)
+        self.requests.dropped();
         self.timeline = crate::timeline::Timeline::default();
         self.loading = false;
         self.progress = None;
@@ -3402,7 +3418,7 @@ impl Session {
                 self.web_ok = !matches!(result, Resolved::Failed(_));
                 match result {
                     Resolved::Track(uri) => match SpotifyUri::from_uri(&uri) {
-                        Ok(track) => self.sound.play(track),
+                        Ok(track) => self.play_track(track),
                         Err(_) => {
                             if let Some(stop) = self.timeline.current.take() {
                                 self.tell(Notice::skipped(&stop, Skip::UnreadableUri));
@@ -3467,7 +3483,7 @@ impl Session {
                     match self.tail_uri(&slug, &title).and_then(|uri| SpotifyUri::from_uri(&uri).ok()) {
                         Some(track) => {
                             self.loading = false;
-                            self.sound.play(track);
+                            self.play_track(track);
                         }
                         None => {
                             let artist_id = self.artist_id_of(&slug);
@@ -3776,7 +3792,7 @@ impl Session {
         use crate::sound::{request_started, track_finished, track_over, track_unavailable};
         // remember which track is really current…
         if let Some(id) = request_started(event) {
-            self.current_request_id = Some(id);
+            self.requests.started(id);
             // a fresh track: the end kept from a paused one is not about it
             self.over_while_paused = None;
             return false;
@@ -3786,7 +3802,7 @@ impl Session {
         // output, a bluetooth speaker walking away, makes librespot stop
         // the stream, which read as "the track ended" and started the next
         // one on its own (Joel, 2026-09-23)
-        if self.current_request_id.is_some() && track_over(event) == self.current_request_id {
+        if self.requests.current().is_some() && track_over(event) == self.requests.current() {
             if self.paused {
                 // the end must not be lost either: `p` acts on it (2026-09-30)
                 self.over_while_paused = Some((track_finished(event), track_unavailable(event)));

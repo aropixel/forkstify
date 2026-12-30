@@ -46,6 +46,9 @@ the version it cuts, so this file cannot fall behind.
 
 ### Fixed
 
+- **A journey plays its first track.** Started while something else was
+  playing, it often skipped it, with an error, and went to the second.
+
 - **No more card of a namesake.** An artist MusicBrainz does not link to
   Spotify is compared by its titles first; when they do not agree, it is
   listed for you to identify instead of getting somebody else's card.
